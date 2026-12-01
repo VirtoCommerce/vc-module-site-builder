@@ -138,6 +138,21 @@ public sealed class PageDocumentEditorTests
         Assert.Equal(expected, Section(editor, 4).Select(x => x.Key));
     }
 
+    [Fact]
+    public async Task AnEdit_ReadsTheSchemasOnce_NamingTheTypesItAdds_AndNotAtAllWhenItAddsNone()
+    {
+        await EditAsync(Op("hide_section", sectionId: "hero"));
+        Assert.Empty(_sources.SchemaRequests);
+
+        await EditAsync(
+            Op("add_section", type: " announcement-bar "),
+            new PageEditOperation { Op = "add_block", SectionId = "list", Type = "announcement" },
+            Op("add_section", type: "announcement-bar"),
+            Op("hide_section", sectionId: "hero"));
+
+        Assert.Equal(["announcement", "announcement-bar"], Assert.Single(_sources.SchemaRequests).Order());
+    }
+
     [Theory]
     [InlineData(PageDocumentKind.Page, "\"Hallo\"")]
     [InlineData(PageDocumentKind.SharedComponent, "\"Hallo\"")]
@@ -673,6 +688,12 @@ public sealed class PageDocumentEditorTests
         public Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken) =>
             Task.FromResult(Components.TryGetValue(sharedComponentId, out var sections) ? sections : throw new McpForbiddenException("no"));
 
-        public Task<JsonObject> GetSchemasAsync(CancellationToken cancellationToken) => Task.FromResult(Schemas);
+        public List<ICollection<string>> SchemaRequests { get; } = [];
+
+        public Task<JsonObject> GetSchemasAsync(ICollection<string> types, CancellationToken cancellationToken)
+        {
+            SchemaRequests.Add(types);
+            return Task.FromResult(Schemas);
+        }
     }
 }

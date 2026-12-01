@@ -226,7 +226,7 @@ public class SiteBuilderResources(
     {
         await EnsureStoreAsync(authorizationService, user, storeId);
 
-        return await schemaCatalogService.GetCatalogWithCustomSectionsAsync(customSectionService, storeId, cancellationToken);
+        return await schemaCatalogService.GetCatalogWithCustomSectionsAsync(customSectionService, storeId, cancellationToken: cancellationToken);
     }
 
     internal static Task EnsureStoreAsync(IAuthorizationService authorizationService, ClaimsPrincipal user, string storeId)

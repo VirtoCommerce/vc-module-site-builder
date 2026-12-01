@@ -18,8 +18,9 @@ public interface IPageEditSources
 
     Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken);
 
-    // New sections and blocks start from it; null until the storefront sends one.
-    Task<JsonObject> GetSchemasAsync(CancellationToken cancellationToken);
+    // New sections and blocks start from it; null until the storefront sends one. Of the custom section types, only those among types are in it,
+    // as each is a file to read.
+    Task<JsonObject> GetSchemasAsync(ICollection<string> types, CancellationToken cancellationToken);
 }
 
 public enum PageDocumentKind
@@ -125,9 +126,11 @@ public sealed class PageDocumentEditor
 
     public async Task ApplyAsync(IReadOnlyList<PageEditOperation> operations, IPageEditSources sources, CancellationToken cancellationToken)
     {
-        if (operations.Any(x => OpName(x) is "add_section" or "add_block"))
+        var added = operations.Where(x => OpName(x) is "add_section" or "add_block").Select(x => x.Type?.Trim()).Where(x => !string.IsNullOrEmpty(x))
+            .ToHashSet(StringComparer.Ordinal);
+        if (added.Count > 0)
         {
-            _schemas = await sources.GetSchemasAsync(cancellationToken);
+            _schemas = await sources.GetSchemasAsync(added, cancellationToken);
         }
 
         for (var i = 0; i < operations.Count; i++)

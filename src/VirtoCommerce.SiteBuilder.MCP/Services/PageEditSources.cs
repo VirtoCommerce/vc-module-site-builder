@@ -57,10 +57,10 @@ public sealed class PageEditSources(
         return content?.Sections ?? throw new McpException($"Shared Component '{sharedComponentId}' has no content to detach.");
     }
 
-    public async Task<JsonObject> GetSchemasAsync(CancellationToken cancellationToken)
+    public async Task<JsonObject> GetSchemasAsync(ICollection<string> types, CancellationToken cancellationToken)
     {
         await authorizationService.EnsureStoreAllowedAsync(user, storeId);
-        var catalog = await schemaCatalogService.GetCatalogWithCustomSectionsAsync(customSectionService, storeId, cancellationToken);
+        var catalog = await schemaCatalogService.GetCatalogWithCustomSectionsAsync(customSectionService, storeId, types, cancellationToken);
 
         return catalog == null ? null : (JsonObject)JsonNode.Parse(catalog.ToString(Formatting.None));
     }
