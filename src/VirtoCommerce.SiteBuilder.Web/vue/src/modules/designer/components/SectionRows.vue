@@ -47,7 +47,7 @@
           class="pd-tree__toggle"
           :aria-expanded="designer.expanded.has(section.id)"
           :aria-label="$t('SITE_BUILDER.DESIGNER.BLOCKS')"
-          @click.stop="toggle(section.id)"
+          @click.stop="designer.toggleExpanded(section.id)"
         >
           <VcIcon
             icon="lucide-chevron-right"
@@ -216,12 +216,6 @@ const isSelected = (id: string) => {
   const sel = props.designer.selection.value;
   return !!sel && sel.kind !== "page" && sel.id === id;
 };
-
-function toggle(id: string) {
-  const { expanded } = props.designer;
-  if (expanded.has(id)) expanded.delete(id);
-  else expanded.add(id);
-}
 
 function select(sel: Selection) {
   props.designer.selection.value = sel;

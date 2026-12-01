@@ -109,7 +109,7 @@
         v-if="blockHolder"
         class="pd-settings__blocks"
       >
-        <h3 class="pd-settings__heading">{{ $t("SITE_BUILDER.DESIGNER.BLOCKS") }}</h3>
+        <h4 class="pd-settings__heading">{{ $t("SITE_BUILDER.DESIGNER.BLOCKS") }}</h4>
         <ul
           v-if="blockHolder.blocks?.length"
           class="pd-settings__block-list"
@@ -215,7 +215,9 @@ const icon = computed(() => {
   return placed.value ? "lucide-link" : iconOf(schema.value);
 });
 const values = computed(() => (sel.value.kind === "page" ? props.designer.doc.value.settings : item.value));
-const blockHolder = computed(() => (sel.value.kind === "section" && item.value && props.designer.canHoldBlocks(item.value) ? item.value : undefined));
+const blockHolder = computed(() =>
+  sel.value.kind === "section" && item.value && props.designer.canHoldBlocks(item.value) && currentTab.value === tabs.value[0] ? item.value : undefined,
+);
 const textSection = computed(() => (sel.value.kind === "page" ? undefined : props.designer.selectedSection.value));
 const itemKey = computed(() => (sel.value.kind === "page" ? `page:${sel.value.key}` : sel.value.id));
 

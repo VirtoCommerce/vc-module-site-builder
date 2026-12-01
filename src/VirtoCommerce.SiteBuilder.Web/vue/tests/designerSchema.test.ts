@@ -47,6 +47,12 @@ test("a default's blocks get their own type's defaults under the values the defa
   assert.equal(new Set(bar.blocks?.map((x) => x.id).concat("b2")).size, 3);
 });
 
+test("a block's own default blocks are copied, so a default that names the block itself ends", () => {
+  const column = { blocks: ["column"], default: { blocks: [{ type: "column" }] } };
+  const block = newItem("column", "block", { ...schemas, blocks: { column } });
+  assert.deepEqual(block.blocks?.map((x) => [x.type, x.blocks]), [["column", undefined]]);
+});
+
 test("a block with no block schema of its type is made from the section schema, as it is edited", () => {
   const block = newItem("slider", "block", schemas);
   assert.equal(block.height, "auto");

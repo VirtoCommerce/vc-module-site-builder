@@ -125,7 +125,13 @@ describe("SettingsPanel", () => {
       designer.schemas.value = {
         ...SCHEMAS,
         sections: { ...SCHEMAS.sections, bar: { name: "Announcement bar", blocks: ["announcement"] } },
-        blocks: { announcement: { name: "Announcement", displayField: "text", settings: [{ id: "text", type: "string" }] } },
+        blocks: {
+          announcement: {
+            name: "Announcement",
+            displayField: "text",
+            settings: [{ id: "text", type: "string", translatable: true, default: { "en-US": "Free shipping", "de-DE": "Kostenloser Versand" } }],
+          },
+        },
       };
     });
 
@@ -144,7 +150,7 @@ describe("SettingsPanel", () => {
       expect(designer.selection.value).toEqual({ kind: "block", sectionId: "bar-1", id: "announcement-1" });
     });
 
-    it("are said to be none yet, in place of nothing to set, and the type picked is added and opened", async () => {
+    it("are said to be none yet, in place of nothing to set, and the type picked is added in the edited language and opened", async () => {
       select([{ id: "bar-1", type: "bar", blocks: [] }]);
       const wrapper = mountPanel();
       expect(wrapper.find(".pd-settings__blocks").text()).toContain("No blocks yet.");
@@ -154,7 +160,7 @@ describe("SettingsPanel", () => {
       await menuItem(wrapper, "Announcement").trigger("click");
 
       const [block] = designer.doc.value.content[0].blocks!;
-      expect(block).toMatchObject({ type: "announcement" });
+      expect(block).toMatchObject({ type: "announcement", text: "Kostenloser Versand" });
       expect(designer.selection.value).toEqual({ kind: "block", sectionId: "bar-1", id: block.id });
       expect(wrapper.find('[role="menu"]').exists()).toBe(false);
     });
@@ -166,6 +172,29 @@ describe("SettingsPanel", () => {
       select([{ id: "placed-1", type: "componentRef", componentRef: "footer" }]);
 
       expect(mountPanel().find(".pd-settings__blocks").exists()).toBe(false);
+    });
+
+    it("offer no Add block when every type the section may hold is hidden", () => {
+      designer.schemas.value = { ...designer.schemas.value, sections: { bar: { blocks: ["legacy"] } }, blocks: { legacy: { hidden: true } } };
+      select([{ id: "bar-1", type: "bar", blocks: [{ id: "legacy-1", type: "legacy" }] }]);
+      const wrapper = mountPanel();
+
+      expect(wrapper.findAll(".pd-settings__block")).toHaveLength(1);
+      expect(wrapper.findAll("button").some((x) => x.text() === "Add block")).toBe(false);
+    });
+
+    it("are shown on the first settings tab only", async () => {
+      designer.schemas.value = {
+        ...designer.schemas.value,
+        sections: { bar: { blocks: ["announcement"], settings: [{ id: "title", type: "string" }, { id: "color", type: "string", tab: "Style" }] } },
+      };
+      select([{ id: "bar-1", type: "bar", blocks: [] }]);
+      const wrapper = mountPanel();
+      expect(wrapper.find(".pd-settings__blocks").exists()).toBe(true);
+
+      await wrapper.findAll(".pd-settings__tab").find((x) => x.text() === "Style")!.trigger("click");
+
+      expect(wrapper.find(".pd-settings__blocks").exists()).toBe(false);
     });
   });
 });

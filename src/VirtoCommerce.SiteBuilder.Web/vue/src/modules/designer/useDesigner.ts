@@ -108,6 +108,11 @@ export function useDesigner() {
   };
   const blockSchema = (type?: string): ItemSchema | undefined => (type ? blockSchemaOf(schemas.value, type) : undefined);
   const canHoldBlocks = (section: Item) => !isComponentRef(section) && !!sectionSchema(section.type)?.blocks?.length;
+  // A hidden type is not offered, though the section may already hold blocks of it.
+  const blockTypes = (section: Item) =>
+    (sectionSchema(section.type)?.blocks ?? [])
+      .map((type) => ({ type, schema: blockSchema(type) ?? { name: type } }))
+      .filter((x) => !x.schema.hidden);
 
   const templateKey = computed(() => (file.value?.type === "themes" ? templateKeyOf(file.value.path) : undefined));
   const pageType = computed(() => (templateKey.value ? pageTypeOf(templateKey.value) : undefined));
@@ -261,7 +266,7 @@ export function useDesigner() {
   }
 
   function addBlock(sectionId: string, type: string) {
-    const block = newItem(type, "block", schemas.value);
+    const block = settled(newItem(type, "block", schemas.value), findSection(sectionId));
     updateSection(sectionId, (x) => ({ ...x, blocks: [...(x.blocks ?? []), block] }));
     selection.value = { kind: "block", sectionId, id: block.id };
   }
@@ -363,6 +368,10 @@ export function useDesigner() {
   );
   function toggleChecked(id: string) {
     checked.value = checked.value.includes(id) ? checked.value.filter((x) => x !== id) : [...checked.value, id];
+  }
+
+  function toggleExpanded(id: string) {
+    if (!expanded.delete(id)) expanded.add(id);
   }
 
   function removeChecked(): string | undefined {
@@ -816,6 +825,7 @@ export function useDesigner() {
     sectionGap,
     blockSchema,
     canHoldBlocks,
+    blockTypes,
     sectionTypes,
     pageRows,
     selectedSection,
@@ -844,6 +854,7 @@ export function useDesigner() {
     checked,
     selecting,
     toggleChecked,
+    toggleExpanded,
     removeChecked,
     saveCheckedAsShared,
     open,

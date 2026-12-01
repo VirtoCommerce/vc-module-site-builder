@@ -199,7 +199,7 @@ const cursor = ref<string>();
 const loading = ref(false);
 const failed = ref(false);
 
-// While there are unsaved changes the alert above the list offers Discard instead.
+// While there are unsaved changes the banner above the list offers Discard.
 const discardInFooter = computed(() => props.canDiscard && !props.dirty);
 
 // A file page marks every version its production branch holds as published, and the newest one is live.

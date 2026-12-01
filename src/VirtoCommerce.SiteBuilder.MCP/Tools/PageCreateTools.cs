@@ -124,6 +124,7 @@ public class PageCreateTools(
 
         if (sections?.Length > 0)
         {
+            editor.PageLanguage = page.CultureName;
             var sources = new PageEditSources(authorizationService, groupedPageService, pageContentService, sharedComponentService,
                 sharedComponentContentService, schemaCatalogService, customSectionService, user, page.StoreId);
             await editor.ApplyAsync(sections, sources, cancellationToken);

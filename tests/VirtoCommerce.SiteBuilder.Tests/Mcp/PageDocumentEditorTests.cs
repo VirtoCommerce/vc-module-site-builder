@@ -39,12 +39,18 @@ public sealed class PageDocumentEditorTests
               ],
               "default": { "blocks": [ { "type": "announcement" }, { "id": "fixed", "type": "announcement", "text": "Free shipping" } ] }
             },
-            "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] }
+            "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] },
+            "spaced": { "excludeShared": true, "includeShared": ["spacing"] },
+            "unanchored": { "excludeShared": ["anchor"], "includeShared": ["spacing"] }
           },
           "blocks": {
-            "announcement": { "settings": [ { "id": "text", "type": "string", "translatable": true, "default": "Announce something here" }, { "id": "link", "type": "string", "format": "url" } ] }
+            "announcement": { "settings": [ { "id": "text", "type": "string", "translatable": true, "default": "Announce something here" }, { "id": "link", "type": "string", "format": "url" } ] },
+            "column": { "blocks": ["column"], "default": { "blocks": [ { "type": "column" } ] } }
           },
-          "shared": { "_sections": { "settings": [ { "id": "anchor", "type": "string", "default": null, "sort": -1 } ] } }
+          "shared": {
+            "_sections": { "settings": [ { "id": "anchor", "type": "string", "default": null, "sort": -1 } ] },
+            "spacing": { "settings": [ { "id": "gap", "type": "number", "default": 8 } ] }
+          }
         }
         """)!.AsObject();
 
@@ -105,6 +111,31 @@ public sealed class PageDocumentEditorTests
 
         var block = Section(editor, 1)["blocks"]![2]!;
         Assert.Equal(("Announce something here", "/sale"), (Text(block["text"]), Text(block["link"])));
+    }
+
+    [Fact]
+    public async Task AddBlock_WhoseDefaultBlocksNameItself_CopiesThemOnce()
+    {
+        _sources.Schemas = Schemas;
+
+        var editor = await EditAsync(new PageEditOperation { Op = "add_block", SectionId = "list", Type = "column" });
+
+        var inner = Section(editor, 1)["blocks"]![2]!["blocks"]!.AsArray().Single()!.AsObject();
+        Assert.Equal(["id", "type"], inner.Select(x => x.Key).Order());
+        Assert.StartsWith("column", Text(inner["id"]));
+    }
+
+    [Theory]
+    [InlineData("spaced", new[] { "id", "type", "gap" })]
+    [InlineData("unanchored", new[] { "id", "type", "gap" })]
+    [InlineData("greeting", new[] { "id", "type", "anchor", "title" })]
+    public async Task AddSection_TakesTheSharedSettingsItsSchemaIncludesAndKeeps(string type, string[] expected)
+    {
+        _sources.Schemas = Schemas;
+
+        var editor = await EditAsync(Op("add_section", type: type));
+
+        Assert.Equal(expected, Section(editor, 4).Select(x => x.Key));
     }
 
     [Theory]

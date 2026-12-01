@@ -2,7 +2,6 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol;
-using Newtonsoft.Json.Linq;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
@@ -19,7 +18,7 @@ public interface IPageEditSources
 
     Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken);
 
-    // The storefront's catalog with the theme's custom section types, which new sections and blocks start from; null until the storefront sends one.
+    // New sections and blocks start from it; null until the storefront sends one.
     Task<JsonObject> GetSchemasAsync(CancellationToken cancellationToken);
 }
 
@@ -44,6 +43,7 @@ public sealed class PageDocumentEditor
     private readonly JsonObject _root;
     private readonly HashSet<string> _ids;
     private readonly PageDocumentKind _kind;
+    private JsonObject _schemas;
 
     private PageDocumentEditor(JsonObject root, SiteBuilderPageDocument content, PageDocumentKind kind)
     {
@@ -125,6 +125,11 @@ public sealed class PageDocumentEditor
 
     public async Task ApplyAsync(IReadOnlyList<PageEditOperation> operations, IPageEditSources sources, CancellationToken cancellationToken)
     {
+        if (operations.Any(x => OpName(x) is "add_section" or "add_block"))
+        {
+            _schemas = await sources.GetSchemasAsync(cancellationToken);
+        }
+
         for (var i = 0; i < operations.Count; i++)
         {
             var operation = operations[i] ?? throw new McpException($"Operation {i + 1} is empty.");
@@ -141,7 +146,7 @@ public sealed class PageDocumentEditor
 
     private async Task ApplyAsync(PageEditOperation operation, IPageEditSources sources, CancellationToken cancellationToken)
     {
-        var name = operation.Op?.Trim().ToLowerInvariant();
+        var name = OpName(operation);
         if (ApplySectionOperation(name, operation) || ApplyBlockOperation(name, operation))
         {
             return;
@@ -149,12 +154,6 @@ public sealed class PageDocumentEditor
 
         switch (name)
         {
-            case "add_section":
-                Insert(Sections, await NewItemAsync(operation, block: false, sources, cancellationToken), operation, PageEnd(), sectionList: true);
-                break;
-            case "add_block":
-                await AddBlockAsync(operation, sources, cancellationToken);
-                break;
             case "set_page_settings":
                 if (_kind == PageDocumentKind.SectionGroup)
                 {
@@ -183,6 +182,9 @@ public sealed class PageDocumentEditor
     {
         switch (name)
         {
+            case "add_section":
+                Insert(Sections, NewItem(operation, block: false), operation, PageEnd(), sectionList: true);
+                return true;
             case "duplicate_section":
                 DuplicateSection(operation);
                 return true;
@@ -210,6 +212,9 @@ public sealed class PageDocumentEditor
     {
         switch (name)
         {
+            case "add_block":
+                AddBlock(operation);
+                return true;
             case "duplicate_block":
                 DuplicateBlock(operation);
                 return true;
@@ -230,7 +235,9 @@ public sealed class PageDocumentEditor
         }
     }
 
-    private async Task<JsonObject> NewItemAsync(PageEditOperation operation, bool block, IPageEditSources sources, CancellationToken cancellationToken)
+    private static string OpName(PageEditOperation operation) => operation?.Op?.Trim().ToLowerInvariant();
+
+    private JsonObject NewItem(PageEditOperation operation, bool block)
     {
         if (string.IsNullOrWhiteSpace(operation.Type))
         {
@@ -243,7 +250,7 @@ public sealed class PageDocumentEditor
             throw new EditException("A Shared Component is placed with place_shared_component.");
         }
 
-        var item = SchemaDefaults.NewItem(await sources.GetSchemasAsync(cancellationToken), type, block, _ids);
+        var item = SchemaDefaults.NewItem(_schemas, type, block, _ids);
         if (KeepsOneText)
         {
             item = (JsonObject)InOneText(item);
@@ -272,17 +279,16 @@ public sealed class PageDocumentEditor
         SetValues(target, operation.Settings, operation.Language, page: false);
     }
 
-    private async Task AddBlockAsync(PageEditOperation operation, IPageEditSources sources, CancellationToken cancellationToken)
+    private void AddBlock(PageEditOperation operation)
     {
         var section = EditableSection(operation.SectionId, "hold blocks of its own");
-        var block = await NewItemAsync(operation, block: true, sources, cancellationToken);
         if (GetBlocks(section) is not { } blocks)
         {
             blocks = [];
             section[BlocksKey] = blocks;
         }
 
-        Insert(blocks, block, operation, blocks.Count, sectionList: false);
+        Insert(blocks, NewItem(operation, block: true), operation, blocks.Count, sectionList: false);
     }
 
     private void DuplicateBlock(PageEditOperation operation)
@@ -728,10 +734,10 @@ public sealed class PageDocumentEditor
         return translations;
     }
 
-    // As the designer settles a new item where one text is kept: a text per language becomes the text of the page's language.
+    // A default's text per language would show as is where one text is kept, so it becomes the page's text, as in the designer.
     private JsonNode InOneText(JsonNode node) => node switch
     {
-        _ when IsTranslations(node) => ThemeTranslations.Translate(JObject.Parse(node.ToJsonString()), PageLanguage, PageLanguage),
+        _ when IsTranslations(node) => ThemeTranslations.Translate(ThemeJson.ParseObject(node.ToJsonString()), PageLanguage, PageLanguage),
         JsonObject value => new JsonObject(value.Select(x => KeyValuePair.Create(x.Key, InOneText(x.Value)))),
         JsonArray list => new JsonArray([.. list.Select(InOneText)]),
         _ => node?.DeepClone(),

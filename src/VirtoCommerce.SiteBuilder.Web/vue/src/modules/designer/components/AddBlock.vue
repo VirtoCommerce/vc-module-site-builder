@@ -1,5 +1,6 @@
 <template>
   <VcDropdown
+    v-if="types.length"
     v-model="open"
     :items="types"
     floating
@@ -33,11 +34,7 @@ const props = defineProps<{ designer: Designer; section: Item }>();
 defineSlots<{ default(props: { isActive: boolean; toggle: () => void }): unknown }>();
 
 const open = ref(false);
-const types = computed(() =>
-  (props.designer.sectionSchema(props.section.type)?.blocks ?? [])
-    .map((type) => ({ type, schema: props.designer.blockSchema(type) ?? { name: type } }))
-    .filter((x) => !x.schema.hidden),
-);
+const types = computed(() => props.designer.blockTypes(props.section));
 </script>
 
 <style lang="scss" scoped>

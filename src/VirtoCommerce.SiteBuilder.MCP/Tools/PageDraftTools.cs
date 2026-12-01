@@ -88,6 +88,7 @@ public class PageDraftTools(
         var editor = PageDocumentEditor.Read(current.Content)
             ?? throw new McpException($"The content of page '{page_id}' is not a page document, so it cannot be edited here. Open it in the designer.");
         var before = PageDocumentEditor.Read(current.Content);
+        editor.PageLanguage = group.CultureName;
         var templateWarnings = await CheckTemplatesAsync(operations, context.User, group.StoreId, cancellationToken);
 
         await editor.ApplyAsync(operations, CreateSources(context, group.StoreId), cancellationToken);

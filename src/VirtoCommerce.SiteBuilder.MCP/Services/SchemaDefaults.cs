@@ -1,11 +1,11 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
 using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
-// A new section or block as the designer makes it (designer/schema.ts newItem): the defaults of its settings, then its schema's default, whose
-// blocks are made the same way, each with the values the default gives it over its own defaults. A type without a schema starts empty.
+// Mirrors designer/schema.ts newItem, so an agent and the designer create the same item; change both together.
 public static class SchemaDefaults
 {
     private const string SettingsKey = "settings";
@@ -23,7 +23,8 @@ public static class SchemaDefaults
 
         if (schema?[BlocksKey] is JsonArray)
         {
-            var blocks = GetBlocks(item)?.OfType<JsonObject>().Select(x => NewItem(catalog, GetItemType(x), block: true, used, x)) ?? [];
+            // A block's default blocks may name the block itself, so only a section's are built from their schemas.
+            var blocks = GetBlocks(item)?.OfType<JsonObject>().Select(x => block ? Copy(x, used) : NewItem(catalog, GetItemType(x), block: true, used, x)) ?? [];
             item[BlocksKey] = new JsonArray([.. blocks]);
         }
 
@@ -46,7 +47,7 @@ public static class SchemaDefaults
         }
     }
 
-    // The schema's own settings, then the shared ones it does not define itself, in the order of their sort.
+    // Sorted as the designer sorts them: the sort sets the item's key order and which of two shared fields with one id gives the value.
     private static IEnumerable<JsonObject> GetFields(JsonObject catalog, JsonObject schema, bool block)
     {
         if (schema == null)
@@ -55,17 +56,25 @@ public static class SchemaDefaults
         }
 
         var own = GetSettings(schema).ToList();
-        var shared = catalog[SchemaKinds.Shared] as JsonObject;
-        var included = GetStrings(schema["includeShared"]).SelectMany(x => GetSettings(shared?[x]));
-        var exclude = schema["excludeShared"];
-        var fromShared = exclude is JsonValue all && all.TryGetValue<bool>(out var excludesAll) && excludesAll
-            ? included
-            : GetSettings(shared?[block ? "_blocks" : "_sections"]).Concat(included)
-                .Where(x => !(exclude is JsonArray excluded && GetId(x) is { Length: > 0 } id && GetStrings(excluded).Contains(id)));
+        var ownIds = own.Select(GetId).Where(x => x != null).ToHashSet(StringComparer.Ordinal);
 
         return own
-            .Concat(fromShared.Where(x => !(GetId(x) is { Length: > 0 } id && own.Any(field => GetId(field) == id))))
+            .Concat(GetSharedFields(catalog, schema, block).Where(x => !ownIds.Contains(GetId(x) ?? string.Empty)))
             .OrderBy(x => x["sort"] is JsonValue sort && sort.TryGetValue<double>(out var value) ? value : 0);
+    }
+
+    private static IEnumerable<JsonObject> GetSharedFields(JsonObject catalog, JsonObject schema, bool block)
+    {
+        var shared = catalog[SchemaKinds.Shared] as JsonObject;
+        var included = GetStrings(schema["includeShared"]).SelectMany(x => GetSettings(shared?[x]));
+        var common = GetSettings(shared?[block ? "_blocks" : "_sections"]);
+
+        return schema["excludeShared"] switch
+        {
+            JsonValue all when all.TryGetValue<bool>(out var excludesAll) && excludesAll => included,
+            JsonArray excluded => common.Concat(included).Where(x => !GetStrings(excluded).Contains(GetId(x))),
+            _ => common.Concat(included),
+        };
     }
 
     private static JsonObject GetValues(IEnumerable<JsonObject> fields)
@@ -97,6 +106,8 @@ public static class SchemaDefaults
         };
     }
 
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means the catalog has no such schema; an empty schema would be read as one without fields.")]
     private static JsonObject GetSchema(JsonObject catalog, string kind, string type) =>
         type == null ? null : (catalog?[kind] as JsonObject)?[type] as JsonObject;
 

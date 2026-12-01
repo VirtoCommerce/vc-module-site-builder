@@ -41,7 +41,8 @@ export const blockSchemaOf = (schemas: Schemas, type: string): ItemSchema | unde
 export function newItem(type: string, kind: "section" | "block", schemas: Schemas, values?: Item): Item {
   const schema = kind === "section" ? schemas.sections[type] : blockSchemaOf(schemas, type);
   const item: Item = { ...valuesOf(fieldsOf(schema, kind, schemas)), ...clone(schema?.default ?? {}), ...clone(values), type, id: newId(type) };
-  if (schema?.blocks) item.blocks = Array.isArray(item.blocks) ? item.blocks.map((x) => newItem(x.type, "block", schemas, x)) : [];
+  // A block's default blocks may name the block itself, so only a section's are built from their schemas.
+  if (schema?.blocks) item.blocks = Array.isArray(item.blocks) ? item.blocks.map((x) => (kind === "section" ? newItem(x.type, "block", schemas, x) : copyItem(x))) : [];
   return item;
 }
 
