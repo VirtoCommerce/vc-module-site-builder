@@ -280,6 +280,9 @@ test("the draft carries the brand and the palette the Theme tab has, whatever th
   const brand = { logoUrl: "/logo.svg" };
   const palette = { light: { color_primary_500: "#f99e24" } };
   assert.deepEqual(draftMessage({ look: { brand, palette }, capabilities: [] }), { type: "draft", theme: { brand, palette } });
+  const styles = { shadow: "none" };
+  assert.deepEqual(draftMessage({ look: { styles }, capabilities: [] }), { type: "draft", theme: { styles } });
+  assert.deepEqual(draftMessage({ look: { styles: null }, capabilities: [] }), { type: "draft", theme: { styles: null } });
   // A null palette means the theme has none, so the storefront's preset shows.
   assert.deepEqual(draftMessage({ look: { brand, palette: null }, capabilities: [] }), { type: "draft", theme: { brand, palette: null } });
   // A palette left out (the Theme tab not loaded) or no brand means the published one stays, so its logo still shows.

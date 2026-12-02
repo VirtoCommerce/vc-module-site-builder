@@ -420,6 +420,7 @@
         "COLORS": "Kolory",
         "LIGHT_COLORS": "Jasne kolory",
         "DARK_COLORS": "Ciemne kolory",
+        "STYLES": "Czcionki i style",
         "OTHER_COLORS": "Inne kolory",
         "PALETTE_HINT": "Pusty kolor zachowuje kolor sklepu.",
         "NO_DARK": "Brak ciemnych kolorów: sklep nie ma ciemnego motywu. Ustaw kolor, aby go dodać.",

@@ -420,6 +420,7 @@
         "COLORS": "颜色",
         "LIGHT_COLORS": "浅色",
         "DARK_COLORS": "深色",
+        "STYLES": "字体和样式",
         "OTHER_COLORS": "其他颜色",
         "PALETTE_HINT": "留空的颜色保持店面自身的颜色。",
         "NO_DARK": "没有深色：店面没有深色主题。设置一个颜色即可添加。",

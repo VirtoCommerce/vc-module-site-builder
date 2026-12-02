@@ -420,6 +420,7 @@
         "COLORS": "Colores",
         "LIGHT_COLORS": "Colores claros",
         "DARK_COLORS": "Colores oscuros",
+        "STYLES": "Fuentes y estilos",
         "OTHER_COLORS": "Otros colores",
         "PALETTE_HINT": "Un color vacío mantiene el de la tienda.",
         "NO_DARK": "Sin colores oscuros: la tienda no tiene tema oscuro. Define un color para añadirlo.",

@@ -420,6 +420,7 @@
         "COLORS": "Colori",
         "LIGHT_COLORS": "Colori chiari",
         "DARK_COLORS": "Colori scuri",
+        "STYLES": "Font e stili",
         "OTHER_COLORS": "Altri colori",
         "PALETTE_HINT": "Un colore vuoto mantiene quello dello storefront.",
         "NO_DARK": "Nessun colore scuro: lo storefront non ha un tema scuro. Imposta un colore per aggiungerlo.",

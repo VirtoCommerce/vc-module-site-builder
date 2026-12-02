@@ -834,6 +834,23 @@ describe("api: theme files and what may not exist", () => {
     expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/brand.json"]);
   });
 
+  it("shows the styles of the theme's file in the preview and never saves them; null when the theme has none", async () => {
+    const styles = { tokens: { vc_radius: "4px" } };
+    themeFiles["default/config/styles.json"] = styles;
+    const look = scope.run(() => useThemeLook())!;
+
+    await look.load(STORE, "default");
+    look.setColor("light", "color_primary_500", "#000000");
+
+    expect(look.draft.value?.styles).toEqual(styles);
+    expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/palette.json"]);
+
+    delete themeFiles["default/config/styles.json"];
+    await look.load(STORE, "default");
+
+    expect(look.draft.value?.styles).toBeNull();
+  });
+
   it("reads no settings file for a theme with a brand file; a refusal is the server's, not a theme without a brand", async () => {
     themeFiles["default/config/brand.json"] = { logoUrl: "/b.svg" };
     themeFiles["default/config/settings_data.json"] = { current: { logo_image: "/l.svg" } };

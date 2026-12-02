@@ -23,8 +23,15 @@ export function useThemeLook() {
   const dirty = computed(() => loaded.value && !!at && lookFiles(at.theme, look.value, saved.value).length > 0);
   /** An empty brand in a brand file means no logos, so the published ones must not show. */
   const hasBrandFile = ref(false);
+  /** Agents edit the styles; the designer only shows them. */
+  const styles = ref<Record<string, unknown> | null>(null);
   const draft = computed(() =>
-    loaded.value ? lookDraft(look.value, hasBrandFile.value || JSON.stringify(brandFile(look.value.brand)) !== JSON.stringify(brandFile(saved.value.brand))) : undefined,
+    loaded.value
+      ? {
+          ...lookDraft(look.value, hasBrandFile.value || JSON.stringify(brandFile(look.value.brand)) !== JSON.stringify(brandFile(saved.value.brand))),
+          styles: styles.value,
+        }
+      : undefined,
   );
 
   async function load(storeId: string, theme: string) {
@@ -33,8 +40,9 @@ export function useThemeLook() {
     loadError.value = undefined;
     try {
       const paths = [LOOK_FILES.brand, LOOK_FILES.light, LOOK_FILES.dark].map((part) => THEME_FILES[part](theme));
-      const files = await Promise.all(paths.map((path) => api.loadThemeFile(storeId, path)));
+      const [stylesFile, ...files] = await Promise.all([THEME_FILES.styles(theme), ...paths].map((path) => api.loadThemeFile(storeId, path)));
       const [brand, light, dark] = files.map((x) => x.content);
+      styles.value = isRecord(stylesFile.content) ? stylesFile.content : null;
       hasBrandFile.value = isRecord(brand);
       const settingsData = hasBrandFile.value ? undefined : (await api.loadThemeFile(storeId, settingsDataPath(theme))).content;
       eTags = Object.fromEntries(paths.map((path, i) => [path, files[i].eTag]));

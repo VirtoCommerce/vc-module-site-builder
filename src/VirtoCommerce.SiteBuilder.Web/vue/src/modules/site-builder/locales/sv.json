@@ -420,6 +420,7 @@
         "COLORS": "Färger",
         "LIGHT_COLORS": "Ljusa färger",
         "DARK_COLORS": "Mörka färger",
+        "STYLES": "Typsnitt och stilar",
         "OTHER_COLORS": "Övriga färger",
         "PALETTE_HINT": "En tom färg behåller butikens egen.",
         "NO_DARK": "Inga mörka färger: butiken har inget mörkt tema. Ange en färg för att lägga till ett.",

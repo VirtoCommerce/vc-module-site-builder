@@ -420,6 +420,7 @@
         "COLORS": "Värit",
         "LIGHT_COLORS": "Vaaleat värit",
         "DARK_COLORS": "Tummat värit",
+        "STYLES": "Fontit ja tyylit",
         "OTHER_COLORS": "Muut värit",
         "PALETTE_HINT": "Tyhjä väri säilyttää kauppasivuston oman värin.",
         "NO_DARK": "Ei tummia värejä: kauppasivustolla ei ole tummaa teemaa. Lisää se asettamalla väri.",

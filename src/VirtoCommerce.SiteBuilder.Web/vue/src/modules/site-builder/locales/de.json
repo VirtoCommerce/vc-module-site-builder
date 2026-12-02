@@ -420,6 +420,7 @@
         "COLORS": "Farben",
         "LIGHT_COLORS": "Helle Farben",
         "DARK_COLORS": "Dunkle Farben",
+        "STYLES": "Schriftarten und Stile",
         "OTHER_COLORS": "Weitere Farben",
         "PALETTE_HINT": "Eine leere Farbe behält die des Storefronts.",
         "NO_DARK": "Keine dunklen Farben: der Storefront hat kein dunkles Theme. Legen Sie eine Farbe fest, um eines hinzuzufügen.",

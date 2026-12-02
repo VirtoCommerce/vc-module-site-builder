@@ -420,6 +420,7 @@
         "COLORS": "Farger",
         "LIGHT_COLORS": "Lyse farger",
         "DARK_COLORS": "Mørke farger",
+        "STYLES": "Skrifttyper og stiler",
         "OTHER_COLORS": "Andre farger",
         "PALETTE_HINT": "En tom farge beholder butikkens egen.",
         "NO_DARK": "Ingen mørke farger: butikken har ikke noe mørkt tema. Angi en farge for å legge til ett.",

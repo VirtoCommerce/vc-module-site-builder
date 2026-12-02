@@ -420,6 +420,7 @@
         "COLORS": "Colors",
         "LIGHT_COLORS": "Light colors",
         "DARK_COLORS": "Dark colors",
+        "STYLES": "Fonts and styles",
         "OTHER_COLORS": "Other colors",
         "PALETTE_HINT": "An empty color keeps the storefront's own.",
         "NO_DARK": "No dark colors: the storefront has no dark theme. Set a color to add one.",
