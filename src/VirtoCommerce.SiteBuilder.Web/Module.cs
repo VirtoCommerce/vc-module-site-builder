@@ -163,6 +163,7 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IThemeSnapshotBuilder, ThemeSnapshotBuilder>();
             serviceCollection.AddTransient<IThemeValidator, ThemeValidator>();
             serviceCollection.AddTransient<CustomSectionUrlPolicy>();
+            serviceCollection.AddSingleton<Func<CustomSectionUrlPolicy>>(provider => () => provider.GetRequiredService<CustomSectionUrlPolicy>());
             serviceCollection.AddTransient<CustomSectionTemplateValidator>();
             serviceCollection.AddTransient<CustomSectionCssValidator>();
             serviceCollection.AddTransient<ICustomSectionValidator, CustomSectionValidator>();

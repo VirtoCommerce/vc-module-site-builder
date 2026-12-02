@@ -21,6 +21,7 @@ store's `DefaultThemeName` property, `default` when it is empty. Paths below are
 | `custom-sections/{type}.json` | a [custom section](custom-sections.md) type, one per type |
 | `config/brand.json` | the logos and the favicon |
 | `config/palette.json`, `config/palette.dark.json` | the light and the dark palette |
+| `config/styles.json` | the fonts, the corner radii and the shadow; see [Styles](#styles) |
 | `config/settings_data.json` | the theme settings; see [Theme settings](#theme-settings) |
 | `snapshots/{publication}/{cultureName}.json` | a published snapshot in one language, never changed after it is written |
 | `snapshots/{publication}/publication.json` | the publication's record, `{ "defaultLanguage": "en-US" }`: the store default language it was written with |
@@ -257,6 +258,8 @@ interface ThemeSnapshot {
   footer?: SectionGroup;
   brand: Brand;
   palette?: Palette;
+  /** left out when the theme sets none */
+  styles?: ThemeStyles;
   /** the theme's custom section types, by type, their name and defaults in the snapshot's language; see [Custom sections](custom-sections.md) */
   customSections?: Record<string, CustomSectionType>;
   /**
@@ -479,6 +482,54 @@ the storefront's preset works as now.
 
 Section settings of the type `color-token` hold a palette token name, not a color, so that a section such as the
 announcement bar follows the light and dark theme.
+
+### Styles
+
+```ts
+interface ThemeStyles {
+  /** at most 4 */
+  fonts?: (GoogleFont | FileFont)[];
+  /** a style token's name and its value */
+  tokens?: Record<string, string>;
+  /** without it, the storefront's own shadows show */
+  shadow?: "none" | "strong";
+}
+
+interface GoogleFont {
+  source: "google";
+  family: string;
+  /** 100 to 900, by 100; the regular weight when left out */
+  weights?: number[];
+  italic?: boolean;
+}
+
+interface FileFont {
+  source: "file";
+  family: string;
+  /** 1 to 8 */
+  files: { url: string; weight?: number; style?: "normal" | "italic" }[];
+}
+```
+
+The storefront lists the tokens it takes in the handshake (`styleTokens`), each with its type:
+
+| Type | Value |
+|---|---|
+| `font` | a family of `fonts` |
+| `weight` | 100 to 900, by 100 |
+| `text-transform` | `none`, `uppercase`, `lowercase` or `capitalize` |
+| `letter-spacing` | `0`, or -0.2em to 0.2em |
+| `length` | `0`, or up to `64px` or `4rem` |
+
+A save and a publication refuse a token the storefront does not list and a value that is not of its type; without the
+list, only the shape of both is checked, as for a palette. A family is up to 64 letters, digits and spaces. A font file
+is a `.woff2`, `.woff`, `.ttf` or `.otf` of the store's asset library. A theme names no stylesheet: the storefront
+builds the address of a Google font from its family and weights, and loads a file only from under `assetsBaseUrl`. The
+server asks Google for nothing, so it accepts a family that Google does not have, and the fallback font shows.
+
+The storefront sets the tokens as CSS custom properties (`vc_radius` is `--vc-radius`) in `<style id="vc-theme-styles">`,
+over the values of any design. White-labeling does not replace them. The designer has no settings for them: agents edit
+them, and the designer's preview shows the draft.
 
 ### Contrast pairs
 

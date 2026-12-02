@@ -8,7 +8,9 @@ using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Data.Validation;
 
-public class SiteBuilderContentGuard(ISiteBuilderHtmlSanitizer htmlSanitizer) : ThemeContentReader, ISiteBuilderContentGuard
+/// <param name="urlPolicyFactory">Called for each check, as a policy reads the asset library's address once; without it no font file is accepted.</param>
+public class SiteBuilderContentGuard(ISiteBuilderHtmlSanitizer htmlSanitizer, Func<CustomSectionUrlPolicy> urlPolicyFactory)
+    : ThemeContentReader, ISiteBuilderContentGuard
 {
     private const string HtmlFieldType = "html";
     private const string RichTextFieldType = "text";
@@ -25,6 +27,11 @@ public class SiteBuilderContentGuard(ISiteBuilderHtmlSanitizer htmlSanitizer) : 
 
     public SiteBuilderContentGuard()
         : this(new SiteBuilderHtmlSanitizer())
+    {
+    }
+
+    public SiteBuilderContentGuard(ISiteBuilderHtmlSanitizer htmlSanitizer)
+        : this(htmlSanitizer, urlPolicyFactory: null)
     {
     }
 
@@ -57,6 +64,10 @@ public class SiteBuilderContentGuard(ISiteBuilderHtmlSanitizer htmlSanitizer) : 
         if (IsPaletteFile(file))
         {
             GuardPalette(content, file, catalog, result);
+        }
+        else if (file.Equals(ThemeStorage.StylesFile, StringComparison.OrdinalIgnoreCase))
+        {
+            GuardStyles(content, file, catalog, result);
         }
         else if (catalog != null && file.StartsWith(ThemeStorage.TemplatesFolder + "/", StringComparison.OrdinalIgnoreCase))
         {
@@ -207,6 +218,12 @@ public class SiteBuilderContentGuard(ISiteBuilderHtmlSanitizer htmlSanitizer) : 
         {
             result.Errors.Add(error);
         }
+    }
+
+    protected virtual void GuardStyles(JToken content, string file, JObject catalog, SiteBuilderContentGuardResult result)
+    {
+        var urlPolicy = urlPolicyFactory?.Invoke();
+        result.Errors.AddRange(ThemeStyles.Validate(content, file, catalog, url => urlPolicy?.IsAssetUrl(url) == true));
     }
 
     protected virtual void GuardPalette(JToken content, string file, JObject catalog, SiteBuilderContentGuardResult result)

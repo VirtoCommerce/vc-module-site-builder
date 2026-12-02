@@ -1,0 +1,259 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
+
+namespace VirtoCommerce.SiteBuilder.Data.Theme;
+
+/// <summary>
+/// The theme's fonts, corner radii and shadow. The storefront announces the tokens it takes with their types, sets each as a CSS custom
+/// property, and builds the address of a Google font itself, so a theme names no stylesheet.
+/// </summary>
+public static class ThemeStyles
+{
+    public const string TokensKey = "styleTokens";
+    public const string Fonts = "fonts";
+    public const string Tokens = "tokens";
+    public const string Shadow = "shadow";
+    public const string GoogleSource = "google";
+    public const string FileSource = "file";
+    public const int MaxFonts = 4;
+    public const int MaxFontFiles = 8;
+
+    private const string FontType = "font";
+    private const string Family = "family";
+    private const string Source = "source";
+    private const string Weights = "weights";
+    private const string Files = "files";
+    private const string Url = "url";
+    private const string Weight = "weight";
+    private const string Style = "style";
+    private const string Italic = "italic";
+    private const int MaxWeight = 900;
+    private const int WeightStep = 100;
+    private const double MaxLengthPx = 64;
+    private const double MaxLengthRem = 4;
+    private const double MaxLetterSpacingEm = 0.2;
+
+    private static readonly string[] Shadows = ["none", "strong"];
+    private static readonly string[] TextTransforms = ["none", "uppercase", "lowercase", "capitalize"];
+    private static readonly string[] FontStyles = ["normal", "italic"];
+    private static readonly string[] FontExtensions = [".woff2", ".woff", ".ttf", ".otf"];
+
+    // ASCII only: \d and \s would take other digits and spaces, which CSS does not
+    private static readonly Regex FamilyPattern = new("\\A[A-Za-z0-9][A-Za-z0-9 ]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex NumberPattern = new("\\A(-?[0-9]{1,3}(?:\\.[0-9]{1,4})?)(px|rem|em)?\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex ValuePattern = new("\\A[A-Za-z0-9.%-][A-Za-z0-9 .%-]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    /// <param name="file">The name the errors start with.</param>
+    /// <param name="catalog">Without the storefront's tokens in it, only the shape of a token and its value is checked.</param>
+    /// <param name="isAssetUrl">Whether an address is one of the store's asset library.</param>
+    public static IList<string> Validate(JToken styles, string file, JObject catalog, Func<string, bool> isAssetUrl)
+    {
+        if (styles is null or { Type: JTokenType.Null })
+        {
+            return [];
+        }
+
+        if (styles is not JObject root)
+        {
+            return [$"{file}: not an object"];
+        }
+
+        var errors = root.Properties().Where(x => x.Name is not (Fonts or Tokens or Shadow)).Select(x => $"'{x.Name}' is not a part of the styles").ToList();
+        if (root[Shadow] is { } shadow && !Shadows.Contains(GetText(shadow)))
+        {
+            errors.Add($"'{Shadow}' must be {string.Join(" or ", Shadows)}");
+        }
+
+        var families = ValidateFonts(root[Fonts], isAssetUrl, errors);
+        ValidateTokens(root[Tokens], catalog?[TokensKey] as JObject, families, errors);
+
+        return errors.Select(x => $"{file}: {x}").ToList();
+    }
+
+    /// <summary>The styles as the snapshot carries them.</summary>
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means the theme sets no styles, so the snapshot has none and the storefront keeps its design.")]
+    public static JObject Read(JToken styles) =>
+        styles is JObject root && (root[Fonts] is JArray { Count: > 0 } || root[Tokens] is JObject { Count: > 0 } || root[Shadow] != null)
+            ? (JObject)root.DeepClone()
+            : null;
+
+    private static HashSet<string> ValidateFonts(JToken fonts, Func<string, bool> isAssetUrl, List<string> errors)
+    {
+        var families = new HashSet<string>(StringComparer.Ordinal);
+        if (fonts == null)
+        {
+            return families;
+        }
+
+        if (fonts is not JArray list)
+        {
+            errors.Add($"'{Fonts}' is not a list");
+            return families;
+        }
+
+        if (list.Count > MaxFonts)
+        {
+            errors.Add($"at most {MaxFonts} fonts");
+        }
+
+        foreach (var font in list)
+        {
+            var family = font is JObject ? GetText(font[Family]) : null;
+            if (family == null || !FamilyPattern.IsMatch(family))
+            {
+                errors.Add("a font's family must be up to 64 letters, digits and spaces");
+                continue;
+            }
+
+            if (!families.Add(family))
+            {
+                errors.Add($"the font '{family}' is listed twice");
+            }
+
+            ValidateFont((JObject)font, family, isAssetUrl, errors);
+        }
+
+        return families;
+    }
+
+    private static void ValidateFont(JObject font, string family, Func<string, bool> isAssetUrl, List<string> errors)
+    {
+        switch (GetText(font[Source]))
+        {
+            case GoogleSource:
+                CheckKeys(font, family, [Source, Family, Weights, Italic], errors);
+                if (font[Weights] != null && !(font[Weights] is JArray { Count: > 0 } weights && weights.All(IsWeight)))
+                {
+                    errors.Add($"the weights of '{family}' must be a list of 100 to 900, by 100");
+                }
+
+                if (font[Italic] is { Type: not JTokenType.Boolean })
+                {
+                    errors.Add($"'{Italic}' of '{family}' must be true or false");
+                }
+
+                break;
+            case FileSource:
+                CheckKeys(font, family, [Source, Family, Files], errors);
+                ValidateFiles(font[Files], family, isAssetUrl, errors);
+                break;
+            default:
+                errors.Add($"'{Source}' of '{family}' must be {GoogleSource} or {FileSource}");
+                break;
+        }
+    }
+
+    private static void ValidateFiles(JToken files, string family, Func<string, bool> isAssetUrl, List<string> errors)
+    {
+        if (files is not JArray { Count: > 0 and <= MaxFontFiles } list)
+        {
+            errors.Add($"'{family}' needs 1 to {MaxFontFiles} files");
+            return;
+        }
+
+        foreach (var item in list)
+        {
+            if (item is not JObject file)
+            {
+                errors.Add($"a file of '{family}' is not an object");
+                continue;
+            }
+
+            CheckKeys(file, family, [Url, Weight, Style], errors);
+            var url = GetText(file[Url]);
+            if (url == null || !IsFontFile(url) || !isAssetUrl(url))
+            {
+                errors.Add($"'{url}' is not a font file of the asset library ({string.Join(", ", FontExtensions)})");
+            }
+
+            if (file[Weight] is { } weight && !IsWeight(weight))
+            {
+                errors.Add($"the weight of a file of '{family}' must be 100 to 900, by 100");
+            }
+
+            if (file[Style] is { } style && !FontStyles.Contains(GetText(style)))
+            {
+                errors.Add($"the style of a file of '{family}' must be {string.Join(" or ", FontStyles)}");
+            }
+        }
+    }
+
+    private static void CheckKeys(JObject item, string family, string[] known, List<string> errors) =>
+        errors.AddRange(item.Properties().Where(x => !known.Contains(x.Name)).Select(x => $"'{x.Name}' does not apply to the font '{family}'"));
+
+    private static void ValidateTokens(JToken tokens, JObject announced, HashSet<string> families, List<string> errors)
+    {
+        if (tokens == null)
+        {
+            return;
+        }
+
+        if (tokens is not JObject values)
+        {
+            errors.Add($"'{Tokens}' is not an object");
+            return;
+        }
+
+        foreach (var (token, content) in values)
+        {
+            var value = GetText(content);
+            if (announced == null ? !ThemePaletteValues.IsTokenName(token) : announced[token] == null)
+            {
+                errors.Add($"'{token}' is not a style token the storefront has");
+            }
+            else if (announced == null)
+            {
+                if (value == null || !ValuePattern.IsMatch(value))
+                {
+                    errors.Add($"'{token}' has a value that is not letters, digits, spaces, dots, percents and hyphens: '{content}'");
+                }
+            }
+            else if (GetText(announced[token]) == FontType)
+            {
+                if (value == null || !families.Contains(value))
+                {
+                    errors.Add($"'{token}' names the font '{content}', which '{Fonts}' does not have");
+                }
+            }
+            else if (GetExpected(GetText(announced[token]), value) is { } expected)
+            {
+                errors.Add($"'{token}' must be {expected}, not '{content}'");
+            }
+        }
+    }
+
+    // What the type takes when the value is not one, else null.
+    private static string GetExpected(string type, string value) => type switch
+    {
+        "weight" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var weight) && IsWeight(weight) ? null : "100 to 900, by 100",
+        "text-transform" => TextTransforms.Contains(value) ? null : string.Join(", ", TextTransforms),
+        "letter-spacing" => IsNumber(value, -MaxLetterSpacingEm, ("em", MaxLetterSpacingEm)) ? null : "0 or -0.2em to 0.2em",
+        "length" => IsNumber(value, 0, ("px", MaxLengthPx), ("rem", MaxLengthRem)) ? null : "0, or up to 64px or 4rem",
+        _ => $"of a type this server knows, and '{type}' is not one",
+    };
+
+    private static bool IsNumber(string value, double minimum, params (string Unit, double Maximum)[] units)
+    {
+        if (value == null || NumberPattern.Match(value) is not { Success: true } match)
+        {
+            return false;
+        }
+
+        var number = double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+        var unit = match.Groups[2].Value;
+
+        return unit.Length == 0 ? number == 0 : units.Any(x => x.Unit == unit && number >= minimum && number <= x.Maximum);
+    }
+
+    private static bool IsWeight(JToken token) => token is JValue { Type: JTokenType.Integer } value && IsWeight((long)value);
+
+    private static bool IsWeight(long weight) => weight is >= WeightStep and <= MaxWeight && weight % WeightStep == 0;
+
+    private static bool IsFontFile(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && FontExtensions.Any(x => uri.AbsolutePath.EndsWith(x, StringComparison.OrdinalIgnoreCase));
+
+    private static string GetText(JToken token) => token is JValue { Type: JTokenType.String } value ? (string)value : null;
+}

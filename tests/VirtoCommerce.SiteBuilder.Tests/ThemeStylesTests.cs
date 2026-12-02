@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+using VirtoCommerce.SiteBuilder.Data.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
+using Xunit;
+
+namespace VirtoCommerce.SiteBuilder.Tests;
+
+public class ThemeStylesTests
+{
+    private const string File = "config/styles.json";
+
+    private static readonly JObject Catalog = JObject.Parse("""
+        {
+          "sections": {},
+          "styleTokens": {
+            "vc_base_font_family": "font", "vc_heading_font_family": "font", "vc_heading_font_weight": "weight",
+            "vc_heading_text_transform": "text-transform", "vc_heading_letter_spacing": "letter-spacing", "vc_radius": "length"
+          }
+        }
+        """);
+
+    private readonly SiteBuilderContentGuard _guard = new(new SiteBuilderHtmlSanitizer(), () => TestServices.CustomSectionUrlPolicy());
+
+    private IList<string> Guard(string styles, JObject catalog = null) =>
+        _guard.GuardThemeFile(File, JToken.Parse(styles), catalog ?? Catalog).Errors;
+
+    private static string Token(string token, string value) => $$"""{ "tokens": { "{{token}}": "{{value}}" } }""";
+
+    [Theory]
+    [InlineData("vc_radius", "0")]
+    [InlineData("vc_radius", "4px")]
+    [InlineData("vc_radius", "0.5rem")]
+    [InlineData("vc_radius", "64px")]
+    [InlineData("vc_radius", "4rem")]
+    [InlineData("vc_heading_font_weight", "700")]
+    [InlineData("vc_heading_text_transform", "uppercase")]
+    [InlineData("vc_heading_letter_spacing", "-0.2em")]
+    [InlineData("vc_heading_letter_spacing", "0.05em")]
+    [InlineData("vc_heading_letter_spacing", "0")]
+    public void AValueOfTheTokensType_IsAccepted(string token, string value) => Assert.Empty(Guard(Token(token, value)));
+
+    [Theory]
+    [InlineData("vc_radius", "65px")]
+    [InlineData("vc_radius", "5rem")]
+    [InlineData("vc_radius", "-1px")]
+    [InlineData("vc_radius", "4")]
+    [InlineData("vc_radius", "4px;color:red")]
+    [InlineData("vc_radius", "٤px")]
+    [InlineData("vc_radius", "4px\\n")]
+    [InlineData("vc_heading_font_weight", "450")]
+    [InlineData("vc_heading_font_weight", "bold")]
+    [InlineData("vc_heading_text_transform", "full-width")]
+    [InlineData("vc_heading_letter_spacing", "0.3em")]
+    [InlineData("vc_heading_letter_spacing", "2px")]
+    public void AValueOfAnotherType_IsRefused(string token, string value)
+    {
+        var error = Assert.Single(Guard(Token(token, value)));
+
+        Assert.StartsWith($"{File}: '{token}'", error);
+    }
+
+    [Fact]
+    public void ATokenTheStorefrontLacks_IsRefused() =>
+        Assert.Equal([$"{File}: 'vc_other' is not a style token the storefront has"], Guard(Token("vc_other", "4px")));
+
+    [Theory]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "Open Sans", "weights": [400, 700], "italic": true } ], "tokens": { "vc_base_font_family": "Open Sans" } }""")]
+    [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://cdn.example/assets/acme.woff2", "weight": 700, "style": "italic" } ] } ] }""")]
+    [InlineData("""{ "shadow": "none" }""")]
+    [InlineData("""{ "shadow": "strong" }""")]
+    [InlineData("{}")]
+    [InlineData("null")]
+    public void AValidFile_HasNoErrors(string styles) => Assert.Empty(Guard(styles));
+
+    [Theory]
+    [InlineData("[]", "not an object")]
+    [InlineData("\"text\"", "not an object")]
+    [InlineData("""{ "css": "body{}" }""", "'css' is not a part of the styles")]
+    [InlineData("""{ "shadow": "huge" }""", "'shadow' must be none or strong")]
+    [InlineData("""{ "tokens": [] }""", "'tokens' is not an object")]
+    [InlineData("""{ "fonts": {} }""", "'fonts' is not a list")]
+    [InlineData("""{ "tokens": { "vc_base_font_family": "Roboto" } }""", "'vc_base_font_family' names the font 'Roboto', which 'fonts' does not have")]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "Robo\"to" } ] }""", "a font's family")]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "Roboto", "weights": [450] } ] }""", "weights of 'Roboto'")]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "Roboto", "url": "https://x.example/a.css" } ] }""", "'url' does not apply to the font 'Roboto'")]
+    [InlineData("""{ "fonts": [ { "source": "css", "family": "Roboto" } ] }""", "'source' of 'Roboto' must be google or file")]
+    [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [] } ] }""", "'Acme' needs 1 to 8 files")]
+    [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://x.example/acme.woff2" } ] } ] }""", "'https://x.example/acme.woff2' is not a font file of the asset library")]
+    [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://cdn.example/assets/acme.svg" } ] } ] }""", "'https://cdn.example/assets/acme.svg' is not a font file of the asset library")]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "A" }, { "source": "google", "family": "A" } ] }""", "the font 'A' is listed twice")]
+    public void AnInvalidFile_IsRefused_WithTheReason(string styles, string reason) =>
+        Assert.Contains(Guard(styles), x => x.StartsWith($"{File}: ", System.StringComparison.Ordinal) && x.Contains(reason, System.StringComparison.Ordinal));
+
+    [Fact]
+    public void MoreThanFourFonts_AreRefused()
+    {
+        var fonts = new JArray(Enumerable.Range(1, 5).Select(x => new JObject { ["source"] = "google", ["family"] = $"Font {x}" }));
+
+        Assert.Contains($"{File}: at most 4 fonts", Guard(new JObject { ["fonts"] = fonts }.ToString()));
+    }
+
+    [Fact]
+    public void WithoutTheStorefrontsTokens_OnlyTheShapeIsChecked()
+    {
+        var catalog = JObject.Parse("""{ "sections": {} }""");
+
+        Assert.Empty(Guard(Token("vc_radius", "65px"), catalog));
+        Assert.Single(Guard(Token("vc_radius", "4px;}"), catalog));
+        Assert.Single(Guard(Token("Bad Name", "4px"), catalog));
+    }
+
+    [Fact]
+    public void WithoutAnAssetLibrary_AFontFileIsRefused()
+    {
+        var guard = new SiteBuilderContentGuard();
+        var styles = JObject.Parse("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://cdn.example/assets/acme.woff2" } ] } ] }""");
+
+        Assert.Single(guard.GuardThemeFile(File, styles, Catalog).Errors);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    [InlineData("""{ "fonts": [], "tokens": {} }""")]
+    public void AFileThatSetsNothing_GivesTheSnapshotNoStyles(string styles) => Assert.Null(ThemeStyles.Read(JToken.Parse(styles)));
+}

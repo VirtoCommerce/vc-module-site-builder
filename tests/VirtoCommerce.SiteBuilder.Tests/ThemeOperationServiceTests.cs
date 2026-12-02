@@ -209,6 +209,27 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_StylesDraft_GoesLiveOrIsRefusedWithTheReason()
+    {
+        const string styles = "default/config/styles.json";
+        await SeedThemeAsync();
+        _storage.Files[Theme(styles + "-draft")] = """{ "tokens": { "vc_radius": "4px;}" } }""";
+
+        var refused = await Service().PublishAsync(Publish(), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, refused.Status);
+        Assert.StartsWith("config/styles.json: 'vc_radius'", Assert.Single(refused.Errors));
+        AssertNothingPublished();
+
+        _storage.Files[Theme(styles + "-draft")] = """{ "tokens": { "vc_radius": "4px" } }""";
+
+        Assert.True((await Service().PublishAsync(Publish(), User, Ct)).Succeeded);
+        Assert.Contains("4px", _storage.Files[Theme(styles)]);
+        Assert.False(_storage.Files.ContainsKey(Theme(styles + "-draft")));
+        Assert.Contains("\"styles\":{\"tokens\":{\"vc_radius\":\"4px\"}}", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
     public async Task PublishAsync_HeaderDraftWithColorsThatFailInTheDarkPalette_IsRefusedWithTheSection()
     {
         await SeedThemeAsync();

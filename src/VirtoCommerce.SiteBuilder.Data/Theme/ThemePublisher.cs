@@ -477,6 +477,7 @@ public class ThemePublisher(
             [ThemeStorage.SettingsDataFile] = source.SettingsData,
             [ThemeStorage.PaletteFile] = source.Palette,
             [ThemeStorage.DarkPaletteFile] = source.PaletteDark,
+            [ThemeStorage.StylesFile] = source.Styles,
         };
         foreach (var (key, document) in source.Templates)
         {
@@ -550,6 +551,7 @@ public class ThemePublisher(
         ThemeStorage.SettingsDataFile => (source, content) => source.SettingsData = content,
         ThemeStorage.PaletteFile => (source, content) => source.Palette = content,
         ThemeStorage.DarkPaletteFile => (source, content) => source.PaletteDark = content,
+        ThemeStorage.StylesFile => (source, content) => source.Styles = content,
         _ => throw new InvalidOperationException($"The theme part '{file}' has no place in the theme source."),
     };
 
