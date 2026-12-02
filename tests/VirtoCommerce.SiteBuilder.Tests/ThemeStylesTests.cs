@@ -94,6 +94,10 @@ public class ThemeStylesTests
         Assert.Contains(Guard(styles), x => x.StartsWith($"{File}: ", System.StringComparison.Ordinal) && x.Contains(reason, System.StringComparison.Ordinal));
 
     [Fact]
+    public void AWeightTooLargeForANumber_IsRefused_NotThrown() =>
+        Assert.NotEmpty(Guard("""{ "fonts": [ { "source": "google", "family": "Roboto", "weights": [99999999999999999999] } ] }"""));
+
+    [Fact]
     public void MoreThanFourFonts_AreRefused()
     {
         var fonts = new JArray(Enumerable.Range(1, 5).Select(x => new JObject { ["source"] = "google", ["family"] = $"Font {x}" }));

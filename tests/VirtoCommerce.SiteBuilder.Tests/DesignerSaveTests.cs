@@ -715,6 +715,18 @@ public class DesignerSaveTests
     }
 
     [Fact]
+    public async Task DiscardDesignerChanges_StylesNeverPublished_RemovesTheirDraft_AsTheDesignerHasNoFieldsToEmpty()
+    {
+        const string styles = "default/config/styles.json";
+        _live.Files[Theme($"{styles}-draft")] = """{ "shadow": "none" }""";
+
+        var result = await Builder().DiscardDesignerChanges("s1", Discard(null, styles));
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.False(_live.Files.ContainsKey(Theme($"{styles}-draft")));
+    }
+
+    [Fact]
     public async Task DiscardDesignerChanges_NoDraft_RecordsNothing()
     {
         _live.Files[Theme(Header)] = "live header";

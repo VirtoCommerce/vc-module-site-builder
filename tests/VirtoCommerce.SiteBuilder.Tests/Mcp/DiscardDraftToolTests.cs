@@ -212,6 +212,20 @@ public sealed class DiscardDraftToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task StylesNeverPublished_AreDiscarded()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "config/styles.json", """{ "shadow": "none" }""", draft: true);
+        var request = new { kind = "theme_file", store_id = StoreA, theme_file = "default/config/styles.json" };
+
+        var dryRun = (await _context.CallAsync(ThemeEditor(), Tool, new { request.kind, request.store_id, request.theme_file, dryRun = true })).EnsureSucceeded().Read<SiteBuilderChange>();
+
+        Assert.Contains(dryRun.Changes, x => x.Field == "shadow");
+        (await _context.CallAsync(ThemeEditor(), Tool, new { request.kind, request.store_id, request.theme_file, expected_versions = dryRun.ExpectedVersions })).EnsureSucceeded();
+        Assert.Null(_context.ReadThemeFile(StoreA, "config/styles.json", draft: true));
+    }
+
+    [Fact]
     public async Task ACustomSectionTypeNeverPublished_IsRemoved_AndTheChangeSaysSo()
     {
         await _context.SeedThemeAsync(StoreA);

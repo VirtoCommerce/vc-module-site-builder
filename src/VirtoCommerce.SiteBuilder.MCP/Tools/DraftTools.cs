@@ -196,7 +196,7 @@ public class DraftTools(
         }
 
         var newType = status.NewDrafts.Contains(pathInTheme, StringComparer.OrdinalIgnoreCase) ? ThemeCustomSections.GetCustomSectionType(pathInTheme) : null;
-        if (newType == null && status.NewDrafts.Contains(pathInTheme, StringComparer.OrdinalIgnoreCase))
+        if (newType == null && pathInTheme != ThemeStorage.StylesFile && status.NewDrafts.Contains(pathInTheme, StringComparer.OrdinalIgnoreCase))
         {
             throw new McpException($"'{path}' was never published, so its draft is all there is and is not discarded. Change it with the design tools instead.");
         }

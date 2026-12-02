@@ -32,6 +32,9 @@ export type LookPart = keyof ThemeLook;
 
 export const LOOK_FILES: Readonly<Record<LookPart, ThemePart>> = { brand: "brand", light: "palette", dark: "darkPalette" };
 
+/** The look's files a version restores: agents edit the styles, and the designer only shows them. */
+export const LOOK_HISTORY: readonly ThemePart[] = [...Object.values(LOOK_FILES), "styles"];
+
 const LOOK_PARTS = Object.keys(LOOK_FILES) as LookPart[];
 
 /** Read only for the logos of a theme without a brand file, and never written. */

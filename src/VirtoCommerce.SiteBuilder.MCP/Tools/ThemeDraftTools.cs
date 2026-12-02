@@ -87,7 +87,7 @@ public class ThemeDraftTools(
         [Description("palette: light colors to set by token, for example { \"color_primary_500\": \"#0a5f38\" }; null removes one, so the storefront's preset shows. Applied after a generation.")] Dictionary<string, string> light_colors = null,
         [Description("palette: dark colors to set by token, as light_colors.")] Dictionary<string, string> dark_colors = null,
         [Description("styles: the theme's fonts, at most 4; they replace the list, and an empty list removes them.")] ThemeFontInput[] fonts = null,
-        [Description("styles: values by token, for example { \"vc_base_font_family\": \"Roboto\", \"vc_radius\": \"4px\" }; a font token takes a family of fonts; null removes one, so the storefront's design shows. The storefront announces its tokens and their types; an unknown token or a value of another type is refused with the rule.")] Dictionary<string, string> style_tokens = null,
+        [Description("styles: values by token, for example { \"vc_base_font_family\": \"Roboto\", \"vc_radius\": \"4px\" }; a font token takes a family of fonts; null removes one, so the storefront's design shows. A design other than classic may set the radii of some components itself, which vc_radius does not change. The storefront announces its tokens and their types; an unknown token or a value of another type is refused with the rule.")] Dictionary<string, string> style_tokens = null,
         [Description("styles: none removes the shadow of every block, strong doubles its opacity; an empty text gives the design's own back.")] string shadow = null,
         [Description("true to check the edit and return what it would change, without saving it.")] bool dryRun = false,
         CancellationToken cancellationToken = default)

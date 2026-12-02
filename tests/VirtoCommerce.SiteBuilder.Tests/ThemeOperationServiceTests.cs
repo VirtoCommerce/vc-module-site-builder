@@ -230,6 +230,33 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_LiveStylesThatFail_StayLive_WhateverElseIsPublished()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
+
+        var result = await Service().PublishAsync(Publish(), User, Ct);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
+    public async Task PublishFirstAsync_StylesThatFail_AreLeftOut_AndTheThemeIsPublished()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
+
+        await Publisher().PublishFirstAsync(StoreId, Ct);
+
+        Assert.DoesNotContain("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    // the address of an asset library the store had before
+    private const string FailingStyles =
+        """{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://old.example/acme.woff2" } ] } ] }""";
+
+    [Fact]
     public async Task PublishAsync_HeaderDraftWithColorsThatFailInTheDarkPalette_IsRefusedWithTheSection()
     {
         await SeedThemeAsync();

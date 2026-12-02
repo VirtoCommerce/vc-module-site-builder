@@ -528,7 +528,9 @@ builds the address of a Google font from its family and weights, and loads a fil
 server asks Google for nothing, so it accepts a family that Google does not have, and the fallback font shows.
 
 The storefront sets the tokens as CSS custom properties (`vc_radius` is `--vc-radius`) in `<style id="vc-theme-styles">`,
-over the values of any design. White-labeling does not replace them. The designer has no settings for them: agents edit
+over a design's value of the same token; a component radius that a design sets itself stays. `shadow` also covers a
+design's own widget shadow. A publication refuses drafted styles that fail and keeps live ones as they are, and the
+first publication leaves failing ones out. White-labeling does not replace them. The designer has no settings for them: agents edit
 them, and the designer's preview shows the draft.
 
 ### Contrast pairs

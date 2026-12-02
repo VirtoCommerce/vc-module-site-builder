@@ -248,7 +248,7 @@ public static class ThemeStyles
         return unit.Length == 0 ? number == 0 : units.Any(x => x.Unit == unit && number >= minimum && number <= x.Maximum);
     }
 
-    private static bool IsWeight(JToken token) => token is JValue { Type: JTokenType.Integer } value && IsWeight((long)value);
+    private static bool IsWeight(JToken token) => token is JValue { Value: long weight } && IsWeight(weight);
 
     private static bool IsWeight(long weight) => weight is >= WeightStep and <= MaxWeight && weight % WeightStep == 0;
 
