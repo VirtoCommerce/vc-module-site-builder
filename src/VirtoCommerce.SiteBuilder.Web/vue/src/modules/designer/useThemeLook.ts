@@ -3,11 +3,12 @@ import * as api from "./api";
 import type { PendingThemeFile } from "./designerSave";
 import { THEME_FILES } from "./history";
 import { clone, isRecord } from "./json";
+import { addFont, readStyles, removeFont, setShadow, setStyleToken, type StyleTokens, type ThemeFont } from "./themeStyles";
 import type { ColorScheme } from "./previewMessages";
 import { LOOK_FILES, brandFile, lookDraft, lookFiles, readBrand, readColors, settingsDataPath, type BrandField, type ThemeLook } from "./themeLook";
 import { undoStep, withGenerated, withStep, type GeneratedPalettes, type PaletteStep } from "./paletteContrast";
 
-const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {} });
+const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {}, styles: {} });
 
 export function useThemeLook() {
   let at: { storeId: string; theme: string } | undefined;
@@ -23,14 +24,9 @@ export function useThemeLook() {
   const dirty = computed(() => loaded.value && !!at && lookFiles(at.theme, look.value, saved.value).length > 0);
   /** An empty brand in a brand file means no logos, so the published ones must not show. */
   const hasBrandFile = ref(false);
-  /** Agents edit the styles; the designer only shows them. */
-  const styles = ref<Record<string, unknown> | null>(null);
   const draft = computed(() =>
     loaded.value
-      ? {
-          ...lookDraft(look.value, hasBrandFile.value || JSON.stringify(brandFile(look.value.brand)) !== JSON.stringify(brandFile(saved.value.brand))),
-          styles: styles.value,
-        }
+      ? lookDraft(look.value, hasBrandFile.value || JSON.stringify(brandFile(look.value.brand)) !== JSON.stringify(brandFile(saved.value.brand)))
       : undefined,
   );
 
@@ -39,14 +35,13 @@ export function useThemeLook() {
     loaded.value = false;
     loadError.value = undefined;
     try {
-      const paths = [LOOK_FILES.brand, LOOK_FILES.light, LOOK_FILES.dark].map((part) => THEME_FILES[part](theme));
-      const [stylesFile, ...files] = await Promise.all([THEME_FILES.styles(theme), ...paths].map((path) => api.loadThemeFile(storeId, path)));
-      const [brand, light, dark] = files.map((x) => x.content);
-      styles.value = isRecord(stylesFile.content) ? stylesFile.content : null;
+      const paths = [LOOK_FILES.brand, LOOK_FILES.light, LOOK_FILES.dark, LOOK_FILES.styles].map((part) => THEME_FILES[part](theme));
+      const files = await Promise.all(paths.map((path) => api.loadThemeFile(storeId, path)));
+      const [brand, light, dark, styles] = files.map((x) => x.content);
       hasBrandFile.value = isRecord(brand);
       const settingsData = hasBrandFile.value ? undefined : (await api.loadThemeFile(storeId, settingsDataPath(theme))).content;
       eTags = Object.fromEntries(paths.map((path, i) => [path, files[i].eTag]));
-      saved.value = { brand: readBrand(brand, settingsData), light: readColors(light), dark: readColors(dark) };
+      saved.value = { brand: readBrand(brand, settingsData), light: readColors(light), dark: readColors(dark), styles: readStyles(styles) };
       look.value = clone(saved.value);
       steps.value = [];
       lastEdited = undefined;
@@ -69,6 +64,13 @@ export function useThemeLook() {
     else delete colors[token];
     look.value = { ...look.value, [scheme]: colors };
   }
+
+  const styles = {
+    setToken: (token: string, value: string | null) => (look.value = { ...look.value, styles: setStyleToken(look.value.styles, token, value) }),
+    setShadow: (shadow: string | null) => (look.value = { ...look.value, styles: setShadow(look.value.styles, shadow) }),
+    addFont: (font: ThemeFont) => (look.value = { ...look.value, styles: addFont(look.value.styles, font) }),
+    removeFont: (family: string, tokens: StyleTokens) => (look.value = { ...look.value, styles: removeFont(look.value.styles, family, tokens) }),
+  };
 
   function applyGenerated(generated: GeneratedPalettes) {
     const next = withGenerated(look.value, steps.value, generated);
@@ -106,7 +108,7 @@ export function useThemeLook() {
     }));
   }
 
-  return { look, loaded, loadError, dirty, draft, load, setBrand, setColor, applyGenerated, canUndoColors, undoColors, revert, pending };
+  return { look, loaded, loadError, dirty, draft, load, setBrand, setColor, styles, applyGenerated, canUndoColors, undoColors, revert, pending };
 }
 
 export type ThemeLookState = ReturnType<typeof useThemeLook>;

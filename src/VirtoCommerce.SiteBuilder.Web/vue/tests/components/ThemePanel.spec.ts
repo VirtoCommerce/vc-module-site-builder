@@ -4,6 +4,7 @@ import { effectScope } from "vue";
 import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
 import { PickAssetKey } from "../../src/modules/designer/types";
 import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/modules/designer/paletteContrast";
+import type { StyleTokens } from "../../src/modules/designer/themeStyles";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
 import { fakePlatform, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
 
@@ -96,5 +97,73 @@ describe("ThemePanel: brand images", () => {
     await flushPromises();
 
     expect(pickAsset.mock.calls.map(([types]) => types)).toEqual([["image/*"], ["image/*"], ["image/*"]]);
+  });
+});
+
+describe("ThemePanel: styles", () => {
+  const STYLE_TOKENS: StyleTokens = {
+    vc_base_font_family: { type: "font", level: "basic" },
+    vc_heading_text_transform: { type: "text-transform", level: "basic" },
+    vc_radius: { type: "length", level: "basic" },
+    vc_frame_bg_color: { type: "color", level: "basic" },
+    vc_chip_radius: { type: "length", level: "advanced" },
+  };
+
+  async function mountStyles(styles: unknown, provide: Record<symbol, unknown> = {}) {
+    platform.on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({ "default/config/styles.json": styles }));
+    const look = scope.run(() => useThemeLook())!;
+    await look.load(STORE, "default");
+    const wrapper = mount(ThemePanel, { props: { look, storeId: STORE, paletteTokens: TOKENS, styleTokens: STYLE_TOKENS }, global: { provide } });
+    await settle();
+    return { wrapper, look };
+  }
+
+  it("has a field for each basic token and none for the advanced ones, and says an agent can change more", async () => {
+    const { wrapper } = await mountStyles({ tokens: { vc_chip_radius: "2px" } });
+
+    expect(wrapper.findAll("[data-style-token]").map((x) => x.attributes("data-style-token"))).toEqual([
+      "vc_base_font_family",
+      "vc_heading_text_transform",
+      "vc_radius",
+      "vc_frame_bg_color",
+    ]);
+    expect(wrapper.find("[data-styles-agent-hint]").exists()).toBe(true);
+    expect(wrapper.find("[data-styles-agent-count]").exists()).toBe(true);
+  });
+
+  it("an edited value goes into the draft and waits for Save, with px for a bare number", async () => {
+    const { wrapper, look } = await mountStyles(undefined);
+    const input = wrapper.find('[data-style-token="vc_radius"] input');
+
+    await input.setValue("12");
+    await input.trigger("blur");
+
+    expect(look.draft.value?.styles).toEqual({ tokens: { vc_radius: "12px" } });
+    expect(look.dirty.value).toBe(true);
+    expect(look.pending().map((x) => [x.part, x.file.path])).toEqual([["styles", "default/config/styles.json"]]);
+  });
+
+  it("adds a Google font, which the font fields then offer, and removes it", async () => {
+    const { wrapper, look } = await mountStyles(undefined);
+
+    await wrapper.find("[data-font-family] input").setValue("Open Sans");
+    await wrapper.find("[data-font-add]").trigger("click");
+    expect(look.look.value.styles.fonts).toEqual([{ source: "google", family: "Open Sans", weights: [400, 700] }]);
+
+    await wrapper.find("[data-font-remove]").trigger("click");
+    expect(look.draft.value?.styles).toBeNull();
+  });
+
+  it("adds a font file from the asset library", async () => {
+    const pick = vi.fn().mockResolvedValue("https://cdn.test/acme.woff2");
+    const { wrapper, look } = await mountStyles(undefined, { [PickAssetKey]: pick });
+
+    await wrapper.find('[data-font-source="file"]').trigger("click");
+    await wrapper.find("[data-font-family] input").setValue("Acme");
+    await wrapper.find("[data-font-add]").trigger("click");
+    await settle();
+
+    expect(pick).toHaveBeenCalledWith([".woff2", ".woff", ".ttf", ".otf"]);
+    expect(look.look.value.styles.fonts).toEqual([{ source: "file", family: "Acme", files: [{ url: "https://cdn.test/acme.woff2", weight: 400 }] }]);
   });
 });

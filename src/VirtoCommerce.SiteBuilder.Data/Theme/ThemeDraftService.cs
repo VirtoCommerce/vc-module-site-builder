@@ -219,7 +219,7 @@ public class ThemeDraftService(
 
     /// <summary>
     /// A draft of a file never published is its only copy and stays, but for a custom section type's: discarding it is how a type that
-    /// was never published is removed, and the styles': the designer has no fields to empty them with.
+    /// was never published is removed, and the styles': the designer has fields for a part of them only.
     /// </summary>
     protected virtual DraftDiscardStatus GetDiscardStatus(ThemeDraft draft, string publishedContent)
     {

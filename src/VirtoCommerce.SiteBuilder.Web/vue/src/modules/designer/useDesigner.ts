@@ -612,7 +612,7 @@ export function useDesigner() {
         ? [
             ...THEME_PARTS.filter((part) => {
               const path = THEME_FILES[part](theme.value!);
-              // The designer has no fields to empty an agent's first styles with, so those are discarded too.
+              // An agent's first styles may hold tokens the designer has no fields for, so those are discarded too.
               return hasThemeDraft(themeStatus.value, theme.value!, path) && (part === "styles" || !isNewThemeDraft(themeStatus.value, theme.value!, path));
             }),
             ...draftedCustomSectionTypes(themeStatus.value),

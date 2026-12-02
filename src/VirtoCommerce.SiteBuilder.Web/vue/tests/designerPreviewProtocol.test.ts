@@ -62,6 +62,7 @@ test("a protocol 2 loaded gives the catalog without the handshake's own fields, 
   assert.deepEqual(loaded.conditions.map((x) => x.name), ["inCategory"]);
   assert.deepEqual(loaded.builtInTemplates, ["product", "product.b2c"]);
   assert.deepEqual(loaded.paletteTokens, { light: ["color-primary-500"], dark: ["color-primary-500"] });
+  assert.deepEqual(loaded.styleTokens, {});
   assert.deepEqual(Object.keys(loaded.catalog).sort(), ["blocks", "hash", "objects", "paletteTokens", "sections", "settingsSchema", "shared", "templates"]);
   assert.equal(loaded.catalog.hash, "0badc0de");
   assert.deepEqual(loaded.catalog.sections, loadedData().sections);

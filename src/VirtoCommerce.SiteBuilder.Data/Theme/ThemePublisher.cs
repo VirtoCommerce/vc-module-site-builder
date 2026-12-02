@@ -508,7 +508,7 @@ public class ThemePublisher(
         {
             var result = contentGuard.GuardThemeFile(file, content, catalog);
 
-            // Styles are refused when they are published: the designer has no fields to repair live ones with, and the asset library may
+            // Styles are refused when they are published: the designer has fields for a part of them only, and the asset library may
             // have moved since. The storefront loads no file from elsewhere.
             if (file != ThemeStorage.StylesFile || source.Drafts.ContainsKey(file))
             {

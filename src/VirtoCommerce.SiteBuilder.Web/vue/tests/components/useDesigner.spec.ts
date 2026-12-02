@@ -384,7 +384,7 @@ describe("useDesigner: editing and saving", () => {
     expect(designer.discardable.value).toEqual({ page: true, theme: ["header"] });
   });
 
-  it("offers an agent's first draft of the styles, as the designer has no fields to empty them with", async () => {
+  it("offers an agent's first draft of the styles, as the designer has fields for a part of them only", async () => {
     themeStatus = { publication: 3, drafts: ["config/styles.json", "config/brand.json"], newDrafts: ["config/styles.json", "config/brand.json"] };
     await openDatabasePage();
 
