@@ -520,6 +520,7 @@ The storefront lists the tokens it takes in the handshake (`styleTokens`), each 
 | `text-transform` | `none`, `uppercase`, `lowercase` or `capitalize` |
 | `letter-spacing` | `0`, or -0.2em to 0.2em |
 | `length` | `0`, or up to `64px` or `4rem` |
+| `width` | `640px` to `2560px`, or `40rem` to `160rem` |
 
 A save and a publication refuse a token the storefront does not list and a value that is not of its type; without the
 list, only the shape of both is checked, as for a palette. A family is up to 64 letters, digits and spaces. A font file

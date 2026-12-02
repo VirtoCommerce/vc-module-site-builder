@@ -16,7 +16,7 @@ public class ThemeStylesTests
           "sections": {},
           "styleTokens": {
             "vc_base_font_family": "font", "vc_heading_font_family": "font", "vc_heading_font_weight": "weight",
-            "vc_heading_text_transform": "text-transform", "vc_heading_letter_spacing": "letter-spacing", "vc_radius": "length"
+            "vc_heading_text_transform": "text-transform", "vc_heading_letter_spacing": "letter-spacing", "vc_radius": "length", "vc_frame_max_width": "width"
           }
         }
         """);
@@ -34,6 +34,9 @@ public class ThemeStylesTests
     [InlineData("vc_radius", "0.5rem")]
     [InlineData("vc_radius", "64px")]
     [InlineData("vc_radius", "4rem")]
+    [InlineData("vc_frame_max_width", "640px")]
+    [InlineData("vc_frame_max_width", "2560px")]
+    [InlineData("vc_frame_max_width", "87.5rem")]
     [InlineData("vc_heading_font_weight", "700")]
     [InlineData("vc_heading_text_transform", "uppercase")]
     [InlineData("vc_heading_letter_spacing", "-0.2em")]
@@ -49,6 +52,11 @@ public class ThemeStylesTests
     [InlineData("vc_radius", "4px;color:red")]
     [InlineData("vc_radius", "٤px")]
     [InlineData("vc_radius", "4px\\n")]
+    [InlineData("vc_frame_max_width", "0")]
+    [InlineData("vc_frame_max_width", "300px")]
+    [InlineData("vc_frame_max_width", "39rem")]
+    [InlineData("vc_frame_max_width", "3000px")]
+    [InlineData("vc_frame_max_width", "100%")]
     [InlineData("vc_heading_font_weight", "450")]
     [InlineData("vc_heading_font_weight", "bold")]
     [InlineData("vc_heading_text_transform", "full-width")]

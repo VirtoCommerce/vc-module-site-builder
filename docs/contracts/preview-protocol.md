@@ -107,7 +107,7 @@ interface Catalog {
   /** the token names a palette has, from the storefront's built-in presets */
   paletteTokens: { light: string[]; dark: string[] };
   /** the style tokens a theme may set, each with the type of its value; see Styles of the theme snapshot */
-  styleTokens: Record<string, "font" | "weight" | "text-transform" | "letter-spacing" | "length">;
+  styleTokens: Record<string, "font" | "weight" | "text-transform" | "letter-spacing" | "length" | "width">;
   /**
    * the kit tags, behaviors, icon names, design facts and guide a custom section type may use: see
    * [Custom sections](custom-sections.md#catalog)

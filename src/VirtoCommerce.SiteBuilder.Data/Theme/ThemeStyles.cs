@@ -34,6 +34,9 @@ public static class ThemeStyles
     private const double MaxLengthPx = 64;
     private const double MaxLengthRem = 4;
     private const double MaxLetterSpacingEm = 0.2;
+    private const double MinWidthPx = 640;
+    private const double MaxWidthPx = 2560;
+    private const double PxInRem = 16;
 
     private static readonly string[] Shadows = ["none", "strong"];
     private static readonly string[] TextTransforms = ["none", "uppercase", "lowercase", "capitalize"];
@@ -42,7 +45,7 @@ public static class ThemeStyles
 
     // ASCII only: \d and \s would take other digits and spaces, which CSS does not
     private static readonly Regex FamilyPattern = new("\\A[A-Za-z0-9][A-Za-z0-9 ]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-    private static readonly Regex NumberPattern = new("\\A(-?[0-9]{1,3}(?:\\.[0-9]{1,4})?)(px|rem|em)?\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex NumberPattern = new("\\A(-?[0-9]{1,4}(?:\\.[0-9]{1,4})?)(px|rem|em)?\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex ValuePattern = new("\\A[A-Za-z0-9.%-][A-Za-z0-9 .%-]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <param name="file">The name the errors start with.</param>
@@ -232,6 +235,7 @@ public static class ThemeStyles
         "text-transform" => TextTransforms.Contains(value) ? null : string.Join(", ", TextTransforms),
         "letter-spacing" => IsNumber(value, -MaxLetterSpacingEm, ("em", MaxLetterSpacingEm)) ? null : "0 or -0.2em to 0.2em",
         "length" => IsNumber(value, 0, ("px", MaxLengthPx), ("rem", MaxLengthRem)) ? null : "0, or up to 64px or 4rem",
+        "width" => IsNumber(value, MinWidthPx, ("px", MaxWidthPx)) || IsNumber(value, MinWidthPx / PxInRem, ("rem", MaxWidthPx / PxInRem)) ? null : "640px to 2560px, or 40rem to 160rem",
         _ => $"of a type this server knows, and '{type}' is not one",
     };
 
@@ -245,7 +249,7 @@ public static class ThemeStyles
         var number = double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
         var unit = match.Groups[2].Value;
 
-        return unit.Length == 0 ? number == 0 : units.Any(x => x.Unit == unit && number >= minimum && number <= x.Maximum);
+        return unit.Length == 0 ? number == 0 && minimum <= 0 : units.Any(x => x.Unit == unit && number >= minimum && number <= x.Maximum);
     }
 
     private static bool IsWeight(JToken token) => token is JValue { Value: long weight } && IsWeight(weight);

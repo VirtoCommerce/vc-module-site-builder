@@ -66,8 +66,8 @@ public class ThemeDraftTools(
         "with the operations of edit_page_draft. brand: the logo, the logo for dark backgrounds and the favicon. palette: " +
         "generate the light and dark palette from one or two brand colors (primary_color, secondary_color), or set colors by " +
         "their token (light_colors, dark_colors); the answer lists the color pairs below the WCAG 2.2 AA contrast, which the " +
-        "theme cannot be published with. styles: the fonts (fonts), the fonts of the text and of the headings, the corner radii and " +
-        "the headings' weight, case and letter spacing by their token (style_tokens), and the shadow of blocks; page and block backgrounds " +
+        "theme cannot be published with. styles: the fonts (fonts), the fonts of the text and of the headings, the corner radii, the " +
+        "page's content width and spaces, the letter case of buttons, and the headings' weight, case and letter spacing by their token (style_tokens), and the shadow of blocks; page and block backgrounds " +
         "are palette colors. Call it with the part, dryRun and nothing else to read the part as it is: its sections " +
         "and version_tokens, or its values. Customers see the change only when the theme is published (publish_theme). Returns " +
         "the changes; call it with dryRun first to show them. For templates use edit_template, for template rules edit_template_rules.")]
