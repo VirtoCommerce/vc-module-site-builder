@@ -701,6 +701,85 @@
       "WIDGET_ON": "Historique activé",
       "WIDGET_OFF": "Configurer l'historique",
       "ALL_SITES": "Tous les sites"
+    },
+    "MIGRATION": {
+      "TITLE": "Déplacer les paramètres",
+      "BANNER": "Les pages créées dans Page Builder conservent peut-être leur titre et leur fil d'Ariane dans les paramètres de la page. Vérifiez lesquelles et déplacez-les vers des sections.",
+      "BANNER_FOUND": "La dernière vérification a trouvé des pages qui conservent leur titre ou leur fil d'Ariane dans les paramètres de la page. Déplacez-les vers des sections.",
+      "INTRO": "Les pages créées dans Page Builder conservent leur titre et leur fil d'Ariane dans les paramètres de la page. Cet outil les déplace vers des sections que vous pouvez modifier dans le concepteur ; l'apparence des pages dans la boutique reste la même. Commencez par « Vérifier » : rien n'est modifié, et vous voyez ce que le déplacement changerait.",
+      "CHECK": "Vérifier",
+      "MOVE": "Déplacer les pages",
+      "ROLLBACK": "Annuler le déplacement",
+      "CONFIRM_MOVE": "Déplacer vers des sections le titre et le fil d'Ariane des pages de cette boutique ? Pages publiées que les clients voient et qui changeront immédiatement : {published}. Vous pourrez annuler le déplacement.",
+      "CONFIRM_ROLLBACK": "Annuler le déplacement ? Documents à restaurer : {changed}. Parmi eux, pages publiées que les clients voient et qui changeront immédiatement : {published}. Documents qui resteront tels quels : {left}.",
+      "NOTHING_TO_ROLL_BACK": "Il n'y a rien à restaurer : chaque document déplacé a été modifié depuis le déplacement ou n'existe plus.",
+      "NO_PERMISSION": "Vous pouvez consulter la migration, mais pas l'exécuter. Autorisations manquantes : {permissions}.",
+      "STOREFRONT_NOT_READY": "La boutique ne dispose pas encore de ces sections : {sections}. Mettez à jour la vitrine, ouvrez une fois le concepteur pour qu'il découvre les nouvelles sections, puis réessayez.",
+      "LOAD_FAILED": "L'état de la migration n'a pas pu être chargé.",
+      "CONNECTION_LOST": "Connexion perdue, nouvelle tentative en cours. Voici le dernier état connu.",
+      "OTHER_RUN": "Votre action n'a pas démarré : une autre exécution était déjà en cours. Elle est affichée ici.",
+      "NOT_STARTED": "L'action n'a pas démarré : {error}",
+      "NO_CONNECTION": "L'action n'a pas démarré : le serveur est injoignable. Vérifiez la connexion et réessayez.",
+      "PRODUCT_TEMPLATE": "Le thème contient le fichier content/templates/product.json. Il n'est pas déplacé, car la vitrine ne le lit pas. Si vous voulez ce modèle de produit, recréez-le dans le concepteur.",
+      "CHANGED_PUBLISHED": "Dont pages publiées",
+      "PROGRESS": "Traités : {processed} sur {total}.",
+      "PROGRESS_HINT": "Vous pouvez fermer ce panneau : l'exécution continue.",
+      "ACTION": {
+        "CHECK": "Vérification",
+        "MOVE": "Déplacement",
+        "ROLLBACK": "Annulation du déplacement"
+      },
+      "STATE": {
+        "QUEUED": "En attente",
+        "RUNNING": "En cours",
+        "COMPLETED": "Terminé",
+        "FAILED": "Échec",
+        "INTERRUPTED": "Interrompu"
+      },
+      "RESULT": {
+        "NOTHING": "Il n'y a rien à déplacer.",
+        "CHECKED": "La vérification du {date} a trouvé des pages à déplacer. Le déplacement relit chaque page, son résultat peut donc différer de cette liste.",
+        "MOVED": "Les pages ont été déplacées.",
+        "MOVED_PARTLY": "Les pages ont été déplacées, sauf les documents affichés en premier. Vérifiez à nouveau pour voir ce qu'il reste.",
+        "ROLLED_BACK": "Le déplacement a été annulé.",
+        "ROLLED_BACK_PARTLY": "Le déplacement a été annulé, sauf pour les documents affichés en premier.",
+        "FAILED": "L'exécution a échoué. Traités : {processed} sur {total}.",
+        "INTERRUPTED": "L'exécution a été interrompue. Traités : {processed} sur {total}."
+      },
+      "OUTCOME": {
+        "CHANGED_CHECK": "Sera modifié",
+        "CHANGED_MOVE": "Modifié",
+        "CHANGED_ROLLBACK": "Restauré",
+        "UNCHANGED": "Inchangé",
+        "SKIPPED": "Ignoré",
+        "FAILED": "Échec"
+      },
+      "DOCUMENTS": {
+        "ALL": "Tous sauf inchangés",
+        "VERSION": "Version",
+        "OUTCOME": "Résultat",
+        "DETAILS": "Détails",
+        "EMPTY": "Aucun document ici.",
+        "LOAD_FAILED": "Les documents n'ont pas pu être chargés.",
+        "ADDED_BOTH": "Nouvelles sections : fil d'Ariane et titre.",
+        "ADDED_BREADCRUMBS": "Nouvelle section : fil d'Ariane.",
+        "ADDED_HEADING": "Nouvelle section : titre.",
+        "ADDED_NONE": "Aucune nouvelle section, seuls les anciens paramètres sont supprimés."
+      },
+      "REASON": {
+        "EMPTY": "La page n'a pas de contenu.",
+        "INVALID_JSON": "Le contenu de la page n'est pas un JSON valide.",
+        "UNKNOWN_FORMAT": "Le contenu de la page est dans un format inconnu.",
+        "HEADER_IS_NOT_TEXT": "Le titre dans les paramètres de la page n'est pas du texte.",
+        "CHANGED_MEANWHILE": "La page a été modifiée pendant l'exécution. Vérifiez à nouveau pour la prendre en compte.",
+        "EDITED_SINCE": "La page a été modifiée après le déplacement ; elle reste donc telle quelle.",
+        "DOCUMENT_GONE": "La page n'existe plus.",
+        "CUSTOMER_REPOSITORY": "La page se trouve dans un dépôt connecté manuellement et déployé par sa propre CI ; l'outil ne la modifie donc pas.",
+        "UNPUBLISHED_DRAFT": "Un éditeur a un brouillon non publié de cette page, qui n'est pas déplacé. Publiez le brouillon, puis vérifiez à nouveau.",
+        "GIT_UNAVAILABLE": "La boutique conserve ses pages dans git et son dépôt est actuellement inutilisable. Contrôlez la connexion à GitHub, puis vérifiez à nouveau.",
+        "WRITE_FAILED": "La page n'a pas pu être enregistrée. Vérifiez à nouveau.",
+        "UNKNOWN": "Autre raison : {code}."
+      }
     }
   }
 }

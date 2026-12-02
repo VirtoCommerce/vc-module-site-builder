@@ -52,6 +52,8 @@ namespace VirtoCommerce.SiteBuilder.Core
             public const string PublishedSummary = "Published";
             public const string DiscardedSummary = "Discarded unpublished changes";
             public const string RestoredSummary = "Restored";
+            public const string PageSettingsMovedSummary = "Moved page settings to sections";
+            public const string PageSettingsRolledBackSummary = "Rolled back the move of page settings to sections";
 
             public const int RestoredVersionLength = 7;
         }

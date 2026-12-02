@@ -701,6 +701,85 @@
       "WIDGET_ON": "Historia włączona",
       "WIDGET_OFF": "Skonfiguruj historię",
       "ALL_SITES": "Wszystkie witryny"
+    },
+    "MIGRATION": {
+      "TITLE": "Przenieś ustawienia stron",
+      "BANNER": "Strony utworzone w Page Builder mogą przechowywać nagłówek i okruszki nawigacyjne w ustawieniach strony. Sprawdź, które to strony, i przenieś te elementy do sekcji.",
+      "BANNER_FOUND": "Ostatnie sprawdzenie znalazło strony, które przechowują nagłówek lub okruszki nawigacyjne w ustawieniach strony. Przenieś je do sekcji.",
+      "INTRO": "Strony utworzone w Page Builder przechowują nagłówek i okruszki nawigacyjne w ustawieniach strony. To narzędzie przenosi je do sekcji, które można edytować w projektancie; w sklepie strony wyglądają tak samo. Zacznij od „Sprawdź”: niczego nie zmienia i pokazuje, co zmieniłoby przeniesienie.",
+      "CHECK": "Sprawdź",
+      "MOVE": "Przenieś strony",
+      "ROLLBACK": "Wycofaj",
+      "CONFIRM_MOVE": "Przenieść nagłówek i okruszki nawigacyjne stron tego sklepu do sekcji? Opublikowane strony, które widzą klienci i które zmienią się od razu: {published}. Przeniesienie można wycofać.",
+      "CONFIRM_ROLLBACK": "Wycofać przeniesienie? Dokumenty do przywrócenia: {changed}. W tym opublikowane strony, które widzą klienci i które zmienią się od razu: {published}. Dokumenty, które pozostaną bez zmian: {left}.",
+      "NOTHING_TO_ROLL_BACK": "Nie ma czego wycofać: każdy przeniesiony dokument został później zmieniony lub już nie istnieje.",
+      "NO_PERMISSION": "Możesz przeglądać migrację, ale nie możesz jej uruchomić. Brakujące uprawnienia: {permissions}.",
+      "STOREFRONT_NOT_READY": "Sklep nie ma jeszcze tych sekcji: {sections}. Zaktualizuj witrynę sklepu, otwórz raz projektanta, aby poznał nowe sekcje, a następnie spróbuj ponownie.",
+      "LOAD_FAILED": "Nie udało się wczytać stanu migracji.",
+      "CONNECTION_LOST": "Utracono połączenie, trwa ponawianie. To ostatni znany stan.",
+      "OTHER_RUN": "Twoja akcja nie została uruchomiona: trwało już inne uruchomienie. Jest pokazane tutaj.",
+      "NOT_STARTED": "Akcja nie została uruchomiona: {error}",
+      "NO_CONNECTION": "Akcja nie została uruchomiona: nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+      "PRODUCT_TEMPLATE": "Motyw zawiera plik content/templates/product.json. Nie jest on przenoszony, ponieważ witryna sklepu go nie odczytuje. Jeśli chcesz mieć ten szablon produktu, odtwórz go w projektancie.",
+      "CHANGED_PUBLISHED": "W tym opublikowane strony",
+      "PROGRESS": "Przetworzono: {processed} z {total}.",
+      "PROGRESS_HINT": "Możesz zamknąć ten panel: uruchomienie będzie trwać.",
+      "ACTION": {
+        "CHECK": "Sprawdzenie",
+        "MOVE": "Przeniesienie",
+        "ROLLBACK": "Wycofanie"
+      },
+      "STATE": {
+        "QUEUED": "W kolejce",
+        "RUNNING": "W toku",
+        "COMPLETED": "Zakończone",
+        "FAILED": "Niepowodzenie",
+        "INTERRUPTED": "Przerwane"
+      },
+      "RESULT": {
+        "NOTHING": "Nie ma nic do przeniesienia.",
+        "CHECKED": "Sprawdzenie z {date} znalazło strony do przeniesienia. Przeniesienie ponownie odczytuje każdą stronę, więc wynik może różnić się od tej listy.",
+        "MOVED": "Strony zostały przeniesione.",
+        "MOVED_PARTLY": "Strony zostały przeniesione, z wyjątkiem dokumentów na początku listy. Sprawdź ponownie, aby zobaczyć, co pozostało.",
+        "ROLLED_BACK": "Przeniesienie zostało wycofane.",
+        "ROLLED_BACK_PARTLY": "Przeniesienie zostało wycofane, z wyjątkiem dokumentów na początku listy.",
+        "FAILED": "Uruchomienie nie powiodło się. Przetworzono: {processed} z {total}.",
+        "INTERRUPTED": "Uruchomienie zostało przerwane. Przetworzono: {processed} z {total}."
+      },
+      "OUTCOME": {
+        "CHANGED_CHECK": "Do zmiany",
+        "CHANGED_MOVE": "Zmieniono",
+        "CHANGED_ROLLBACK": "Przywrócono",
+        "UNCHANGED": "Bez zmian",
+        "SKIPPED": "Pominięto",
+        "FAILED": "Niepowodzenie"
+      },
+      "DOCUMENTS": {
+        "ALL": "Wszystkie oprócz niezmienionych",
+        "VERSION": "Wersja",
+        "OUTCOME": "Wynik",
+        "DETAILS": "Szczegóły",
+        "EMPTY": "Brak dokumentów.",
+        "LOAD_FAILED": "Nie udało się wczytać dokumentów.",
+        "ADDED_BOTH": "Nowe sekcje: okruszki nawigacyjne i nagłówek.",
+        "ADDED_BREADCRUMBS": "Nowa sekcja: okruszki nawigacyjne.",
+        "ADDED_HEADING": "Nowa sekcja: nagłówek.",
+        "ADDED_NONE": "Brak nowych sekcji, usuwane są tylko stare ustawienia."
+      },
+      "REASON": {
+        "EMPTY": "Strona nie ma treści.",
+        "INVALID_JSON": "Treść strony nie jest prawidłowym plikiem JSON.",
+        "UNKNOWN_FORMAT": "Treść strony ma nieznany format.",
+        "HEADER_IS_NOT_TEXT": "Nagłówek w ustawieniach strony nie jest tekstem.",
+        "CHANGED_MEANWHILE": "Strona została zmieniona w trakcie uruchomienia. Sprawdź ponownie, aby ją uwzględnić.",
+        "EDITED_SINCE": "Strona została zmieniona po przeniesieniu, więc pozostaje bez zmian.",
+        "DOCUMENT_GONE": "Strona już nie istnieje.",
+        "CUSTOMER_REPOSITORY": "Strona znajduje się w ręcznie podłączonym repozytorium, które wdraża jego własne CI, więc narzędzie jej nie zmienia.",
+        "UNPUBLISHED_DRAFT": "Redaktor ma nieopublikowaną wersję roboczą tej strony, która nie jest przenoszona. Opublikuj ją, a następnie sprawdź ponownie.",
+        "GIT_UNAVAILABLE": "Sklep przechowuje strony w git, a jego repozytorium jest teraz niedostępne. Skontroluj połączenie z GitHub, a następnie sprawdź ponownie.",
+        "WRITE_FAILED": "Nie udało się zapisać strony. Sprawdź ponownie.",
+        "UNKNOWN": "Inny powód: {code}."
+      }
     }
   }
 }

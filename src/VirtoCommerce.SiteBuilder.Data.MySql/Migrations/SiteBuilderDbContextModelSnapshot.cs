@@ -159,6 +159,113 @@ namespace VirtoCommerce.SiteBuilder.Data.MySql.Migrations
                     b.ToTable("PageBuilderMultilanguagePage", (string)null);
                 });
 
+            modelBuilder.Entity("VirtoCommerce.SiteBuilder.Data.Models.PageSettingsMigrationBackupEntity", b =>
+                {
+                    b.Property<string>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("DocumentId")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("OriginalContent")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("RunId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("WrittenVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId");
+
+                    b.ToTable("PageBuilderSettingsMigrationBackup", (string)null);
+                });
+
+            modelBuilder.Entity("VirtoCommerce.SiteBuilder.Data.Models.PageSettingsMigrationRunEntity", b =>
+                {
+                    b.Property<string>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("FinishedDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("HeartbeatDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("ProcessedCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Report")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("StoreId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("Summary")
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("TotalCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoreId", "CreatedDate");
+
+                    b.ToTable("PageBuilderSettingsMigrationRun", (string)null);
+                });
+
             modelBuilder.Entity("VirtoCommerce.SiteBuilder.Data.Models.SiteBuilderAssetReferenceEntity", b =>
                 {
                     b.Property<string>("Id")
@@ -371,6 +478,15 @@ namespace VirtoCommerce.SiteBuilder.Data.MySql.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("MultilanguagePage");
+                });
+
+            modelBuilder.Entity("VirtoCommerce.SiteBuilder.Data.Models.PageSettingsMigrationBackupEntity", b =>
+                {
+                    b.HasOne("VirtoCommerce.SiteBuilder.Data.Models.PageSettingsMigrationRunEntity", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VirtoCommerce.SiteBuilder.Data.Models.SiteBuilderAssetReferenceEntity", b =>

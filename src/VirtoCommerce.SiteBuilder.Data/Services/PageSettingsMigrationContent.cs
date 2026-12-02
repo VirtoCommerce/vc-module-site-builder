@@ -1,0 +1,107 @@
+using VirtoCommerce.SiteBuilder.Core.GitContent;
+using VirtoCommerce.SiteBuilder.Core.Models;
+
+namespace VirtoCommerce.SiteBuilder.Data.Services;
+
+/// <summary>What the move and the rollback have in common for every document, wherever it is kept.</summary>
+public static class PageSettingsMigrationContent
+{
+    private const char Bom = '﻿';
+
+    /// <summary>
+    /// The version of what a run wrote, as the rollback compares it. Line ends and a trailing one do not count: the live copy of a page kept in git
+    /// is written again from the repository with its own.
+    /// </summary>
+    public static string GetVersion(string content) =>
+        SiteBuilderContentVersion.CreateForFileContent(PageJson.Canonicalize(content)?.TrimEnd('\n'));
+
+    /// <summary>Converts a file, whose byte order mark is part of its content here and no part of the JSON.</summary>
+    public static PageSettingsConversion ConvertFile(string content)
+    {
+        if (content?.StartsWith(Bom) != true)
+        {
+            return PageSettingsConverter.Convert(content);
+        }
+
+        var conversion = PageSettingsConverter.Convert(content[1..]);
+
+        return conversion with { Content = Bom + conversion.Content };
+    }
+
+    /// <summary>The report of a document as the conversion left it; a converted one counts as changed until its write fails.</summary>
+    public static PageSettingsMigrationDocument Report(PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
+        PageSettingsConversion conversion)
+    {
+        ArgumentNullException.ThrowIfNull(conversion);
+
+        var document = conversion.Status switch
+        {
+            PageSettingsConversionStatus.Converted => Report(page, version, PageSettingsMigrationOutcome.Changed),
+            PageSettingsConversionStatus.Skipped => Report(page, version, PageSettingsMigrationOutcome.Skipped, conversion.Problem),
+            _ => Report(page, version, PageSettingsMigrationOutcome.Unchanged),
+        };
+        document.AddedBreadcrumbs = conversion.AddedBreadcrumbs;
+        document.AddedHeading = conversion.AddedHeading;
+
+        return document;
+    }
+
+    public static PageSettingsMigrationDocument Report(PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
+        PageSettingsMigrationOutcome outcome, string reason = null)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        return new PageSettingsMigrationDocument
+        {
+            Kind = page.Kind,
+            Id = page.Id,
+            Name = page.Name,
+            Path = page.Path,
+            Language = page.Language,
+            Version = version,
+            Outcome = outcome,
+            Reason = reason,
+        };
+    }
+
+    public static void Refuse(PageSettingsMigrationDocument document, PageSettingsMigrationOutcome outcome, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        document.Outcome = outcome;
+        document.Reason = reason;
+        document.AddedBreadcrumbs = false;
+        document.AddedHeading = false;
+    }
+
+    /// <summary>Goes back through the backups of one document, newest first, as long as it is at what the backup's run wrote.</summary>
+    /// <param name="original">What to restore; <c>null</c> for a document that stays as it is.</param>
+    public static PageSettingsMigrationOutcome FindOriginal(string current, IEnumerable<PageSettingsMigrationBackup> backups,
+        IDictionary<string, string> originals, out string original)
+    {
+        ArgumentNullException.ThrowIfNull(backups);
+        ArgumentNullException.ThrowIfNull(originals);
+
+        original = null;
+        var currentVersion = GetVersion(current);
+        var isOriginal = false;
+        foreach (var backup in backups)
+        {
+            var backedUp = originals[backup.Id];
+            if (GetVersion(original ?? current) == backup.WrittenVersion)
+            {
+                original = backedUp;
+            }
+
+            isOriginal |= GetVersion(backedUp) == currentVersion;
+        }
+
+        if (original != null)
+        {
+            return PageSettingsMigrationOutcome.Changed;
+        }
+
+        // restored by a rollback that did not finish, or never written by a move that did not
+        return isOriginal ? PageSettingsMigrationOutcome.Unchanged : PageSettingsMigrationOutcome.Skipped;
+    }
+}

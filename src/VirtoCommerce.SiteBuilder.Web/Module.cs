@@ -82,6 +82,9 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IGroupedPageContentService>(provider =>
                 provider.GetRequiredService<IGroupedPageService>() as IGroupedPageContentService
                 ?? ActivatorUtilities.CreateInstance<GroupedPageService>(provider));
+            serviceCollection.AddTransient<IGroupedPageContentReplacementService>(provider =>
+                provider.GetRequiredService<IGroupedPageService>() as IGroupedPageContentReplacementService
+                ?? ActivatorUtilities.CreateInstance<GroupedPageService>(provider));
             serviceCollection.AddTransient<IGroupedPageSearchService, GroupedPageSearchService>();
             serviceCollection.AddTransient<IMultilanguagePageService, MultilanguagePageService>();
             serviceCollection.AddTransient<ISiteBuilderPublishConflictService, SiteBuilderPublishConflictService>();
@@ -129,6 +132,12 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IPageBuilderSettingsMigrationService, PageBuilderSettingsMigrationService>();
             serviceCollection.AddTransient<PageBuilderSettingsMigrationService>();
             serviceCollection.AddBackgroundJob<PageBuilderSettingsCopyJob, PageBuilderSettingsCopyJobPayload>(triggerable: false);
+            serviceCollection.AddTransient<PageSettingsMigrationRunStore>();
+            serviceCollection.AddTransient<PageSettingsMigrationDatabasePages>();
+            serviceCollection.AddTransient<PageSettingsMigrationFilePages>();
+            serviceCollection.AddTransient<PageSettingsMigrationRunner>();
+            serviceCollection.AddTransient<IPageSettingsMigrationOperationService, PageSettingsMigrationOperationService>();
+            serviceCollection.AddBackgroundJob<PageSettingsMigrationJob, PageSettingsMigrationJobPayload>(triggerable: false);
             serviceCollection.AddTransient<SiteBuilderSharedComponentExportImport>();
             serviceCollection.AddTransient<MultilanguagePageExportImport>();
             serviceCollection.AddTransient<SiteBuilderExportImport>();

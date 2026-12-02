@@ -57,6 +57,18 @@ Roles keep working: the permissions are the same `builder:*` ones.
 
 Settings forced in configuration under `VirtoCommerce:Settings:Override` need a manual step: they are keyed by setting name, so rename `VirtoCommerce.PageBuilderModule.*` to `VirtoCommerce.SiteBuilder.*`.
 
+### Moving page settings to sections
+
+Pages made in Page Builder keep their H1 and breadcrumbs in the page settings (`header`, `hideBreadcrumbs`). A move turns them into a `page-heading` and a `breadcrumbs` section at the top of the page, so that the page looks the same and the designer can edit them. It runs once per store, in a background job, and needs `builder:update` and `builder:publish` in the store. Open it with **Move page settings** above the store's page list.
+
+* **Before it.** The storefront needs the `page-heading` and `breadcrumbs` sections: update it, then open the designer once, which uploads the storefront's section catalog. Until then the move is refused.
+* **Check.** A dry run that writes nothing and reports, page by page, what the move would change or skip and why.
+* **Move.** Changes the draft and the published version of every database page, each from its own content, and of every page and blog article stored as a file. The published versions change in place: nothing has to be published again. A page in the repository Site Builder created for the store is committed on the base branch and its live copy written. A page saved by someone in between is skipped; a second move picks it up and changes nothing else.
+* **Rollback.** Restores the pages of every move since the last completed rollback. A page edited after the move is left alone and reported. A rollback that failed or was interrupted can be run again.
+* **What it leaves alone.** Archived versions, unpublished drafts on editors' branches, file pages in a repository assigned by hand, all file pages while the store's repository cannot be used, and the theme's `content/templates/product.json`, which the storefront does not read. The report names them, except archived versions and pages that exist only on an editor's branch.
+
+The API is `api/site-builder/migration`: `GET` for the state, `GET …/documents` for the report, `POST` to check (`dryRun=true`) or move, `POST …/rollback` to roll back.
+
 ## Getting started
 
 1. **Install** Site Builder in **Modules** of the back office, in place of Page Builder if it is installed. [Switching from Page Builder](#switching-from-page-builder) tells what carries over.

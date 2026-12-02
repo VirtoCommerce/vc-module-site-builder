@@ -701,6 +701,85 @@
       "WIDGET_ON": "历史已开启",
       "WIDGET_OFF": "设置历史",
       "ALL_SITES": "所有站点"
+    },
+    "MIGRATION": {
+      "TITLE": "迁移页面设置",
+      "BANNER": "在 Page Builder 中创建的页面可能将标题和面包屑导航保存在页面设置中。请检查哪些页面如此，并将其迁移到区块。",
+      "BANNER_FOUND": "上次检查发现有页面将标题或面包屑导航保存在页面设置中。请将其迁移到区块。",
+      "INTRO": "在 Page Builder 中创建的页面将标题和面包屑导航保存在页面设置中。此工具会将它们迁移到可在设计器中编辑的区块；页面在店铺前端的外观保持不变。请先执行“检查”：它不会更改任何内容，只会列出迁移将更改的内容。",
+      "CHECK": "检查",
+      "MOVE": "迁移页面",
+      "ROLLBACK": "回滚",
+      "CONFIRM_MOVE": "要将此商店页面的标题和面包屑导航迁移到区块吗？客户可见且会立即更改的已发布页面：{published}。迁移可以回滚。",
+      "CONFIRM_ROLLBACK": "要回滚迁移吗？将恢复的文档：{changed}。其中客户可见且会立即更改的已发布页面：{published}。将保持原样的文档：{left}。",
+      "NOTHING_TO_ROLL_BACK": "没有可回滚的内容：每个已迁移的文档在迁移后都已被更改或已不存在。",
+      "NO_PERMISSION": "您可以查看迁移，但不能执行迁移。缺少的权限：{permissions}。",
+      "STOREFRONT_NOT_READY": "商店的店铺前端尚无以下区块：{sections}。请更新店铺前端，打开一次设计器以使其获知新区块，然后重试。",
+      "LOAD_FAILED": "无法加载迁移状态。",
+      "CONNECTION_LOST": "连接已断开，正在重试。这是最后已知的状态。",
+      "OTHER_RUN": "您的操作未启动：另一个任务已在运行。此处显示该任务。",
+      "NOT_STARTED": "操作未启动：{error}",
+      "NO_CONNECTION": "操作未启动：无法连接到服务器。请检查连接后重试。",
+      "PRODUCT_TEMPLATE": "主题中有文件 content/templates/product.json。店铺前端不读取该文件，因此不会迁移。如果需要此商品模板，请在设计器中重新创建。",
+      "CHANGED_PUBLISHED": "其中已发布页面",
+      "PROGRESS": "已处理：{processed}/{total}。",
+      "PROGRESS_HINT": "您可以关闭此面板：任务会继续运行。",
+      "ACTION": {
+        "CHECK": "检查",
+        "MOVE": "迁移",
+        "ROLLBACK": "回滚"
+      },
+      "STATE": {
+        "QUEUED": "排队中",
+        "RUNNING": "运行中",
+        "COMPLETED": "已完成",
+        "FAILED": "失败",
+        "INTERRUPTED": "已中断"
+      },
+      "RESULT": {
+        "NOTHING": "没有需要迁移的内容。",
+        "CHECKED": "{date} 的检查发现了需要迁移的页面。迁移会重新读取每个页面，因此结果可能与此列表不同。",
+        "MOVED": "页面已迁移。",
+        "MOVED_PARTLY": "页面已迁移，但列表开头的文档除外。请重新检查以查看剩余内容。",
+        "ROLLED_BACK": "迁移已回滚。",
+        "ROLLED_BACK_PARTLY": "迁移已回滚，但列表开头的文档除外。",
+        "FAILED": "任务失败。已处理：{processed}/{total}。",
+        "INTERRUPTED": "任务已中断。已处理：{processed}/{total}。"
+      },
+      "OUTCOME": {
+        "CHANGED_CHECK": "将更改",
+        "CHANGED_MOVE": "已更改",
+        "CHANGED_ROLLBACK": "已恢复",
+        "UNCHANGED": "未更改",
+        "SKIPPED": "已跳过",
+        "FAILED": "失败"
+      },
+      "DOCUMENTS": {
+        "ALL": "除未更改外的全部",
+        "VERSION": "版本",
+        "OUTCOME": "结果",
+        "DETAILS": "详情",
+        "EMPTY": "此处没有文档。",
+        "LOAD_FAILED": "无法加载文档。",
+        "ADDED_BOTH": "新区块：面包屑导航和标题。",
+        "ADDED_BREADCRUMBS": "新区块：面包屑导航。",
+        "ADDED_HEADING": "新区块：标题。",
+        "ADDED_NONE": "没有新区块，仅移除旧设置。"
+      },
+      "REASON": {
+        "EMPTY": "页面没有内容。",
+        "INVALID_JSON": "页面内容不是有效的 JSON。",
+        "UNKNOWN_FORMAT": "页面内容的格式未知。",
+        "HEADER_IS_NOT_TEXT": "页面设置中的标题不是文本。",
+        "CHANGED_MEANWHILE": "页面在任务运行期间被编辑。请重新检查以将其纳入。",
+        "EDITED_SINCE": "页面在迁移后被编辑，因此保持原样。",
+        "DOCUMENT_GONE": "页面已不存在。",
+        "CUSTOMER_REPOSITORY": "页面位于手动连接并由其自身 CI 部署的仓库中，因此此工具不会更改它。",
+        "UNPUBLISHED_DRAFT": "某位编辑者有此页面的未发布草稿，该草稿不会被迁移。请发布草稿，然后重新检查。",
+        "GIT_UNAVAILABLE": "此商店将页面保存在 git 中，但其仓库目前无法使用。请先确认 GitHub 连接，然后重新检查。",
+        "WRITE_FAILED": "无法保存页面。请重新检查。",
+        "UNKNOWN": "其他原因：{code}。"
+      }
     }
   }
 }
