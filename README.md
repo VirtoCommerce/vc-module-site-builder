@@ -95,9 +95,9 @@ They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words
 - **Languages.** Turn a landing page into a Multilanguage Page, link and unlink language versions, create the missing ones and fill them with translations bound to the version of the source they were made from.
 - **Content gaps.** Missing and outdated translations and pages without an SEO title or description, as findings with evidence and a fix.
 - **Bulk changes.** One change of a section on every page that matches a filter, and translations of many pages, run as background jobs.
-- **Templates and theme.** Create and edit templates, reorder, enable and disable template rules, edit the header, footer and brand, and generate the light and dark palette from brand colors with a contrast check.
+- **Templates and theme.** Create and edit templates, reorder, enable and disable template rules, edit the header, footer and brand, generate the light and dark palette from brand colors with a contrast check, and change the menus that the header and footer name.
 - **Before publishing.** What a publication would put live, who changed each part, what would refuse it, and who would see it, from the dry run of the publication itself.
-- **Safe changes.** Every change has a dry run. Publishing a page or the theme, and changing what a published page shows or who sees it, wait for a second person's approval. Restoring a version and discarding a draft ask the user to confirm.
+- **Safe changes.** Every change has a dry run. Publishing a page or the theme, and changing what a published page or a menu shows or who sees a page, wait for a second person's approval. Restoring a version and discarding a draft ask the user to confirm.
 
 ### Quick setup
 
@@ -132,6 +132,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | `builder:theme` | With `builder:update`: `edit_theme_draft`, `create_section_type` and `change_section_type` |
 | `builder:shared-components:read`, `:create`, `:update` | `search_shared_components`; with it, `create_shared_component` and `change_shared_component` |
 | `platform:asset:read` | `search_assets` |
+| `content:read`, `content:update` | `search_link_lists`, `save_link_lists`: the store's link lists belong to the Content module |
 | `platform:setting:read` | The store settings and user groups resources |
 | `customer:read` | The organizations resource, granted for every organization |
 | `mcp:approve` | Approving publications and changes of published pages in **Agent approvals** |
@@ -148,6 +149,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Search | `search_site_pages` | Pages from the database and, per store and folder, pages stored as files: the list, one page with its sections and version token, or the pages that use a section type | `builder:read` | — |
 | Search | `search_templates` | Templates, their drafts, the rules that give them pages, and every rule in order | `builder:read` | — |
 | Search | `search_assets` | Images and files of a folder with their public links, and where they are used | `platform:asset:read` | — |
+| Search | `search_link_lists` | The store's link lists, the menus that the header and footer name, with their links and sub-links | `content:read` | — |
 | Search | `search_shared_components` | Shared Components, their content and the pages they are placed on | `builder:shared-components:read` | — |
 | Search | `list_versions` | Saved versions of a page or of theme files, from the store's GitHub history; the commits of a page stored as a file in git | `builder:read` | — |
 | Analysis | `get_preview` | A storefront link to a draft or a version, and which template and rule a page, product pages or category pages get | `builder:read` | — |
@@ -167,6 +169,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Design | `edit_template` | Create a template as a copy, edit its sections and layout; the main section stays, and only sections the designer offers for the template go in | `builder:update`, `builder:templates` | Dry run, version token |
 | Design | `edit_template_rules` | Add, change, reorder, enable or disable rules; a rule points to an existing template only | `builder:update`, `builder:templates` | Dry run, version token |
 | Design | `edit_theme_draft` | Header, footer, brand, a palette generated from brand colors with a contrast check, and the styles: fonts (Google Fonts, or files of the asset library), corner radii, content width, spaces, letter case and shadow, from the closed list of tokens the storefront announces, basic ones for everyday use and advanced ones mostly for agents | `builder:update`, `builder:theme` | Dry run, version token |
+| Design | `save_link_lists` | Creates and changes menus in one call: the links of every list with one level of sub-links, per language; a list has no draft, so the links show once approved | `content:update` | Approval bound to the reviewed lists |
 | Design | `create_section_type` | A custom section type: an HTML template, its CSS and its settings, which pages then place like any section | `builder:update`, `builder:theme` | Dry run with the errors and warnings |
 | Design | `change_section_type` | Replace a custom section type; every page that places it changes with it | `builder:update`, `builder:theme` | Dry run with the errors and warnings, version token |
 | Design | `publish_theme` | Publish every theme draft; refused when the palette, the header icons or a section's own colors fall below WCAG 2.2 AA contrast | `builder:publish` | Approval bound to the reviewed drafts |
@@ -185,7 +188,7 @@ MCP clients show the prompts as slash commands, for example `/mcp__virto__weekly
 | `launch_landing_page` | Content author | From a brief to a landing page draft, its preview and its publication check |
 | `translate_site` | Content author | Missing and outdated translations of a language, created and translated once you agree |
 | `review_template_rules` | Site designer | Which template each kind of page gets, rules that never fire or point nowhere |
-| `rebrand_site` | Site designer | Palette from a brand color, logos, header and footer, up to the theme's publication check |
+| `rebrand_site` | Site designer | Palette from a brand color, logos, fonts and styles, header, footer and their menus, up to the theme's publication check |
 | `design_custom_section` | Site designer | From a description to a custom section type, placed on a page and checked for publication |
 | `review_theme_release` | Site designer | Every draft the theme's publication would take, who changed it, and what blocks it |
 | `review_site_change` | Approver | What a requested change would do, who made it, and what to check before approving |
@@ -208,6 +211,7 @@ These stay in the designer or with an administrator, on purpose:
 
 - Delete or archive pages, or delete an empty Multilanguage Page: it cannot be undone.
 - Delete Shared Components: it takes effect at once on every page.
+- Delete link lists: a header or footer may still name them.
 - Promote content to the production branch of a store's repository (`builder:promote`).
 - Upload, overwrite or delete assets and asset folders, font files included.
 - Write free CSS into the theme, or load a font from anywhere but Google Fonts and the asset library.

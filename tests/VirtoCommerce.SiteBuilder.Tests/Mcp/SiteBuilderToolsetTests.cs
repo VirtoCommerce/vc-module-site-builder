@@ -45,6 +45,7 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
     [InlineData("set_translations")]
     [InlineData("change_page_settings")]
     [InlineData("discard_draft")]
+    [InlineData("save_link_lists")]
     [InlineData("restore_version")]
     [InlineData("change_shared_component")]
     [InlineData("publish_page")]
@@ -83,7 +84,7 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
             "change_page_settings", "change_section_type", "change_shared_component", "convert_page_to_multilanguage", "create_page", "create_section_type",
             "create_shared_component", "discard_draft",
             "edit_page_draft", "edit_template", "edit_template_rules", "edit_theme_draft", "link_page_language", "publish_page", "publish_theme",
-            "reset_language_overrides", "restore_version", "set_translations", "unlink_page_language", "unpublish_page", "update_sections_bulk",
+            "reset_language_overrides", "restore_version", "save_link_lists", "set_translations", "unlink_page_language", "unpublish_page", "update_sections_bulk",
         ];
 
         var readOnly = _context.Harness.Tools.Where(x => x.ProtocolTool.Annotations?.ReadOnlyHint == true).Select(x => x.ProtocolTool.Name).ToList();
@@ -94,10 +95,10 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
     [Fact]
     public void AReaderOfEveryPart_SeesEveryReadTool()
     {
-        var user = McpTestUser.Create("designer").WithPermissions(Permissions.Read, Permissions.SharedComponentsRead, AssetRead);
+        var user = McpTestUser.Create("designer").WithPermissions(Permissions.Read, Permissions.SharedComponentsRead, AssetRead, ContentRead);
 
         Assert.Equal(
-            ["find_content_gaps", "get_preview", "get_publish_readiness", "get_site_overview", "list_versions", "search_assets", "search_shared_components", "search_site_pages", "search_templates"],
+            ["find_content_gaps", "get_preview", "get_publish_readiness", "get_site_overview", "list_versions", "search_assets", "search_link_lists", "search_shared_components", "search_site_pages", "search_templates"],
             _context.Harness.GetVisibleToolNames(user));
     }
 

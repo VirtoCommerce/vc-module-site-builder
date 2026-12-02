@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ModelContextProtocol;
 using VirtoCommerce.MCP.Core.Models;
+using VirtoCommerce.SiteBuilder.MCP.Tools;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
@@ -80,6 +81,7 @@ public static class ReviewedVersions
         ChangePreview.ThemeFile => $"'{change.ObjectId}'",
         ChangePreview.MultilanguagePage => $"Multilanguage Page '{change.ObjectId}'",
         ChangePreview.SharedComponent => $"Shared Component '{change.ObjectId}' or a page its sections are copied from",
+        LinkListTools.ObjectType => "A link list",
         "version" => $"A draft that restoring version '{change.ObjectId}' overwrites",
         _ => $"Page '{change.ObjectId}'",
     };

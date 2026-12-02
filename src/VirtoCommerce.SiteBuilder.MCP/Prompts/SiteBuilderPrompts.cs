@@ -150,7 +150,7 @@ public static class SiteBuilderPrompts
     }
 
     [McpServerPrompt(Name = "rebrand_site")]
-    [Description("Rebrand the site from a brand color: palette, logos, header and footer, ready for the theme's publication.")]
+    [Description("Rebrand the site from a brand color: palette, logos, fonts and shapes, header, footer and their menus, ready for the theme's publication.")]
     public static string RebrandSite(
         [Description("Store id.")] string store_id = null,
         [Description("The main brand color, #rrggbb.")] string primary_color = null,
@@ -164,9 +164,13 @@ public static class SiteBuilderPrompts
             2. Call edit_theme_draft with part palette, the brand colors and dryRun; show me the generated colors and every
                contrast failure. Save it when I agree.
             3. Ask me for the logos; set them with edit_theme_draft (part brand), dryRun first.
-            4. Read the header and footer with edit_theme_draft (part header, then footer, dryRun only) and propose changes.
-            5. Call get_preview for a product page and a content page, and give me the links.
-            6. Call get_publish_readiness with theme true and tell me what the publication would take and what blocks it.
+            4. Read the fonts and styles with edit_theme_draft (part styles, dryRun only), ask me for the brand's fonts, and
+               propose the basic tokens first, dryRun before each save.
+            5. Read the header and footer with edit_theme_draft (part header, then footer, dryRun only) and propose changes.
+            6. Read the menus they name with search_link_lists. When they should change, call save_link_lists with every list in
+               one call and dryRun, and tell me that customers see new links as soon as the call is approved, before the theme is.
+            7. Call get_preview for a product page and a content page, and give me the links.
+            8. Call get_publish_readiness with theme true and tell me what the publication would take and what blocks it.
 
             Do not publish the theme: when I ask, call publish_theme, which waits for a second person's approval.
 
