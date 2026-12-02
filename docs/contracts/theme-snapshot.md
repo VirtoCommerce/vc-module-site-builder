@@ -511,15 +511,19 @@ interface FileFont {
 }
 ```
 
-The storefront lists the tokens it takes in the handshake (`styleTokens`), each with its type:
+The storefront lists the tokens it takes in the handshake (`styleTokens`), each with the `type` of its value and a
+`level`: `basic` for what a person would set by hand, `advanced` for a single component or a step of a scale, mostly for
+agents. The level changes nothing in the checks. A token that the storefront's own components set is not listed.
 
 | Type | Value |
 |---|---|
 | `font` | a family of `fonts` |
 | `weight` | 100 to 900, by 100 |
+| `font-style` | `normal` or `italic` |
 | `text-transform` | `none`, `uppercase`, `lowercase` or `capitalize` |
 | `letter-spacing` | `0`, or -0.2em to 0.2em |
 | `length` | `0`, or up to `64px` or `4rem` |
+| `size` | `8px` to `160px`, or `0.5rem` to `10rem` |
 | `width` | `640px` to `2560px`, or `40rem` to `160rem` |
 
 A save and a publication refuse a token the storefront does not list and a value that is not of its type; without the

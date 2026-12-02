@@ -15,8 +15,11 @@ public class ThemeStylesTests
         {
           "sections": {},
           "styleTokens": {
-            "vc_base_font_family": "font", "vc_heading_font_family": "font", "vc_heading_font_weight": "weight",
-            "vc_heading_text_transform": "text-transform", "vc_heading_letter_spacing": "letter-spacing", "vc_radius": "length", "vc_frame_max_width": "width"
+            "vc_base_font_family": { "type": "font", "level": "basic" }, "vc_heading_font_family": { "type": "font", "level": "basic" },
+            "vc_heading_font_weight": { "type": "weight", "level": "basic" }, "vc_heading_text_transform": { "type": "text-transform", "level": "basic" },
+            "vc_heading_letter_spacing": { "type": "letter-spacing", "level": "advanced" }, "vc_heading_font_style": { "type": "font-style", "level": "advanced" },
+            "vc_font_size_lg": { "type": "size", "level": "advanced" }, "vc_radius": { "type": "length", "level": "basic" },
+            "vc_frame_max_width": { "type": "width", "level": "basic" }, "vc_future": { "type": "unknown-type", "level": "advanced" }
           }
         }
         """);
@@ -34,6 +37,10 @@ public class ThemeStylesTests
     [InlineData("vc_radius", "0.5rem")]
     [InlineData("vc_radius", "64px")]
     [InlineData("vc_radius", "4rem")]
+    [InlineData("vc_heading_font_style", "italic")]
+    [InlineData("vc_font_size_lg", "8px")]
+    [InlineData("vc_font_size_lg", "1.125rem")]
+    [InlineData("vc_font_size_lg", "160px")]
     [InlineData("vc_frame_max_width", "640px")]
     [InlineData("vc_frame_max_width", "2560px")]
     [InlineData("vc_frame_max_width", "87.5rem")]
@@ -52,6 +59,11 @@ public class ThemeStylesTests
     [InlineData("vc_radius", "4px;color:red")]
     [InlineData("vc_radius", "٤px")]
     [InlineData("vc_radius", "4px\\n")]
+    [InlineData("vc_heading_font_style", "oblique")]
+    [InlineData("vc_font_size_lg", "0")]
+    [InlineData("vc_font_size_lg", "4px")]
+    [InlineData("vc_font_size_lg", "11rem")]
+    [InlineData("vc_future", "1px")]
     [InlineData("vc_frame_max_width", "0")]
     [InlineData("vc_frame_max_width", "300px")]
     [InlineData("vc_frame_max_width", "39rem")]

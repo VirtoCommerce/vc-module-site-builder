@@ -104,7 +104,7 @@ public sealed class ThemeDraftToolsTests : IAsyncDisposable
         Assert.Contains(change.Changes, x => x.Field == "faviconUrl" && x.To?.ToString() == "/new.ico");
     }
 
-    private const string StyleTokens = """{ "vc_base_font_family": "font", "vc_radius": "length" }""";
+    private const string StyleTokens = """{ "vc_base_font_family": { "type": "font", "level": "basic" }, "vc_radius": { "type": "length", "level": "basic" } }""";
     private const string StylesFile = "config/styles.json";
 
     private static readonly object Roboto = new { source = "google", family = "Roboto", weights = new[] { 400, 700 } };
@@ -135,6 +135,18 @@ public sealed class ThemeDraftToolsTests : IAsyncDisposable
         Assert.True(read.DryRun);
         Assert.True(JsonNode.DeepEquals(expected, read.Values));
         Assert.True(read.VersionTokens.ContainsKey($"default/{StylesFile}"));
+    }
+
+    [Fact]
+    public async Task ReadingTheStyles_ListsTheTokensTheStorefrontTakes_WithTheirTypeAndLevel_AndAnEditDoesNot()
+    {
+        await _context.SeedThemeAsync(StoreA, styleTokens: StyleTokens);
+
+        var read = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", dryRun = true })).EnsureSucceeded().Read<ThemeFileChange>();
+        var edit = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", shadow = "none", dryRun = true })).EnsureSucceeded().Read<ThemeFileChange>();
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(StyleTokens), read.StyleTokens));
+        Assert.Null(edit.StyleTokens);
     }
 
     [Fact]

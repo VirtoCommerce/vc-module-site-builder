@@ -12,6 +12,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 public static class ThemeStyles
 {
     public const string TokensKey = "styleTokens";
+    public const string TokenType = "type";
     public const string Fonts = "fonts";
     public const string Tokens = "tokens";
     public const string Shadow = "shadow";
@@ -36,6 +37,8 @@ public static class ThemeStyles
     private const double MaxLetterSpacingEm = 0.2;
     private const double MinWidthPx = 640;
     private const double MaxWidthPx = 2560;
+    private const double MinSizePx = 8;
+    private const double MaxSizePx = 160;
     private const double PxInRem = 16;
 
     private static readonly string[] Shadows = ["none", "strong"];
@@ -214,14 +217,14 @@ public static class ThemeStyles
                     errors.Add($"'{token}' has a value that is not letters, digits, spaces, dots, percents and hyphens: '{content}'");
                 }
             }
-            else if (GetText(announced[token]) == FontType)
+            else if (GetTokenType(announced, token) == FontType)
             {
                 if (value == null || !families.Contains(value))
                 {
                     errors.Add($"'{token}' names the font '{content}', which '{Fonts}' does not have");
                 }
             }
-            else if (GetExpected(GetText(announced[token]), value) is { } expected)
+            else if (GetExpected(GetTokenType(announced, token), value) is { } expected)
             {
                 errors.Add($"'{token}' must be {expected}, not '{content}'");
             }
@@ -235,9 +238,16 @@ public static class ThemeStyles
         "text-transform" => TextTransforms.Contains(value) ? null : string.Join(", ", TextTransforms),
         "letter-spacing" => IsNumber(value, -MaxLetterSpacingEm, ("em", MaxLetterSpacingEm)) ? null : "0 or -0.2em to 0.2em",
         "length" => IsNumber(value, 0, ("px", MaxLengthPx), ("rem", MaxLengthRem)) ? null : "0, or up to 64px or 4rem",
-        "width" => IsNumber(value, MinWidthPx, ("px", MaxWidthPx)) || IsNumber(value, MinWidthPx / PxInRem, ("rem", MaxWidthPx / PxInRem)) ? null : "640px to 2560px, or 40rem to 160rem",
+        "font-style" => FontStyles.Contains(value) ? null : string.Join(" or ", FontStyles),
+        "size" => IsBetween(value, MinSizePx, MaxSizePx) ? null : "8px to 160px, or 0.5rem to 10rem",
+        "width" => IsBetween(value, MinWidthPx, MaxWidthPx) ? null : "640px to 2560px, or 40rem to 160rem",
         _ => $"of a type this server knows, and '{type}' is not one",
     };
+
+    private static string GetTokenType(JObject announced, string token) => GetText((announced[token] as JObject)?[TokenType]);
+
+    private static bool IsBetween(string value, double minimumPx, double maximumPx) =>
+        IsNumber(value, minimumPx, ("px", maximumPx)) || IsNumber(value, minimumPx / PxInRem, ("rem", maximumPx / PxInRem));
 
     private static bool IsNumber(string value, double minimum, params (string Unit, double Maximum)[] units)
     {
