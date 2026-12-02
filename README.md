@@ -84,7 +84,7 @@ The Vue designer lists a theme's alternate templates through the Content module'
 The module adds a Site Builder toolset to the back-office MCP endpoint of the [MCP module](https://github.com/VirtoCommerce/vc-module-mcp), `/admin/mcp`. It is for two kinds of work:
 
 * **The content author**, a marketer or content manager: landing pages, content pages, translations, SEO, and who sees a page.
-* **The site designer**, who owns how the site looks: product, category and page templates, the rules that choose a template, header, footer, brand and palette.
+* **The site designer**, who owns how the site looks: product, category and page templates, the rules that choose a template, header, footer, brand, palette and styles.
 
 They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words, and the agent works through the same checks as the designer: the store access of the user, page and theme validation, drafts and version history. Customers see nothing an agent publishes until a second person approves it.
 
@@ -166,7 +166,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Bulk | `update_sections_bulk` | One change of a section on every page of a filter; the pages are fixed when the job is queued | `builder:update` | Background job, dry run |
 | Design | `edit_template` | Create a template as a copy, edit its sections and layout; the main section stays, and only sections the designer offers for the template go in | `builder:update`, `builder:templates` | Dry run, version token |
 | Design | `edit_template_rules` | Add, change, reorder, enable or disable rules; a rule points to an existing template only | `builder:update`, `builder:templates` | Dry run, version token |
-| Design | `edit_theme_draft` | Header, footer, brand, and a palette generated from brand colors with a contrast check | `builder:update`, `builder:theme` | Dry run, version token |
+| Design | `edit_theme_draft` | Header, footer, brand, a palette generated from brand colors with a contrast check, and the styles: fonts (Google Fonts, or files of the asset library), corner radii and shadow, from the closed list of tokens the storefront announces | `builder:update`, `builder:theme` | Dry run, version token |
 | Design | `create_section_type` | A custom section type: an HTML template, its CSS and its settings, which pages then place like any section | `builder:update`, `builder:theme` | Dry run with the errors and warnings |
 | Design | `change_section_type` | Replace a custom section type; every page that places it changes with it | `builder:update`, `builder:theme` | Dry run with the errors and warnings, version token |
 | Design | `publish_theme` | Publish every theme draft; refused when the palette, the header icons or a section's own colors fall below WCAG 2.2 AA contrast | `builder:publish` | Approval bound to the reviewed drafts |
@@ -209,7 +209,8 @@ These stay in the designer or with an administrator, on purpose:
 - Delete or archive pages, or delete an empty Multilanguage Page: it cannot be undone.
 - Delete Shared Components: it takes effect at once on every page.
 - Promote content to the production branch of a store's repository (`builder:promote`).
-- Upload, overwrite or delete assets and asset folders.
+- Upload, overwrite or delete assets and asset folders, font files included.
+- Write free CSS into the theme, or load a font from anywhere but Google Fonts and the asset library.
 - Connect a store to GitHub, install the GitHub App, or clean up old drafts.
 - Preview the storefront as another user: it needs `loginOnBehalf`.
 - Check links to deleted products and categories, or section settings against the schemas: `find_content_gaps` says these are not checked, and why.

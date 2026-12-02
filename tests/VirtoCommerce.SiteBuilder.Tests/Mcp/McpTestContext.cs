@@ -462,7 +462,7 @@ internal sealed class McpTestContext : IAsyncDisposable
             TestServices.CustomSectionValidator());
 
     public Task<string> SeedCatalogAsync(string storeId, string[] sections, string paletteTokens = null, string kit = null, string templates = null,
-        string shared = null)
+        string shared = null, string styleTokens = null)
     {
         var catalog = new Newtonsoft.Json.Linq.JObject
         {
@@ -482,6 +482,11 @@ internal sealed class McpTestContext : IAsyncDisposable
         if (templates != null)
         {
             catalog["templates"] = Newtonsoft.Json.Linq.JObject.Parse(templates);
+        }
+
+        if (styleTokens != null)
+        {
+            catalog["styleTokens"] = Newtonsoft.Json.Linq.JObject.Parse(styleTokens);
         }
 
         if (shared != null)
@@ -529,14 +534,14 @@ internal sealed class McpTestContext : IAsyncDisposable
         }
         """;
 
-    public async Task<string> SeedThemeAsync(string storeId, string kit = null)
+    public async Task<string> SeedThemeAsync(string storeId, string kit = null, string styleTokens = null)
     {
         var tokens = new Newtonsoft.Json.Linq.JObject
         {
             ["light"] = new Newtonsoft.Json.Linq.JArray(StorefrontPaletteTokens.Light),
             ["dark"] = new Newtonsoft.Json.Linq.JArray(StorefrontPaletteTokens.Dark),
         };
-        var catalog = await SeedCatalogAsync(storeId, ThemeSections, tokens.ToString(), kit);
+        var catalog = await SeedCatalogAsync(storeId, ThemeSections, tokens.ToString(), kit, styleTokens: styleTokens);
         SeedThemeFile(storeId, "templates/product.json", ProductTemplate);
 
         return catalog;
