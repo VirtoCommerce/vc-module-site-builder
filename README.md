@@ -11,7 +11,7 @@ It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommer
 ## What it does
 * **Pages from sections.** Landing pages, content pages and blog articles are built from sections: add, reorder, copy, paste and hide them, and edit their settings while the preview updates.
 * **Catalog templates and rules.** Product, category and other storefront templates are edited the same way. Template rules decide which template a page gets, by category, product type or property, and the rule panel shows which rule a previewed product matches.
-* **Theme.** Header, footer, light and dark palettes, logos and favicon, fonts, corner radii, content width and the shadow of blocks. The palette generator builds both palettes from one or two brand colors, with every text and background pair at WCAG 2.2 AA contrast.
+* **Theme.** Header, footer, light and dark palettes, logos and favicon, fonts (Google Fonts or your own files), corner radii, letter case, content width, spaces and the shadow of blocks. See [Fonts, styles and menus](docs/theme-styles.md). The palette generator builds both palettes from one or two brand colors, with every text and background pair at WCAG 2.2 AA contrast.
 * **Theme publishing.** One action puts every theme draft live as a versioned theme per language. A publication that fails validation leaves the previous one live.
 * **Multilanguage pages,** with per-language values for translatable fields. See [Multilanguage Pages](docs/multilanguage-pages.md).
 * **Version history on GitHub.** Each store can have its own repository: every save is a commit, any version can be restored, and pages can go live through a pull request. See [Version history](docs/version-history.md) and [Sites on GitHub](docs/sites-on-github.md).
@@ -254,7 +254,7 @@ To export or import, open **Settings → Platform → Export** (or **Import**) i
 Site Builder works with a vc-frontend theme in three places:
 
 * **Schemas and components** are part of the storefront build. Section, block, object and template schemas live in vc-frontend's `client-app/plugins/builder-preview/schemas/`; the components that render sections are registered in `client-app/shared/static-content/components/index.ts`.
-* **The schema catalog.** In the designer's preview the storefront sends its catalog: schemas, palette tokens, template rule conditions and built-in templates. The designer stores it in the theme's `catalogs/` folder, and the server validates and cleans page content against it. The MCP schema resources read it too.
+* **The schema catalog.** In the designer's preview the storefront sends its catalog: schemas, palette tokens, style tokens, template rule conditions and built-in templates. The designer stores it in the theme's `catalogs/` folder, and the server validates and cleans page content against it. The MCP schema resources read it too.
 * **Theme state** that the designer edits is kept in the theme folder of the content storage (`Themes/{storeId}/{theme}/`):
 
   ```text
@@ -262,6 +262,7 @@ Site Builder works with a vc-frontend theme in three places:
   config/brand.json                 logos and favicon
   config/palette.json               light palette
   config/palette.dark.json          dark palette
+  config/styles.json                fonts, styles and shadow
   config/template_rules.json        template rules
   templates/                        catalog and page templates
   sections/header-group.json        header
@@ -274,6 +275,7 @@ The [preview protocol](docs/contracts/preview-protocol.md) and the [theme snapsh
 
 ## Documentation
 
+* [Fonts, styles and menus](docs/theme-styles.md)
 * [Multilanguage Pages](docs/multilanguage-pages.md)
 * [Version history](docs/version-history.md) and [Sites on GitHub](docs/sites-on-github.md)
 * [AI Assistant for Site Builder (Virto OZ)](docs/ai-assistant.md)

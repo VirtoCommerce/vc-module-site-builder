@@ -68,8 +68,9 @@ public class LinkListTools(
     [Description("Create or change link lists, the menus of the header and the footer. Pass every list of the change in one call, " +
         "so that it waits for one approval: the header's menu with its sub-links, the footer's columns, each language. The links " +
         "you pass replace all links of the list, so read it first with search_link_lists. A list has no draft: once a second " +
-        "person approves the call, the storefront shows the links at once wherever the list is named. A new list shows nowhere " +
-        "until a header or footer setting names it (edit_theme_draft). Call it with dryRun first: it shows the change and answers " +
+        "person approves the call, the storefront shows the links at once wherever the list is named. Sub-links show in the " +
+        "full-screen catalog menu and on phones; the horizontal menu and the footer show the first level only. A new list shows " +
+        "nowhere until a header or footer setting names it (edit_theme_draft). Call it with dryRun first: it shows the change and answers " +
         "expected_versions. Then call it with those expected_versions unchanged; it is refused if a list changed since. The tool " +
         "deletes no list.")]
     public async Task<LinkListsChange> SaveLinkLists(
