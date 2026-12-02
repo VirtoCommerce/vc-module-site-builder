@@ -525,6 +525,7 @@ agents. The level changes nothing in the checks. A token that the storefront's o
 | `length` | `0`, or up to `64px` or `4rem` |
 | `size` | `8px` to `160px`, or `0.5rem` to `10rem` |
 | `width` | `640px` to `2560px`, or `40rem` to `160rem` |
+| `color` | a token of the palette, such as `color_body_bg`; the storefront sets its variable, so the dark theme keeps its own color |
 
 A save and a publication refuse a token the storefront does not list and a value that is not of its type; without the
 list, only the shape of both is checked, as for a palette. A family is up to 64 letters, digits and spaces. A font file

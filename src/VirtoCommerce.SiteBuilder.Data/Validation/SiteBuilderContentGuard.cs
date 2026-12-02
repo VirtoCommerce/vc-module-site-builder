@@ -223,7 +223,7 @@ public class SiteBuilderContentGuard(ISiteBuilderHtmlSanitizer htmlSanitizer, Fu
     protected virtual void GuardStyles(JToken content, string file, JObject catalog, SiteBuilderContentGuardResult result)
     {
         var urlPolicy = urlPolicyFactory?.Invoke();
-        result.Errors.AddRange(ThemeStyles.Validate(content, file, catalog, url => urlPolicy?.IsAssetUrl(url) == true));
+        result.Errors.AddRange(ThemeStyles.Validate(content, file, catalog, GetPaletteTokens(catalog), url => urlPolicy?.IsAssetUrl(url) == true));
     }
 
     protected virtual void GuardPalette(JToken content, string file, JObject catalog, SiteBuilderContentGuardResult result)

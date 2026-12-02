@@ -22,6 +22,7 @@ public static class ThemeStyles
     public const int MaxFontFiles = 8;
 
     private const string FontType = "font";
+    private const string ColorType = "color";
     private const string Family = "family";
     private const string Source = "source";
     private const string Weights = "weights";
@@ -49,12 +50,13 @@ public static class ThemeStyles
     // ASCII only: \d and \s would take other digits and spaces, which CSS does not
     private static readonly Regex FamilyPattern = new("\\A[A-Za-z0-9][A-Za-z0-9 ]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex NumberPattern = new("\\A(-?[0-9]{1,4}(?:\\.[0-9]{1,4})?)(px|rem|em)?\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-    private static readonly Regex ValuePattern = new("\\A[A-Za-z0-9.%-][A-Za-z0-9 .%-]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex ValuePattern = new("\\A[A-Za-z0-9.%-][A-Za-z0-9 _.%-]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <param name="file">The name the errors start with.</param>
     /// <param name="catalog">Without the storefront's tokens in it, only the shape of a token and its value is checked.</param>
+    /// <param name="paletteTokens">The tokens a palette may hold; without them, only the shape of a token's name is checked.</param>
     /// <param name="isAssetUrl">Whether an address is one of the store's asset library.</param>
-    public static IList<string> Validate(JToken styles, string file, JObject catalog, Func<string, bool> isAssetUrl)
+    public static IList<string> Validate(JToken styles, string file, JObject catalog, ISet<string> paletteTokens, Func<string, bool> isAssetUrl)
     {
         if (styles is null or { Type: JTokenType.Null })
         {
@@ -73,7 +75,7 @@ public static class ThemeStyles
         }
 
         var families = ValidateFonts(root[Fonts], isAssetUrl, errors);
-        ValidateTokens(root[Tokens], catalog?[TokensKey] as JObject, families, errors);
+        ValidateTokens(root[Tokens], catalog?[TokensKey] as JObject, families, paletteTokens, errors);
 
         return errors.Select(x => $"{file}: {x}").ToList();
     }
@@ -190,7 +192,7 @@ public static class ThemeStyles
     private static void CheckKeys(JObject item, string family, string[] known, List<string> errors) =>
         errors.AddRange(item.Properties().Where(x => !known.Contains(x.Name)).Select(x => $"'{x.Name}' does not apply to the font '{family}'"));
 
-    private static void ValidateTokens(JToken tokens, JObject announced, HashSet<string> families, List<string> errors)
+    private static void ValidateTokens(JToken tokens, JObject announced, HashSet<string> families, ISet<string> paletteTokens, List<string> errors)
     {
         if (tokens == null)
         {
@@ -214,7 +216,7 @@ public static class ThemeStyles
             {
                 if (value == null || !ValuePattern.IsMatch(value))
                 {
-                    errors.Add($"'{token}' has a value that is not letters, digits, spaces, dots, percents and hyphens: '{content}'");
+                    errors.Add($"'{token}' has a value that is not letters, digits, spaces, dots, percents, hyphens and underscores: '{content}'");
                 }
             }
             else if (GetTokenType(announced, token) == FontType)
@@ -222,6 +224,13 @@ public static class ThemeStyles
                 if (value == null || !families.Contains(value))
                 {
                     errors.Add($"'{token}' names the font '{content}', which '{Fonts}' does not have");
+                }
+            }
+            else if (GetTokenType(announced, token) == ColorType)
+            {
+                if (paletteTokens?.Contains(value) == false || !ThemePaletteValues.IsTokenName(value))
+                {
+                    errors.Add($"'{token}' must be a palette token such as color_body_bg, not '{content}'");
                 }
             }
             else if (GetExpected(GetTokenType(announced, token), value) is { } expected)

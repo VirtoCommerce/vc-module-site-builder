@@ -108,7 +108,7 @@ interface Catalog {
   paletteTokens: { light: string[]; dark: string[] };
   /** the style tokens a theme may set, each with the type of its value and its level; see Styles of the theme snapshot */
   styleTokens: Record<string, {
-    type: "font" | "weight" | "font-style" | "text-transform" | "letter-spacing" | "length" | "size" | "width";
+    type: "font" | "weight" | "font-style" | "text-transform" | "letter-spacing" | "length" | "size" | "width" | "color";
     level: "basic" | "advanced";
   }>;
   /**

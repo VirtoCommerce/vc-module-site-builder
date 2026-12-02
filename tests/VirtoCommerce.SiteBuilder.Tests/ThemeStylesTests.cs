@@ -14,7 +14,9 @@ public class ThemeStylesTests
     private static readonly JObject Catalog = JObject.Parse("""
         {
           "sections": {},
+          "paletteTokens": { "light": ["color_body_bg"], "dark": ["color_body_bg", "color_neutral_900"] },
           "styleTokens": {
+            "vc_frame_bg_color": { "type": "color", "level": "basic" },
             "vc_base_font_family": { "type": "font", "level": "basic" }, "vc_heading_font_family": { "type": "font", "level": "basic" },
             "vc_heading_font_weight": { "type": "weight", "level": "basic" }, "vc_heading_text_transform": { "type": "text-transform", "level": "basic" },
             "vc_heading_letter_spacing": { "type": "letter-spacing", "level": "advanced" }, "vc_heading_font_style": { "type": "font-style", "level": "advanced" },
@@ -32,6 +34,8 @@ public class ThemeStylesTests
     private static string Token(string token, string value) => $$"""{ "tokens": { "{{token}}": "{{value}}" } }""";
 
     [Theory]
+    [InlineData("vc_frame_bg_color", "color_body_bg")]
+    [InlineData("vc_frame_bg_color", "color_neutral_900")]
     [InlineData("vc_radius", "0")]
     [InlineData("vc_radius", "4px")]
     [InlineData("vc_radius", "0.5rem")]
@@ -52,6 +56,8 @@ public class ThemeStylesTests
     public void AValueOfTheTokensType_IsAccepted(string token, string value) => Assert.Empty(Guard(Token(token, value)));
 
     [Theory]
+    [InlineData("vc_frame_bg_color", "#ffffff")]
+    [InlineData("vc_frame_bg_color", "color_other")]
     [InlineData("vc_radius", "65px")]
     [InlineData("vc_radius", "5rem")]
     [InlineData("vc_radius", "-1px")]
@@ -112,6 +118,10 @@ public class ThemeStylesTests
     [InlineData("""{ "fonts": [ { "source": "google", "family": "A" }, { "source": "google", "family": "A" } ] }""", "the font 'A' is listed twice")]
     public void AnInvalidFile_IsRefused_WithTheReason(string styles, string reason) =>
         Assert.Contains(Guard(styles), x => x.StartsWith($"{File}: ", System.StringComparison.Ordinal) && x.Contains(reason, System.StringComparison.Ordinal));
+
+    [Fact]
+    public void AColorToken_WithoutTheStorefrontsTokens_IsCheckedByItsShape() =>
+        Assert.Empty(Guard(Token("vc_frame_bg_color", "color_body_bg"), new JObject()));
 
     [Fact]
     public void AWeightTooLargeForANumber_IsRefused_NotThrown() =>
