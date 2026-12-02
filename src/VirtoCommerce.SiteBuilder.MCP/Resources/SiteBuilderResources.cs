@@ -58,11 +58,11 @@ public class SiteBuilderResources(
     internal const string JsonMimeType = "application/json";
     private const string NameKey = "name";
 
-    private static readonly string[] SchemaKindsListed = [SchemaKinds.Sections, SchemaKinds.Blocks, SchemaKinds.Objects, SchemaKinds.Templates];
+    private static readonly string[] SchemaKindsListed = [SchemaKinds.Sections, SchemaKinds.Blocks, SchemaKinds.Objects, SchemaKinds.Shared, SchemaKinds.Templates];
 
     [McpServerResource(UriTemplate = SchemasUri, Name = "section_schemas", MimeType = JsonMimeType)]
     [McpPermission(Read)]
-    [Description("The schemas the store's storefront sent: the section, block, object and template types with their names, " +
+    [Description("The schemas the store's storefront sent: the section, block, object, shared settings and template types with their names, " +
         "and the custom section types of the store's theme among the sections, marked custom. Read one schema in full at " +
         "site-builder://stores/{store_id}/schemas/{kind}/{key}. Until the storefront has sent its catalog (the designer's preview " +
         "sends it), the answer says the schemas are not available.")]
@@ -95,7 +95,8 @@ public class SiteBuilderResources(
     [McpServerResource(UriTemplate = "site-builder://stores/{store_id}/schemas/{kind}/{key}", Name = "section_schema", MimeType = JsonMimeType)]
     [McpPermission(Read)]
     [Description("One schema the store's storefront sent, or of a custom section type of the store's theme, with its settings and blocks: " +
-        "kind is sections, blocks, objects or templates; key is the type.")]
+        "kind is sections, blocks, objects, shared or templates; key is the type. A section or block also has the settings of the shared " +
+        "schemas its includeShared names, and those of shared/_sections or shared/_blocks, less its excludeShared.")]
     public async Task<string> SectionSchema(RequestContext<ReadResourceRequestParams> context, string store_id, string kind, string key, CancellationToken cancellationToken)
     {
         var catalog = await ReadThemeCatalogAsync(context.User, store_id, cancellationToken);
