@@ -331,6 +331,7 @@
       "PUBLISH": "发布",
       "UNPUBLISH": "取消发布",
       "OPEN_PREVIEW": "预览",
+      "OPEN_PREVIEW_FAILED": "无法打开预览。",
       "CONFLICT": "此页面在您编辑期间已被更改。请重新打开以获取最新版本；您的更改未保存。",
       "NO_VERSION": "无法保存此页面：其版本未知。请重新打开后重试。",
       "ASSISTANT_CHANGED": "AI 助手更改了此页面。您未保存的编辑仍然保留：请复制所需内容，然后重新打开页面以查看助手的更改。",

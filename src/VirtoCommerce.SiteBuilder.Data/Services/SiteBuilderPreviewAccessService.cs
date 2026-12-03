@@ -1,0 +1,152 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Newtonsoft.Json;
+using VirtoCommerce.CustomerModule.Core.Model;
+using VirtoCommerce.CustomerModule.Core.Services;
+using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.Security;
+using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.Core.Services;
+using VirtoCommerce.SiteBuilder.Data.Extensions;
+using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
+using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security;
+
+namespace VirtoCommerce.SiteBuilder.Data.Services;
+
+public class SiteBuilderPreviewAccessService(
+    IAuthorizationService authorizationService,
+    IValidator<SiteBuilderStoreRequest> storeRequestValidator,
+    IDataProtectionProvider dataProtectionProvider,
+    Func<UserManager<ApplicationUser>> userManagerFactory,
+    IMemberService memberService) : ISiteBuilderPreviewAccessService
+{
+    private ITimeLimitedDataProtector Protector => dataProtectionProvider.CreateProtector(PreviewAuth.PageLinkPurpose).ToTimeLimitedDataProtector();
+
+    public virtual Task<SiteBuilderOperationResult<PreviewPageLink>> CreatePageLinkAsync(PreviewPageLinkOperationRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return CreatePageLinkInternalAsync(request, user, cancellationToken);
+    }
+
+    private async Task<SiteBuilderOperationResult<PreviewPageLink>> CreatePageLinkInternalAsync(PreviewPageLinkOperationRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken)
+    {
+        var storeRequest = new SiteBuilderStoreRequest { StoreId = request.StoreId };
+        if ((await authorizationService.CheckStoreOperationAsync(user, storeRequest)
+             ?? await storeRequestValidator.CheckOperationRequestAsync(storeRequest, request.BindingErrors, cancellationToken)) is { } refused)
+        {
+            return refused.As<PreviewPageLink>();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.PageId))
+        {
+            return SiteBuilderOperationResult.Invalid("The request names no page to preview.").As<PreviewPageLink>();
+        }
+
+        return SiteBuilderOperationResult.Success(CreatePageLink(request.StoreId, request.PageId.Trim()));
+    }
+
+    public virtual PreviewPageLink CreatePageLink(string storeId, string pageId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(storeId);
+        ArgumentException.ThrowIfNullOrEmpty(pageId);
+
+        var ticket = new PageLinkTicket { StoreId = storeId, PageId = pageId };
+
+        var link = AbstractTypeFactory<PreviewPageLink>.TryCreateInstance();
+        link.PageId = PreviewAuth.PageLinkPrefix + Protector.Protect(JsonConvert.SerializeObject(ticket), PreviewAuth.PageLinkLifetime);
+        link.ExpiresInSeconds = (int)PreviewAuth.PageLinkLifetime.TotalSeconds;
+
+        return link;
+    }
+
+    public virtual string ReadPageLink(string storeId, string linkPageId)
+    {
+        if (string.IsNullOrEmpty(storeId) || linkPageId?.StartsWith(PreviewAuth.PageLinkPrefix, StringComparison.Ordinal) != true)
+        {
+            return null;
+        }
+
+        PageLinkTicket ticket;
+        try
+        {
+            ticket = JsonConvert.DeserializeObject<PageLinkTicket>(Protector.Unprotect(linkPageId[PreviewAuth.PageLinkPrefix.Length..], out _));
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException or JsonException)
+        {
+            return null;
+        }
+
+        // a link made for one store does not open another store's pages
+        return ticket != null && storeId.EqualsIgnoreCase(ticket.StoreId) ? ticket.PageId.EmptyToNull() : null;
+    }
+
+    public virtual async Task<bool> CanPreviewAsync(ClaimsPrincipal user, string storeId)
+    {
+        if (user?.Identity?.IsAuthenticated != true || string.IsNullOrEmpty(user.GetUserId()) || string.IsNullOrEmpty(storeId))
+        {
+            return false;
+        }
+
+        return await authorizationService.CheckStoreOperationAsync(user, new SiteBuilderStoreRequest { StoreId = storeId }) == null;
+    }
+
+    public virtual async Task<bool> IsShownToVisitorAsync(GroupedSiteBuilderPage group, ClaimsPrincipal user, DateTime now)
+    {
+        if (group == null ||
+            group.Pages?.Any(x => x.Status == Published) != true ||
+            group.StartDate > now ||
+            group.EndDate < now)
+        {
+            return false;
+        }
+
+        var userGroups = (group.UserGroups ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (group.Visibility && userGroups.Length == 0 && string.IsNullOrEmpty(group.OrganizationId))
+        {
+            return true;
+        }
+
+        // A private page, a page for user groups or for an organization goes only to a signed-in member of them.
+        var member = await GetMemberAsync(user);
+        if (member == null)
+        {
+            return false;
+        }
+
+        if (userGroups.Length > 0 && !userGroups.Any(x => member.Groups?.Contains(x, StringComparer.OrdinalIgnoreCase) == true))
+        {
+            return false;
+        }
+
+        return string.IsNullOrEmpty(group.OrganizationId) ||
+               (member is Contact contact && contact.Organizations?.Contains(group.OrganizationId, StringComparer.OrdinalIgnoreCase) == true);
+    }
+
+    protected virtual async Task<Member> GetMemberAsync(ClaimsPrincipal user)
+    {
+        var userId = user?.Identity?.IsAuthenticated == true ? user.GetUserId() : null;
+        if (string.IsNullOrEmpty(userId))
+        {
+            return null;
+        }
+
+        using var userManager = userManagerFactory();
+        var applicationUser = await userManager.FindByIdAsync(userId);
+
+        return string.IsNullOrEmpty(applicationUser?.MemberId) ? null : await memberService.GetByIdAsync(applicationUser.MemberId);
+    }
+
+    private sealed class PageLinkTicket
+    {
+        public string StoreId { get; set; }
+
+        public string PageId { get; set; }
+    }
+}

@@ -331,6 +331,7 @@
       "PUBLISH": "Julkaise",
       "UNPUBLISH": "Peruuta julkaisu",
       "OPEN_PREVIEW": "Esikatselu",
+      "OPEN_PREVIEW_FAILED": "Esikatselua ei voitu avata.",
       "CONFLICT": "Tätä sivua muutettiin, kun muokkasit sitä. Avaa se uudelleen saadaksesi uusimman version; muutoksiasi ei tallennettu.",
       "NO_VERSION": "Tätä sivua ei voi tallentaa: sen versio on tuntematon. Avaa se uudelleen ja yritä uudelleen.",
       "ASSISTANT_CHANGED": "Tekoälyavustaja muutti tätä sivua. Tallentamattomat muutoksesi säilyvät: kopioi tarvitsemasi ja avaa sivu sitten uudelleen nähdäksesi avustajan muutokset.",

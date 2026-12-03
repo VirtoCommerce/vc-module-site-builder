@@ -331,6 +331,7 @@
       "PUBLISH": "Publicera",
       "UNPUBLISH": "Avpublicera",
       "OPEN_PREVIEW": "Förhandsgranska",
+      "OPEN_PREVIEW_FAILED": "Förhandsgranskningen kunde inte öppnas.",
       "CONFLICT": "Sidan ändrades medan du redigerade den. Öppna den igen för att få den senaste versionen; dina ändringar sparades inte.",
       "NO_VERSION": "Sidan kan inte sparas: dess version är okänd. Öppna den igen och försök på nytt.",
       "ASSISTANT_CHANGED": "AI-assistenten ändrade sidan. Dina osparade ändringar finns kvar: kopiera det du behöver och öppna sedan sidan igen för att se assistentens ändringar.",

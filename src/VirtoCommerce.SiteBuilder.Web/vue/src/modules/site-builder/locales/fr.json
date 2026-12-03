@@ -331,6 +331,7 @@
       "PUBLISH": "Publier",
       "UNPUBLISH": "Dépublier",
       "OPEN_PREVIEW": "Aperçu",
+      "OPEN_PREVIEW_FAILED": "Impossible d'ouvrir l'aperçu.",
       "CONFLICT": "Cette page a été modifiée pendant que vous la modifiiez. Rouvrez-la pour obtenir la dernière version ; vos modifications n'ont pas été enregistrées.",
       "NO_VERSION": "Cette page ne peut pas être enregistrée : sa version est inconnue. Rouvrez-la et réessayez.",
       "ASSISTANT_CHANGED": "L'assistant IA a modifié cette page. Vos modifications non enregistrées sont conservées : copiez ce dont vous avez besoin, puis rouvrez la page pour voir ses modifications.",

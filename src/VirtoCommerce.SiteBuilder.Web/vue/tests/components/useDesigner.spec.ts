@@ -862,3 +862,20 @@ describe("api: a file page's preview link", () => {
     expect(id("/blog\\post.page")).toBe(server(`${STORE}::pages::blog/post.page`));
   });
 });
+
+describe("api: a storefront preview link", () => {
+  it("swaps the page id for the preview link's the server makes for the store, keeping the rest of the url", async () => {
+    platform.on("POST", "/api/site-builder/preview-auth/page-link", { pageId: "preview.signed", expiresInSeconds: 3600 });
+
+    const signed = await api.signPreviewUrl(STORE, "https://shop.test/designer-preview?pageId=g1&cultureName=de-DE");
+
+    expect(signed).toBe("https://shop.test/designer-preview?pageId=preview.signed&cultureName=de-DE");
+    expect(platform.to("/api/site-builder/preview-auth/page-link", "POST").map((x) => x.body)).toEqual([{ storeId: STORE, pageId: "g1" }]);
+  });
+
+  it("fails rather than open the page by its own id, which shows only what is published", async () => {
+    platform.on("POST", "/api/site-builder/preview-auth/page-link", status(403, "Forbidden"));
+
+    await expect(api.signPreviewUrl(STORE, "https://shop.test/designer-preview?pageId=g1")).rejects.toBeInstanceOf(ApiError);
+  });
+});
