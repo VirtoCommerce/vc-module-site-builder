@@ -30,6 +30,22 @@ public static class SiteBuilderPermalinkConflicts
     }
 
     /// <summary>
+    /// The settings that decide where and to whom the storefront shows a page differ: its store, permalink, language, organization,
+    /// visibility, user groups or dates. Changing them on a published page can make it replace another published page, as publishing it can.
+    /// </summary>
+    public static bool ChangesWhereShown(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
+    {
+        return !string.Equals(page.StoreId, changed.StoreId, StringComparison.OrdinalIgnoreCase) ||
+            Normalize(page.Permalink) != Normalize(changed.Permalink) ||
+            !AreSameOrBothAny(page.CultureName, changed.CultureName) ||
+            !AreSameOrBothAny(page.OrganizationId, changed.OrganizationId) ||
+            page.Visibility != changed.Visibility ||
+            !GetUserGroups(page).SetEquals(GetUserGroups(changed)) ||
+            page.StartDate != changed.StartDate ||
+            page.EndDate != changed.EndDate;
+    }
+
+    /// <summary>
     /// The conflict that publishing <paramref name="page"/> creates with <paramref name="other"/>.
     /// Only a published <paramref name="other"/> can conflict: drafts never reach the storefront.
     /// </summary>

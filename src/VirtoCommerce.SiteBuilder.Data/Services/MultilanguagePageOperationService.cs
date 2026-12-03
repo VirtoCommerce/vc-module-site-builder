@@ -113,6 +113,14 @@ public class MultilanguagePageOperationService(
         {
             return SiteBuilderOperationResult.Conflict(ex.Message).As<MultilanguagePage>();
         }
+        catch (SiteBuilderPermalinkConflictException ex)
+        {
+            var conflict = AbstractTypeFactory<SiteBuilderPermalinkConflictResult>.TryCreateInstance();
+            conflict.Error = ex.Message;
+            conflict.Conflicts = ex.Conflicts;
+
+            return SiteBuilderOperationResult.PermalinkConflict(conflict).As<MultilanguagePage>();
+        }
     }
 
     public virtual Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CreateLanguageAsync(MultilanguagePageLanguageOperationRequest request,

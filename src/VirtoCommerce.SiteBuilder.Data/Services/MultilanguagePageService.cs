@@ -172,6 +172,7 @@ public class MultilanguagePageService(
     private async Task<MultilanguagePage> UpdateCheckedAsync(MultilanguagePage model)
     {
         await PrepareUpdateAsync(model);
+        await CheckPublishedVersionsConflictsAsync(model);
         await SaveChangesAsync([model]);
 
         return model;
@@ -192,6 +193,8 @@ public class MultilanguagePageService(
             await CheckRootVersionAsync(model.Id, expectedVersion.Trim(), cancellationToken);
         }
 
+        await CheckPublishedVersionsConflictsAsync(model);
+
         LanguageVersionSaveCondition.Value = requireUnpublished ? new GroupedPageSaveCondition { RequireUnpublished = true } : null;
         try
         {
@@ -203,6 +206,34 @@ public class MultilanguagePageService(
         }
 
         return model;
+    }
+
+    /// <summary>
+    /// VCST-6723: a published language version takes the root's permalink and audience at once, unless it overrides them, so it gets the check
+    /// its publication got. The versions are checked one at a time without the publish lock, which a save of the root does not take.
+    /// </summary>
+    /// <exception cref="SiteBuilderPermalinkConflictException">A published version would replace other published pages; nothing is saved.</exception>
+    protected virtual async Task CheckPublishedVersionsConflictsAsync(MultilanguagePage root)
+    {
+        var versions = await GetLanguageVersionsAsync(root.Id);
+        var versionIds = versions.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var conflicts = new List<SiteBuilderPermalinkUsage>();
+
+        foreach (var version in versions.Where(x => x.Status == ModuleConstants.PageStatuses.Published))
+        {
+            var updated = version.CloneTyped();
+            if (MultilanguagePageInheritance.Apply(root, updated) && SiteBuilderPermalinkConflicts.ChangesWhereShown(version, updated))
+            {
+                var (versionConflicts, _) = await publishConflictService.FindBlockingConflictsAsync(updated);
+                // the versions all move together, so one is never left in another's way
+                conflicts.AddRange(versionConflicts.Where(x => !versionIds.Contains(x.GroupId) && conflicts.All(c => c.GroupId != x.GroupId)));
+            }
+        }
+
+        if (conflicts.Count > 0)
+        {
+            throw new SiteBuilderPermalinkConflictException(conflicts);
+        }
     }
 
     /// <summary>The root has no lock of its own: it is read right before the save, as close to it as the storage allows.</summary>
