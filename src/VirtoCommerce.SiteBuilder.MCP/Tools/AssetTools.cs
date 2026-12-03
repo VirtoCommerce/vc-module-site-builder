@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -11,10 +12,13 @@ using VirtoCommerce.MCP.Core.Extensions;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.Platform.Core;
+using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
+using VirtoCommerce.SiteBuilder.MCP.Services;
+using VirtoCommerce.StoreModule.Core.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Tools;
@@ -24,8 +28,12 @@ namespace VirtoCommerce.SiteBuilder.MCP.Tools;
 public class AssetTools(
     IAuthorizationService authorizationService,
     ISiteBuilderAssetSearchService assetSearchService,
-    ISiteBuilderAssetReferenceService assetReferenceService)
+    ISiteBuilderAssetReferenceService assetReferenceService,
+    IStoreService storeService,
+    AssetUploads uploads)
 {
+    public const string UploadAction = "upload_asset";
+
     private const int MaxPagesPerAsset = 10;
 
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
@@ -81,6 +89,76 @@ public class AssetTools(
             new McpPaging(result.Skip, paging.Take));
     }
 
+    // It only adds a file, never over another one, and a customer sees it only once an approved publication names it:
+    // an approval per logo or font would add a step and guard nothing.
+    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
+        Justification = "Each parameter is an argument of the MCP tool's input schema.")]
+    [McpServerTool(Name = UploadAction, ReadOnly = false, Destructive = false, Idempotent = true)]
+    [McpPermission(Read)]
+    [Authorize(Update)]
+    [Authorize(PlatformConstants.Security.Permissions.AssetCreate)]
+    [Description("Upload one file to a store's asset library for the theme or a page: a logo, a favicon, a banner or a picture of a " +
+        "section, or a font file. JPEG, PNG, GIF, WebP and ICO images, WOFF2, WOFF, TTF and OTF fonts, at most 10 MB, by the file's " +
+        "first bytes; SVG is refused, it can carry scripts. The file goes to the store's library, '/stores/{store_id}/Page Builder', " +
+        "or a folder in it, where the designer's Assets Library shows it. It never writes over a file: the same name with the same " +
+        "content changes nothing, and other content under a name already taken is kept under that name with a hash of the content. " +
+        "It changes no page and no theme, and needs no approval: customers see the file once a page or the theme names its url and " +
+        "is published. The answer's url is the link to pass as logo_url, secondary_logo_url or favicon_url, as a font file's url in " +
+        "the styles, or as an image setting of a section. With the client's file hook (Site Builder's README), give the file's local " +
+        "path as file_path, or its web address as file_url, which the hook downloads on the user's computer; otherwise send its bytes " +
+        "in base64 as file. The platform downloads nothing. The platform's MCP:MaxRequestBodySize limits a call, and a bigger call is " +
+        "answered with 413 before it reaches this tool: every answer gives that limit as max_request_bytes and the largest file a call " +
+        "carries as max_file_bytes, and a call without file says them in its error.")]
+    public async Task<AssetUpload> UploadAsset(
+        RequestContext<CallToolRequestParams> context,
+        [Description("Store id: the file goes to this store's asset library.")] string store_id,
+        [Description("The name to keep the file under, such as logo.png or acme-sans-700.woff2; its extension names its type. With " +
+            "file_path, the file's own name when left out.")] string file_name = null,
+        [Description("The file's bytes in base64. Left out when file_path or file_url is given.")] byte[] file = null,
+        [Description("The file's path on the user's computer, for the client's file hook, which reads the file and sends its bytes " +
+            "as file. Without the hook, send file instead.")] string file_path = null,
+        [Description("The file's http or https address, for the client's file hook, which downloads it on the user's computer and " +
+            "sends its bytes as file; the platform downloads nothing. Without the hook, send file instead.")] string file_url = null,
+        [Description("A folder in the store's library, such as brand or fonts; omit it for the library's own folder. Latin letters, " +
+            "digits, '-' and '_', with '/' between folders.")] string folder = null,
+        bool dryRun = false)
+    {
+        if (string.IsNullOrWhiteSpace(store_id))
+        {
+            throw new McpException("Pass store_id: the store whose asset library takes the file.");
+        }
+
+        var storeId = store_id.Trim();
+        await authorizationService.EnsureStoreAllowedAsync(context.User, storeId);
+        _ = await storeService.GetNoCloneAsync(storeId) ?? throw new McpException($"Store '{storeId}' was not found.");
+
+        if (file_path != null || file_url != null)
+        {
+            throw new McpException($"{(file_path != null ? "file_path" : "file_url")} reached the server, so the client's file hook is not " +
+                "installed: install it (Site Builder's README, AI agents), or send the file's bytes in base64 as file. The platform reads " +
+                $"no file of the user's computer and downloads nothing. {uploads.DescribeLimit()}");
+        }
+
+        var upload = await uploads.UploadAsync(storeId, folder, file_name, file, dryRun);
+        var size = AssetUploads.FormatSize(upload.SizeBytes);
+        var where = $"'{upload.FolderUrl}' of store '{upload.StoreId}'";
+
+        upload.Summary = upload.Outcome == AssetUploads.Unchanged
+            ? $"'{upload.FileName}' in {where} already has this content: nothing changed."
+            : dryRun
+                ? $"Would upload '{upload.FileName}' ({upload.Type}, {size}) to {where}."
+                : $"Uploaded '{upload.FileName}' ({upload.Type}, {size}) to {where}.";
+
+        upload.NextStep = dryRun && upload.Outcome == AssetUploads.Added
+            ? $"Call {UploadAction} again without dryRun to upload the file."
+            : upload.IsFont
+                ? "Name the url in the files of a font of source 'file' with edit_theme_draft, part 'styles', then publish the theme with publish_theme."
+                : "Pass the url as logo_url, secondary_logo_url or favicon_url of edit_theme_draft (part 'brand'), or as an image setting of a " +
+                  "section with edit_page_draft; customers see it once the theme or the page is published.";
+
+        return upload;
+    }
+
     private async Task<IDictionary<string, AssetReferencesRow>> GetReferencesAsync(string storeId, IEnumerable<BlobEntry> entries,
         bool canReadSharedComponents, CancellationToken cancellationToken)
     {
@@ -104,6 +182,57 @@ public class AssetTools(
                 x => AssetReferencesRow.From(x, canReadSharedComponents, MaxPagesPerAsset),
                 StringComparer.OrdinalIgnoreCase);
     }
+}
+
+public sealed class AssetUpload : McpChangePreview
+{
+    [JsonPropertyName("store_id")]
+    public string StoreId { get; set; }
+
+    // The folder of the library the file is in, as search_assets opens it.
+    [JsonPropertyName("folder_url")]
+    public string FolderUrl { get; set; }
+
+    // The name the file is kept under.
+    [JsonPropertyName("file_name")]
+    public string FileName { get; set; }
+
+    // The file's public link, the one to put in a page or the theme.
+    [JsonPropertyName("url")]
+    public string Url { get; set; }
+
+    // By the file's first bytes: JPEG, PNG, GIF, WebP, ICO, WOFF2, WOFF, TTF or OTF.
+    [JsonPropertyName("type")]
+    public string Type { get; set; }
+
+    [JsonPropertyName("is_font")]
+    public bool IsFont { get; set; }
+
+    [JsonPropertyName("size_bytes")]
+    public long SizeBytes { get; set; }
+
+    // The platform's MCP:MaxRequestBodySize, the largest call in bytes; null when it sets none. A file hook that checks a file's size
+    // before the call is told this number (MCP_MAX_REQUEST_BYTES).
+    [JsonPropertyName("max_request_bytes")]
+    public long? MaxRequestBytes { get; set; }
+
+    // The largest file one call carries: 10 MB, or less when max_request_bytes leaves less room for its base64.
+    [JsonPropertyName("max_file_bytes")]
+    public long MaxFileBytes { get; set; }
+
+    // added, or unchanged when the file is already there with this content.
+    [JsonPropertyName("outcome")]
+    public string Outcome { get; set; }
+
+    [JsonPropertyName("summary")]
+    public string Summary { get; set; }
+
+    // Why the name differs from file_name.
+    [JsonPropertyName("note")]
+    public string Note { get; set; }
+
+    [JsonPropertyName("next_step")]
+    public string NextStep { get; set; }
 }
 
 public sealed class AssetRow

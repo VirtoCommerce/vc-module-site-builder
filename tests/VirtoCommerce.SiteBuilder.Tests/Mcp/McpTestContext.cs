@@ -113,6 +113,11 @@ internal sealed class McpTestContext : IAsyncDisposable
 
     public FakeMenuLinkLists LinkLists { get; } = new();
 
+    public FakeAssetLibrary AssetLibrary { get; } = new();
+
+    // The MCP module's options as the platform's configuration binds them.
+    public McpOptions McpOptions { get; } = new();
+
     public Mock<IMemberSearchService> Members { get; } = new();
 
     public IGroupedPageOperationService GroupedPageOperations { get; set; }
@@ -409,6 +414,9 @@ internal sealed class McpTestContext : IAsyncDisposable
 
         services
             .AddSingleton<IStoreService>(Stores)
+            .AddSingleton<VirtoCommerce.AssetsModule.Core.Assets.IBlobStorageProvider>(AssetLibrary)
+            .AddSingleton<VirtoCommerce.AssetsModule.Core.Assets.IBlobUrlResolver>(AssetLibrary)
+            .AddSingleton(Options.Create(McpOptions))
             .AddSingleton(LinkLists.Service.Object)
             .AddSingleton(LinkLists.Search.Object)
             .AddSingleton(StoreSearch.Object)

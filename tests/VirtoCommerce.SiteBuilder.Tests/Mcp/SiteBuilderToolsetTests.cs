@@ -85,6 +85,7 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
             "create_shared_component", "discard_draft",
             "edit_page_draft", "edit_template", "edit_template_rules", "edit_theme_draft", "link_page_language", "publish_page", "publish_theme",
             "reset_language_overrides", "restore_version", "save_link_lists", "set_translations", "unlink_page_language", "unpublish_page", "update_sections_bulk",
+            "upload_asset",
         ];
 
         var readOnly = _context.Harness.Tools.Where(x => x.ProtocolTool.Annotations?.ReadOnlyHint == true).Select(x => x.ProtocolTool.Name).ToList();

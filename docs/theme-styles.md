@@ -74,6 +74,13 @@ White-labeling's main menu and footer links, when set, replace the category menu
 ```
 
 * `fonts` replaces the whole list; a token set to `null` gives the storefront's own value back.
+* A font file of `source: "file"` is a `.woff2`, `.woff`, `.ttf` or `.otf` file of the asset library. An agent puts one there with `upload_asset`, then names the `url` it answers in `files`:
+
+  ```json
+  { "store_id": "B2B-store", "folder": "fonts", "file_name": "acme-sans-700.woff2", "file_path": "~/brand/acme-sans-700.woff2", "dryRun": true }
+  ```
+
+  `file_path` and `file_url` need the client's [file hook](https://github.com/VirtoCommerce/vc-module-site-builder/tree/dev/samples/claude-code-file-hook); without it, the agent sends the bytes in base64 as `file`.
 * An unknown token, or a value that is not of its type, is refused with the rule it breaks. The types and their values are in the [theme snapshot](contracts/theme-snapshot.md).
 * Customers see the change after `publish_theme`, which waits for a second person's approval. `discard_draft` drops the draft; it asks the user to confirm, so a client that cannot ask is sent to the designer.
 
@@ -105,6 +112,7 @@ White-labeling's main menu and footer links, when set, replace the category menu
 | Tool | Permissions |
 |---|---|
 | `edit_theme_draft` | `builder:read`, `builder:update`, `builder:theme` |
+| `upload_asset` | `builder:read`, `builder:update`, `platform:asset:create` |
 | `search_link_lists` | `builder:read`, `content:read` |
 | `save_link_lists` | `builder:read`, `content:update` |
 

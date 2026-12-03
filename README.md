@@ -96,6 +96,7 @@ They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words
 - **Content gaps.** Missing and outdated translations and pages without an SEO title or description, as findings with evidence and a fix.
 - **Bulk changes.** One change of a section on every page that matches a filter, and translations of many pages, run as background jobs.
 - **Templates and theme.** Create and edit templates, reorder, enable and disable template rules, edit the header, footer and brand, generate the light and dark palette from brand colors with a contrast check, and change the menus that the header and footer name.
+- **Files.** Upload a logo, a favicon, a picture or a font file to the store's asset library, from the user's computer or a web address, and use its link in the theme or a page. A file is checked by its content and never written over another one.
 - **Before publishing.** What a publication would put live, who changed each part, what would refuse it, and who would see it, from the dry run of the publication itself.
 - **Safe changes.** Every change has a dry run. Publishing a page or the theme, and changing what a published page or a menu shows or who sees a page, wait for a second person's approval. Restoring a version and discarding a draft ask the user to confirm.
 
@@ -132,6 +133,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | `builder:theme` | With `builder:update`: `edit_theme_draft`, `create_section_type` and `change_section_type` |
 | `builder:shared-components:read`, `:create`, `:update` | `search_shared_components`; with it, `create_shared_component` and `change_shared_component` |
 | `platform:asset:read` | `search_assets` |
+| `platform:asset:create` | With `builder:update`: `upload_asset` |
 | `content:read`, `content:update` | `search_link_lists`, `save_link_lists`: the store's link lists belong to the Content module |
 | `platform:setting:read` | The store settings and user groups resources |
 | `customer:read` | The organizations resource, granted for every organization |
@@ -169,6 +171,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Design | `edit_template` | Create a template as a copy, edit its sections and layout; the main section stays, and only sections the designer offers for the template go in | `builder:update`, `builder:templates` | Dry run, version token |
 | Design | `edit_template_rules` | Add, change, reorder, enable or disable rules; a rule points to an existing template only | `builder:update`, `builder:templates` | Dry run, version token |
 | Design | `edit_theme_draft` | Header, footer, brand, a palette generated from brand colors with a contrast check, and the styles: fonts (Google Fonts, or files of the asset library), corner radii, content width, spaces, letter case and shadow, from the closed list of tokens the storefront announces, basic ones for everyday use and advanced ones mostly for agents | `builder:update`, `builder:theme` | Dry run, version token |
+| Design | `upload_asset` | One image (JPEG, PNG, GIF, WebP, ICO) or font file (WOFF2, WOFF, TTF, OTF) into the store's asset library, checked by its first bytes, SVG refused; answers its public link for the brand, the styles or a section. Another file under a taken name is kept under that name with a content hash | `builder:update`, `platform:asset:create` | Dry run; never writes over a file, and changes nothing customers see until a publication names it |
 | Design | `save_link_lists` | Creates and changes menus in one call: the links of every list with one level of sub-links, per language; a list has no draft, so the links show once approved | `content:update` | Approval bound to the reviewed lists |
 | Design | `create_section_type` | A custom section type: an HTML template, its CSS and its settings, which pages then place like any section | `builder:update`, `builder:theme` | Dry run with the errors and warnings |
 | Design | `change_section_type` | Replace a custom section type; every page that places it changes with it | `builder:update`, `builder:theme` | Dry run with the errors and warnings, version token |
@@ -177,6 +180,8 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Shared Components | `change_shared_component` | New content or name; the content changes everywhere the component is placed | `builder:shared-components:update` | Approval bound to the reviewed content when the content changes |
 
 Bulk jobs are followed with the MCP module's `get_job_status`. Tool calls are audited by the MCP module, and **Agent tools** switches any of them off.
+
+**Files from the computer or a web address.** `upload_asset` takes the file's bytes in base64 as `file`, which a model cannot type for a real file. In Claude Code, the [file hook](samples/claude-code-file-hook/README.md) lets the agent name the file instead: `file_path`, a file of the user's computer, or `file_url`, a web address that the hook downloads on the user's computer. The platform reads no file of the user's computer and downloads nothing. A call is limited by the platform's `MCP:MaxRequestBodySize`; every answer of `upload_asset` gives that limit as `max_request_bytes` and the largest file a call carries as `max_file_bytes`.
 
 ### Prompts and resources
 
@@ -213,7 +218,7 @@ These stay in the designer or with an administrator, on purpose:
 - Delete Shared Components: it takes effect at once on every page.
 - Delete link lists: a header or footer may still name them.
 - Promote content to the production branch of a store's repository (`builder:promote`).
-- Upload, overwrite or delete assets and asset folders, font files included.
+- Overwrite or delete assets and asset folders, or upload anything but an image or a font file: SVG, documents and scripts stay with the designer.
 - Write free CSS into the theme, or load a font from anywhere but Google Fonts and the asset library.
 - Connect a store to GitHub, install the GitHub App, or clean up old drafts.
 - Preview the storefront as another user: it needs `loginOnBehalf`.
