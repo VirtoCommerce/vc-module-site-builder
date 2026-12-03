@@ -205,13 +205,15 @@ public class TemplateTools(
     [McpPermission(Read)]
     [Authorize(Update)]
     [Authorize(Templates)]
-    [McpRequiresConfirmation("Delete template {template_key} from the theme draft of store {store_id}?")]
+    [McpRequiresConfirmation("Delete template {template_key} from the theme draft of store {store_id}?", Fallback = McpConfirmationFallback.Refuse)]
     [Description("Delete an alternate template, such as 'product.bicycles', from a store's theme draft. The live site keeps it " +
         "until the theme is published (publish_theme), and until then discard_draft (theme_file, the template's path) brings it back. " +
         "A template never published has no other copy, so its deletion cannot be undone. product, category and page cannot be " +
         "deleted. A template that a template rule or a page names is not deleted: the dry run lists them in errors; give those rules " +
-        "(edit_template_rules) and pages (change_page_settings) another template first. Call it with dryRun first and show the " +
-        "user its warnings: the user confirms the deletion in the chat. Returns the deletion, with the template's path.")]
+        "(edit_template_rules) and pages (edit_page_draft, set_page_settings template; a published page then publish_page) another " +
+        "template first. Call it with dryRun first and show the user its warnings: the confirmation names only the call's " +
+        "arguments. The user confirms the deletion in the chat; a client that cannot ask refuses it, and the user deletes the " +
+        "template in the designer instead. Returns the deletion, with the template's path.")]
     public async Task<ThemeFileChange> DeleteTemplate(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
