@@ -192,7 +192,7 @@ MCP clients show the prompts as slash commands, for example `/mcp__virto__weekly
 
 | Resource | What it holds | Permission |
 | --- | --- | --- |
-| `site-builder://stores/{store_id}/schemas` | Section, block, object and template types the storefront sent, and the theme's custom section types; not available until the storefront has sent its catalog | `builder:read` |
+| `site-builder://stores/{store_id}/schemas` | Section, block, object, shared settings and template types the storefront sent, and the theme's custom section types; not available until the storefront has sent its catalog | `builder:read` |
 | `site-builder://stores/{store_id}/schemas/{kind}/{key}` | One schema with its settings | `builder:read` |
 | `site-builder://stores/{store_id}/section-kit` | What a custom section type may hold: elements, bindings, setting types, CSS rules, palette tokens, the storefront's kit tags and behaviors, its guide and design tokens, the design rules, and an example | `builder:read` |
 | `site-builder://stores/{store_id}/section-kit/icons` | The storefront's icon names, which a kit attribute with `optionsFrom: "icons"` takes | `builder:read` |

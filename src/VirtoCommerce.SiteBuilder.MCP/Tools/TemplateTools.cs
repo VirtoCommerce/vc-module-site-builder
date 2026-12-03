@@ -14,12 +14,14 @@ using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
+using Formatting = Newtonsoft.Json.Formatting;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Tools;
 
@@ -147,7 +149,7 @@ public class TemplateTools(
     public async Task<ThemeFileChange> EditTemplate(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
-        [Description("The template, for example 'product' or 'product.bicycles'. A key the theme does not have creates the template; pass copy_of with it.")] string template_key,
+        [Description("The template, for example 'product' or 'product.bicycles'. A key the theme does not have creates the template: from copy_of, or, without it, from the storefront's built-in template of the page type.")] string template_key,
         [Description("version_token of the template as search_templates (template_key) returned it. Not used when the template is created.")] string version_token = null,
         [Description("When the template is created: the template of the same page type to copy, for example 'product'.")] string copy_of = null,
         [Description("The changes of sections and blocks, applied in order, as in edit_page_draft. set_page_settings sets the template's settings.")] PageEditOperation[] operations = null,
@@ -256,25 +258,27 @@ public class TemplateTools(
             ?? throw new McpException($"Template '{key}' is not a template document, so it cannot be edited here. Open it in the designer.");
     }
 
-    // As the designer does, a copy drops its source's version.
+    // As the designer does, a template the theme lacks starts from the storefront's built-in one, and a copy drops its source's version.
     private async Task<PageDocumentEditor> CreateAsync(ClaimsPrincipal user, string storeId, string key, string type, IList<ThemeTemplate> templates,
         string copyOf, CancellationToken cancellationToken)
     {
-        var content = ThemeFileEdits.EmptyDocument(PageDocumentKind.Template);
+        var main = ThemeTemplateMainSections.GetMainSection(key);
+        var catalog = await schemaCatalogService.GetCatalogWithCustomSectionsAsync(customSectionService, storeId, [main], cancellationToken);
+        var content = ThemeTemplateSections.GetBuiltInDocument(catalog, type)?.ToString(Formatting.None);
         if (!string.IsNullOrWhiteSpace(copyOf))
         {
             content = await ReadCopySourceAsync(user, storeId, key, type, templates, copyOf, content, cancellationToken);
         }
 
-        var root = JsonNode.Parse(content) as JsonObject;
+        var root = JsonNode.Parse(content ?? ThemeFileEdits.EmptyDocument(PageDocumentKind.Template)) as JsonObject;
         root?.Remove("version");
         var editor = PageDocumentEditor.Read(root?.ToJsonString(), PageDocumentKind.Template)
             ?? throw new McpException($"Template '{copyOf}' is not a template document, so it cannot be copied here.");
 
-        var main = ThemeTemplateMainSections.GetMainSection(key);
         if (!editor.Sections.OfType<JsonObject>().Any(x => GetItemType(x) == main))
         {
-            editor.Sections.Add(new JsonObject { [IdKey] = NewId(main, CollectIds(editor.Sections)), [TypeKey] = main });
+            var schemas = catalog == null ? null : (JsonObject)JsonNode.Parse(catalog.ToString(Formatting.None));
+            editor.Sections.Add(SchemaDefaults.NewItem(schemas, main, block: false, CollectIds(editor.Sections)));
         }
 
         if (type == "page" && editor.Settings["layout"] == null)
@@ -286,7 +290,7 @@ public class TemplateTools(
     }
 
     private async Task<string> ReadCopySourceAsync(ClaimsPrincipal user, string storeId, string key, string type, IList<ThemeTemplate> templates,
-        string copyOf, string fallbackContent, CancellationToken cancellationToken)
+        string copyOf, string builtIn, CancellationToken cancellationToken)
     {
         var source = copyOf.Trim();
         if (TemplateRulesDocument.PageTypeOf(source) != type)
@@ -296,11 +300,13 @@ public class TemplateTools(
 
         if (templates.All(x => x.Key != source))
         {
-            throw new McpException($"The theme has no template '{source}' to copy. Call search_templates for its templates.");
+            return source == type && builtIn != null
+                ? builtIn
+                : throw new McpException($"The theme has no template '{source}' to copy. Call search_templates for its templates.");
         }
 
         var sourcePath = await ThemeFiles.GetPathAsync(themeStorageFactory, storeId, ThemeFiles.GetTemplateFile(source));
-        return (await ThemeFiles.ReadAsync(designerOperationService, user, storeId, sourcePath, cancellationToken)).Content ?? fallbackContent;
+        return (await ThemeFiles.ReadAsync(designerOperationService, user, storeId, sourcePath, cancellationToken)).Content ?? builtIn;
     }
 
     private async Task<TemplateDetails> ReadTemplateAsync(ClaimsPrincipal user, string storeId, TemplateRow row, bool published, CancellationToken cancellationToken)
