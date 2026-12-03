@@ -33,15 +33,13 @@ public static class ContentMerge
         var parsed = (Base: Parse(baseContent), Mine: Parse(mine), Theirs: Parse(theirs));
         string merged;
 
-        if (parsed.Mine.Kind == DocumentKind.Sections && parsed.Theirs.Kind is DocumentKind.Sections or DocumentKind.Missing
-            && parsed.Base.Kind is DocumentKind.Sections or DocumentKind.Missing)
+        if (IsSectionsMerge(parsed))
         {
             merged = MergeSections(SectionDocument.Read(parsed.Base.Node), SectionDocument.Read(parsed.Mine.Node), SectionDocument.Read(parsed.Theirs.Node), context);
         }
-        else if (parsed.Mine.Node is JsonObject mineObject && parsed.Theirs.Kind is DocumentKind.Object or DocumentKind.Sections or DocumentKind.Missing
-                 && parsed.Base.Kind is DocumentKind.Object or DocumentKind.Sections or DocumentKind.Missing)
+        else if (IsObjectMerge(parsed))
         {
-            var properties = MergeMap(ContentMergeKinds.Property, Properties(parsed.Base.Node), Properties(mineObject), Properties(parsed.Theirs.Node), context);
+            var properties = MergeMap(ContentMergeKinds.Property, PropertiesOf(parsed.Base.Node), PropertiesOf(parsed.Mine.Node), PropertiesOf(parsed.Theirs.Node), context);
             merged = Write(ToObject(properties));
         }
         else
@@ -52,9 +50,19 @@ public static class ContentMerge
         return new ContentMergeResult
         {
             Changes = context.Changes,
-            Content = context.Changes.All(x => !x.Conflict || x.Resolution != null) ? merged : null,
+            Content = context.IsResolved ? merged : null,
         };
     }
+
+    private static bool IsSectionsMerge((Parsed Base, Parsed Mine, Parsed Theirs) parsed) =>
+        parsed.Mine.Kind == DocumentKind.Sections && IsSectionsOrMissing(parsed.Theirs) && IsSectionsOrMissing(parsed.Base);
+
+    private static bool IsSectionsOrMissing(Parsed parsed) => parsed.Kind is DocumentKind.Sections or DocumentKind.Missing;
+
+    private static bool IsObjectMerge((Parsed Base, Parsed Mine, Parsed Theirs) parsed) =>
+        parsed.Mine.Node is JsonObject && IsObjectOrMissing(parsed.Theirs) && IsObjectOrMissing(parsed.Base);
+
+    private static bool IsObjectOrMissing(Parsed parsed) => parsed.Kind is DocumentKind.Object || IsSectionsOrMissing(parsed);
 
     private static string MergeWhole(string baseContent, string mine, string theirs, (Parsed Base, Parsed Mine, Parsed Theirs) parsed, MergeContext context)
     {
@@ -145,9 +153,9 @@ public static class ContentMerge
             Key = $"{kind}:{id}",
             Kind = kind,
             Id = id,
-            Type = kind == ContentMergeKinds.Section ? GetItemType(m.Node) ?? GetItemType(t.Node) ?? GetItemType(b.Node) : null,
-            Mine = mineChanged ? Action(b, m) : null,
-            Theirs = theirsChanged ? Action(b, t) : null,
+            Type = kind == ContentMergeKinds.Section ? SectionType(b, m, t) : null,
+            Mine = Action(b, m),
+            Theirs = Action(b, t),
         };
         context.Changes.Add(change);
 
@@ -167,8 +175,16 @@ public static class ContentMerge
         return change.Resolution == ContentMergeSides.Theirs ? t : m;
     }
 
+    private static string SectionType(Part b, Part m, Part t) => GetItemType(m.Node) ?? GetItemType(t.Node) ?? GetItemType(b.Node);
+
+    /// <summary>What the side did to the part; <c>null</c> when it left it as it was.</summary>
     private static string Action(Part from, Part to)
     {
+        if (from.Same(to))
+        {
+            return null;
+        }
+
         if (!from.Exists)
         {
             return ContentMergeActions.Added;
@@ -183,42 +199,60 @@ public static class ContentMerge
     /// </summary>
     private static List<string> MergeOrder(List<string> baseOrder, List<string> mine, List<string> theirs, HashSet<string> kept, MergeContext context)
     {
-        var mineMoved = Moved(baseOrder, mine);
-        var theirsMoved = Moved(baseOrder, theirs);
-        var skeleton = theirsMoved && !mineMoved ? theirs : mine;
-
-        if (mineMoved || theirsMoved)
-        {
-            var change = new ContentMergeChange
-            {
-                Key = ContentMergeKinds.Order,
-                Kind = ContentMergeKinds.Order,
-                Mine = mineMoved ? ContentMergeActions.Moved : null,
-                Theirs = theirsMoved ? ContentMergeActions.Moved : null,
-            };
-            context.Changes.Add(change);
-
-            if (mineMoved && theirsMoved && !CommonOrder(mine, theirs, baseOrder).SequenceEqual(CommonOrder(theirs, mine, baseOrder), StringComparer.Ordinal))
-            {
-                change.Conflict = true;
-                change.Resolution = context.Resolve(change.Key);
-                skeleton = change.Resolution == ContentMergeSides.Theirs ? theirs : mine;
-            }
-        }
-
+        var skeleton = OrderSkeleton(baseOrder, mine, theirs, context);
         var result = skeleton.Where(kept.Contains).Distinct(StringComparer.Ordinal).ToList();
         foreach (var source in new[] { mine, theirs, baseOrder })
         {
-            for (var i = 0; i < source.Count; i++)
-            {
-                if (kept.Contains(source[i]) && !result.Contains(source[i], StringComparer.Ordinal))
-                {
-                    result.Insert(InsertionIndex(result, source, i), source[i]);
-                }
-            }
+            AddMissing(result, source, kept);
         }
 
         return result;
+    }
+
+    /// <summary>The order the merged sections follow, before the sections it lacks are put in.</summary>
+    private static List<string> OrderSkeleton(List<string> baseOrder, List<string> mine, List<string> theirs, MergeContext context)
+    {
+        var mineMoved = Moved(baseOrder, mine);
+        var theirsMoved = Moved(baseOrder, theirs);
+        if (!mineMoved && !theirsMoved)
+        {
+            return mine;
+        }
+
+        var change = new ContentMergeChange
+        {
+            Key = ContentMergeKinds.Order,
+            Kind = ContentMergeKinds.Order,
+            Mine = mineMoved ? ContentMergeActions.Moved : null,
+            Theirs = theirsMoved ? ContentMergeActions.Moved : null,
+        };
+        context.Changes.Add(change);
+
+        if (!mineMoved || !theirsMoved)
+        {
+            return mineMoved ? mine : theirs;
+        }
+
+        if (CommonOrder(mine, theirs, baseOrder).SequenceEqual(CommonOrder(theirs, mine, baseOrder), StringComparer.Ordinal))
+        {
+            return mine;
+        }
+
+        change.Conflict = true;
+        change.Resolution = context.Resolve(change.Key);
+        return change.Resolution == ContentMergeSides.Theirs ? theirs : mine;
+    }
+
+    /// <summary>Puts each section of <paramref name="source"/> that is kept and not yet in <paramref name="result"/> after the section it follows there.</summary>
+    private static void AddMissing(List<string> result, List<string> source, HashSet<string> kept)
+    {
+        for (var i = 0; i < source.Count; i++)
+        {
+            if (kept.Contains(source[i]) && !result.Contains(source[i], StringComparer.Ordinal))
+            {
+                result.Insert(InsertionIndex(result, source, i), source[i]);
+            }
+        }
     }
 
     private static int InsertionIndex(List<string> result, List<string> source, int index)
@@ -270,7 +304,7 @@ public static class ContentMerge
         return JsonNode.DeepEquals(a.Node, b.Node);
     }
 
-    private static Dictionary<string, JsonNode> Properties(JsonNode node)
+    private static Dictionary<string, JsonNode> PropertiesOf(JsonNode node)
     {
         var result = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
         if (node is JsonObject root)
@@ -345,6 +379,9 @@ public static class ContentMerge
     {
         public List<ContentMergeChange> Changes { get; } = [];
 
+        /// <summary>Whether every conflict has a side picked.</summary>
+        public bool IsResolved => Changes.TrueForAll(x => !x.Conflict || x.Resolution != null);
+
         public string Resolve(string key)
         {
             if (resolutions == null || !resolutions.TryGetValue(key, out var side))
@@ -380,9 +417,11 @@ public static class ContentMerge
 
         private HashSet<int> _missingIds = [];
 
-        public static bool IsSections(JsonNode node) =>
-            node is JsonObject { } root && root[ContentKey] is JsonArray
-            || node is JsonArray legacy && legacy.Count > 0 && legacy[0] is JsonObject;
+        public static bool IsSections(JsonNode node) => IsContentObject(node) || IsLegacyArray(node);
+
+        private static bool IsContentObject(JsonNode node) => node is JsonObject root && root[ContentKey] is JsonArray;
+
+        private static bool IsLegacyArray(JsonNode node) => node is JsonArray legacy && legacy.Count > 0 && legacy[0] is JsonObject;
 
         public static SectionDocument Read(JsonNode node)
         {
@@ -438,17 +477,27 @@ public static class ContentMerge
             var used = _raw.Select(GetId).Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet(StringComparer.Ordinal);
             foreach (var index in _missingIds.Order())
             {
-                if (index < baseDocument.Order.Count && _raw[index] is JsonObject section
-                    && baseDocument.Sections.TryGetValue(baseDocument.Order[index], out var baseSection)
-                    && GetItemType(baseSection) == GetItemType(section) && used.Add(baseDocument.Order[index]))
+                if (_raw[index] is JsonObject section && BaseIdAt(baseDocument, index, section) is { } id && used.Add(id))
                 {
-                    section[IdKey] = baseDocument.Order[index];
+                    section[IdKey] = id;
                 }
             }
 
             Sections.Clear();
             Order.Clear();
             Index();
+        }
+
+        /// <summary>The id of the base section at <paramref name="index"/>, when that section is of the type of <paramref name="section"/>.</summary>
+        private static string BaseIdAt(SectionDocument baseDocument, int index, JsonObject section)
+        {
+            if (index >= baseDocument.Order.Count)
+            {
+                return null;
+            }
+
+            var id = baseDocument.Order[index];
+            return baseDocument.Sections.TryGetValue(id, out var baseSection) && GetItemType(baseSection) == GetItemType(section) ? id : null;
         }
 
         private void Index()

@@ -367,22 +367,9 @@ public class DesignerContentService(
         var conflict = AbstractTypeFactory<DesignerSaveConflict>.TryCreateInstance();
         conflict.Error = SiteBuilderContentConflictException.SavedMeanwhileMessage;
 
-        var page = changes.Page;
-        if (group != null && page != null)
+        if (group != null && changes.Page != null)
         {
-            var current = await groupedPageContentService.LoadGroupContentAsync(group, draft: true, cancellationToken);
-            if (current.ETag != page.ETag?.Trim())
-            {
-                var (content, stale) = Reconcile(group.Id, page.Content, page.BaseContent, page.Resolutions, current.Content, current.ETag, merge);
-                if (stale != null)
-                {
-                    conflict.Page = stale;
-                }
-                else
-                {
-                    (page.Content, page.ETag, result.Merged) = (content, current.ETag, true);
-                }
-            }
+            conflict.Page = await ReconcilePageAsync(group, changes.Page, merge, result, cancellationToken);
         }
 
         foreach (var file in changes.ThemeFiles?.Where(x => x != null) ?? [])
@@ -406,6 +393,25 @@ public class DesignerContentService(
 
         result.Conflict = conflict.Page != null || conflict.ThemeFiles.Count > 0 ? conflict : null;
         return result;
+    }
+
+    /// <returns>The page as it is stored now when it stays stale; <c>null</c> when it is current or merged into <paramref name="page"/>.</returns>
+    private async Task<DesignerSaveConflictObject> ReconcilePageAsync(GroupedSiteBuilderPage group, DesignerSavePage page, bool merge, DesignerSaveMerge result,
+        CancellationToken cancellationToken)
+    {
+        var current = await groupedPageContentService.LoadGroupContentAsync(group, draft: true, cancellationToken);
+        if (current.ETag == page.ETag?.Trim())
+        {
+            return null;
+        }
+
+        var (content, stale) = Reconcile(group.Id, page.Content, page.BaseContent, page.Resolutions, current.Content, current.ETag, merge);
+        if (stale == null)
+        {
+            (page.Content, page.ETag, result.Merged) = (content, current.ETag, true);
+        }
+
+        return stale;
     }
 
     /// <returns>The merged content, or the object as it is stored now when it stays stale.</returns>

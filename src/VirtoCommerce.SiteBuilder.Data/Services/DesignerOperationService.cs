@@ -77,16 +77,10 @@ public class DesignerOperationService(
         }
 
         // merged before the checks, so that the merge is checked as what is saved
-        var merged = false;
-        if (request.Changes.Merge)
+        var (merged, unmerged) = await MergeChangesAsync(request, group, cancellationToken);
+        if (unmerged != null)
         {
-            var reconciled = await designerContentService.ReconcileAsync(request.StoreId, group, request.Changes, merge: true, cancellationToken);
-            if (reconciled.Conflict != null)
-            {
-                return SiteBuilderOperationResult.Conflict(reconciled.Conflict).As<DesignerSaveResult>();
-            }
-
-            merged = reconciled.Merged;
+            return unmerged;
         }
 
         if (!TryParseDesignerFiles(page, themeFiles, out var files, out var parseError))
@@ -112,6 +106,22 @@ public class DesignerOperationService(
         }
 
         return result;
+    }
+
+    /// <summary>Merges the changes into what is stored now when the request asks to; the refusal when a conflict has no side picked.</summary>
+    private async Task<(bool Merged, SiteBuilderOperationResult<DesignerSaveResult> Refused)> MergeChangesAsync(DesignerSaveOperationRequest request,
+        GroupedSiteBuilderPage group, CancellationToken cancellationToken)
+    {
+        if (!request.Changes.Merge)
+        {
+            return (false, null);
+        }
+
+        var reconciled = await designerContentService.ReconcileAsync(request.StoreId, group, request.Changes, merge: true, cancellationToken);
+
+        return reconciled.Conflict != null
+            ? (false, SiteBuilderOperationResult.Conflict(reconciled.Conflict).As<DesignerSaveResult>())
+            : (reconciled.Merged, null);
     }
 
     /// <summary>

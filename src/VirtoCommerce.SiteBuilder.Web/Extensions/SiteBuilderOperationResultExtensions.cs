@@ -17,12 +17,16 @@ public static class SiteBuilderOperationResultExtensions
         SiteBuilderOperationStatus.Forbidden => new ForbidResult(),
         SiteBuilderOperationStatus.NotFound => new NotFoundResult(),
         SiteBuilderOperationStatus.Invalid => ToBadRequest(result),
-        SiteBuilderOperationStatus.Conflict => new ObjectResult(result.Details ?? result.Error) { StatusCode = StatusCodes.Status412PreconditionFailed },
+        SiteBuilderOperationStatus.Conflict => ToPreconditionFailed(result),
         SiteBuilderOperationStatus.VersionRequired => new ObjectResult(result.Error) { StatusCode = StatusCodes.Status428PreconditionRequired },
         SiteBuilderOperationStatus.ConcurrentChange => new ConflictObjectResult(new { error = result.Error }),
         SiteBuilderOperationStatus.PermalinkConflict => new ConflictObjectResult(new { error = result.Error }),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result.Status, null),
     };
+
+    /// <summary>A stale version: the details of the conflict when the operation tells them, else the error.</summary>
+    private static ObjectResult ToPreconditionFailed(SiteBuilderOperationResult result) =>
+        new(result.Details ?? result.Error) { StatusCode = StatusCodes.Status412PreconditionFailed };
 
     private static BadRequestObjectResult ToBadRequest(SiteBuilderOperationResult result) => new BadRequestObjectResult(result.Errors == null
         ? (object)new { error = result.Error }
@@ -42,7 +46,7 @@ public static class SiteBuilderOperationResultExtensions
         SiteBuilderOperationStatus.Forbidden => new ObjectResult(new { }) { StatusCode = StatusCodes.Status403Forbidden },
         SiteBuilderOperationStatus.NotFound => new NotFoundResult(),
         SiteBuilderOperationStatus.Invalid => new BadRequestObjectResult(result.Error),
-        SiteBuilderOperationStatus.Conflict => new ObjectResult(result.Details ?? result.Error) { StatusCode = StatusCodes.Status412PreconditionFailed },
+        SiteBuilderOperationStatus.Conflict => ToPreconditionFailed(result),
         SiteBuilderOperationStatus.VersionRequired => new ObjectResult(result.Error) { StatusCode = StatusCodes.Status428PreconditionRequired },
         SiteBuilderOperationStatus.ConcurrentChange => new ConflictObjectResult(result.Error),
         SiteBuilderOperationStatus.PermalinkConflict => new ConflictObjectResult(result.Error),
