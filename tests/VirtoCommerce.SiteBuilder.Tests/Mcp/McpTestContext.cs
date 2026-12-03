@@ -384,9 +384,10 @@ internal sealed class McpTestContext : IAsyncDisposable
             .AddSingleton<ICustomSectionValidator>(TestServices.CustomSectionValidator())
             .AddSingleton<ICustomSectionService>(new CustomSectionService(ThemeStorage, GetDesigner().Themes))
             .AddSingleton(Previews.Object)
+            .AddSingleton<IThemeTemplateService>(new ThemeTemplateService(ThemeStorage, TemplatePageReferences.Object, Lock, Blobs))
             .AddSingleton<IThemeOperationService>(provider => new ThemeOperationService(provider.GetRequiredService<IAuthorizationService>(),
                 RequestValidators.Stores(StoreA, StoreB, StoreC), CreateThemePublisher(), SavedVersions,
-                new ThemeTemplateService(ThemeStorage, TemplatePageReferences.Object, Lock, Blobs)))
+                provider.GetRequiredService<IThemeTemplateService>()))
             .AddSingleton<ISiteBuilderContentQueryService>(provider => new SiteBuilderContentQueryService(provider.GetRequiredService<IAuthorizationService>(),
                 RequestValidators.Content(StoreA, StoreB, StoreC), Blobs, Blobs, Blobs, ThemeStorage, new FakeGitContentPolicy(enabled: GitFlow), null,
                 GitHubConnections.CreateService(new GitContentOptions()), Options.Create(new GitContentOptions()), GitHistory.Object));
