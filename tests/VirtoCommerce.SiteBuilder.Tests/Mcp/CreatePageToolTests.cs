@@ -93,8 +93,8 @@ public sealed class CreatePageToolTests : IAsyncDisposable
         })).EnsureSucceeded().Read<SiteBuilderChange>();
 
         var created = await _pages.GetByIdAsync(change.PageId);
-        var content = JsonNode.Parse((await _pages.LoadGroupContentAsync(created, cancellationToken: CancellationToken.None)).Content)!;
-        Assert.Equal("Hallo", content["content"]![0]!["title"]!.GetValue<string>());
+        var content = JsonNode.Parse((await _pages.LoadGroupContentAsync(created, cancellationToken: CancellationToken.None)).Content);
+        Assert.Equal("Hallo", content["content"][0]["title"].GetValue<string>());
     }
 
     [Theory]

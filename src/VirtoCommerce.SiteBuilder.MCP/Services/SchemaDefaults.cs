@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
 using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
 
@@ -8,7 +9,6 @@ namespace VirtoCommerce.SiteBuilder.MCP.Services;
 // Mirrors newItem in vue/src/modules/designer/schema.ts, so an agent and the designer create the same item; change both together.
 public static class SchemaDefaults
 {
-    private const string SettingsKey = "settings";
     private const string DefaultKey = "default";
 
     public static JsonObject NewItem(JsonObject catalog, string type, bool block, ISet<string> used) => NewItem(catalog, type, block, used, values: null);
@@ -48,6 +48,7 @@ public static class SchemaDefaults
     }
 
     // Sorted as the designer sorts them: the sort sets the order of the setting keys and which of two shared fields with one id gives the value.
+    // The shared fields are picked as ThemeContentReader picks them for the storefront.
     private static IEnumerable<JsonObject> GetFields(JsonObject catalog, JsonObject schema, bool block)
     {
         if (schema == null)
@@ -82,28 +83,31 @@ public static class SchemaDefaults
         var values = new JsonObject();
         foreach (var field in fields)
         {
-            if (GetId(field) is { Length: > 0 } id && GetDefault(field) is { HasValue: true } value)
+            if (GetId(field) is { Length: > 0 } id && TryGetDefault(field, out var value))
             {
-                values[id] = value.Node;
+                values[id] = value;
             }
         }
 
         return values;
     }
 
-    private static (bool HasValue, JsonNode Node) GetDefault(JsonObject field)
+    private static bool TryGetDefault(JsonObject field, out JsonNode value)
     {
-        if (field.TryGetPropertyValue(DefaultKey, out var value))
+        if (field.TryGetPropertyValue(DefaultKey, out value))
         {
-            return (true, value?.DeepClone());
+            value = value?.DeepClone();
+            return true;
         }
 
-        return GetString(field[TypeKey]) switch
+        value = GetString(field[TypeKey]) switch
         {
-            "list" => (true, new JsonArray()),
-            "object" => (true, GetValues(AsFields(field["element"]))),
-            _ => (false, null),
+            CustomSectionFields.ListType => new JsonArray(),
+            CustomSectionFields.ObjectType => GetValues(AsFields(field["element"])),
+            _ => null,
         };
+
+        return value != null;
     }
 
     [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
@@ -111,7 +115,7 @@ public static class SchemaDefaults
     private static JsonObject GetSchema(JsonObject catalog, string kind, string type) =>
         type == null ? null : (catalog?[kind] as JsonObject)?[type] as JsonObject;
 
-    private static IEnumerable<JsonObject> GetSettings(JsonNode schema) => AsFields((schema as JsonObject)?[SettingsKey]);
+    private static IEnumerable<JsonObject> GetSettings(JsonNode schema) => AsFields((schema as JsonObject)?[CustomSectionFields.SettingsKey]);
 
     private static IEnumerable<JsonObject> AsFields(JsonNode fields) => (fields as JsonArray)?.OfType<JsonObject>() ?? [];
 

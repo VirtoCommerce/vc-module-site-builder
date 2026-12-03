@@ -284,6 +284,7 @@
       "CONTENT": "内容",
       "NO_SETTINGS": "这里没有可设置的项。",
       "NO_BLOCKS": "暂无内容块。",
+      "HIDDEN": "已隐藏",
       "DUPLICATE": "创建副本",
       "REMOVE": "移除",
       "REMOVE_SECTION": "移除区块",

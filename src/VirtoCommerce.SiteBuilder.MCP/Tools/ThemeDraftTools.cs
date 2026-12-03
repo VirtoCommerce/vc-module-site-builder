@@ -28,7 +28,7 @@ public class ThemeDraftTools(
     IThemeStorageFactory themeStorageFactory,
     ISchemaCatalogService schemaCatalogService,
     IThemePaletteService themePaletteService,
-    PageEditSourcesFactory editSources)
+    PageEditSourcesFactory editSourcesFactory)
 {
     public const string HeaderPart = "header";
     public const string FooterPart = "footer";
@@ -132,7 +132,7 @@ public class ThemeDraftTools(
 
         CheckGroupEdit(request.Operations, group, versionToken, current);
 
-        await editor.ApplyAsync(request.Operations, editSources.Create(request.User, request.StoreId), request.CancellationToken);
+        await editor.ApplyAsync(request.Operations, editSourcesFactory.Create(request.User, request.StoreId), request.CancellationToken);
         change.Sections = SectionRow.From(editor.Sections);
 
         return [new ThemeFileEdit(path, current, editor.Write())];

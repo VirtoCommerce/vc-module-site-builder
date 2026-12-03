@@ -31,7 +31,7 @@ public class PageDraftTools(
     IDesignerOperationService designerOperationService,
     ISiteBuilderContentQueryService contentQueryService,
     SectionTypeFindings sectionTypeFindings,
-    PageEditSourcesFactory editSources,
+    PageEditSourcesFactory editSourcesFactory,
     ILogger<PageDraftTools> logger)
 {
     private const int MaxOperations = 100;
@@ -296,7 +296,7 @@ public class PageDraftTools(
             .Where(x => x != null)
             .ToList();
 
-    private PageEditSources CreateSources(RequestContext<CallToolRequestParams> context, string storeId) => editSources.Create(context.User, storeId);
+    private PageEditSources CreateSources(RequestContext<CallToolRequestParams> context, string storeId) => editSourcesFactory.Create(context.User, storeId);
 
     private static void EnsureOperations(PageEditOperation[] operations)
     {

@@ -1,7 +1,7 @@
 # Page Version History
 
 The designer can show every version of the page you have open — what is published, and what somebody has
-saved but not published yet — and let you continue editing from any of them.
+saved but not published yet — and restore any of them.
 
 This works only for stores whose pages are kept in a git repository (the content git flow). Without it a
 draft overwrites the page and no versions are kept, so the **Version history** button is not shown at all.

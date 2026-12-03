@@ -53,7 +53,7 @@ public sealed class PageDocumentEditorTests
             "spacing": { "settings": [ { "id": "gap", "type": "number", "default": 8 } ] }
           }
         }
-        """)!.AsObject();
+        """).AsObject();
 
     private readonly FakeSources _sources = new();
 
@@ -81,11 +81,12 @@ public sealed class PageDocumentEditorTests
 
         var added = Section(editor, 4);
         Assert.Equal(["id", "type", "anchor", "home_only", "background", "button", "links", "blocks"], added.Select(x => x.Key));
-        Assert.False(added["home_only"]!.GetValue<bool>());
+        Assert.False(added["home_only"].GetValue<bool>());
         Assert.Null(added["anchor"]);
         Assert.Equal("color_primary_500", Text(added["background"]));
-        Assert.Equal(("Go", "/"), (Text(added["button"]!["label"]), Text(added["button"]!["url"])));
-        Assert.Empty(added["links"]!.AsArray());
+        Assert.Equal("Go", Text(added["button"]["label"]));
+        Assert.Equal("/", Text(added["button"]["url"]));
+        Assert.Empty(added["links"].AsArray());
         Assert.Equal(["id", "type"], Section(editor, 5).Select(x => x.Key));
     }
 
@@ -96,11 +97,11 @@ public sealed class PageDocumentEditorTests
 
         var editor = await EditAsync(Op("add_section", type: "announcement-bar"));
 
-        var blocks = Section(editor, 4)["blocks"]!.AsArray();
-        Assert.Equal(["Announce something here", "Free shipping"], blocks.Select(x => Text(x!["text"])));
-        Assert.All(blocks, x => Assert.Equal(["id", "type", "text"], x!.AsObject().Select(y => y.Key)));
-        Assert.DoesNotContain(blocks, x => Text(x!["id"]) == "fixed");
-        Assert.Equal(2, blocks.Select(x => Text(x!["id"])).Distinct().Count());
+        var blocks = Section(editor, 4)["blocks"].AsArray();
+        Assert.Equal(["Announce something here", "Free shipping"], blocks.Select(x => Text(x["text"])));
+        Assert.All(blocks, x => Assert.Equal(["id", "type", "text"], x.AsObject().Select(y => y.Key)));
+        Assert.DoesNotContain(blocks, x => Text(x["id"]) == "fixed");
+        Assert.Equal(2, blocks.Select(x => Text(x["id"])).Distinct().Count());
     }
 
     [Fact]
@@ -110,8 +111,9 @@ public sealed class PageDocumentEditorTests
 
         var editor = await EditAsync(new PageEditOperation { Op = "add_block", SectionId = "list", Type = "announcement", Settings = new() { ["link"] = "/sale" } });
 
-        var block = Section(editor, 1)["blocks"]![2]!;
-        Assert.Equal(("Announce something here", "/sale"), (Text(block["text"]), Text(block["link"])));
+        var block = Section(editor, 1)["blocks"][2];
+        Assert.Equal("Announce something here", Text(block["text"]));
+        Assert.Equal("/sale", Text(block["link"]));
     }
 
     [Fact]
@@ -121,7 +123,7 @@ public sealed class PageDocumentEditorTests
 
         var editor = await EditAsync(new PageEditOperation { Op = "add_block", SectionId = "list", Type = "column" });
 
-        var inner = Section(editor, 1)["blocks"]![2]!["blocks"]!.AsArray().Single()!.AsObject();
+        var inner = Section(editor, 1)["blocks"][2]["blocks"].AsArray().Single().AsObject();
         Assert.Equal(["id", "type"], inner.Select(x => x.Key).Order());
         Assert.StartsWith("column", Text(inner["id"]));
     }
@@ -164,12 +166,12 @@ public sealed class PageDocumentEditorTests
     {
         _sources.Schemas = Schemas;
         _sources.DefaultLanguage = "de-DE";
-        var editor = PageDocumentEditor.Read(Document, kind)!;
+        var editor = PageDocumentEditor.Read(Document, kind);
         editor.PageLanguage = pageLanguage;
 
         await editor.ApplyAsync([Op("add_section", type: type)], _sources, CancellationToken.None);
 
-        Assert.Equal(expected, Section(editor, 4)["title"]!.ToJsonString());
+        Assert.Equal(expected, Section(editor, 4)["title"].ToJsonString());
     }
 
     [Theory]
@@ -680,6 +682,8 @@ public sealed class PageDocumentEditorTests
 
         public JsonObject Schemas { get; set; }
 
+        public List<ICollection<string>> SchemaRequests { get; } = [];
+
         public string DefaultLanguage { get; set; }
 
         public Task<JsonArray> GetPageSectionsAsync(string pageId, CancellationToken cancellationToken) =>
@@ -693,8 +697,6 @@ public sealed class PageDocumentEditorTests
 
         public Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken) =>
             Task.FromResult(Components.TryGetValue(sharedComponentId, out var sections) ? sections : throw new McpForbiddenException("no"));
-
-        public List<ICollection<string>> SchemaRequests { get; } = [];
 
         public Task<JsonObject> GetSchemasAsync(ICollection<string> types, CancellationToken cancellationToken)
         {

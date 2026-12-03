@@ -152,14 +152,16 @@
         </li>
         <li v-if="designer.blockTypes(section).length">
           <AddBlock
-            v-slot="{ isActive, toggle: open }"
+            v-slot="{ isActive, toggle: open, panelId }"
             :designer="designer"
             :section="section"
           >
             <button
               type="button"
               class="pd-tree__add pd-tree__add--block"
+              aria-haspopup="menu"
               :aria-expanded="isActive"
+              :aria-controls="panelId"
               @click="open"
             >
               <VcIcon
@@ -224,7 +226,7 @@ function select(sel: Selection) {
 watch(
   () => props.designer.selection.value,
   (sel) => {
-    if (sel?.kind === "block" && props.sections.some((x) => x.id === sel.sectionId)) props.designer.expanded.add(sel.sectionId);
+    if (sel?.kind === "block" && props.sections.some((x) => x.id === sel.sectionId)) props.designer.expand(sel.sectionId);
   },
 );
 

@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +7,6 @@ using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
-using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.StoreModule.Core.Services;
@@ -16,8 +14,6 @@ using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "Each service is one the edit reads from, and the user and the store scope those reads; a parameter object would only hide them.")]
 public sealed class PageEditSources(
     IAuthorizationService authorizationService,
     IGroupedPageService groupedPageService,
@@ -62,7 +58,7 @@ public sealed class PageEditSources(
     public async Task<JsonObject> GetSchemasAsync(ICollection<string> types, CancellationToken cancellationToken)
     {
         await authorizationService.EnsureStoreAllowedAsync(user, storeId);
-        var catalog = await schemaCatalogService.GetCatalogWithCustomSectionsAsync(customSectionService, storeId, types, cancellationToken);
+        var catalog = await ThemeFiles.GetCatalogWithCustomSectionsAsync(schemaCatalogService, customSectionService, storeId, types, cancellationToken);
 
         return catalog == null ? null : (JsonObject)JsonNode.Parse(catalog.ToString(Formatting.None));
     }

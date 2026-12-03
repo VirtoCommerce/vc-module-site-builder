@@ -478,8 +478,11 @@ internal sealed class McpTestContext : IAsyncDisposable
             catalog["kit"] = Newtonsoft.Json.Linq.JObject.Parse(kit);
         }
 
-        return new SchemaCatalogService(ThemeStorage).SaveAsync(storeId, catalog.ToString(), Xunit.TestContext.Current.CancellationToken);
+        return SaveCatalogAsync(storeId, catalog.ToString());
     }
+
+    public Task<string> SaveCatalogAsync(string storeId, string catalog) =>
+        new SchemaCatalogService(ThemeStorage).SaveAsync(storeId, catalog, Xunit.TestContext.Current.CancellationToken);
 
     public const string ProductTemplate = """{ "settings": {}, "content": [ { "id": "main", "type": "product-info" }, { "id": "reviews", "type": "product-reviews" } ] }""";
 
@@ -488,9 +491,9 @@ internal sealed class McpTestContext : IAsyncDisposable
     {
         (await Stores.GetAsync([storeId])).Single().DefaultLanguage = storeLanguage;
         await SeedThemeAsync(storeId);
-        await new SchemaCatalogService(ThemeStorage).SaveAsync(storeId, """
+        await SaveCatalogAsync(storeId, """
             { "sections": { "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] } } }
-            """, Xunit.TestContext.Current.CancellationToken);
+            """);
     }
 
     public static readonly string[] ThemeSections =

@@ -19,9 +19,9 @@ const VcDropdown = defineComponent({
     };
     return () =>
       h("div", [
-        slots.trigger?.({ isActive: props.modelValue, toggle: () => emit("update:modelValue", !props.modelValue) }),
+        slots.trigger?.({ isActive: props.modelValue, toggle: () => emit("update:modelValue", !props.modelValue), panelId: "menu-1" }),
         props.modelValue
-          ? h("ul", { role: "menu" }, props.items.map((item) => h("li", { role: "menuitem", onClick: () => pick(item) }, slots.item?.({ item }) ?? item.title)))
+          ? h("ul", { id: "menu-1", role: "menu" }, props.items.map((item) => h("li", { role: "menuitem", onClick: () => pick(item) }, slots.item?.({ item }) ?? item.title)))
           : null,
       ]);
   },
@@ -148,6 +148,23 @@ describe("SettingsPanel", () => {
       await wrapper.find(".pd-settings__block").trigger("click");
 
       expect(designer.selection.value).toEqual({ kind: "block", sectionId: "bar-1", id: "announcement-1" });
+    });
+
+    it("mark a hidden block, which stays in the list", () => {
+      select([{ id: "bar-1", type: "bar", blocks: [{ id: "announcement-1", type: "announcement", text: "Free shipping", hidden: true }] }]);
+      const wrapper = mountPanel();
+
+      expect(wrapper.find('.pd-settings__block [data-icon="lucide-eye-off"]').attributes("aria-label")).toBe("Hidden");
+    });
+
+    it("name the menu Add block opens", async () => {
+      select([{ id: "bar-1", type: "bar", blocks: [] }]);
+      const wrapper = mountPanel();
+      const add = wrapper.findAll("button").find((x) => x.text() === "Add block")!;
+
+      expect(add.attributes()).toMatchObject({ "aria-haspopup": "menu", "aria-controls": "menu-1" });
+      await add.trigger("click");
+      expect(wrapper.find("#menu-1").exists()).toBe(true);
     });
 
     it("are said to be none yet, in place of nothing to set, and the type picked is added in the edited language and opened", async () => {

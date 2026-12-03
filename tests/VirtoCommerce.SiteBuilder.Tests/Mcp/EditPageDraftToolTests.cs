@@ -293,7 +293,7 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
 
         await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "custom-stats" }]);
 
-        var added = JsonNode.Parse((await _context.LoadDraftAsync("a1")).Content)!["content"]![2]!;
+        var added = JsonNode.Parse((await _context.LoadDraftAsync("a1")).Content)["content"][2];
         Assert.Equal("Our year", SiteBuilderPageItems.GetString(added["title"]));
     }
 
@@ -305,7 +305,7 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
 
         await EditAsync(Editor(), "d1", await _context.DraftVersionAsync("d1"), [new { op = "add_section", type = "greeting" }]);
 
-        var added = JsonNode.Parse(await _context.DraftContentAsync("d1"))!["content"]![2]!;
+        var added = JsonNode.Parse(await _context.DraftContentAsync("d1"))["content"][2];
         Assert.Equal("Hallo", SiteBuilderPageItems.GetString(added["title"]));
     }
 

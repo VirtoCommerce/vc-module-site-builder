@@ -31,7 +31,7 @@ public class SharedComponentWriteTools(
     ISiteBuilderSharedComponentService sharedComponentService,
     ISiteBuilderSharedComponentContentService sharedComponentContentService,
     ISiteBuilderSharedComponentOperationService sharedComponentOperationService,
-    PageEditSourcesFactory editSources)
+    PageEditSourcesFactory editSourcesFactory)
 {
     public const string OperationsArgument = "operations";
     private const int MaxOperations = 100;
@@ -356,7 +356,7 @@ public class SharedComponentWriteTools(
         return (JObject.Parse(editor.Write()), versions);
     }
 
-    private PageEditSources CreateSources(ClaimsPrincipal user, string storeId) => editSources.Create(user, storeId);
+    private PageEditSources CreateSources(ClaimsPrincipal user, string storeId) => editSourcesFactory.Create(user, storeId);
 
     private static SharedComponentContentSaveOperationRequest ContentRequest(SiteBuilderSharedComponent component, JObject content, bool isDryRun,
         string expectedContentVersion) =>

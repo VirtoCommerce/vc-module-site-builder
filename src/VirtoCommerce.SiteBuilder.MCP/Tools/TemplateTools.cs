@@ -35,7 +35,7 @@ public class TemplateTools(
     ISiteBuilderSectionScanner sectionScanner,
     IThemeStorageFactory themeStorageFactory,
     ISchemaCatalogService schemaCatalogService,
-    PageEditSourcesFactory editSources)
+    PageEditSourcesFactory editSourcesFactory)
 {
     private const int MaxOperations = 100;
 
@@ -225,7 +225,7 @@ public class TemplateTools(
     {
         if (operations?.Length > 0)
         {
-            await editor.ApplyAsync(operations, editSources.Create(user, storeId), cancellationToken);
+            await editor.ApplyAsync(operations, editSourcesFactory.Create(user, storeId), cancellationToken);
         }
 
         if (layout != null)

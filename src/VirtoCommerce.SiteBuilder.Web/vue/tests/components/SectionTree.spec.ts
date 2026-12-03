@@ -74,7 +74,7 @@ describe("SectionTree: names", () => {
 });
 
 describe("SectionTree: adding a section", () => {
-  it("shows the blocks of a section added that can hold them, and of no section already there", async () => {
+  it("expands an added section that can hold blocks and leaves the sections already there collapsed", async () => {
     const wrapper = mountTree([{ id: "promo-1", type: "promo" }]);
 
     designer.addSection("promo");

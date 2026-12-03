@@ -29,7 +29,7 @@ public class PageCreateTools(
     IGroupedPageOperationService groupedPageOperationService,
     IMultilanguagePageOperationService multilanguagePageOperationService,
     SectionTypeFindings sectionTypeFindings,
-    PageEditSourcesFactory editSources)
+    PageEditSourcesFactory editSourcesFactory)
 {
     public const string LandingPage = "landing_page";
     public const string LanguageVersion = "language_version";
@@ -121,7 +121,7 @@ public class PageCreateTools(
         if (sections?.Length > 0)
         {
             editor.PageLanguage = page.CultureName;
-            await editor.ApplyAsync(sections, editSources.Create(user, page.StoreId), cancellationToken);
+            await editor.ApplyAsync(sections, editSourcesFactory.Create(user, page.StoreId), cancellationToken);
         }
 
         // Content copied from another page still carries that page's name, address and language.

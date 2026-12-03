@@ -1,4 +1,4 @@
-import { computed, reactive, ref, shallowRef, watch } from "vue";
+import { computed, reactive, readonly, ref, shallowRef, watch } from "vue";
 import { useManualRefHistory } from "@vueuse/core";
 import { debounce } from "lodash-es";
 import type { Field, Item, ItemSchema, PageDocument, Schemas, SectionGroup, Selection } from "./types";
@@ -374,6 +374,14 @@ export function useDesigner() {
 
   function toggleExpanded(id: string) {
     if (!expanded.delete(id)) expanded.add(id);
+  }
+
+  function expand(id: string) {
+    expanded.add(id);
+  }
+
+  function select(sel: Selection | null) {
+    selection.value = sel;
   }
 
   function removeChecked(): string | undefined {
@@ -794,7 +802,7 @@ export function useDesigner() {
     groupsPreview,
     groupSectionTypes,
     hovered,
-    expanded,
+    expanded: readonly(expanded),
     sectionLabels,
     dirty,
     changedParts,
@@ -857,6 +865,8 @@ export function useDesigner() {
     selecting,
     toggleChecked,
     toggleExpanded,
+    expand,
+    select,
     removeChecked,
     saveCheckedAsShared,
     open,
