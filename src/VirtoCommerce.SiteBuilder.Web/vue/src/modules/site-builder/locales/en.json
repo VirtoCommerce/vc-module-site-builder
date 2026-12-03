@@ -274,6 +274,8 @@
       "CUSTOM_SECTION_MISSING_HINT": "Section type \"{name}\" not found: this section will not be shown on the storefront.",
       "CUSTOM_SECTION_UNPUBLISHED": "Not published",
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "Section type \"{name}\" is not published yet: this section will not be shown until the theme is published.",
+      "SECTION_NOT_IN_STOREFRONT": "Not in this storefront",
+      "SECTION_NOT_IN_STOREFRONT_HINT": "The storefront has no section type \"{name}\" now, for example because its plugin is off or removed. The section is kept and shows again when the type is back.",
       "SHARED_COMPONENT": "Shared component",
       "SHARED_INFO": "\"{name}\" is a shared component, used on {count} page(s). Editing it changes all of them.",
       "SHARED_MISSING": "This shared component no longer exists. Remove it from the page.",

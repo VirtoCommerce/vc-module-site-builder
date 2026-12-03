@@ -112,6 +112,23 @@ describe("SectionTree: custom section types the storefront will not show", () =>
     expect(badges[3].find("[data-icon]").attributes("data-icon")).toBe("lucide-circle-x");
   });
 
+  it("marks a section of another type the storefront lacks now, as when its plugin is off, saying the section is kept", async () => {
+    const wrapper = mountTree([
+      { id: "promo-1", type: "promo" },
+      { id: "plugin-1", type: "sample-plugin-promo" },
+    ]);
+    await nextTick();
+
+    const badges = wrapper.findAll(".pd-tree__item").map((row) => row.find(".pd-tree__badge--with-icon"));
+    expect(badges.map((x) => x.exists())).toEqual([false, true]);
+    const absent =
+      'The storefront has no section type "sample-plugin-promo" now, for example because its plugin is off or removed. The section is kept and shows again when the type is back.';
+    expect(badges[1].find(".pd-tree__badge-label").text()).toBe("Not in this storefront");
+    expect(badges[1].attributes("title")).toBe(absent);
+    expect(badges[1].classes()).toContain("pd-tree__badge--warning");
+    expect(badges[1].find("[data-icon]").attributes("data-icon")).toBe("lucide-unplug");
+  });
+
   it("names each section in a tooltip too, as a narrow tree cuts the name short beside its badge", async () => {
     designer.schemas.value = { ...SCHEMAS, sections: { ...SCHEMAS.sections, "custom-numbers": { name: "Roastery in numbers", custom: true } } };
     designer.themeStatus.value = { publication: 3, drafts: ["custom-sections/custom-numbers.json"], newDrafts: ["custom-sections/custom-numbers.json"] };

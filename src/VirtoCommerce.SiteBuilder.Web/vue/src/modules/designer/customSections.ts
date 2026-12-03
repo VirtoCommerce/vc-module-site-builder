@@ -38,6 +38,13 @@ export function customSectionGap(type: string, theme: { sections?: Record<string
   return theme.sections && !(type in theme.sections) ? "missing" : undefined;
 }
 
+/** Why the storefront will not show a section: a custom type's gap, or, for any other type, that it has no such type now, as when the plugin that adds it is off or removed. */
+export type SectionGap = CustomSectionGap | "absent";
+
+/** `sections` is the catalog known, left out until one is; a custom type is left to `customSectionGap`. */
+export const absentSectionGap = (type: string, sections: Record<string, ItemSchema> | undefined): SectionGap | undefined =>
+  !isCustomSectionPart(type) && sections && !(type in sections) ? "absent" : undefined;
+
 export const draftedCustomSectionTypes = (status: ThemeStatus | undefined): CustomSectionPart[] =>
   [...new Set((status?.drafts ?? []).map(customSectionTypeOf).filter((x): x is CustomSectionPart => !!x))].sort(byCodeUnit);
 

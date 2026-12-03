@@ -274,6 +274,8 @@
       "CUSTOM_SECTION_MISSING_HINT": "Type de section « {name} » introuvable : cette section ne sera pas affichée sur la boutique.",
       "CUSTOM_SECTION_UNPUBLISHED": "Non publié",
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "Le type de section « {name} » n'est pas encore publié : cette section ne sera pas affichée tant que le thème n'est pas publié.",
+      "SECTION_NOT_IN_STOREFRONT": "Absent de cette boutique",
+      "SECTION_NOT_IN_STOREFRONT_HINT": "La boutique n'a pas le type de section « {name} » pour le moment, par exemple parce que son plugin est désactivé ou supprimé. La section est conservée et s'affichera de nouveau quand le type sera de retour.",
       "SHARED_COMPONENT": "Composant partagé",
       "SHARED_INFO": "« {name} » est un composant partagé, utilisé sur {count} page(s). Le modifier les change toutes.",
       "SHARED_MISSING": "Ce composant partagé n'existe plus. Retirez-le de la page.",

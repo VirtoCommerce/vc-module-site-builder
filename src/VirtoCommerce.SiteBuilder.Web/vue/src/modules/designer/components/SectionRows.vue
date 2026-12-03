@@ -198,7 +198,7 @@ import type { Item, Selection } from "../types";
 import type { Designer } from "../useDesigner";
 import { iconOf, itemTitle } from "../schema";
 import { isComponentRef } from "../document";
-import type { CustomSectionGap } from "../customSections";
+import type { SectionGap } from "../customSections";
 
 const props = defineProps<{
   designer: Designer;
@@ -217,14 +217,15 @@ const sectionName = (section: Item) =>
     ? (props.designer.components.get(section.componentRef)?.name ?? t("SITE_BUILDER.DESIGNER.SHARED_COMPONENT"))
     : itemTitle(section, props.designer.sectionSchema(section.type), props.designer.languages.value.default);
 // A narrow tree shows only the icon, so each gap has its own.
-const GAP_BADGES: Record<CustomSectionGap, { icon: string; label: string }> = {
-  missing: { icon: "lucide-circle-x", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING" },
-  unpublished: { icon: "lucide-clock", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED" },
+const GAP_BADGES: Record<SectionGap, { icon: string; label: string; hint: string }> = {
+  missing: { icon: "lucide-circle-x", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING", hint: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING_HINT" },
+  unpublished: { icon: "lucide-clock", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED", hint: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED_HINT" },
+  absent: { icon: "lucide-unplug", label: "SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT", hint: "SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT_HINT" },
 };
 // The storefront shows nothing for such a section, while the preview shows a draft's type.
 const gapOf = (section: Item) => (isComponentRef(section) ? undefined : props.designer.sectionGap(section.type));
 const gapHint = (section: Item) =>
-  t(gapOf(section) === "missing" ? "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING_HINT" : "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED_HINT", {
+  t(GAP_BADGES[gapOf(section)!].hint, {
     name: props.designer.sectionSchema(section.type)?.name ?? section.type,
   });
 const isSelected = (id: string) => {

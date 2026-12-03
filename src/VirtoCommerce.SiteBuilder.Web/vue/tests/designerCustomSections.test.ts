@@ -12,7 +12,7 @@ import {
 import type { ThemeFileSource } from "../src/modules/designer/templateDrafts";
 import type { ThemeStatus } from "../src/modules/designer/themePublication";
 import type { ItemSchema } from "../src/modules/designer/types";
-import { customSectionGap } from "../src/modules/designer/customSections";
+import { absentSectionGap, customSectionGap } from "../src/modules/designer/customSections";
 
 const type = (name: string): CustomSectionType => ({ format: 1, name, schema: { settings: [] }, template: "<section></section>", css: "" });
 const status = (drafts: string[], publication?: number): ThemeStatus => ({ publication, drafts, newDrafts: [] });
@@ -177,4 +177,14 @@ test("a section of a custom type the theme does not hold, or holds only as a dra
   // Before the preview names its catalog nothing is known to be missing.
   assert.equal(customSectionGap("custom-gone", { status: drafted }), undefined);
   assert.equal(customSectionGap("custom-numbers", { status: drafted }), "unpublished");
+});
+
+test("a section of another type the catalog lacks, as when its plugin is off, is not in the storefront, once a catalog is known", () => {
+  const sections: Record<string, ItemSchema> = { hero: { name: "Hero" } };
+
+  assert.equal(absentSectionGap("sample-plugin-promo", sections), "absent");
+  assert.equal(absentSectionGap("hero", sections), undefined);
+  // A custom type is judged by the theme, which customSectionGap reads.
+  assert.equal(absentSectionGap("custom-gone", sections), undefined);
+  assert.equal(absentSectionGap("sample-plugin-promo", undefined), undefined);
 });

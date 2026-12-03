@@ -274,6 +274,8 @@
       "CUSTOM_SECTION_MISSING_HINT": "Tipo di sezione «{name}» non trovato: questa sezione non verrà mostrata nel negozio.",
       "CUSTOM_SECTION_UNPUBLISHED": "Non pubblicato",
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "Il tipo di sezione «{name}» non è ancora pubblicato: questa sezione non verrà mostrata finché il tema non sarà pubblicato.",
+      "SECTION_NOT_IN_STOREFRONT": "Non in questo negozio",
+      "SECTION_NOT_IN_STOREFRONT_HINT": "Il negozio al momento non ha il tipo di sezione «{name}», ad esempio perché il suo plugin è disattivato o rimosso. La sezione viene mantenuta e torna visibile quando il tipo è di nuovo disponibile.",
       "SHARED_COMPONENT": "Componente condiviso",
       "SHARED_INFO": "«{name}» è un componente condiviso, usato in {count} pagina/e. Modificarlo le cambia tutte.",
       "SHARED_MISSING": "Questo componente condiviso non esiste più. Rimuovilo dalla pagina.",
