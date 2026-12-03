@@ -121,12 +121,15 @@ public class ThemeTemplateService(
         return ThemeTemplateDeletion.FindRules(ParseRules(rules), key).Concat(pages).ToList();
     }
 
-    /// <summary>A rules file that cannot be read gives the storefront's default rules, as the theme's publication refuses it.</summary>
+    /// <summary>
+    /// No rules file, or one that cannot be read, gives the storefront's default rules, as the theme's publication refuses an unreadable one:
+    /// an empty object names no list of its own.
+    /// </summary>
     protected virtual JToken ParseRules(string content)
     {
         if (content == null)
         {
-            return null;
+            return new JObject();
         }
 
         try
@@ -135,7 +138,7 @@ public class ThemeTemplateService(
         }
         catch (JsonReaderException)
         {
-            return null;
+            return new JObject();
         }
     }
 

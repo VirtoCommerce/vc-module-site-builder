@@ -16,13 +16,15 @@ public static class ThemeTemplateDeletion
 
     public const string Tombstone = """{"$deleted":true}""";
 
+    /// <summary>A tombstone is written as one short line, so a longer file is not read whole to tell.</summary>
+    public const int MaxTombstoneLength = 64;
+
     /// <summary>The templates the storefront has whatever the theme holds; a theme cannot delete them.</summary>
     public static readonly IReadOnlyList<string> PageTypes = ["product", "category", "page"];
 
     public static bool IsTombstone(string content)
     {
-        // a tombstone is written as one short line, so a longer file is not read whole to tell
-        if (string.IsNullOrEmpty(content) || content.Length > 64 || !content.Contains(TombstoneKey, StringComparison.Ordinal))
+        if (string.IsNullOrEmpty(content) || content.Length > MaxTombstoneLength || !content.Contains(TombstoneKey, StringComparison.Ordinal))
         {
             return false;
         }
@@ -81,10 +83,18 @@ public static class ThemeTemplateDeletion
     }
 
     /// <summary>One line per reference, for an error or a log.</summary>
-    public static string Describe(ThemeTemplateReference reference) => reference.Kind == ThemeTemplateReference.RuleKind
-        ? $"{reference.Name} rule '{reference.Id}' (number {reference.Position})"
-        : $"page '{reference.Name}' ({reference.Permalink}{(string.IsNullOrEmpty(reference.CultureName) ? string.Empty : $", {reference.CultureName}")}, " +
-          $"{(reference.Published ? "published" : "draft")})";
+    public static string Describe(ThemeTemplateReference reference)
+    {
+        if (reference.Kind == ThemeTemplateReference.RuleKind)
+        {
+            return $"{reference.Name} rule '{reference.Id}' (number {reference.Position})";
+        }
+
+        var culture = string.IsNullOrEmpty(reference.CultureName) ? string.Empty : $", {reference.CultureName}";
+        var state = reference.Published ? "published" : "draft";
+
+        return $"page '{reference.Name}' ({reference.Permalink}{culture}, {state})";
+    }
 
     // as the snapshot reads a rule
     private static bool IsRule(JObject rule) => rule["template"]?.Type == JTokenType.String && rule["when"] is null or JObject;
