@@ -509,7 +509,21 @@
         "BY_RULES": "Säännöt valitsevat",
         "TEMPLATE_HINT": "Jätä tyhjäksi, niin mallisäännöt valitsevat.",
         "TEMPLATE_CHOSEN": "Käytössä: {name} (valittu tässä)",
-        "TEMPLATE_IN_EFFECT": "Käytössä: {name} ({why})"
+        "TEMPLATE_IN_EFFECT": "Käytössä: {name} ({why})",
+        "DELETE": "Poista {name}",
+        "DELETED": "Poistettu",
+        "RESTORE": "Palauta {name}",
+        "CONFIRM_DELETE": "Poistetaanko malli {name}? Sivusto käyttää sitä, kunnes julkaiset teeman, ja siihen asti voit palauttaa sen.",
+        "CONFIRM_DELETE_UNSAVED": "Poistetaanko malli {name}? Tallentamattomat muutokset menetetään. Sivusto käyttää sitä, kunnes julkaiset teeman.",
+        "DELETE_IN_USE": "Mallia {name} ei voi poistaa, kun nämä käyttävät sitä:",
+        "DELETE_REF_RULE": "Mallisääntö {number}",
+        "DELETE_REF_PAGE": "Sivu {name} ({permalink})",
+        "DELETE_REF_PAGE_DRAFT": "Sivu {name} ({permalink}), julkaisemattomia muutoksia",
+        "DELETE_FAILED": "Mallia {name} ei voitu poistaa.",
+        "DELETED_DRAFT": "Malli {name} on poistettu. Se poistuu sivustolta, kun julkaiset teeman.",
+        "DELETED_NOW": "Malli {name} on poistettu.",
+        "RESTORE_FAILED": "Mallia {name} ei voitu palauttaa.",
+        "RESTORED": "Malli {name} on palautettu."
       },
       "RULES": {
         "TITLE": "Mallisäännöt",

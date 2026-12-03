@@ -509,7 +509,21 @@
         "BY_RULES": "Wybierany przez reguły",
         "TEMPLATE_HINT": "Zostaw puste, aby zdecydowały reguły szablonów.",
         "TEMPLATE_CHOSEN": "Obowiązuje: {name} (wybrany tutaj)",
-        "TEMPLATE_IN_EFFECT": "Obowiązuje: {name} ({why})"
+        "TEMPLATE_IN_EFFECT": "Obowiązuje: {name} ({why})",
+        "DELETE": "Usuń {name}",
+        "DELETED": "Usunięty",
+        "RESTORE": "Przywróć {name}",
+        "CONFIRM_DELETE": "Usunąć szablon {name}? Witryna korzysta z niego do czasu opublikowania motywu, a do tego czasu możesz go przywrócić.",
+        "CONFIRM_DELETE_UNSAVED": "Usunąć szablon {name}? Niezapisane zmiany zostaną utracone. Witryna korzysta z niego do czasu opublikowania motywu.",
+        "DELETE_IN_USE": "Szablonu {name} nie można usunąć, dopóki korzystają z niego:",
+        "DELETE_REF_RULE": "Reguła szablonu {number}",
+        "DELETE_REF_PAGE": "Strona {name} ({permalink})",
+        "DELETE_REF_PAGE_DRAFT": "Strona {name} ({permalink}), nieopublikowane zmiany",
+        "DELETE_FAILED": "Nie udało się usunąć szablonu {name}.",
+        "DELETED_DRAFT": "Szablon {name} został usunięty. Zniknie z witryny po opublikowaniu motywu.",
+        "DELETED_NOW": "Szablon {name} został usunięty.",
+        "RESTORE_FAILED": "Nie udało się przywrócić szablonu {name}.",
+        "RESTORED": "Szablon {name} został przywrócony."
       },
       "RULES": {
         "TITLE": "Reguły szablonów",

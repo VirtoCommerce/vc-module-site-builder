@@ -509,7 +509,21 @@
         "BY_RULES": "Выбирают правила",
         "TEMPLATE_HINT": "Оставьте пустым, чтобы шаблон выбрали правила.",
         "TEMPLATE_CHOSEN": "Действует: {name} (выбран здесь)",
-        "TEMPLATE_IN_EFFECT": "Действует: {name} ({why})"
+        "TEMPLATE_IN_EFFECT": "Действует: {name} ({why})",
+        "DELETE": "Удалить {name}",
+        "DELETED": "Удалён",
+        "RESTORE": "Вернуть {name}",
+        "CONFIRM_DELETE": "Удалить шаблон {name}? Сайт использует его, пока вы не опубликуете тему, а до тех пор его можно вернуть.",
+        "CONFIRM_DELETE_UNSAVED": "Удалить шаблон {name}? Несохранённые изменения в нём будут потеряны. Сайт использует его, пока вы не опубликуете тему.",
+        "DELETE_IN_USE": "Шаблон {name} нельзя удалить, пока его используют:",
+        "DELETE_REF_RULE": "Правило шаблонов {number}",
+        "DELETE_REF_PAGE": "Страница {name} ({permalink})",
+        "DELETE_REF_PAGE_DRAFT": "Страница {name} ({permalink}), неопубликованные изменения",
+        "DELETE_FAILED": "Не удалось удалить шаблон {name}.",
+        "DELETED_DRAFT": "Шаблон {name} удалён. Он исчезнет с сайта, когда вы опубликуете тему.",
+        "DELETED_NOW": "Шаблон {name} удалён.",
+        "RESTORE_FAILED": "Не удалось вернуть шаблон {name}.",
+        "RESTORED": "Шаблон {name} возвращён."
       },
       "RULES": {
         "TITLE": "Правила шаблонов",

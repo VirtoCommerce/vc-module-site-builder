@@ -509,7 +509,21 @@
         "BY_RULES": "تختاره القواعد",
         "TEMPLATE_HINT": "اتركه فارغًا ليُترك الاختيار لقواعد القوالب.",
         "TEMPLATE_CHOSEN": "المطبَّق: {name} (مُختار هنا)",
-        "TEMPLATE_IN_EFFECT": "المطبَّق: {name} ({why})"
+        "TEMPLATE_IN_EFFECT": "المطبَّق: {name} ({why})",
+        "DELETE": "حذف {name}",
+        "DELETED": "محذوف",
+        "RESTORE": "استعادة {name}",
+        "CONFIRM_DELETE": "هل تريد حذف القالب {name}؟ يظل الموقع يستخدمه حتى تنشر السمة، ويمكنك استعادته حتى ذلك الحين.",
+        "CONFIRM_DELETE_UNSAVED": "هل تريد حذف القالب {name}؟ ستفقد التغييرات غير المحفوظة فيه. يظل الموقع يستخدمه حتى تنشر السمة.",
+        "DELETE_IN_USE": "لا يمكن حذف القالب {name} ما دامت هذه العناصر تستخدمه:",
+        "DELETE_REF_RULE": "قاعدة القالب {number}",
+        "DELETE_REF_PAGE": "الصفحة {name} ({permalink})",
+        "DELETE_REF_PAGE_DRAFT": "الصفحة {name} ({permalink})، تغييرات غير منشورة",
+        "DELETE_FAILED": "تعذّر حذف القالب {name}.",
+        "DELETED_DRAFT": "تم حذف القالب {name}. سيختفي من الموقع عند نشر السمة.",
+        "DELETED_NOW": "تم حذف القالب {name}.",
+        "RESTORE_FAILED": "تعذّرت استعادة القالب {name}.",
+        "RESTORED": "تمت استعادة القالب {name}."
       },
       "RULES": {
         "TITLE": "قواعد القوالب",

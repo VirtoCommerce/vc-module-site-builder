@@ -509,7 +509,21 @@
         "BY_RULES": "Väljs av reglerna",
         "TEMPLATE_HINT": "Lämna tomt för att låta mallreglerna välja.",
         "TEMPLATE_CHOSEN": "Används: {name} (vald här)",
-        "TEMPLATE_IN_EFFECT": "Används: {name} ({why})"
+        "TEMPLATE_IN_EFFECT": "Används: {name} ({why})",
+        "DELETE": "Ta bort {name}",
+        "DELETED": "Borttagen",
+        "RESTORE": "Återställ {name}",
+        "CONFIRM_DELETE": "Ta bort mallen {name}? Webbplatsen använder den tills du publicerar temat, och fram till dess kan du återställa den.",
+        "CONFIRM_DELETE_UNSAVED": "Ta bort mallen {name}? Dina osparade ändringar går förlorade. Webbplatsen använder den tills du publicerar temat.",
+        "DELETE_IN_USE": "Mallen {name} kan inte tas bort medan dessa använder den:",
+        "DELETE_REF_RULE": "Mallregel {number}",
+        "DELETE_REF_PAGE": "Sidan {name} ({permalink})",
+        "DELETE_REF_PAGE_DRAFT": "Sidan {name} ({permalink}), opublicerade ändringar",
+        "DELETE_FAILED": "Mallen {name} kunde inte tas bort.",
+        "DELETED_DRAFT": "Mallen {name} är borttagen. Den försvinner från webbplatsen när du publicerar temat.",
+        "DELETED_NOW": "Mallen {name} är borttagen.",
+        "RESTORE_FAILED": "Mallen {name} kunde inte återställas.",
+        "RESTORED": "Mallen {name} är återställd."
       },
       "RULES": {
         "TITLE": "Mallregler",

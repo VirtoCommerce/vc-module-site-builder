@@ -509,7 +509,21 @@
         "BY_RULES": "Elegida por las reglas",
         "TEMPLATE_HINT": "Déjalo vacío para que decidan las reglas de plantillas.",
         "TEMPLATE_CHOSEN": "En uso: {name} (elegida aquí)",
-        "TEMPLATE_IN_EFFECT": "En uso: {name} ({why})"
+        "TEMPLATE_IN_EFFECT": "En uso: {name} ({why})",
+        "DELETE": "Eliminar {name}",
+        "DELETED": "Eliminada",
+        "RESTORE": "Recuperar {name}",
+        "CONFIRM_DELETE": "¿Eliminar la plantilla {name}? El sitio la sigue usando hasta que publique el tema y, hasta entonces, puede recuperarla.",
+        "CONFIRM_DELETE_UNSAVED": "¿Eliminar la plantilla {name}? Se perderán los cambios no guardados. El sitio la sigue usando hasta que publique el tema.",
+        "DELETE_IN_USE": "La plantilla {name} no se puede eliminar mientras la usen:",
+        "DELETE_REF_RULE": "Regla de plantilla {number}",
+        "DELETE_REF_PAGE": "Página {name} ({permalink})",
+        "DELETE_REF_PAGE_DRAFT": "Página {name} ({permalink}), cambios sin publicar",
+        "DELETE_FAILED": "No se pudo eliminar la plantilla {name}.",
+        "DELETED_DRAFT": "La plantilla {name} está eliminada. Desaparecerá del sitio cuando publique el tema.",
+        "DELETED_NOW": "La plantilla {name} está eliminada.",
+        "RESTORE_FAILED": "No se pudo recuperar la plantilla {name}.",
+        "RESTORED": "La plantilla {name} se ha recuperado."
       },
       "RULES": {
         "TITLE": "Reglas de plantillas",

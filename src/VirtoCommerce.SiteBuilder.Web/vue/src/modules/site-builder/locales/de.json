@@ -509,7 +509,21 @@
         "BY_RULES": "Von den Regeln gewählt",
         "TEMPLATE_HINT": "Leer lassen, damit die Vorlagenregeln entscheiden.",
         "TEMPLATE_CHOSEN": "Aktiv: {name} (hier gewählt)",
-        "TEMPLATE_IN_EFFECT": "Aktiv: {name} ({why})"
+        "TEMPLATE_IN_EFFECT": "Aktiv: {name} ({why})",
+        "DELETE": "{name} löschen",
+        "DELETED": "Gelöscht",
+        "RESTORE": "{name} wiederherstellen",
+        "CONFIRM_DELETE": "Vorlage {name} löschen? Die Website verwendet sie, bis Sie das Theme veröffentlichen, und bis dahin können Sie sie wiederherstellen.",
+        "CONFIRM_DELETE_UNSAVED": "Vorlage {name} löschen? Ihre nicht gespeicherten Änderungen daran gehen verloren. Die Website verwendet sie, bis Sie das Theme veröffentlichen.",
+        "DELETE_IN_USE": "Die Vorlage {name} kann nicht gelöscht werden, solange diese sie verwenden:",
+        "DELETE_REF_RULE": "Vorlagenregel {number}",
+        "DELETE_REF_PAGE": "Seite {name} ({permalink})",
+        "DELETE_REF_PAGE_DRAFT": "Seite {name} ({permalink}), unveröffentlichte Änderungen",
+        "DELETE_FAILED": "Die Vorlage {name} konnte nicht gelöscht werden.",
+        "DELETED_DRAFT": "Die Vorlage {name} ist gelöscht. Sie verschwindet von der Website, wenn Sie das Theme veröffentlichen.",
+        "DELETED_NOW": "Die Vorlage {name} ist gelöscht.",
+        "RESTORE_FAILED": "Die Vorlage {name} konnte nicht wiederhergestellt werden.",
+        "RESTORED": "Die Vorlage {name} ist wiederhergestellt."
       },
       "RULES": {
         "TITLE": "Vorlagenregeln",

@@ -145,8 +145,12 @@
             :rule-count="(key) => rulesFor(rules.rules.value, key).length"
             :disabled="!!designer.busy.value"
             :notice="templateKeysNotice"
+            :deleted="deletedTemplates"
+            :may-delete="mayDeleteTemplates"
             @open="switchTo"
             @create="startCreate"
+            @delete="deleteTemplateKey"
+            @restore="restoreTemplateKey"
           />
           <EntityPicker
             v-if="designer.pageType.value && catalog"
@@ -438,7 +442,7 @@
           :rules="rules"
           :type="designer.pageType.value!"
           :template-key="designer.templateKey.value"
-          :keys="templateKeyList"
+          :keys="usableTemplateKeys"
           :catalog="catalog"
           :theme="themeName"
           :previewed="previewed"
@@ -652,6 +656,9 @@ import {
   findCustomSection,
   findLiveCustomSection,
   loadThemeFile,
+  deleteTemplate,
+  discardDesigner,
+  TemplateInUseError,
   ApiError,
   type CatalogContext,
   type FilePage,
@@ -675,7 +682,8 @@ import {
 import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, SectionGroup, Selection } from "../designer/types";
-import { draftTemplates, savedTemplatesReader } from "../designer/templateDrafts";
+import { deletedTemplateKeys, draftTemplates, savedTemplatesReader } from "../designer/templateDrafts";
+import { describeReferences } from "../designer/templateDelete";
 import { customSectionTypeOf, keptCustomSections, namedSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
 import TemplateSwitcher from "../designer/components/TemplateSwitcher.vue";
 import EntityPicker from "../designer/components/EntityPicker.vue";
@@ -1967,6 +1975,70 @@ async function openTemplate(source: FilePage): Promise<"template" | "page" | "fa
   return openHome();
 }
 
+// A deleted template stays published until the theme is, and a Discard of its draft brings it back.
+const mayDeleteTemplates = hasAccess(PERMISSIONS.update) && mayEditTemplates;
+const deletedTemplates = computed(() => deletedTemplateKeys(designer.themeStatus.value));
+/** What a rule or a page may pick: a deleted template is gone with the next publication. */
+const usableTemplateKeys = computed(() => templateKeyList.value.filter((key) => !deletedTemplates.value.includes(key)));
+
+async function deleteTemplateKey(key: string) {
+  const storeId = designer.storeId.value;
+  const theme = themeName.value;
+  const type = pageTypeOf(key);
+  if (!storeId || !theme || !type || designer.busy.value) return;
+  const open = designer.templateKey.value === key;
+  const name = templateName(key);
+  const confirm = open && unsaved.value ? "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_UNSAVED" : "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE";
+  if (!(await showConfirmation(t(confirm, { name })))) return;
+  let published: boolean;
+  try {
+    published = (await deleteTemplate(storeId, key)).published;
+  } catch (e) {
+    if (e instanceof TemplateInUseError) {
+      const lines = describeReferences(e.references, t);
+      notification.error(
+        h("div", [h("p", t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_IN_USE", { name })), h("ul", { style: ERROR_LIST_STYLE }, lines.map((x) => h("li", x)))]),
+        { timeout: false },
+      );
+    } else notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_FAILED", { name }), e);
+    return;
+  }
+  // A template never published is gone at once; a published one stays listed as deleted until the theme is published.
+  if (!published) {
+    templateKeyList.value = templateKeyList.value.filter((x) => x !== key);
+    readSavedTemplates.forget([key]);
+  }
+  notification.success(t(published ? "SITE_BUILDER.DESIGNER.TEMPLATES.DELETED_DRAFT" : "SITE_BUILDER.DESIGNER.TEMPLATES.DELETED_NOW", { name }));
+  if (!open) {
+    await designer.refreshThemeStatus().catch(() => undefined);
+    return;
+  }
+  // The deleted template's editor holds nothing to keep: the default template of its type opens in its place.
+  look.revert();
+  if (rules.dirty.value) await rules.load(storeId, theme).catch(() => undefined);
+  historyOpen.value = false;
+  endVersionPreview();
+  reported.value = undefined;
+  if ((await openTemplate({ storeId, theme, type: "themes", path: templatePath(theme, type) })) === "template") await enterTemplate();
+  else rulesOpen.value = false;
+  reloadPreview();
+}
+
+async function restoreTemplateKey(key: string) {
+  const storeId = designer.storeId.value;
+  const theme = themeName.value;
+  if (!storeId || !theme || designer.busy.value) return;
+  const name = templateName(key);
+  try {
+    await discardDesigner(storeId, { themeFiles: [templatePath(theme, key)] });
+  } catch (e) {
+    notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.RESTORE_FAILED", { name }), e);
+    return;
+  }
+  notification.success(t("SITE_BUILDER.DESIGNER.TEMPLATES.RESTORED", { name }));
+  await designer.refreshThemeStatus().catch(() => undefined);
+}
+
 const creating = ref<{ type: PageType; name: string }>();
 const newKey = computed(() => (creating.value ? alternateKey(creating.value.type, creating.value.name) : undefined));
 const newKeyTaken = computed(() => !!newKey.value && templateKeyList.value.includes(newKey.value));
@@ -2052,7 +2124,7 @@ watchEffect(() => {
       label: t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE"),
       placeholder: t("SITE_BUILDER.DESIGNER.TEMPLATES.BY_RULES"),
       info,
-      options: ["page", ...templateKeyList.value.filter((key) => key !== "page" && pageTypeOf(key) === "page")].map((value) => ({ value, label: templateName(value) })),
+      options: ["page", ...usableTemplateKeys.value.filter((key) => key !== "page" && pageTypeOf(key) === "page")].map((value) => ({ value, label: templateName(value) })),
     });
   }
   designer.extraPageFields.value = fields;

@@ -2,16 +2,19 @@ export interface ThemeStatus {
   publication?: number;
   drafts: string[];
   newDrafts: string[];
+  /** Drafts that delete a template: the next publication removes it, and a Discard brings it back. */
+  deletedDrafts?: string[];
 }
 
 const paths = (value: unknown) => (Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : []);
 
 export function parseThemeStatus(body: unknown): ThemeStatus {
-  const value = (body ?? {}) as { publication?: unknown; drafts?: unknown; newDrafts?: unknown };
+  const value = (body ?? {}) as { publication?: unknown; drafts?: unknown; newDrafts?: unknown; deletedDrafts?: unknown };
   return {
     publication: typeof value.publication === "number" ? value.publication : undefined,
     drafts: paths(value.drafts),
     newDrafts: paths(value.newDrafts),
+    deletedDrafts: paths(value.deletedDrafts),
   };
 }
 

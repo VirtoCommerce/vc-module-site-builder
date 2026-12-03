@@ -20,11 +20,15 @@ test("parseThemeStatus reads the publication, the drafts and the new ones, and n
     publication: 3,
     drafts: ["templates/product.json", "sections/header-group.json"],
     newDrafts: ["templates/product.json"],
+    deletedDrafts: [],
   });
   // The platform leaves out a null publication, which is the state before the first one.
-  assert.deepEqual(parseThemeStatus({ drafts: [] }), { publication: undefined, drafts: [], newDrafts: [] });
-  assert.deepEqual(parseThemeStatus({ publication: "3", drafts: ["config/brand.json", 7, null] }), { publication: undefined, drafts: ["config/brand.json"], newDrafts: [] });
-  assert.deepEqual(parseThemeStatus(null), { publication: undefined, drafts: [], newDrafts: [] });
+  assert.deepEqual(parseThemeStatus({ drafts: [] }), { publication: undefined, drafts: [], newDrafts: [], deletedDrafts: [] });
+  assert.deepEqual(parseThemeStatus({ publication: "3", drafts: ["config/brand.json", 7, null] }), { publication: undefined, drafts: ["config/brand.json"], newDrafts: [], deletedDrafts: [] });
+  assert.deepEqual(parseThemeStatus(null), { publication: undefined, drafts: [], newDrafts: [], deletedDrafts: [] });
+  assert.deepEqual(parseThemeStatus({ drafts: ["templates/product.old.json"], deletedDrafts: ["templates/product.old.json", 3] }).deletedDrafts, [
+    "templates/product.old.json",
+  ]);
 });
 
 test("hasThemeDraft matches a file as saves name it to the status's path in the theme", () => {

@@ -509,7 +509,21 @@
         "BY_RULES": "בחירה לפי הכללים",
         "TEMPLATE_HINT": "יש להשאיר ריק כדי שכללי התבניות יקבעו.",
         "TEMPLATE_CHOSEN": "בתוקף: {name} (נבחרה כאן)",
-        "TEMPLATE_IN_EFFECT": "בתוקף: {name} ({why})"
+        "TEMPLATE_IN_EFFECT": "בתוקף: {name} ({why})",
+        "DELETE": "מחיקת {name}",
+        "DELETED": "נמחקה",
+        "RESTORE": "שחזור {name}",
+        "CONFIRM_DELETE": "למחוק את התבנית {name}? האתר ממשיך להשתמש בה עד שתפרסמו את ערכת העיצוב, ועד אז אפשר לשחזר אותה.",
+        "CONFIRM_DELETE_UNSAVED": "למחוק את התבנית {name}? השינויים שלא נשמרו בה יאבדו. האתר ממשיך להשתמש בה עד שתפרסמו את ערכת העיצוב.",
+        "DELETE_IN_USE": "לא ניתן למחוק את התבנית {name} כל עוד אלה משתמשים בה:",
+        "DELETE_REF_RULE": "כלל תבנית {number}",
+        "DELETE_REF_PAGE": "הדף {name} ({permalink})",
+        "DELETE_REF_PAGE_DRAFT": "הדף {name} ({permalink}), שינויים שלא פורסמו",
+        "DELETE_FAILED": "לא ניתן היה למחוק את התבנית {name}.",
+        "DELETED_DRAFT": "התבנית {name} נמחקה. היא תוסר מהאתר כשתפרסמו את ערכת העיצוב.",
+        "DELETED_NOW": "התבנית {name} נמחקה.",
+        "RESTORE_FAILED": "לא ניתן היה לשחזר את התבנית {name}.",
+        "RESTORED": "התבנית {name} שוחזרה."
       },
       "RULES": {
         "TITLE": "כללי תבניות",

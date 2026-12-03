@@ -509,7 +509,21 @@
         "BY_RULES": "Velges av reglene",
         "TEMPLATE_HINT": "La stå tomt for å la malreglene velge.",
         "TEMPLATE_CHOSEN": "I bruk: {name} (valgt her)",
-        "TEMPLATE_IN_EFFECT": "I bruk: {name} ({why})"
+        "TEMPLATE_IN_EFFECT": "I bruk: {name} ({why})",
+        "DELETE": "Slett {name}",
+        "DELETED": "Slettet",
+        "RESTORE": "Gjenopprett {name}",
+        "CONFIRM_DELETE": "Slette malen {name}? Nettstedet bruker den til du publiserer temaet, og frem til da kan du gjenopprette den.",
+        "CONFIRM_DELETE_UNSAVED": "Slette malen {name}? Endringer som ikke er lagret, går tapt. Nettstedet bruker den til du publiserer temaet.",
+        "DELETE_IN_USE": "Malen {name} kan ikke slettes mens disse bruker den:",
+        "DELETE_REF_RULE": "Malregel {number}",
+        "DELETE_REF_PAGE": "Siden {name} ({permalink})",
+        "DELETE_REF_PAGE_DRAFT": "Siden {name} ({permalink}), upubliserte endringer",
+        "DELETE_FAILED": "Malen {name} kunne ikke slettes.",
+        "DELETED_DRAFT": "Malen {name} er slettet. Den forsvinner fra nettstedet når du publiserer temaet.",
+        "DELETED_NOW": "Malen {name} er slettet.",
+        "RESTORE_FAILED": "Malen {name} kunne ikke gjenopprettes.",
+        "RESTORED": "Malen {name} er gjenopprettet."
       },
       "RULES": {
         "TITLE": "Malregler",
