@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "قاعدة القالب {number}",
         "DELETE_REF_PAGE": "الصفحة {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "الصفحة {name} ({permalink})، تغييرات غير منشورة",
+        "DELETE_REF_MORE": "و{count} أخرى",
         "DELETE_FAILED": "تعذّر حذف القالب {name}.",
         "DELETED_DRAFT": "تم حذف القالب {name}. سيختفي من الموقع عند نشر السمة.",
         "DELETED_NOW": "تم حذف القالب {name}.",

@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "Vorlagenregel {number}",
         "DELETE_REF_PAGE": "Seite {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "Seite {name} ({permalink}), unveröffentlichte Änderungen",
+        "DELETE_REF_MORE": "und {count} weitere",
         "DELETE_FAILED": "Die Vorlage {name} konnte nicht gelöscht werden.",
         "DELETED_DRAFT": "Die Vorlage {name} ist gelöscht. Sie verschwindet von der Website, wenn Sie das Theme veröffentlichen.",
         "DELETED_NOW": "Die Vorlage {name} ist gelöscht.",

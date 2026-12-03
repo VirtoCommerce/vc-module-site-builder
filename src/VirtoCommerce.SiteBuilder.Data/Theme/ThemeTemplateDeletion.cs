@@ -82,6 +82,21 @@ public static class ThemeTemplateDeletion
         return result;
     }
 
+    /// <summary>The references an error lists; the rest are counted in one more line.</summary>
+    public const int ListedReferences = 10;
+
+    /// <summary>One line per reference, at most <see cref="ListedReferences"/>, and a line that counts the others.</summary>
+    public static IReadOnlyList<string> DescribeListed(IList<ThemeTemplateReference> references)
+    {
+        var lines = references.Take(ListedReferences).Select(Describe).ToList();
+        if (references.Count > ListedReferences)
+        {
+            lines.Add($"and {references.Count - ListedReferences} more");
+        }
+
+        return lines;
+    }
+
     /// <summary>One line per reference, for an error or a log.</summary>
     public static string Describe(ThemeTemplateReference reference)
     {

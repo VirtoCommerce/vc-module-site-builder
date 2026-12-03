@@ -143,6 +143,22 @@ public class ThemeTemplateDeleteTests
     }
 
     [Fact]
+    public async Task DeleteTemplateAsync_ManyPagesNameIt_ListsTenAndCountsTheOthers()
+    {
+        _storage.Files[Theme("default/templates/page.landing.json")] = Template("page-content");
+        _pages.References["page.landing"] = Enumerable.Range(1, 100)
+            .Select(i => new ThemeTemplateReference { Kind = ThemeTemplateReference.PageKind, Id = $"g{i}", Name = $"P{i}", Permalink = $"/p{i}", Published = true })
+            .ToList();
+
+        var result = await Service().DeleteTemplateAsync(Request("page.landing"), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+        Assert.Equal(11, result.Errors.Count);
+        Assert.Equal("and 90 more", result.Errors[^1]);
+        Assert.Equal(100, result.Value.References.Count);
+    }
+
+    [Fact]
     public async Task DeleteTemplateAsync_TemplateChangedSinceItWasRead_IsAConflict()
     {
         _storage.Files[Theme(File)] = Template("product-info");

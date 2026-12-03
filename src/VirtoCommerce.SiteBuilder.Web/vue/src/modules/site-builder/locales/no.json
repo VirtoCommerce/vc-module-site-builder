@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "Malregel {number}",
         "DELETE_REF_PAGE": "Siden {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "Siden {name} ({permalink}), upubliserte endringer",
+        "DELETE_REF_MORE": "og {count} til",
         "DELETE_FAILED": "Malen {name} kunne ikke slettes.",
         "DELETED_DRAFT": "Malen {name} er slettet. Den forsvinner fra nettstedet når du publiserer temaet.",
         "DELETED_NOW": "Malen {name} er slettet.",

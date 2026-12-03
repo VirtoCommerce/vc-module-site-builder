@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "模板规则 {number}",
         "DELETE_REF_PAGE": "页面 {name}（{permalink}）",
         "DELETE_REF_PAGE_DRAFT": "页面 {name}（{permalink}），有未发布的更改",
+        "DELETE_REF_MORE": "另外 {count} 项",
         "DELETE_FAILED": "无法删除模板 {name}。",
         "DELETED_DRAFT": "模板 {name} 已删除。发布主题后它将从网站移除。",
         "DELETED_NOW": "模板 {name} 已删除。",

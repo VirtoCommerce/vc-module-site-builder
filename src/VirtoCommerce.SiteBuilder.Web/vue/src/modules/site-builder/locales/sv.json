@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "Mallregel {number}",
         "DELETE_REF_PAGE": "Sidan {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "Sidan {name} ({permalink}), opublicerade ändringar",
+        "DELETE_REF_MORE": "och {count} till",
         "DELETE_FAILED": "Mallen {name} kunde inte tas bort.",
         "DELETED_DRAFT": "Mallen {name} är borttagen. Den försvinner från webbplatsen när du publicerar temat.",
         "DELETED_NOW": "Mallen {name} är borttagen.",

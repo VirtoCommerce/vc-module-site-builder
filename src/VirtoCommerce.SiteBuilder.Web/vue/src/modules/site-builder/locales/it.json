@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "Regola del modello {number}",
         "DELETE_REF_PAGE": "Pagina {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "Pagina {name} ({permalink}), modifiche non pubblicate",
+        "DELETE_REF_MORE": "e altri {count}",
         "DELETE_FAILED": "Impossibile eliminare il modello {name}.",
         "DELETED_DRAFT": "Il modello {name} è eliminato. Sparirà dal sito quando pubblichi il tema.",
         "DELETED_NOW": "Il modello {name} è eliminato.",

@@ -96,7 +96,7 @@ public class ThemeOperationService(
             {
                 return SiteBuilderOperationResult.Invalid(result,
                     $"Template '{request.Key}' is in use: change or remove the rules and pages that name it, then delete it.",
-                    result.References.Select(ThemeTemplateDeletion.Describe).ToList());
+                    ThemeTemplateDeletion.DescribeListed(result.References));
             }
 
             return SiteBuilderOperationResult.Success(result);

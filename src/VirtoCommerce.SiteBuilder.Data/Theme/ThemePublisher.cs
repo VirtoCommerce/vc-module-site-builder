@@ -272,8 +272,13 @@ public class ThemePublisher(
                 references = references.Concat(await templatePageReferenceService.FindAsync(storeId, key, cancellationToken)).ToList();
             }
 
-            errors.AddRange(references.Select(x =>
-                $"{ThemeStorage.GetTemplateFile(key)}: the draft deletes the template, but {ThemeTemplateDeletion.Describe(x)} still names it"));
+            var file = ThemeStorage.GetTemplateFile(key);
+            errors.AddRange(references.Take(ThemeTemplateDeletion.ListedReferences).Select(x =>
+                $"{file}: the draft deletes the template, but {ThemeTemplateDeletion.Describe(x)} still names it"));
+            if (references.Count > ThemeTemplateDeletion.ListedReferences)
+            {
+                errors.Add($"{file}: and {references.Count - ThemeTemplateDeletion.ListedReferences} more rules and pages still name it");
+            }
         }
 
         return errors;

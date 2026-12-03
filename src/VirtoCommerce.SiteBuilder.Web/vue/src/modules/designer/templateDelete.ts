@@ -59,14 +59,18 @@ export function parseDeletion(body: unknown, key: string): TemplateDeletion {
   return { key, path: text(value.path) ?? "", published: value.published !== false };
 }
 
-/** One line per reference, the rules first, as the dialog lists them. */
+/** The references a notification lists; the rest are counted in one more line. */
+export const LISTED_REFERENCES = 10;
+
+/** One line per reference, the rules first, as the dialog lists them: at most `max`, and a line that counts the others. */
 export function describeReferences(
   references: TemplateReference[],
   t: (key: string, values?: Record<string, unknown>) => string,
+  max = LISTED_REFERENCES,
 ): string[] {
   const rules = references.filter((x) => x.kind === "rule");
   const pages = references.filter((x) => x.kind === "page");
-  return [
+  const lines = [
     ...rules.map((x) => t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_REF_RULE", { number: x.position ?? x.id, type: x.name ?? "" })),
     ...pages.map((x) =>
       t(x.published ? "SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_REF_PAGE" : "SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_REF_PAGE_DRAFT", {
@@ -75,4 +79,5 @@ export function describeReferences(
       }),
     ),
   ];
+  return lines.length > max ? [...lines.slice(0, max), t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_REF_MORE", { count: lines.length - max })] : lines;
 }

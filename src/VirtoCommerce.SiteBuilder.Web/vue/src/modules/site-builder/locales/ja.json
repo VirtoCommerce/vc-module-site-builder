@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "テンプレートルール {number}",
         "DELETE_REF_PAGE": "ページ {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "ページ {name} ({permalink})、未公開の変更",
+        "DELETE_REF_MORE": "ほか {count} 件",
         "DELETE_FAILED": "テンプレート {name} を削除できませんでした。",
         "DELETED_DRAFT": "テンプレート {name} を削除しました。テーマを公開するとサイトから外れます。",
         "DELETED_NOW": "テンプレート {name} を削除しました。",

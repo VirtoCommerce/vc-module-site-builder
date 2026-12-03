@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "Regla de plantilla {number}",
         "DELETE_REF_PAGE": "Página {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "Página {name} ({permalink}), cambios sin publicar",
+        "DELETE_REF_MORE": "y {count} más",
         "DELETE_FAILED": "No se pudo eliminar la plantilla {name}.",
         "DELETED_DRAFT": "La plantilla {name} está eliminada. Desaparecerá del sitio cuando publique el tema.",
         "DELETED_NOW": "La plantilla {name} está eliminada.",

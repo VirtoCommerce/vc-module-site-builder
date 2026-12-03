@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "Reguła szablonu {number}",
         "DELETE_REF_PAGE": "Strona {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "Strona {name} ({permalink}), nieopublikowane zmiany",
+        "DELETE_REF_MORE": "i {count} więcej",
         "DELETE_FAILED": "Nie udało się usunąć szablonu {name}.",
         "DELETED_DRAFT": "Szablon {name} został usunięty. Zniknie z witryny po opublikowaniu motywu.",
         "DELETED_NOW": "Szablon {name} został usunięty.",

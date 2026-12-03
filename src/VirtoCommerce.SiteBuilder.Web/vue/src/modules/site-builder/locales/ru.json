@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "Правило шаблонов {number}",
         "DELETE_REF_PAGE": "Страница {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "Страница {name} ({permalink}), неопубликованные изменения",
+        "DELETE_REF_MORE": "и ещё {count}",
         "DELETE_FAILED": "Не удалось удалить шаблон {name}.",
         "DELETED_DRAFT": "Шаблон {name} удалён. Он исчезнет с сайта, когда вы опубликуете тему.",
         "DELETED_NOW": "Шаблон {name} удалён.",

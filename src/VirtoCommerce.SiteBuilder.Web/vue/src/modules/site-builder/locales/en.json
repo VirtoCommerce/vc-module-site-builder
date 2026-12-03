@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "Template rule {number}",
         "DELETE_REF_PAGE": "Page {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "Page {name} ({permalink}), unpublished changes",
+        "DELETE_REF_MORE": "and {count} more",
         "DELETE_FAILED": "The {name} template couldn't be deleted.",
         "DELETED_DRAFT": "The {name} template is deleted. It leaves the site when you publish the theme.",
         "DELETED_NOW": "The {name} template is deleted.",

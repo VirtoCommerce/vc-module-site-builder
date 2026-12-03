@@ -80,3 +80,15 @@ test("deletedTemplateKeys reads the keys of the templates whose draft deletes th
   assert.deepEqual(deletedTemplateKeys({ drafts: [], newDrafts: [] }), []);
   assert.deepEqual(deletedTemplateKeys(undefined), []);
 });
+
+test("describeReferences lists at most ten references and counts the others in one more line", () => {
+  const t = (key: string, values?: Record<string, unknown>) => `${key.split(".").pop()} ${JSON.stringify(values)}`;
+  const pages = Array.from({ length: 100 }, (_, i) => ({ kind: "page" as const, id: `g${i}`, name: `P${i}`, permalink: `/p${i}`, published: true }));
+
+  const lines = describeReferences([{ kind: "rule", id: "bikes", name: "product", position: 1 }, ...pages], t);
+
+  assert.equal(lines.length, 11);
+  assert.match(lines[0], /^DELETE_REF_RULE/);
+  assert.equal(lines[10], 'DELETE_REF_MORE {"count":91}');
+  assert.equal(describeReferences(pages.slice(0, 10), t).length, 10);
+});

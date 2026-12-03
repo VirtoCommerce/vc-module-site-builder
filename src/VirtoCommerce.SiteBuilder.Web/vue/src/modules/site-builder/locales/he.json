@@ -519,6 +519,7 @@
         "DELETE_REF_RULE": "כלל תבנית {number}",
         "DELETE_REF_PAGE": "הדף {name} ({permalink})",
         "DELETE_REF_PAGE_DRAFT": "הדף {name} ({permalink}), שינויים שלא פורסמו",
+        "DELETE_REF_MORE": "ועוד {count}",
         "DELETE_FAILED": "לא ניתן היה למחוק את התבנית {name}.",
         "DELETED_DRAFT": "התבנית {name} נמחקה. היא תוסר מהאתר כשתפרסמו את ערכת העיצוב.",
         "DELETED_NOW": "התבנית {name} נמחקה.",
