@@ -23,6 +23,9 @@ public class SiteBuilderOperationResult
     /// </summary>
     public bool AffectsPublished { get; init; }
 
+    /// <summary>What a refusal tells besides <see cref="Error"/>, answered as its body: a <see cref="DesignerSaveConflict"/>; <c>null</c> for nothing more.</summary>
+    public object Details { get; init; }
+
     public static SiteBuilderOperationResult Success(bool affectsPublished = false) =>
         new() { Status = SiteBuilderOperationStatus.Succeeded, AffectsPublished = affectsPublished };
 
@@ -51,6 +54,10 @@ public class SiteBuilderOperationResult
 
     public static SiteBuilderOperationResult Conflict(string error) => new() { Status = SiteBuilderOperationStatus.Conflict, Error = error };
 
+    /// <summary>A save refused for what was saved meanwhile, told object by object.</summary>
+    public static SiteBuilderOperationResult Conflict(DesignerSaveConflict conflict) =>
+        new() { Status = SiteBuilderOperationStatus.Conflict, Error = conflict?.Error, Details = conflict };
+
     public static SiteBuilderOperationResult VersionRequired(string error) => new() { Status = SiteBuilderOperationStatus.VersionRequired, Error = error };
 
     public static SiteBuilderOperationResult ConcurrentChange(string error) => new() { Status = SiteBuilderOperationStatus.ConcurrentChange, Error = error };
@@ -60,7 +67,7 @@ public class SiteBuilderOperationResult
         new() { Status = SiteBuilderOperationStatus.PermalinkConflict, Value = conflict, Error = conflict?.Error };
 
     /// <summary>The same outcome, for an operation that answers a <typeparamref name="T"/>.</summary>
-    public SiteBuilderOperationResult<T> As<T>() => new() { Status = Status, Error = Error, Errors = Errors, Preview = Preview, AffectsPublished = AffectsPublished };
+    public SiteBuilderOperationResult<T> As<T>() => new() { Status = Status, Error = Error, Errors = Errors, Preview = Preview, AffectsPublished = AffectsPublished, Details = Details };
 }
 
 public class SiteBuilderOperationResult<T> : SiteBuilderOperationResult

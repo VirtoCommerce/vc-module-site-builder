@@ -76,6 +76,19 @@ public class DesignerOperationService(
             return refused.As<DesignerSaveResult>();
         }
 
+        // merged before the checks, so that the merge is checked as what is saved
+        var merged = false;
+        if (request.Changes.Merge)
+        {
+            var reconciled = await designerContentService.ReconcileAsync(request.StoreId, group, request.Changes, merge: true, cancellationToken);
+            if (reconciled.Conflict != null)
+            {
+                return SiteBuilderOperationResult.Conflict(reconciled.Conflict).As<DesignerSaveResult>();
+            }
+
+            merged = reconciled.Merged;
+        }
+
         if (!TryParseDesignerFiles(page, themeFiles, out var files, out var parseError))
         {
             return SiteBuilderOperationResult.Invalid(parseError).As<DesignerSaveResult>();
@@ -87,7 +100,30 @@ public class DesignerOperationService(
             return refusedChanges.As<DesignerSaveResult>();
         }
 
-        return await CheckThemeFilesAndSaveAsync(request, group, files, themeFiles, user, cancellationToken);
+        var result = await CheckThemeFilesAndSaveAsync(request, group, files, themeFiles, user, cancellationToken);
+        if (result.Status == SiteBuilderOperationStatus.Conflict)
+        {
+            return await TellSaveConflictAsync(request, group, result, cancellationToken);
+        }
+
+        if (merged && result.Value != null)
+        {
+            result.Value.Merged = true;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// A save refused for a stale version answers what is stored now, object by object, and what each side changed for an object that sent the
+    /// version it started from, so that the caller can merge, save over it or load it.
+    /// </summary>
+    protected virtual async Task<SiteBuilderOperationResult<DesignerSaveResult>> TellSaveConflictAsync(DesignerSaveOperationRequest request,
+        GroupedSiteBuilderPage group, SiteBuilderOperationResult<DesignerSaveResult> refused, CancellationToken cancellationToken)
+    {
+        var reconciled = await designerContentService.ReconcileAsync(request.StoreId, group, request.Changes, merge: false, cancellationToken);
+
+        return reconciled.Conflict == null ? refused : SiteBuilderOperationResult.Conflict(reconciled.Conflict).As<DesignerSaveResult>();
     }
 
     private async Task<SiteBuilderOperationResult<DesignerSaveResult>> CheckThemeFilesAndSaveAsync(DesignerSaveOperationRequest request,

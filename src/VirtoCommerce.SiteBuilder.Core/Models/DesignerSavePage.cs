@@ -13,4 +13,10 @@ public class DesignerSavePage
     public string Type { get; set; }
 
     public string Content { get; set; }
+
+    /// <inheritdoc cref="DesignerSaveFile.BaseContent"/>
+    public string BaseContent { get; set; }
+
+    /// <inheritdoc cref="DesignerSaveFile.Resolutions"/>
+    public IDictionary<string, string> Resolutions { get; set; }
 }

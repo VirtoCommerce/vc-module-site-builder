@@ -125,14 +125,23 @@ them meanwhile.
 | Method and route | Permission | Returns |
 |---|---|---|
 | `GET api/site-builder/designer/theme-file?storeId&path` | `builder:read` | `{ path, content?, eTag }`: the theme file as the designer edits it, its draft else what is live, as text; `content` is left out when the file does not exist |
-| `POST api/site-builder/designer/save?storeId&catalogHash`, `DesignerSave` as the body | `builder:update`, and per theme file: `builder:templates` for templates and the rules, `builder:theme` for the other theme files | `{ saveId, eTag, themeFiles: { path, eTag }[] }`: the new versions of the database page and of each theme file |
+| `POST api/site-builder/designer/save?storeId&catalogHash`, `DesignerSave` as the body | `builder:update`, and per theme file: `builder:templates` for templates and the rules, `builder:theme` for the other theme files | `{ saveId, eTag, themeFiles: { path, eTag }[], merged }`: the new versions of the database page and of each theme file; `merged` when the Save merged someone else's version |
 
 ```ts
 interface DesignerSave {
   /** a database page by its group and the version it was read at, or a page kept as a file */
-  page?: { groupId: string; eTag: string; content: string } | { path: string; type: "pages" | "blogs"; content: string };
+  page?: ({ groupId: string; eTag: string; content: string } | { path: string; type: "pages" | "blogs"; content: string }) & Merge;
   /** a template is a theme file, as are the rules, the header and footer groups, the brand and the palettes */
-  themeFiles?: { path: string; eTag: string; content: string }[];
+  themeFiles?: ({ path: string; eTag: string; content: string } & Merge)[];
+  /** merge what was saved meanwhile instead of refusing the Save; see "Concurrent edits" */
+  merge?: boolean;
+}
+
+interface Merge {
+  /** the content at eTag, which the edit started from: with it a 412 tells what each side changed, and a merge is possible */
+  baseContent?: string;
+  /** for a merge: the side each part both sides changed takes, by its key */
+  resolutions?: Record<string, "mine" | "theirs">;
 }
 ```
 
@@ -155,6 +164,42 @@ interface DesignerSave {
   Nothing else sees them meanwhile: a theme publication and the builder's other theme writes (Discard, restore,
   `api/site-builder/save`, `api/site-builder/discard-draft`) take the same lock. A write through the content module's own
   endpoints does not.
+- **Concurrent edits.** A Save refused because the database page or a theme file was saved by someone else since it was
+  read answers 412 with a `SaveConflict` body (an older answer was the error as plain text):
+
+  ```ts
+  interface SaveConflict {
+    error: string;
+    page?: ConflictObject;          // the database page, when it is stale
+    themeFiles: ConflictObject[];   // each stale theme file
+  }
+  interface ConflictObject {
+    id: string;                     // the group id, or the theme file's path
+    eTag: string;                   // the version stored now: a Save sending it writes over it
+    content: string;                // the content stored now
+    changes?: MergeChange[];        // what each side changed since baseContent; absent without baseContent
+  }
+  interface MergeChange {
+    key: string;                    // "section:<id>", "setting:<key>", "property:<key>", "order" or "document"
+    kind: "section" | "setting" | "property" | "order" | "document";
+    id?: string; type?: string;     // the section's (or setting's, property's) id, and a section's type
+    mine?: "added" | "changed" | "removed" | "moved";
+    theirs?: "added" | "changed" | "removed" | "moved";
+    conflict: boolean;              // both changed it, differently: a side has to be picked
+    resolution?: "mine" | "theirs"; // the side the Save picked
+  }
+  ```
+
+  The merge is three-way, from `baseContent`: a document of sections (`{ settings, content }`, the legacy array, a header
+  or footer group) section by section matched by id, each page setting on its own, and the order of the sections (a
+  section one side added goes after the one it follows there); another JSON object property by property; anything else
+  as a whole. A part only one side changed takes that side; a part both changed alike is kept. A section stored without
+  an id takes the id the base has at its place, as the designer named it when it opened the page.
+  A Save with `merge: true` reads what is stored, merges each stale object that sent `baseContent` and saves the merge
+  at the version stored now, checked as any Save is; it answers `merged: true`, and the designer opens the page again.
+  A part both changed without a resolution, or a stale object without `baseContent`, refuses the merge with the same 412.
+  Saving over the other version is a Save with the `eTag`s of the 412. A page kept as a file sends no version, so a
+  designer Save of one is not compared.
 - Theme files stay in blob storage when the store's pages are in git; the site's history records the Save after the
   lock. The check is what keeps a stale Save out of the drafts and so out of the history: the history's commit moves
   the branch only from the head it was built on, so it never loses a version, but it records whatever the Save wrote.
