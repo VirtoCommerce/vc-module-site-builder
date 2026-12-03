@@ -5,8 +5,9 @@ template rules, every template, the header and footer groups, the brand, the pal
 and the address of the store's asset library, with texts in one language.
 The storefront does not read theme files from `/cms-content`.
 
-The first read of a store publishes a first snapshot from the theme's live files; when they fail the shape check, there
-is none, and the read fails with the validation errors until a publication succeeds.
+Until the store's theme is first published, a read answers from the theme's live files without publishing them: the
+request is anonymous, so it writes nothing. The answer carries publication `0`; when the live files fail the shape check,
+the read fails with the validation errors until they are fixed or a publication succeeds.
 
 ## Theme files
 
@@ -77,8 +78,8 @@ A draft and its live file hold the same content from step 4 on, so the version t
 draft, else the live file) does not change across a publication.
 
 A pointer that exists but is not valid JSON (a write cut off on a file system) is read as the highest complete
-publication: the highest one whose record is whole. When none is, the server publishes the live files again, as on
-the first request.
+publication: the highest one whose record is whole. When none is, the read answers from the live files, as before the
+first publication.
 
 To go back to an earlier theme, the editor restores its version from the history and publishes it. The header, the
 footer and the rules are published this way only, not through the Content module's publishing endpoint. Publishing a
