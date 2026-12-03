@@ -97,27 +97,6 @@ public class ThemePublisher(
         return result;
     }
 
-    public virtual Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken = default)
-    {
-        return distributedLock.ExecuteAsync(
-            ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
-            {
-                var storage = await themeStorageFactory.OpenAsync(storeId);
-                if (await storage.GetCurrentPublicationAsync() is { } publication)
-                {
-                    return publication;
-                }
-
-                // Live files may predate the storefront schemas, so only their shape is validated.
-                var catalog = await GetCurrentCatalogAsync(storeId, lockToken);
-                var result = await PublishUnderLockAsync(storeId, catalog, catalogHash: null, includeDrafts: false, expectedVersions: null, lockToken, cancellationToken);
-
-                return result.Publication;
-            },
-            cancellationToken: cancellationToken);
-    }
-
     public virtual async Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default)
     {
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
@@ -126,6 +105,7 @@ public class ThemePublisher(
         // read without the theme lock: nothing is written, and a publication meanwhile resets the cache the snapshot is kept in
         var catalog = await GetCurrentCatalogAsync(storeId, cancellationToken);
         var source = await GetThemeSourceAsync(storage, includeDrafts: false);
+        // Live files may predate the storefront schemas, so only their shape is validated.
         CheckThemeSource(storeId, source, catalog, catalogHash: null, includeDrafts: false);
 
         var languages = store.Languages?.ToList() ?? [];
@@ -236,7 +216,7 @@ public class ThemePublisher(
         return result;
     }
 
-    /// <summary>Without a catalog hash, as on a first publication, the custom sections that fail are left out of <paramref name="source"/>.</summary>
+    /// <summary>Without a catalog hash, as for the live files, the custom sections that fail are left out of <paramref name="source"/>.</summary>
     /// <exception cref="ThemeValidationException">The source fails the checks.</exception>
     private void CheckThemeSource(string storeId, ThemeSource source, JObject catalog, string catalogHash, bool includeDrafts)
     {
@@ -246,7 +226,7 @@ public class ThemePublisher(
             LeaveOutFailingCustomSections(storeId, source, catalog);
         }
 
-        // a first publication has left out what fails, so a second pass, whose verdict could differ, would only fail it
+        // the live files have left out what fails, so a second pass, whose verdict could differ, would only fail it
         IList<string> customSectionErrors = catalogHash == null ? [] : ValidateCustomSections(source, catalog);
 
         var errors = ValidateThemeSource(source, validationCatalog, includeDrafts).Concat(customSectionErrors).ToList();

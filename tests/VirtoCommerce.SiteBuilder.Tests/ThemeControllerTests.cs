@@ -239,12 +239,6 @@ public class ThemeControllerTests
             return Task.FromResult(new ThemePublicationPreview());
         }
 
-        public Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken = default)
-        {
-            Calls.Add($"publish first {storeId}");
-            return Task.FromResult(1);
-        }
-
         public Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default)
         {
             Calls.Add($"build unpublished {storeId}");

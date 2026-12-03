@@ -588,7 +588,7 @@ public class SiteBuilderPermalinkConflictTests
     };
 
     [Theory]
-    [MemberData(nameof(AudienceChangesOntoTheOtherPage))]
+    [MemberData(nameof(AudienceChangesOntoTheOtherPage), DisableDiscoveryEnumeration = true)]
     public async Task UpdateGroup_PublishedPageWhoseAudienceComesToCoverAnotherPublishedPage_ReturnsConflict(string change, Action<GroupedSiteBuilderPage> widen)
     {
         // "self" shares the permalink but is shown to other visitors, so no publish conflict was there
@@ -715,6 +715,25 @@ public class SiteBuilderPermalinkConflictTests
         })));
         Assert.True(SiteBuilderPermalinkConflicts.ChangesWhereShown(page, Settings(page, x => x.OrganizationId = "org-1")));
         Assert.True(SiteBuilderPermalinkConflicts.ChangesWhereShown(page, Settings(page, x => x.StartDate = Date(1))));
+    }
+
+    [Fact]
+    public async Task ExecuteExclusiveAsync_SeveralPages_LocksEachPermalinkOnceAndInOneOrder()
+    {
+        var locks = new InProcessDistributedLock();
+        var service = new SiteBuilderPublishConflictService(groupedPageService: null, groupedPageSearchService: null, storeService: null, locks);
+        var released = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holding = service.ExecuteExclusiveAsync(Group(x => x.Permalink = "/b"), () => released.Task, TestContext.Current.CancellationToken);
+
+        var saving = service.ExecuteExclusiveAsync([Group(x => x.Permalink = "/b"), Group(x => x.Permalink = "a"), Group(x => x.Permalink = "/A")],
+            () => Task.FromResult(true), TestContext.Current.CancellationToken);
+
+        // "/a" is taken before the save waits for "/b", which another publication holds
+        Assert.EndsWith(":/b", await locks.Blocked.Task.WaitAsync(TestContext.Current.CancellationToken));
+        Assert.Null(await locks.TryAcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/a", cancellationToken: TestContext.Current.CancellationToken));
+        released.SetResult(true);
+        Assert.True(await holding);
+        Assert.True(await saving);
     }
 
     private static GroupedSiteBuilderPage Settings(GroupedSiteBuilderPage stored, Action<GroupedSiteBuilderPage> change)

@@ -224,6 +224,47 @@ public class MultilanguagePageOperationServiceTests
     }
 
     [Fact]
+    public async Task UpdateAsync_DryRunMovingAPublishedVersionOntoAPublishedPage_IsRefusedAsTheSaveIs()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await PublishedLandingAsync(fixture, "/about");
+        var root = await fixture.CreateRootAsync();
+        var version = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content);
+        await fixture.PublishNewDraftAsync(version.Id, content: null);
+
+        var model = root.CloneTyped();
+        model.Permalink = "/about";
+        var result = await Operations(fixture).UpdateAsync(new MultilanguagePageSaveOperationRequest { Page = model, DryRun = true }, _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.PermalinkConflict, result.Status);
+        Assert.Contains("'Landing'", result.Error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResetOverridesAsync_PublishedVersionResetOntoAPublishedPagesPermalink_IsAPermalinkConflictAndChangesNothing(bool dryRun)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var landing = await PublishedLandingAsync(fixture, "/about-us");
+        var root = await fixture.CreateRootAsync();
+        var version = await fixture.CreateLanguageAsync(root, "en-US", permalink: "/about-en", overriddenFields: "Permalink", draftContent: Content);
+        await fixture.PublishNewDraftAsync(version.Id, content: null);
+
+        var result = await Operations(fixture).ResetOverridesAsync(new MultilanguagePageResetOverridesOperationRequest
+        {
+            MultilanguagePageId = root.Id,
+            Fields = ["permalink"],
+            DryRun = dryRun,
+        }, _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.PermalinkConflict, result.Status);
+        Assert.Contains("'Landing'", result.Error);
+        Assert.Equal("/about-en", (await fixture.LoadGroupAsync(version.Id)).Permalink);
+        Assert.Equal(ModuleConstants.PageStatuses.Published, (await fixture.Groups.GetByIdAsync(landing.Id)).Status);
+    }
+
+    [Fact]
     public async Task UpdateAsync_DraftOnlyVersions_DoNotAffectPublished()
     {
         await using var fixture = await Fixture.CreateAsync();

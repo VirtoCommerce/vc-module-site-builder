@@ -336,6 +336,10 @@ public class MultilanguagePageOperationService(
         {
             return SiteBuilderOperationResult.Conflict(ex.Message).As<T>();
         }
+        catch (SiteBuilderPermalinkConflictException ex)
+        {
+            return SiteBuilderOperationResult.PermalinkConflict(ex.Message).As<T>();
+        }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
         {
             return SiteBuilderOperationResult.Invalid(ex.Message).As<T>();

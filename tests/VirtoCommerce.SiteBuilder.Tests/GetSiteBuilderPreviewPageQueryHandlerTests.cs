@@ -125,7 +125,7 @@ public class GetSiteBuilderPreviewPageQueryHandlerTests
     };
 
     [Theory]
-    [MemberData(nameof(HiddenFromAnonymousVisitors))]
+    [MemberData(nameof(HiddenFromAnonymousVisitors), DisableDiscoveryEnumeration = true)]
     public async Task Handle_ForAPublishedPageHiddenFromTheVisitor_ReturnsAnEmptyItem_ButShowsItToAnEditor(string reason, Action<GroupedSiteBuilderPage> hide)
     {
         AddGroup("group-1", "/spring", Page("page-1", Published));
