@@ -888,10 +888,10 @@ const bridge = usePreviewBridge({
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
     };
-    const catalog = localizedSchemas({ ...loaded.catalog, sections: keptCustomSections(loaded.catalog.sections) }, locale.value, designer.languages.value.default ?? "");
+    const localized = localizedSchemas({ ...loaded.catalog, sections: keptCustomSections(loaded.catalog.sections) }, locale.value, designer.languages.value.default ?? "");
     designer.schemas.value = {
-      ...catalog,
-      sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...catalog.sections },
+      ...localized,
+      sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...localized.sections },
     };
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.
