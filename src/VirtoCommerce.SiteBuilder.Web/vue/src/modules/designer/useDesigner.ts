@@ -684,10 +684,10 @@ export function useDesigner() {
     const at = theme.value;
     if (!at) return [];
     return (Object.entries(groups) as [SectionGroup, Item[]][]).map(([group, items]) => {
-      const [file] = api.sectionGroupFiles(at, { [group]: items }, themeETags.value);
-      if (missingGroupFiles.has(group)) return file;
+      const [groupFile] = api.sectionGroupFiles(at, { [group]: items }, themeETags.value);
+      if (missingGroupFiles.has(group)) return groupFile;
       const [base] = api.sectionGroupFiles(at, { [group]: JSON.parse(savedGroupsJson.value[group]) as Item[] }, {});
-      return { ...file, base: base.content };
+      return { ...groupFile, base: base.content };
     });
   }
 
