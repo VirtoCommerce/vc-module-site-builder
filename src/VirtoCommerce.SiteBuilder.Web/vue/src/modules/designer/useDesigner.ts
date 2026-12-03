@@ -49,6 +49,8 @@ export function useDesigner() {
   const savedGroupsJson = ref<Record<SectionGroup, string>>({ header: "[]", footer: "[]" });
   const doc = ref<PageDocument>({ settings: {} as Item, content: [] });
   const schemas = shallowRef<Schemas>(EMPTY_SCHEMAS);
+  /** The schemas of the store's stored catalog, which the designer starts with until the preview names its own; they hold no custom type. */
+  const storedSchemas = shallowRef<Schemas>();
   const handshake = shallowRef<Handshake>();
   const can = (capability: Capability) => !!handshake.value?.capabilities.includes(capability);
   const selection = ref<Selection | null>(null);
@@ -589,7 +591,8 @@ export function useDesigner() {
   const themeStatus = ref<ThemeStatus>();
   const sectionGap = (type: string): SectionGap | undefined => {
     const sections = schemas.value === EMPTY_SCHEMAS ? undefined : schemas.value.sections;
-    return absentSectionGap(type, sections) ?? customSectionGap(type, { sections, status: themeStatus.value });
+    const custom = schemas.value === storedSchemas.value ? undefined : sections;
+    return absentSectionGap(type, sections) ?? customSectionGap(type, { sections: custom, status: themeStatus.value });
   };
   const themeFileOpen = computed(() => file.value?.type === "themes");
   // A custom section type never published goes too: discarding it is how a type an agent made is deleted.
@@ -771,6 +774,7 @@ export function useDesigner() {
     gitFlow,
     doc,
     schemas,
+    storedSchemas,
     handshake,
     can,
     selection,

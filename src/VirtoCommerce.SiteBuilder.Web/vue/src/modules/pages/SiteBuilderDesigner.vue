@@ -615,9 +615,11 @@ import {
   draftMessage,
   ensureCatalog,
   handshakeMessages,
+  parseStoredCatalog,
   renderMessage,
   rulesPick,
   selectionFrom,
+  type Catalog,
   type ColorScheme,
   type DraftMessage,
   type PageSubject,
@@ -639,6 +641,7 @@ import {
   saveDesigner,
   storeMenus,
   filePageContent,
+  currentCatalog,
   hasCatalog,
   uploadCatalog,
   searchCategories,
@@ -674,7 +677,7 @@ import {
 } from "../designer/history";
 import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
-import type { Field, Item, PageDocument, SectionGroup, Selection } from "../designer/types";
+import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "../designer/types";
 import { draftTemplates, savedTemplatesReader } from "../designer/templateDrafts";
 import { customSectionTypeOf, keptCustomSections, namedSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
 import TemplateSwitcher from "../designer/components/TemplateSwitcher.vue";
@@ -887,11 +890,7 @@ const bridge = usePreviewBridge({
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
     };
-    const sections = namedSections(keptCustomSections(loaded.catalog.sections), locale.value, designer.languages.value.default ?? "");
-    designer.schemas.value = {
-      ...loaded.catalog,
-      sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...sections },
-    };
+    designer.schemas.value = designerSchemas(loaded.catalog);
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.
   prepare: async (loaded) => {
@@ -932,6 +931,20 @@ const bridge = usePreviewBridge({
     designer.selection.value = target;
   },
 });
+
+function designerSchemas(catalog: Catalog): Schemas {
+  const sections = namedSections(keptCustomSections(catalog.sections), locale.value, designer.languages.value.default ?? "");
+  return {
+    ...catalog,
+    sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...sections },
+  };
+}
+
+// Until the preview names its catalog, the one stored last offers the sections and tells which types the storefront lacks; it may be older.
+async function loadStoredCatalog(storeId: string) {
+  const stored = parseStoredCatalog(await currentCatalog(storeId).catch(() => undefined));
+  if (stored && !designer.handshake.value) designer.schemas.value = designer.storedSchemas.value = designerSchemas(stored);
+}
 
 const lockedItem = (itemId: string) =>
   designer.doc.value.content.some((x) => (x.id === itemId || !!x.blocks?.some((b) => b.id === itemId)) && designer.isLocked(x.id));
@@ -1745,6 +1758,7 @@ onMounted(async () => {
   void previewAs.load(storeId);
   await Promise.all([
     open,
+    loadStoredCatalog(storeId),
     storeTheme(storeId).then((name) => {
       themeName.value = name;
       return Promise.all([

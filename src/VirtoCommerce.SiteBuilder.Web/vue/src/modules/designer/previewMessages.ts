@@ -160,6 +160,12 @@ export function parseLoaded(data: unknown): Loaded | "unsupported" | undefined {
   };
 }
 
+/** A catalog the server stored from an earlier `loaded`; undefined for anything else. */
+export function parseStoredCatalog(data: unknown): Catalog | undefined {
+  if (!isRecord(data) || !SCHEMA_KINDS.every((kind) => isRecord(data[kind])) || (data.templates !== undefined && !isRecord(data.templates))) return undefined;
+  return data as Catalog;
+}
+
 const templateChoice = (data: Record<string, unknown>): TemplateChoice | undefined =>
   isText(data.template) && (data.ruleId === null || isText(data.ruleId)) ? { template: data.template, ruleId: data.ruleId } : undefined;
 

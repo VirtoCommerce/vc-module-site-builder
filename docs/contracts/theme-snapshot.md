@@ -536,7 +536,7 @@ take it.
 - The designer uploads the catalog of the storefront it previews when the server does not have that hash. Uploading
   takes `builder:update`, the designer's own permission, so an editor of templates or a publisher is not blocked by a
   new storefront. The server keeps every catalog by its hash and never changes one; the latest upload is the
-  store's current catalog, which agents read.
+  store's current catalog, which agents read, and which the designer uses until its preview sends `loaded`.
 - A save and a publication name the hash of the catalog the designer previewed. The server validates the theme files
   against that catalog with the same rules (every section and block type is one the storefront has, or one the live
   version of the same file already places and is not a custom section type, so that the sections of a storefront

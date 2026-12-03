@@ -11,6 +11,7 @@ import {
   handshakeMessages,
   parseLoaded,
   parsePreviewMessage,
+  parseStoredCatalog,
   renderMessage,
   ruleIndex,
   rulesPick,
@@ -65,6 +66,14 @@ test("a protocol 2 loaded gives the catalog without the handshake's own fields, 
   assert.deepEqual(Object.keys(loaded.catalog).sort(), ["blocks", "hash", "objects", "paletteTokens", "sections", "settingsSchema", "shared", "templates"]);
   assert.equal(loaded.catalog.hash, "0badc0de");
   assert.deepEqual(loaded.catalog.sections, loadedData().sections);
+});
+
+test("a stored catalog is the one an earlier loaded uploaded, without the handshake; anything else is none", () => {
+  const stored = JSON.parse(JSON.stringify((parseLoaded(loadedData()) as Loaded).catalog));
+
+  assert.deepEqual(parseStoredCatalog(stored), stored);
+  for (const data of [undefined, {}, [], "catalog", { ...stored, objects: undefined }, { ...stored, sections: [] }, { ...stored, templates: "product" }])
+    assert.equal(parseStoredCatalog(data), undefined, JSON.stringify(data));
 });
 
 test("a storefront that does not list its built-in templates, or lists them in another shape, has none", () => {

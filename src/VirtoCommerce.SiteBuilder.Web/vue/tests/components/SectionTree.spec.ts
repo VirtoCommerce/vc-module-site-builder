@@ -129,6 +129,22 @@ describe("SectionTree: custom section types the storefront will not show", () =>
     expect(badges[1].find("[data-icon]").attributes("data-icon")).toBe("lucide-unplug");
   });
 
+  it("marks no section before a catalog is known, and no custom type by the stored catalog, which holds none", async () => {
+    const content: Item[] = [
+      { id: "plugin-1", type: "sample-plugin-promo" },
+      { id: "gone-1", type: "custom-gone" },
+    ];
+    const opening = scope.run(() => useDesigner())!;
+    opening.doc.value = { settings: { id: "settings", type: "settings" }, content };
+    const loading = mount(SectionTree, { props: { designer: opening } });
+    designer.schemas.value = designer.storedSchemas.value = { ...SCHEMAS };
+    const stored = mountTree(content);
+    await nextTick();
+
+    expect(loading.findAll(".pd-tree__badge--with-icon")).toHaveLength(0);
+    expect(stored.findAll(".pd-tree__item").map((row) => row.find(".pd-tree__badge--with-icon").exists())).toEqual([true, false]);
+  });
+
   it("names each section in a tooltip too, as a narrow tree cuts the name short beside its badge", async () => {
     designer.schemas.value = { ...SCHEMAS, sections: { ...SCHEMAS.sections, "custom-numbers": { name: "Roastery in numbers", custom: true } } };
     designer.themeStatus.value = { publication: 3, drafts: ["custom-sections/custom-numbers.json"], newDrafts: ["custom-sections/custom-numbers.json"] };
