@@ -20,8 +20,6 @@ using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Tools;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "The services come from dependency injection; a parameter object would only hide them and change the constructor that subclasses call.")]
 [McpServerToolType]
 [McpScope(McpScopes.Admin)]
 public class ThemeDraftTools(
@@ -30,11 +28,7 @@ public class ThemeDraftTools(
     IThemeStorageFactory themeStorageFactory,
     ISchemaCatalogService schemaCatalogService,
     IThemePaletteService themePaletteService,
-    IGroupedPageService groupedPageService,
-    IGroupedPageContentService pageContentService,
-    ISiteBuilderSharedComponentService sharedComponentService,
-    ISiteBuilderSharedComponentContentService sharedComponentContentService,
-    ICustomSectionService customSectionService)
+    PageEditSourcesFactory editSources)
 {
     public const string HeaderPart = "header";
     public const string FooterPart = "footer";
@@ -138,9 +132,7 @@ public class ThemeDraftTools(
 
         CheckGroupEdit(request.Operations, group, versionToken, current);
 
-        var sources = new PageEditSources(authorizationService, groupedPageService, pageContentService, sharedComponentService,
-            sharedComponentContentService, schemaCatalogService, customSectionService, request.User, request.StoreId);
-        await editor.ApplyAsync(request.Operations, sources, request.CancellationToken);
+        await editor.ApplyAsync(request.Operations, editSources.Create(request.User, request.StoreId), request.CancellationToken);
         change.Sections = SectionRow.From(editor.Sections);
 
         return [new ThemeFileEdit(path, current, editor.Write())];

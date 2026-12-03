@@ -21,6 +21,9 @@ public interface IPageEditSources
     // New sections and blocks start from it; null until the storefront sends one. Of the custom section types, only those among types are in it,
     // as each is a file to read.
     Task<JsonObject> GetSchemasAsync(ICollection<string> types, CancellationToken cancellationToken);
+
+    // The store's default language: the text a new item keeps where the page has no language of its own, as in the designer.
+    Task<string> GetDefaultLanguageAsync(CancellationToken cancellationToken);
 }
 
 public enum PageDocumentKind
@@ -45,6 +48,7 @@ public sealed class PageDocumentEditor
     private readonly HashSet<string> _ids;
     private readonly PageDocumentKind _kind;
     private JsonObject _schemas;
+    private string _defaultLanguage;
 
     private PageDocumentEditor(JsonObject root, SiteBuilderPageDocument content, PageDocumentKind kind)
     {
@@ -131,6 +135,7 @@ public sealed class PageDocumentEditor
         if (added.Count > 0)
         {
             _schemas = await sources.GetSchemasAsync(added, cancellationToken);
+            _defaultLanguage = KeepsOneText ? await sources.GetDefaultLanguageAsync(cancellationToken) : null;
         }
 
         for (var i = 0; i < operations.Count; i++)
@@ -737,10 +742,11 @@ public sealed class PageDocumentEditor
         return translations;
     }
 
-    // A default's text per language would show as is where one text is kept, so it becomes the page's text, as in the designer.
+    // A default's text per language would show as is where one text is kept, so it becomes the text of the page's language, else of the store's,
+    // as in the designer.
     private JsonNode InOneText(JsonNode node) => node switch
     {
-        _ when IsTranslations(node) => ThemeTranslations.Translate(ThemeJson.ParseObject(node.ToJsonString()), PageLanguage, PageLanguage),
+        _ when IsTranslations(node) => ThemeTranslations.Translate(ThemeJson.ParseObject(node.ToJsonString()), PageLanguage, _defaultLanguage),
         JsonObject value => new JsonObject(value.Select(x => KeyValuePair.Create(x.Key, InOneText(x.Value)))),
         JsonArray list => new JsonArray([.. list.Select(InOneText)]),
         _ => node?.DeepClone(),

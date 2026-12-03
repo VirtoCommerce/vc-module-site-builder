@@ -6,7 +6,6 @@ using Moq;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
-using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using Xunit;
 using static VirtoCommerce.SiteBuilder.Tests.Mcp.McpTestContext;
@@ -302,10 +301,7 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
     public async Task ATextPerLanguageDefault_IsTheTextOfThePagesLanguage()
     {
         _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
-        await _context.SeedThemeAsync(StoreA);
-        await new SchemaCatalogService(_context.ThemeStorage).SaveAsync(StoreA, """
-            { "sections": { "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] } } }
-            """, TestContext.Current.CancellationToken);
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "en-US");
 
         await EditAsync(Editor(), "d1", await _context.DraftVersionAsync("d1"), [new { op = "add_section", type = "greeting" }]);
 

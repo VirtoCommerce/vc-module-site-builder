@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Moq;
@@ -205,6 +206,17 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
 
         Assert.False(change.DryRun);
         Assert.Contains("Free returns", _contents["sc-a"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASectionAdded_KeepsTheTextOfTheStoresDefaultLanguage()
+    {
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
+
+        (await _context.CallAsync(Reviser(), "change_shared_component", await ReviewAsync(Revise(new { op = "add_section", type = "greeting" })), Approved))
+            .EnsureSucceeded();
+
+        Assert.Equal("Hallo", JsonNode.Parse(_contents["sc-a"])!["content"]![1]!["title"]!.GetValue<string>());
     }
 
     [Fact]

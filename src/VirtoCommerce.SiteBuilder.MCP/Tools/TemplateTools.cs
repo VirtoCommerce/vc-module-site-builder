@@ -35,11 +35,7 @@ public class TemplateTools(
     ISiteBuilderSectionScanner sectionScanner,
     IThemeStorageFactory themeStorageFactory,
     ISchemaCatalogService schemaCatalogService,
-    IGroupedPageService groupedPageService,
-    IGroupedPageContentService pageContentService,
-    ISiteBuilderSharedComponentService sharedComponentService,
-    ISiteBuilderSharedComponentContentService sharedComponentContentService,
-    ICustomSectionService customSectionService)
+    PageEditSourcesFactory editSources)
 {
     private const int MaxOperations = 100;
 
@@ -229,9 +225,7 @@ public class TemplateTools(
     {
         if (operations?.Length > 0)
         {
-            var sources = new PageEditSources(authorizationService, groupedPageService, pageContentService, sharedComponentService,
-                sharedComponentContentService, schemaCatalogService, customSectionService, user, storeId);
-            await editor.ApplyAsync(operations, sources, cancellationToken);
+            await editor.ApplyAsync(operations, editSources.Create(user, storeId), cancellationToken);
         }
 
         if (layout != null)

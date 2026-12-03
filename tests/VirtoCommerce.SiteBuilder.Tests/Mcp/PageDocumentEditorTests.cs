@@ -676,6 +676,8 @@ public sealed class PageDocumentEditorTests
 
         public JsonObject Schemas { get; set; }
 
+        public string DefaultLanguage { get; set; }
+
         public Task<JsonArray> GetPageSectionsAsync(string pageId, CancellationToken cancellationToken) =>
             Task.FromResult(Pages.TryGetValue(pageId, out var sections) ? sections : throw new McpException("not found"));
 
@@ -695,5 +697,7 @@ public sealed class PageDocumentEditorTests
             SchemaRequests.Add(types);
             return Task.FromResult(Schemas);
         }
+
+        public Task<string> GetDefaultLanguageAsync(CancellationToken cancellationToken) => Task.FromResult(DefaultLanguage);
     }
 }

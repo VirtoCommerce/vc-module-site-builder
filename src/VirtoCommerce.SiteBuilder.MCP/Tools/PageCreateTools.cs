@@ -9,7 +9,6 @@ using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
-using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
@@ -27,13 +26,10 @@ public class PageCreateTools(
     IGroupedPageContentService pageContentService,
     IMultilanguagePageService multilanguagePageService,
     ISiteBuilderPageListService pageListService,
-    ISiteBuilderSharedComponentService sharedComponentService,
-    ISiteBuilderSharedComponentContentService sharedComponentContentService,
-    ISchemaCatalogService schemaCatalogService,
-    ICustomSectionService customSectionService,
     IGroupedPageOperationService groupedPageOperationService,
     IMultilanguagePageOperationService multilanguagePageOperationService,
-    SectionTypeFindings sectionTypeFindings)
+    SectionTypeFindings sectionTypeFindings,
+    PageEditSourcesFactory editSources)
 {
     public const string LandingPage = "landing_page";
     public const string LanguageVersion = "language_version";
@@ -125,9 +121,7 @@ public class PageCreateTools(
         if (sections?.Length > 0)
         {
             editor.PageLanguage = page.CultureName;
-            var sources = new PageEditSources(authorizationService, groupedPageService, pageContentService, sharedComponentService,
-                sharedComponentContentService, schemaCatalogService, customSectionService, user, page.StoreId);
-            await editor.ApplyAsync(sections, sources, cancellationToken);
+            await editor.ApplyAsync(sections, editSources.Create(user, page.StoreId), cancellationToken);
         }
 
         // Content copied from another page still carries that page's name, address and language.

@@ -483,6 +483,16 @@ internal sealed class McpTestContext : IAsyncDisposable
 
     public const string ProductTemplate = """{ "settings": {}, "content": [ { "id": "main", "type": "product-info" }, { "id": "reviews", "type": "product-reviews" } ] }""";
 
+    // The store in the given default language, with a catalog whose greeting section defaults its title to a text per language.
+    public async Task SeedGreetingAsync(string storeId, string storeLanguage)
+    {
+        (await Stores.GetAsync([storeId])).Single().DefaultLanguage = storeLanguage;
+        await SeedThemeAsync(storeId);
+        await new SchemaCatalogService(ThemeStorage).SaveAsync(storeId, """
+            { "sections": { "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] } } }
+            """, Xunit.TestContext.Current.CancellationToken);
+    }
+
     public static readonly string[] ThemeSections =
         ["product-info", "product-reviews", "category-listing", "page-content", "site-header", "site-footer", "announcement-bar", "text"];
 

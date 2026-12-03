@@ -11,6 +11,7 @@ using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
+using VirtoCommerce.StoreModule.Core.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
@@ -25,6 +26,7 @@ public sealed class PageEditSources(
     ISiteBuilderSharedComponentContentService sharedComponentContentService,
     ISchemaCatalogService schemaCatalogService,
     ICustomSectionService customSectionService,
+    IStoreService storeService,
     ClaimsPrincipal user,
     string storeId) : IPageEditSources
 {
@@ -63,6 +65,13 @@ public sealed class PageEditSources(
         var catalog = await schemaCatalogService.GetCatalogWithCustomSectionsAsync(customSectionService, storeId, types, cancellationToken);
 
         return catalog == null ? null : (JsonObject)JsonNode.Parse(catalog.ToString(Formatting.None));
+    }
+
+    public async Task<string> GetDefaultLanguageAsync(CancellationToken cancellationToken)
+    {
+        await authorizationService.EnsureStoreAllowedAsync(user, storeId);
+
+        return (await storeService.GetNoCloneAsync(storeId))?.DefaultLanguage;
     }
 
     // The draft, or the published version when the page has no draft.

@@ -79,6 +79,24 @@ public sealed class CreatePageToolTests : IAsyncDisposable
         Assert.Equal(["hero-banner"], change.Sections.Select(x => x.Type));
     }
 
+    [Fact]
+    public async Task ALandingPageWithoutALanguage_KeepsTheTextOfTheStoresDefaultLanguage()
+    {
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
+
+        var change = (await _context.CallAsync(Author(), Tool, new
+        {
+            store_id = StoreA,
+            name = "Willkommen",
+            permalink = "/willkommen",
+            sections = new object[] { new { op = "add_section", type = "greeting" } },
+        })).EnsureSucceeded().Read<SiteBuilderChange>();
+
+        var created = await _pages.GetByIdAsync(change.PageId);
+        var content = JsonNode.Parse((await _pages.LoadGroupContentAsync(created, cancellationToken: CancellationToken.None)).Content)!;
+        Assert.Equal("Hallo", content["content"]![0]!["title"]!.GetValue<string>());
+    }
+
     [Theory]
     [InlineData(false, false, "the theme does not hold")]
     [InlineData(true, false, "the theme holds only as a draft")]
