@@ -514,6 +514,18 @@
     </VcPopup>
 
 
+    <SaveConflictDialog
+      v-if="saveConflict"
+      :conflict="saveConflict"
+      :part-label="conflictPartLabel"
+      :object-label="conflictObjectLabel"
+      :busy="!!designer.busy.value"
+      @merge="(picks) => saveChanges({ merge: picks })"
+      @overwrite="saveChanges({ overwrite: overwriteVersions(saveConflict!) })"
+      @reload="loadTheirVersion"
+      @close="saveConflict = undefined"
+    />
+
     <DiscardDialog
       v-if="discarding"
       :options="discarding"
@@ -658,12 +670,14 @@ import {
   type NamedEntity,
   type SharedComponent,
 } from "../designer/api";
-import { newItem } from "../designer/schema";
+import { humanize, itemTitle, newItem } from "../designer/schema";
 import { PAGE_CONTENT, alternateKey, alternateName, entityUrl, pageTypeOf, startingTemplate, templateEntry, templatePath, type PageType } from "../designer/templates";
 import { rulesFor } from "../designer/rules";
 import { useTemplateRules } from "../designer/templateRules";
 import {
+  THEME_FILES,
   THEME_ONLY_FILES,
+  THEME_PARTS,
   fromGitVersion,
   historyItems,
   historyOffer,
@@ -692,6 +706,9 @@ import { LOOK_FILES } from "../designer/themeLook";
 import { PERMISSIONS, refusedParts } from "../designer/permissions";
 import { discardOptions, removedSectionTypes, type DiscardOption, type DiscardThemePart } from "../designer/discard";
 import DiscardDialog from "../designer/components/DiscardDialog.vue";
+import SaveConflictDialog from "../designer/components/SaveConflictDialog.vue";
+import { SaveConflictError, overwriteVersions, type ConflictRow, type SaveConflict } from "../designer/saveConflict";
+import type { SaveOptions } from "../designer/useDesigner";
 
 defineBlade({
   name: "SiteBuilderDesigner",
@@ -1100,21 +1117,73 @@ function notifyFailure(heading: string, e: unknown) {
   else notification.error(h("div", [h("p", heading), h("ul", { style: ERROR_LIST_STYLE }, errors.map((x) => h("li", x)))]), { timeout: false });
 }
 
-async function saveChanges() {
+async function saveChanges(options: SaveOptions = {}) {
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
   const pageChanged = designer.dirty.value;
   const changed: HistoryFile[] = [...designer.changedParts.value, ...parts.map((x) => x.part)];
   try {
-    const versions = await designer.save(parts.map((x) => x.file));
+    const versions = await designer.save(
+      parts.map((x) => x.file),
+      options,
+    );
     if (!versions) return;
-    for (const part of parts) part.saved(versions[part.file.path]);
+    saveConflict.value = undefined;
     if (pageChanged) notifyPagesChanged();
+    // A merge saved more than what is open here: the merged version is read back.
+    if (options.merge) {
+      await reloadAll();
+      notification.success(t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.MERGED"));
+      return;
+    }
+    for (const part of parts) part.saved(versions[part.file.path]);
   } catch (e) {
+    if (e instanceof SaveConflictError) {
+      saveConflict.value = e.conflict;
+      return;
+    }
     if (e instanceof ApiError && e.status === 403) return notifyForbidden(changed);
     const messages: Record<number, string> = { 412: "SITE_BUILDER.DESIGNER.CONFLICT", 428: "SITE_BUILDER.DESIGNER.NO_VERSION" };
     notifyFailure(t(messages[e instanceof ApiError ? e.status : 0] ?? "SITE_BUILDER.DESIGNER.SAVE_FAILED"), e);
   }
+}
+
+/** Someone else saved since the page or a theme file was read: what each side changed, until the editor merges, saves over it or loads it. */
+const saveConflict = ref<SaveConflict>();
+
+async function loadTheirVersion() {
+  saveConflict.value = undefined;
+  await reloadAll();
+}
+
+function conflictItem(row: ConflictRow): Item | undefined {
+  const id = row.change.id;
+  const open = designer.doc.value.content.find((x) => x.id === id);
+  if (open) return open;
+  const stored = row.object === "page" ? saveConflict.value?.page : saveConflict.value?.themeFiles.find((x) => x.id === row.object);
+  try {
+    return stored?.content ? toDocument(stored.content).content.find((x) => x.id === id) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function conflictPartLabel(row: ConflictRow): string {
+  const { kind, id, type } = row.change;
+  if (kind === "order") return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.ORDER");
+  if (kind === "document") return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.WHOLE_FILE");
+  if (kind === "setting") return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.PAGE_SETTING", { name: humanize(id ?? "") });
+  if (kind === "property") return id ?? "";
+  const item = conflictItem(row);
+  const schema = designer.sectionSchema(item?.type ?? type);
+  return item ? itemTitle(item, schema) : (schema?.name ?? humanize(type ?? id ?? ""));
+}
+
+function conflictObjectLabel(object: string): string {
+  const template = designer.themeFileOpen.value;
+  if (object === "page" || object === designer.file.value?.path) return t(partLabel("page", template));
+  const part = themeName.value ? THEME_PARTS.find((x) => THEME_FILES[x](themeName.value!) === object) : undefined;
+  return part ? t(partLabel(part, template)) : object;
 }
 
 function notifyForbidden(changed: HistoryFile[]) {
@@ -1511,6 +1580,16 @@ async function discardChanges() {
   else if (await showConfirmation(t("SITE_BUILDER.DESIGNER.CONFIRM_DISCARD_UNSAVED"))) await discardDrafts({ page: false, theme: [] });
 }
 
+/** Reads the page, the theme's look and its rules again, as they are saved. */
+async function reloadAll() {
+  const storeId = designer.storeId.value;
+  await Promise.all([
+    storeId && themeName.value ? loadTheme(storeId).catch(() => undefined) : look.revert(),
+    rules.loaded.value ? rules.reload().catch(() => undefined) : undefined,
+  ]);
+  await reopen();
+}
+
 async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] }) {
   discarding.value = undefined;
   const drafts = choice.page || choice.theme.length > 0;
@@ -1522,12 +1601,7 @@ async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] 
   } catch {
     failed = true;
   }
-  const storeId = designer.storeId.value;
-  await Promise.all([
-    storeId && themeName.value ? loadTheme(storeId).catch(() => undefined) : look.revert(),
-    rules.loaded.value ? rules.reload().catch(() => undefined) : undefined,
-  ]);
-  await reopen();
+  await reloadAll();
   if (failed) notification.error(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_FAILED"));
   else if (drafts) notification.success(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARDED"));
 }

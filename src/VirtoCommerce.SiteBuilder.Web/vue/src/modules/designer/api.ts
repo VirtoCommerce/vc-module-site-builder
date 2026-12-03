@@ -16,6 +16,7 @@ import {
   type DesignerSavePage,
 } from "./designerSave";
 import { storefrontPage } from "./preview";
+import { parseSaveConflict, SaveConflictError } from "./saveConflict";
 import { storeMenusUrl } from "./storeMenus";
 import { previewCodeBody, previewCodeUrl, previewUserIds, previewUsers, readPreviewCode, type PreviewUser } from "./previewUsers";
 import { parseThemeStatus, publishThemeUrl, type ThemeStatus } from "./themePublication";
@@ -284,17 +285,24 @@ export const sectionGroupFiles = (
     return { path, eTag: eTags[path] ?? "", content: { type: group, name: group === "header" ? "Header" : "Footer", content } };
   });
 
+/** A 412 that tells what was saved meanwhile throws a {@link SaveConflictError}. */
 export async function saveDesigner(
   storeId: string,
-  save: { page?: DesignerSavePage; themeFiles: DesignerSaveFile[] },
+  save: { page?: DesignerSavePage; themeFiles: DesignerSaveFile[]; merge?: boolean },
   catalogHash?: string,
 ): Promise<DesignerSaveResult> {
   if (save.themeFiles.length && !catalogHash) throw new CatalogPendingError();
-  const res = await call(designerSaveUrl(storeId, catalogHash), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(designerSaveBody(save)),
-  });
+  let res: Response;
+  try {
+    res = await call(designerSaveUrl(storeId, catalogHash), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(designerSaveBody(save)),
+    });
+  } catch (e) {
+    const conflict = e instanceof ApiError && e.status === 412 ? parseSaveConflict(e.body) : undefined;
+    throw conflict ? new SaveConflictError(conflict) : e;
+  }
   return ((await res.json().catch(() => ({}))) ?? {}) as DesignerSaveResult;
 }
 
