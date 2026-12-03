@@ -234,13 +234,19 @@ public class GroupedPageOperationService(
             return refusedContent.As<GroupedSiteBuilderPage>();
         }
 
+        return await PreviewOrSaveGroupUpdateAsync(request, stored, groupedPage, sourcePageId, cancellationToken);
+    }
+
+    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> PreviewOrSaveGroupUpdateAsync(GroupedPageSaveOperationRequest request,
+        GroupedSiteBuilderPage stored, GroupedSiteBuilderPage groupedPage, string sourcePageId, CancellationToken cancellationToken)
+    {
         var preview = CreatePreview();
         var change = preview.AddPage(stored, groupedPage);
         if (!ChangesWherePublishedPageIsShown(stored, groupedPage))
         {
             return request.DryRun
                 ? PreviewGroupUpdate(preview, change, stored)
-                : await SaveGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken);
+                : await SaveRequestedGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken);
         }
 
         // The published page moves to the new permalink or audience at once, so it gets the check its publication got.
@@ -250,11 +256,11 @@ public class GroupedPageOperationService(
         }
 
         return await publishConflictService.ExecuteExclusiveAsync(groupedPage, async () =>
-            await CheckPublishedSettingsConflictsAsync(groupedPage) ?? await SaveGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken),
+            await CheckPublishedSettingsConflictsAsync(groupedPage) ?? await SaveRequestedGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken),
             cancellationToken);
     }
 
-    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> SaveGroupUpdateAsync(GroupedPageSaveOperationRequest request,
+    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> SaveRequestedGroupUpdateAsync(GroupedPageSaveOperationRequest request,
         GroupedSiteBuilderPage groupedPage, string sourcePageId, SiteBuilderChangePreview preview, CancellationToken cancellationToken)
     {
         var affectsPublished = request.ReportImpact && preview.AffectsPublished;

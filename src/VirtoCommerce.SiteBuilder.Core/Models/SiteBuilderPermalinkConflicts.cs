@@ -35,14 +35,28 @@ public static class SiteBuilderPermalinkConflicts
     /// </summary>
     public static bool ChangesWhereShown(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
     {
+        return ChangesAddress(page, changed) || ChangesAudience(page, changed) || ChangesDates(page, changed);
+    }
+
+    /// <summary>The store, permalink or language differ.</summary>
+    private static bool ChangesAddress(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
+    {
         return !string.Equals(page.StoreId, changed.StoreId, StringComparison.OrdinalIgnoreCase) ||
             Normalize(page.Permalink) != Normalize(changed.Permalink) ||
-            !AreSameOrBothAny(page.CultureName, changed.CultureName) ||
-            !AreSameOrBothAny(page.OrganizationId, changed.OrganizationId) ||
+            !AreSameOrBothAny(page.CultureName, changed.CultureName);
+    }
+
+    /// <summary>The organization, visibility or user groups differ.</summary>
+    private static bool ChangesAudience(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
+    {
+        return !AreSameOrBothAny(page.OrganizationId, changed.OrganizationId) ||
             page.Visibility != changed.Visibility ||
-            !GetUserGroups(page).SetEquals(GetUserGroups(changed)) ||
-            page.StartDate != changed.StartDate ||
-            page.EndDate != changed.EndDate;
+            !GetUserGroups(page).SetEquals(GetUserGroups(changed));
+    }
+
+    private static bool ChangesDates(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
+    {
+        return page.StartDate != changed.StartDate || page.EndDate != changed.EndDate;
     }
 
     /// <summary>

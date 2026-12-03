@@ -46,21 +46,32 @@ public class GetSiteBuilderPreviewPageQueryHandler(
         }
 
         var user = httpContextAccessor.HttpContext?.User;
+        var canPreview = await CanPreviewAsync(request, user);
+
+        return store.Settings.GetValue<bool>(Pages.Core.ModuleConstants.Settings.General.Enable)
+            ? await GetBuilderPage(request, canPreview, user)
+            : await GetStaticContentPage(request, canPreview);
+    }
+
+    /// <summary>
+    /// Whether the caller sees drafts and hidden pages: for a preview link, whose page then replaces the link in
+    /// <paramref name="request"/>, or for an editor who reads the store's pages.
+    /// </summary>
+    protected virtual async Task<bool> CanPreviewAsync(GetBuilderPageQuery request, ClaimsPrincipal user)
+    {
         var linkedPageId = previewAccessService.ReadPageLink(request.StoreId, request.PageId);
-        if (linkedPageId != null)
+        if (linkedPageId == null)
         {
-            request.PageId = linkedPageId;
+            return await previewAccessService.CanPreviewAsync(user, request.StoreId);
         }
 
-        var canPreview = linkedPageId != null || await previewAccessService.CanPreviewAsync(user, request.StoreId);
+        request.PageId = linkedPageId;
+        return true;
+    }
 
-        var pagesEnabled = store.Settings.GetValue<bool>(Pages.Core.ModuleConstants.Settings.General.Enable);
-
-        if (!pagesEnabled)
-        {
-            return await GetStaticContentPage(request, canPreview);
-        }
-
+    /// <summary>A Site Builder page; for anyone but <paramref name="canPreview"/>, only one the storefront shows the caller now.</summary>
+    protected virtual async Task<BuilderPageItem> GetBuilderPage(GetBuilderPageQuery request, bool canPreview, ClaimsPrincipal user)
+    {
         var (page, group) = await GetPage(request, canPreview);
 
         if (page != null && group == null)
@@ -117,8 +128,19 @@ public class GetSiteBuilderPreviewPageQueryHandler(
 
         return fileStoreId != null &&
             fileStoreId.EqualsIgnoreCase(storeId) &&
-            (contentType == ContentTypes.Pages || contentType == ContentTypes.Blogs) &&
-            !relativeUrl.Replace('\\', '/').Split('/').Contains("..") &&
+            IsPageOrBlog(contentType) &&
+            IsReadablePath(relativeUrl, canPreview);
+    }
+
+    protected static bool IsPageOrBlog(string contentType)
+    {
+        return contentType == ContentTypes.Pages || contentType == ContentTypes.Blogs;
+    }
+
+    /// <summary>No step out of the folder, and a draft only for <paramref name="canPreview"/>.</summary>
+    protected static bool IsReadablePath(string relativeUrl, bool canPreview)
+    {
+        return !relativeUrl.Replace('\\', '/').Split('/').Contains("..") &&
             (canPreview || !relativeUrl.EndsWith(DraftSuffix, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -142,7 +164,7 @@ public class GetSiteBuilderPreviewPageQueryHandler(
 
         var parts = decoded.Split(["::"], StringSplitOptions.RemoveEmptyEntries);
 
-        return parts.Length == 3 ? (parts[0], parts[1], parts[2]) : (null, null, null);
+        return parts is [var fileStoreId, var contentType, var relativeUrl] ? (fileStoreId, contentType, relativeUrl) : (null, null, null);
     }
 
     /// <summary>

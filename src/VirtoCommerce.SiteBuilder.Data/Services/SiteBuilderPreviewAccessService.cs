@@ -99,34 +99,51 @@ public class SiteBuilderPreviewAccessService(
 
     public virtual async Task<bool> IsShownToVisitorAsync(GroupedSiteBuilderPage group, ClaimsPrincipal user, DateTime now)
     {
-        if (group == null ||
-            group.Pages?.Any(x => x.Status == Published) != true ||
-            group.StartDate > now ||
-            group.EndDate < now)
+        if (!IsPublishedAt(group, now))
         {
             return false;
         }
 
-        var userGroups = (group.UserGroups ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (group.Visibility && userGroups.Length == 0 && string.IsNullOrEmpty(group.OrganizationId))
+        var userGroups = GetUserGroups(group);
+        if (IsForEveryone(group, userGroups))
         {
             return true;
         }
 
         // A private page, a page for user groups or for an organization goes only to a signed-in member of them.
         var member = await GetMemberAsync(user);
-        if (member == null)
-        {
-            return false;
-        }
 
-        if (userGroups.Length > 0 && !userGroups.Any(x => member.Groups?.Contains(x, StringComparer.OrdinalIgnoreCase) == true))
-        {
-            return false;
-        }
+        return member != null && IsInUserGroups(member, userGroups) && IsInOrganization(member, group.OrganizationId);
+    }
 
-        return string.IsNullOrEmpty(group.OrganizationId) ||
-               (member is Contact contact && contact.Organizations?.Contains(group.OrganizationId, StringComparer.OrdinalIgnoreCase) == true);
+    /// <summary>The group has a published page and its dates hold <paramref name="now"/>.</summary>
+    protected static bool IsPublishedAt(GroupedSiteBuilderPage group, DateTime now)
+    {
+        return group?.Pages?.Any(x => x.Status == Published) == true && !(group.StartDate > now) && !(group.EndDate < now);
+    }
+
+    protected static string[] GetUserGroups(GroupedSiteBuilderPage group)
+    {
+        return (group.UserGroups ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    /// <summary>A public page for every user group and organization.</summary>
+    protected static bool IsForEveryone(GroupedSiteBuilderPage group, string[] userGroups)
+    {
+        return group.Visibility && userGroups.Length == 0 && string.IsNullOrEmpty(group.OrganizationId);
+    }
+
+    /// <summary>The page names no user group, or one of the member's.</summary>
+    protected static bool IsInUserGroups(Member member, string[] userGroups)
+    {
+        return userGroups.Length == 0 || userGroups.Any(x => member.Groups?.Contains(x, StringComparer.OrdinalIgnoreCase) == true);
+    }
+
+    /// <summary>The page names no organization, or one the member, a contact, belongs to.</summary>
+    protected static bool IsInOrganization(Member member, string organizationId)
+    {
+        return string.IsNullOrEmpty(organizationId) ||
+            (member is Contact contact && contact.Organizations?.Contains(organizationId, StringComparer.OrdinalIgnoreCase) == true);
     }
 
     protected virtual async Task<Member> GetMemberAsync(ClaimsPrincipal user)
