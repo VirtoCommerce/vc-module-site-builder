@@ -226,7 +226,9 @@ const announcement = computed(() => {
   if (!run.value) return "";
   const { action, state } = run.value;
   const percent = Math.floor(progressPercent(run.value) / 10) * 10;
-  return `${t(`SITE_BUILDER.MIGRATION.ACTION.${action.toUpperCase()}`)}: ${t(`SITE_BUILDER.MIGRATION.STATE.${state.toUpperCase()}`)}, ${percent}%`;
+  const actionText = t(`SITE_BUILDER.MIGRATION.ACTION.${action.toUpperCase()}`);
+  const stateText = t(`SITE_BUILDER.MIGRATION.STATE.${state.toUpperCase()}`);
+  return `${actionText}: ${stateText}, ${percent}%`;
 });
 
 const totals = computed(() => {

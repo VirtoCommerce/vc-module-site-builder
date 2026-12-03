@@ -134,11 +134,17 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
 
     /// <param name="documents"><c>null</c> keeps the stored report.</param>
     /// <returns><c>false</c> when the run counts as interrupted by now, so that another one may have started: it has to stop.</returns>
-    public virtual async Task<bool> SaveProgressAsync(PageSettingsMigrationRun run, IList<PageSettingsMigrationDocument> documents,
+    public virtual Task<bool> SaveProgressAsync(PageSettingsMigrationRun run, IList<PageSettingsMigrationDocument> documents,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
 
+        return SaveProgressInternalAsync(run, documents, cancellationToken);
+    }
+
+    private async Task<bool> SaveProgressInternalAsync(PageSettingsMigrationRun run, IList<PageSettingsMigrationDocument> documents,
+        CancellationToken cancellationToken)
+    {
         var now = DateTime.UtcNow;
         var oldestAlive = now - SilenceLimit;
         var summary = SerializeSummary(run);
@@ -160,10 +166,15 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
         return saved > 0;
     }
 
-    public virtual async Task FinishAsync(PageSettingsMigrationRun run, PageSettingsMigrationState state, IList<PageSettingsMigrationDocument> documents)
+    public virtual Task FinishAsync(PageSettingsMigrationRun run, PageSettingsMigrationState state, IList<PageSettingsMigrationDocument> documents)
     {
         ArgumentNullException.ThrowIfNull(run);
 
+        return FinishInternalAsync(run, state, documents);
+    }
+
+    private async Task FinishInternalAsync(PageSettingsMigrationRun run, PageSettingsMigrationState state, IList<PageSettingsMigrationDocument> documents)
+    {
         var now = DateTime.UtcNow;
         var summary = SerializeSummary(run);
         var report = JsonSerializer.Serialize(documents, _jsonOptions);

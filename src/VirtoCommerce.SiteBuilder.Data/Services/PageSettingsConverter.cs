@@ -36,6 +36,8 @@ public static class PageSettingsConverter
     public const string HeadingType = "page-heading";
 
     private const int EscapedCodeLength = 4;
+    /// <summary>A backslash and the character it escapes, such as <c>\u</c>.</summary>
+    private const int EscapeLength = 2;
     private const int LastControlCharacter = 0x9F;
 
     private const string HeaderSetting = "header";
@@ -85,6 +87,25 @@ public static class PageSettingsConverter
             return new PageSettingsConversion(PageSettingsConversionStatus.Unchanged, content);
         }
 
+        var (addBreadcrumbs, addHeading) = AddSections(sections, firstSection, headerText, hidesBreadcrumbs);
+
+        settings.Remove(HeaderSetting);
+        settings[HideBreadcrumbsSetting] = true;
+
+        // the storefront names a page without a name by its header
+        if (!string.IsNullOrWhiteSpace(headerText) && !IsTruthy(settings[NameSetting]))
+        {
+            settings[NameSetting] = headerText;
+        }
+
+        var converted = UnescapeText(root.ToJsonString(content.Contains('\n') ? _indented : _compact));
+
+        return new PageSettingsConversion(PageSettingsConversionStatus.Converted, converted, addBreadcrumbs, addHeading);
+    }
+
+    /// <summary>A section of a type the page holds already, even hidden, is not added again.</summary>
+    private static (bool AddedBreadcrumbs, bool AddedHeading) AddSections(JsonArray sections, int firstSection, string headerText, bool hidesBreadcrumbs)
+    {
         var existing = sections.Skip(firstSection).OfType<JsonObject>().ToList();
         var addBreadcrumbs = !hidesBreadcrumbs && !existing.Exists(x => IsOfType(x, BreadcrumbsType));
         var addHeading = !string.IsNullOrWhiteSpace(headerText) && !existing.Exists(x => IsOfType(x, HeadingType));
@@ -99,18 +120,7 @@ public static class PageSettingsConverter
             sections.Insert(firstSection, new JsonObject { ["id"] = NewId(existing, BreadcrumbsType), [TypeProperty] = BreadcrumbsType });
         }
 
-        settings.Remove(HeaderSetting);
-        settings[HideBreadcrumbsSetting] = true;
-
-        // the storefront names a page without a name by its header
-        if (!string.IsNullOrWhiteSpace(headerText) && !IsTruthy(settings[NameSetting]))
-        {
-            settings[NameSetting] = headerText;
-        }
-
-        var converted = UnescapeText(root.ToJsonString(content.Contains('\n') ? _indented : _compact));
-
-        return new PageSettingsConversion(PageSettingsConversionStatus.Converted, converted, addBreadcrumbs, addHeading);
+        return (addBreadcrumbs, addHeading);
     }
 
     /// <param name="firstSection">Where the sections start in <paramref name="sections"/>: the old format keeps the settings as the first item.</param>
@@ -164,15 +174,15 @@ public static class PageSettingsConverter
             {
                 result.Append(json[i]);
             }
-            else if (json[i + 1] == 'u' && ParseCode(json, i + 2) is > LastControlCharacter and var code)
+            else if (json[i + 1] == 'u' && ParseCode(json, i + EscapeLength) is > LastControlCharacter and var code)
             {
                 result.Append((char)code);
                 i += 1 + EscapedCodeLength;
             }
             else
             {
-                result.Append(json, i, 2);
-                i++;
+                result.Append(json, i, EscapeLength);
+                i += EscapeLength - 1;
             }
         }
 

@@ -99,10 +99,15 @@ export function useMigration(storeId: MaybeRefOrGetter<string | undefined>) {
 
   const errorText = (e: unknown) => (e instanceof ApiError ? reasonOf(e.body) : undefined);
 
+  function statusText(e: unknown) {
+    if (!(e instanceof ApiError)) return undefined;
+    return e.status === 403 ? t("PERMISSION_MESSAGES.ACCESS_RESTRICTED") : String(e.status);
+  }
+
   function notStarted(e: unknown): Notice {
     const refused = e instanceof ApiError && e.status < 500;
     if (refused && e.status === 409) return { variant: "warning", text: t("SITE_BUILDER.MIGRATION.OTHER_RUN") };
-    const error = errorText(e) ?? (e instanceof ApiError ? (e.status === 403 ? t("PERMISSION_MESSAGES.ACCESS_RESTRICTED") : String(e.status)) : undefined);
+    const error = errorText(e) ?? statusText(e);
     return {
       variant: "danger",
       text: error ? t("SITE_BUILDER.MIGRATION.NOT_STARTED", { error }) : t("SITE_BUILDER.MIGRATION.NO_CONNECTION"),

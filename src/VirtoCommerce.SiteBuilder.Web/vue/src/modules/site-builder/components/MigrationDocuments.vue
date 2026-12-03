@@ -175,9 +175,9 @@ function open(document: MigrationDocument) {
 }
 
 async function retry(event: Event) {
-  const root = (event.currentTarget as HTMLElement).closest<HTMLElement>(".migration-documents");
+  const list = (event.currentTarget as HTMLElement).closest<HTMLElement>(".migration-documents");
   await load();
-  focusIfLoose(() => root?.querySelector<HTMLElement>("button"));
+  focusIfLoose(() => list?.querySelector<HTMLElement>("button"));
 }
 </script>
 

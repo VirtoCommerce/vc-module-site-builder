@@ -35,12 +35,18 @@ public class PageSettingsMigrationDatabasePages(
         return groups.Select(x => Describe(x.Id, x.Name, x.Permalink, x.CultureName)).ToList();
     }
 
-    public virtual async Task<IList<PageSettingsMigrationDocument>> MoveAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
+    public virtual Task<IList<PageSettingsMigrationDocument>> MoveAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(page);
 
+        return MoveInternalAsync(context, page, cancellationToken);
+    }
+
+    private async Task<IList<PageSettingsMigrationDocument>> MoveInternalAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
+        CancellationToken cancellationToken)
+    {
         var documents = new List<PageSettingsMigrationDocument>();
         var writes = new List<DatabaseWrite>();
         var contents = await ReadContentsAsync(page.Id, cancellationToken);
@@ -98,12 +104,18 @@ public class PageSettingsMigrationDatabasePages(
             .ToList();
     }
 
-    public virtual async Task<IList<PageSettingsMigrationDocument>> RestoreAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
+    public virtual Task<IList<PageSettingsMigrationDocument>> RestoreAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
         IList<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(page);
 
+        return RestoreInternalAsync(context, page, backups, cancellationToken);
+    }
+
+    private async Task<IList<PageSettingsMigrationDocument>> RestoreInternalAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
+        IList<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
+    {
         var originals = await runStore.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
         var contents = await ReadContentsAsync(page.Id, cancellationToken);
         var documents = new List<PageSettingsMigrationDocument>();

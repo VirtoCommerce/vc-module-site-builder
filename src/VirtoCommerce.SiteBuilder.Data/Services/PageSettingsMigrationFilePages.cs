@@ -95,13 +95,19 @@ public class PageSettingsMigrationFilePages(
         return result;
     }
 
-    public virtual async Task<IList<PageSettingsMigrationDocument>> MoveAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
+    public virtual Task<IList<PageSettingsMigrationDocument>> MoveAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
         PageSettingsMigrationDocument page, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(git);
         ArgumentNullException.ThrowIfNull(page);
 
+        return MoveInternalAsync(context, git, page, cancellationToken);
+    }
+
+    private async Task<IList<PageSettingsMigrationDocument>> MoveInternalAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
+        PageSettingsMigrationDocument page, CancellationToken cancellationToken)
+    {
         if (git.Error != null)
         {
             return await ReportUntouchedAsync(context, page, PageSettingsMigrationReasons.GitUnavailable);
@@ -162,13 +168,19 @@ public class PageSettingsMigrationFilePages(
             .ToList();
     }
 
-    public virtual async Task<IList<PageSettingsMigrationDocument>> RestoreAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
+    public virtual Task<IList<PageSettingsMigrationDocument>> RestoreAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
         PageSettingsMigrationDocument page, IList<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(git);
         ArgumentNullException.ThrowIfNull(page);
 
+        return RestoreInternalAsync(context, git, page, backups, cancellationToken);
+    }
+
+    private async Task<IList<PageSettingsMigrationDocument>> RestoreInternalAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
+        PageSettingsMigrationDocument page, IList<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
+    {
         var originals = await runStore.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
         var documents = new List<PageSettingsMigrationDocument>();
         foreach (var versionBackups in backups.GroupBy(x => x.Version))
@@ -197,18 +209,9 @@ public class PageSettingsMigrationFilePages(
         PageSettingsMigrationDocument page, PageSettingsMigrationVersion version, List<PageSettingsMigrationBackup> backups,
         IDictionary<string, string> originals, CancellationToken cancellationToken)
     {
-        GitPageFileLocation location = null;
-        string inGit = null;
-        if (git.Repository != null && version == PageSettingsMigrationVersion.Published)
-        {
-            location = GetLocation(context, git, page);
-            if (!context.DryRun)
-            {
-                gitContentRepository.InvalidateRead(location.Repository, location.RepoPath, git.BaseBranch);
-            }
-
-            inGit = await gitContentRepository.ReadFileAsync(location.Repository, location.RepoPath, git.BaseBranch, cancellationToken);
-        }
+        var (location, inGit) = git.Repository != null && version == PageSettingsMigrationVersion.Published
+            ? await ReadPublishedInGitAsync(context, git, page, cancellationToken)
+            : (null, null);
 
         var current = inGit ?? await ReadBlobAsync(context.StoreId, page, version);
         if (current == null)
@@ -220,10 +223,7 @@ public class PageSettingsMigrationFilePages(
         var document = PageSettingsMigrationContent.Report(page, version, outcome,
             outcome == PageSettingsMigrationOutcome.Skipped ? PageSettingsMigrationReasons.EditedSince : null);
 
-        // a rollback that failed between the repository and the live copy
-        var liveIsBehind = inGit != null && outcome == PageSettingsMigrationOutcome.Unchanged &&
-            await ReadBlobAsync(context.StoreId, page, version) is { } live &&
-            PageSettingsMigrationContent.FindOriginal(live, backups, originals, out _) == PageSettingsMigrationOutcome.Changed;
+        var liveIsBehind = await IsLiveBehindAsync(context, page, version, inGit, outcome, backups, originals);
         if (liveIsBehind)
         {
             document.Outcome = PageSettingsMigrationOutcome.Changed;
@@ -234,24 +234,55 @@ public class PageSettingsMigrationFilePages(
             return document;
         }
 
-        await TryWriteAsync(context, page, document, PageSettingsMigrationReasons.EditedSince, async () =>
-        {
-            if (inGit == null)
-            {
-                await WriteBlobAsync(context.StoreId, page, version, current, original, cancellationToken);
-                return;
-            }
-
-            if (!liveIsBehind)
-            {
-                await CommitAsync(context, git, location, page, inGit, original, "roll back the move of the page settings of", cancellationToken);
-            }
-
-            await SyncLivePageAsync(context, page, location, cancellationToken);
-        }, cancellationToken);
+        await TryWriteAsync(context, page, document, PageSettingsMigrationReasons.EditedSince,
+            () => WriteRestoredAsync(context, git, page, version, new RestoredVersion(location, current, inGit, original, liveIsBehind), cancellationToken),
+            cancellationToken);
 
         return document;
     }
+
+    private async Task<(GitPageFileLocation Location, string Content)> ReadPublishedInGitAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
+        PageSettingsMigrationDocument page, CancellationToken cancellationToken)
+    {
+        var location = GetLocation(context, git, page);
+        if (!context.DryRun)
+        {
+            gitContentRepository.InvalidateRead(location.Repository, location.RepoPath, git.BaseBranch);
+        }
+
+        return (location, await gitContentRepository.ReadFileAsync(location.Repository, location.RepoPath, git.BaseBranch, cancellationToken));
+    }
+
+    /// <summary>A rollback that failed between the repository and the live copy: the live copy still has what the move wrote.</summary>
+    private async Task<bool> IsLiveBehindAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
+        string inGit, PageSettingsMigrationOutcome outcome, List<PageSettingsMigrationBackup> backups, IDictionary<string, string> originals)
+    {
+        return inGit != null && outcome == PageSettingsMigrationOutcome.Unchanged &&
+            await ReadBlobAsync(context.StoreId, page, version) is { } live &&
+            PageSettingsMigrationContent.FindOriginal(live, backups, originals, out _) == PageSettingsMigrationOutcome.Changed;
+    }
+
+    private async Task WriteRestoredAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git, PageSettingsMigrationDocument page,
+        PageSettingsMigrationVersion version, RestoredVersion restored, CancellationToken cancellationToken)
+    {
+        if (restored.InGit == null)
+        {
+            await WriteBlobAsync(context.StoreId, page, version, restored.Current, restored.Original, cancellationToken);
+            return;
+        }
+
+        if (!restored.LiveIsBehind)
+        {
+            await CommitAsync(context, git, restored.Location, page, restored.InGit, restored.Original, "roll back the move of the page settings of",
+                cancellationToken);
+        }
+
+        await SyncLivePageAsync(context, page, restored.Location, cancellationToken);
+    }
+
+    /// <param name="InGit">The published page in the repository; <c>null</c> for a page kept in blob storage only.</param>
+    /// <param name="Original">What the version is restored to.</param>
+    private sealed record RestoredVersion(GitPageFileLocation Location, string Current, string InGit, string Original, bool LiveIsBehind);
 
     private async Task<IList<PageSettingsMigrationDocument>> MoveInBlobStorageAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
         CancellationToken cancellationToken)
