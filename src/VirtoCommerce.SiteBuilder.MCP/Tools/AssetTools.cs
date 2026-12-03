@@ -105,7 +105,7 @@ public class AssetTools(
         "It changes no page and no theme, and needs no approval: customers see the file once a page or the theme names its url and " +
         "is published. The answer's url is the link to pass as logo_url, secondary_logo_url or favicon_url, as a font file's url in " +
         "the styles, or as an image setting of a section. With the client's file hook (Site Builder's README), give the file's local " +
-        "path as file_path, or its web address as file_url, which the hook downloads on the user's computer; otherwise send its bytes " +
+        "path as file_path, or its public web address as file_url, which the hook downloads on the user's computer; otherwise send its bytes " +
         "in base64 as file. The platform downloads nothing. The platform's MCP:MaxRequestBodySize limits a call, and a bigger call is " +
         "answered with 413 before it reaches this tool: every answer gives that limit as max_request_bytes and the largest file a call " +
         "carries as max_file_bytes, and a call without file says them in its error.")]
@@ -117,8 +117,9 @@ public class AssetTools(
         [Description("The file's bytes in base64. Left out when file_path or file_url is given.")] byte[] file = null,
         [Description("The file's path on the user's computer, for the client's file hook, which reads the file and sends its bytes " +
             "as file. Without the hook, send file instead.")] string file_path = null,
-        [Description("The file's http or https address, for the client's file hook, which downloads it on the user's computer and " +
-            "sends its bytes as file; the platform downloads nothing. Without the hook, send file instead.")] string file_url = null,
+        [Description("The file's public http or https address, for the client's file hook, which downloads it on the user's computer " +
+            "and sends its bytes as file; it refuses an address of the computer or a local network. The platform downloads nothing. " +
+            "Without the hook, send file instead.")] string file_url = null,
         [Description("A folder in the store's library, such as brand or fonts; omit it for the library's own folder. Latin letters, " +
             "digits, '-' and '_', with '/' between folders.")] string folder = null,
         bool dryRun = false)

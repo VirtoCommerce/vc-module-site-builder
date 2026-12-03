@@ -7,15 +7,17 @@ computer:
 | The model gives | The hook sends instead |
 |---|---|
 | `file_path`: the path of a file on the user's computer; `file_name` is optional | `file`: the file's bytes in base64; `file_name`: the file's own name when the call gives none |
-| `file_url`: an `https://` or `http://` address; `file_name` is optional | `file`: the bytes downloaded on the user's computer; `file_name`: the last part of the address when the call gives none |
+| `file_url`: a public `https://` or `http://` address; `file_name` is optional | `file`: the bytes downloaded on the user's computer; `file_name`: the last part of the address when the call gives none |
 
 The platform reads no file of the user's computer and downloads nothing: a download runs on the user's computer, with
 the user's own network, as a browser would. A relative path starts at the session's working folder; `~` is the user's
 home folder.
 
 The hook refuses a call, with a reason the model sees, when the file is missing, the address is not `http` or `https`,
-the address answers with an error, the file is over 10 MB or, when the hook is told the platform's limit, over it
-([Request size](#request-size)), or the call names a file and its content both. The platform checks the file's type itself: an image or a font, by its first bytes.
+the address or one it redirects to is not public (this computer, a local network, a cloud's metadata address such as
+`169.254.169.254`; a host name is checked by every address it resolves to), the address answers with an error, the file
+is over 10 MB or, when the hook is told the platform's limit, over it ([Request size](#request-size)), or the call names
+a file and its content both. The platform checks the file's type itself: an image or a font, by its first bytes.
 
 A call the hook rewrites is allowed without Claude Code's permission prompt (in auto mode, Claude Code may deny a
 rewritten call that comes without a decision); deny and ask rules in the settings still apply. Other calls go on

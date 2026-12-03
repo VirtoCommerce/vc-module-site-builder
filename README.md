@@ -181,7 +181,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 
 Bulk jobs are followed with the MCP module's `get_job_status`. Tool calls are audited by the MCP module, and **Agent tools** switches any of them off.
 
-**Files from the computer or a web address.** `upload_asset` takes the file's bytes in base64 as `file`, which a model cannot type for a real file. In Claude Code, the [file hook](samples/claude-code-file-hook/README.md) lets the agent name the file instead: `file_path`, a file of the user's computer, or `file_url`, a web address that the hook downloads on the user's computer. The platform reads no file of the user's computer and downloads nothing. A call is limited by the platform's `MCP:MaxRequestBodySize`; every answer of `upload_asset` gives that limit as `max_request_bytes` and the largest file a call carries as `max_file_bytes`.
+**Files from the computer or a web address.** `upload_asset` takes the file's bytes in base64 as `file`, which a model cannot type for a real file. In Claude Code, the [file hook](samples/claude-code-file-hook/README.md) lets the agent name the file instead: `file_path`, a file of the user's computer, or `file_url`, a public web address that the hook downloads on the user's computer (it refuses an address of the computer, a local network or a cloud's metadata service, also after a redirect). The platform reads no file of the user's computer and downloads nothing. A call is limited by the platform's `MCP:MaxRequestBodySize`; every answer of `upload_asset` gives that limit as `max_request_bytes` and the largest file a call carries as `max_file_bytes`.
 
 ### Prompts and resources
 
