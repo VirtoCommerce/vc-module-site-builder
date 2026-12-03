@@ -676,7 +676,8 @@ import { publishActions, themeErrors, themePublishButton } from "../designer/the
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, SectionGroup, Selection } from "../designer/types";
 import { draftTemplates, savedTemplatesReader } from "../designer/templateDrafts";
-import { customSectionTypeOf, keptCustomSections, namedSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
+import { customSectionTypeOf, keptCustomSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
+import { localizedSchemas } from "../designer/schemaLabels";
 import TemplateSwitcher from "../designer/components/TemplateSwitcher.vue";
 import EntityPicker from "../designer/components/EntityPicker.vue";
 import RulesPanel from "../designer/components/RulesPanel.vue";
@@ -887,10 +888,10 @@ const bridge = usePreviewBridge({
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
     };
-    const sections = namedSections(keptCustomSections(loaded.catalog.sections), locale.value, designer.languages.value.default ?? "");
+    const catalog = localizedSchemas({ ...loaded.catalog, sections: keptCustomSections(loaded.catalog.sections) }, locale.value, designer.languages.value.default ?? "");
     designer.schemas.value = {
-      ...loaded.catalog,
-      sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...sections },
+      ...catalog,
+      sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...catalog.sections },
     };
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.

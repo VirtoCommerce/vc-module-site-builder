@@ -5,7 +5,6 @@ import {
   customSectionTypeOf,
   draftedCustomSectionTypes,
   keptCustomSections,
-  namedSections,
   savedCustomSectionsReader,
   type CustomSectionType,
 } from "../src/modules/designer/customSections";
@@ -126,15 +125,6 @@ test("a custom type keeps only the fields and keys its save takes, so a type fil
       ],
     },
   });
-});
-
-test("a custom type's name by language is shown in the designer's language, else the store's default, else its first", () => {
-  const name = { "en-US": "Hero", "de-DE": "Held" } as unknown as string;
-  const sections: Record<string, ItemSchema> = { text: { name: "Text" }, "custom-hero": { name, custom: true }, "custom-plain": { custom: true } };
-  assert.deepEqual(namedSections(sections, "de", "en-US"), { text: { name: "Text" }, "custom-hero": { name: "Held", custom: true }, "custom-plain": { custom: true } });
-  assert.equal(namedSections(sections, "fr", "de-DE")["custom-hero"].name, "Held");
-  assert.equal(namedSections(sections, "fr", "")["custom-hero"].name, "Hero");
-  assert.equal(namedSections({ odd: { name: { title: "Hero" } as unknown as string } }, "en", "en-US").odd.name, undefined);
 });
 
 test("a type never published is gone from the draft once its draft is discarded, though the folder was listed with it", async () => {
