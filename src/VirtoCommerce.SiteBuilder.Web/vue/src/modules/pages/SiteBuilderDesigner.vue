@@ -1123,10 +1123,7 @@ async function saveChanges(options: SaveOptions = {}) {
   const pageChanged = designer.dirty.value;
   const changed: HistoryFile[] = [...designer.changedParts.value, ...parts.map((x) => x.part)];
   try {
-    const versions = await designer.save(
-      parts.map((x) => x.file),
-      options,
-    );
+    const versions = await designer.save(parts.map((x) => x.file), options);
     if (!versions) return;
     saveConflict.value = undefined;
     if (pageChanged) notifyPagesChanged();

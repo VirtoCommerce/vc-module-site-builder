@@ -66,15 +66,12 @@ export const brandFile = (brand: Brand): Brand =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const fileContent = (look: ThemeLook, part: LookPart) => (part === "brand" ? brandFile(look.brand) : look[part]);
-
-/** The content of a part's file, as a look holds it. */
-export const lookFileContent = fileContent;
+export const lookFileContent = (look: ThemeLook, part: LookPart) => (part === "brand" ? brandFile(look.brand) : look[part]);
 
 export function lookFiles(theme: string, look: ThemeLook, saved: ThemeLook): { part: LookPart; file: Omit<DesignerSaveFile, "eTag"> }[] {
-  return LOOK_PARTS.filter((part) => !same(fileContent(look, part), fileContent(saved, part))).map((part) => ({
+  return LOOK_PARTS.filter((part) => !same(lookFileContent(look, part), lookFileContent(saved, part))).map((part) => ({
     part,
-    file: { path: THEME_FILES[LOOK_FILES[part]](theme), content: fileContent(look, part) },
+    file: { path: THEME_FILES[LOOK_FILES[part]](theme), content: lookFileContent(look, part) },
   }));
 }
 

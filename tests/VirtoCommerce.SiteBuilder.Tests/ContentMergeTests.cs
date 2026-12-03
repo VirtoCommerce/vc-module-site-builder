@@ -216,6 +216,20 @@ public class ContentMergeTests
     }
 
     [Fact]
+    public void Merge_SectionsSharingAnId_KeepsEachOne()
+    {
+        const string baseContent = """{"settings":{},"content":[{"id":"x","type":"text","body":"One"},{"id":"x","type":"text","body":"Two"}]}""";
+        var mine = baseContent.Replace("\"One\"", "\"One mine\"");
+        var theirs = baseContent.Replace("\"Two\"", "\"Two theirs\"");
+
+        var result = ContentMerge.Merge(baseContent, mine, theirs);
+
+        Assert.False(result.HasConflicts);
+        var bodies = JsonNode.Parse(result.Content)!["content"]!.AsArray().Select(x => x!["body"]!.GetValue<string>());
+        Assert.Equal(["One mine", "Two theirs"], bodies);
+    }
+
+    [Fact]
     public void Merge_DocumentsThatAreNotJsonObjects_AreMergedAsAWhole()
     {
         var unresolved = ContentMerge.Merge("[1]", "[2]", "[3]");

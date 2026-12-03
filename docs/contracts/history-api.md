@@ -165,7 +165,7 @@ interface Merge {
   `api/site-builder/save`, `api/site-builder/discard-draft`) take the same lock. A write through the content module's own
   endpoints does not.
 - **Concurrent edits.** A Save refused because the database page or a theme file was saved by someone else since it was
-  read answers 412 with a `SaveConflict` body (an older answer was the error as plain text):
+  read answers 412 with a `SaveConflict` body:
 
   ```ts
   interface SaveConflict {

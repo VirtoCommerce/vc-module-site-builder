@@ -63,7 +63,7 @@ function parseObject(raw: unknown): ConflictObject | undefined {
   };
 }
 
-/** The body of a 412 from designer/save; `undefined` for one that tells only an error, as an older server answers. */
+/** The body of a 412 from designer/save; `undefined` for one that tells only an error. */
 export function parseSaveConflict(body: string): SaveConflict | undefined {
   let raw: unknown;
   try {

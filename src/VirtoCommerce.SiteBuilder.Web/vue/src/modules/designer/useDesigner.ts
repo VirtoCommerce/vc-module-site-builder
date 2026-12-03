@@ -38,13 +38,13 @@ export interface PageRow {
   position: "top" | "bottom";
 }
 
-/** Every edit replaces the parts it changes, so the undo history and the preview see it. */
 /** How a Save answers a conflict the server told: merge with the picks of the dialog, or save over the versions stored now. */
 export interface SaveOptions {
   merge?: ConflictPicks;
   overwrite?: { page?: string; themeFiles: Record<string, string> };
 }
 
+/** Every edit replaces the parts it changes, so the undo history and the preview see it. */
 export function useDesigner() {
   const groupId = ref<string>();
   const storeId = ref<string>();
@@ -681,12 +681,13 @@ export function useDesigner() {
   }
 
   function groupFiles(groups: Partial<Record<SectionGroup, Item[]>>): DesignerSaveFile[] {
-    if (!theme.value) return [];
-    return api.sectionGroupFiles(theme.value, groups, themeETags.value).map((x, i) => {
-      const group = Object.keys(groups)[i] as SectionGroup;
-      if (missingGroupFiles.has(group)) return x;
-      const [base] = api.sectionGroupFiles(theme.value!, { [group]: JSON.parse(savedGroupsJson.value[group]) as Item[] }, {});
-      return { ...x, base: base.content };
+    const at = theme.value;
+    if (!at) return [];
+    return (Object.entries(groups) as [SectionGroup, Item[]][]).map(([group, items]) => {
+      const [file] = api.sectionGroupFiles(at, { [group]: items }, themeETags.value);
+      if (missingGroupFiles.has(group)) return file;
+      const [base] = api.sectionGroupFiles(at, { [group]: JSON.parse(savedGroupsJson.value[group]) as Item[] }, {});
+      return { ...file, base: base.content };
     });
   }
 

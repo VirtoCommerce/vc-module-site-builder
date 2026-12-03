@@ -47,11 +47,9 @@ public static class ContentMerge
             merged = MergeWhole(baseContent, mine, theirs, parsed, context);
         }
 
-        return new ContentMergeResult
-        {
-            Changes = context.Changes,
-            Content = context.IsResolved ? merged : null,
-        };
+        var result = new ContentMergeResult { Changes = context.Changes };
+        result.Content = result.IsResolved ? merged : null;
+        return result;
     }
 
     private static bool IsSectionsMerge((Parsed Base, Parsed Mine, Parsed Theirs) parsed) =>
@@ -381,9 +379,6 @@ public static class ContentMerge
     {
         public List<ContentMergeChange> Changes { get; } = [];
 
-        /// <summary>Whether every conflict has a side picked.</summary>
-        public bool IsResolved => Changes.TrueForAll(x => !x.Conflict || x.Resolution != null);
-
         public string Resolve(string key)
         {
             if (resolutions == null || !resolutions.TryGetValue(key, out var side))
@@ -498,10 +493,11 @@ public static class ContentMerge
                 return null;
             }
 
-            var id = baseDocument.Order[index];
-            return baseDocument.Sections.TryGetValue(id, out var baseSection) && GetItemType(baseSection) == GetItemType(section) ? id : null;
+            var key = baseDocument.Order[index];
+            return baseDocument.Sections.TryGetValue(key, out var baseSection) && GetItemType(baseSection) == GetItemType(section) ? GetId(baseSection) : null;
         }
 
+        /// <summary>A section sharing its id with one before it is keyed by its occurrence, so that the merge keeps it.</summary>
         private void Index()
         {
             var sections = (JsonArray)_raw.DeepClone();
@@ -509,10 +505,13 @@ public static class ContentMerge
             foreach (var section in sections.OfType<JsonObject>())
             {
                 var id = GetId(section);
-                if (Sections.TryAdd(id, section))
+                var key = id;
+                for (var occurrence = 2; !Sections.TryAdd(key, section); occurrence++)
                 {
-                    Order.Add(id);
+                    key = $"{id}#{occurrence}";
                 }
+
+                Order.Add(key);
             }
         }
     }

@@ -23,7 +23,6 @@ public class DesignerSaveConflictObject
     /// <summary>The current version: a save sending it writes over the other version.</summary>
     public string ETag { get; set; }
 
-    /// <summary>The current content.</summary>
     public string Content { get; set; }
 
     /// <summary>
