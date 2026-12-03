@@ -73,7 +73,10 @@ public class ThemeSnapshotService(
     protected virtual async Task<ThemeSnapshot> GetPublishedNoCacheAsync(string storeId, string language, string defaultLanguage, CancellationToken cancellationToken)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId);
-        var publication = await storage.GetCurrentPublicationAsync() ?? await PublishFirstAsync(storeId, cancellationToken);
+        if (await storage.GetCurrentPublicationAsync() is not { } publication)
+        {
+            return await GetUnpublishedAsync(storeId, language, defaultLanguage, cancellationToken);
+        }
 
         // A language added after the publication gets the default language snapshot.
         foreach (var servedLanguage in new[] { language, defaultLanguage }.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -95,26 +98,42 @@ public class ThemeSnapshotService(
             $"The theme publication {publication.ToString(CultureInfo.InvariantCulture)} of store '{storeId}' has no snapshot in {language}.");
     }
 
-    protected virtual async Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken)
+    /// <summary>
+    /// A store whose theme no one has published is answered from its live files, built as a first publication would publish them and written
+    /// nowhere: anyone may ask for the snapshot, and a read must not write. The first publication is an editor's.
+    /// </summary>
+    protected virtual async Task<ThemeSnapshot> GetUnpublishedAsync(string storeId, string language, string defaultLanguage, CancellationToken cancellationToken)
     {
-        var cacheKey = CacheKey.With(GetType(), nameof(PublishFirstAsync), storeId);
+        var cacheKey = CacheKey.With(GetType(), nameof(GetUnpublishedAsync), storeId);
         if (platformMemoryCache.TryGetValue(cacheKey, out IReadOnlyList<string> errors))
         {
             throw new ThemeValidationException(errors);
         }
 
-        var cacheOptions = platformMemoryCache.GetDefaultCacheEntryOptions();
-        ConfigureCache(cacheOptions, storeId);
+        ThemeSnapshotSet snapshots;
         try
         {
-            return await themePublisher.PublishFirstAsync(storeId, cancellationToken);
+            snapshots = await themePublisher.BuildUnpublishedAsync(storeId, cancellationToken);
         }
         catch (ThemeValidationException exception)
         {
-            // Cache the failure as a publication is cached, so reads do not retry under the theme lock.
+            // Cache the failure as a snapshot is cached, so reads do not check the live files again on every request.
+            var cacheOptions = platformMemoryCache.GetDefaultCacheEntryOptions();
+            ConfigureCache(cacheOptions, storeId);
             platformMemoryCache.Set(cacheKey, exception.Errors, cacheOptions);
             throw;
         }
+
+        foreach (var servedLanguage in new[] { language, defaultLanguage }.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            // the builder names the files as store.Languages spells them, the theme default language perhaps otherwise
+            if (snapshots.Files.FirstOrDefault(x => string.Equals(x.Key, servedLanguage, StringComparison.OrdinalIgnoreCase)).Value is { } content)
+            {
+                return CreateSnapshot(storeId, servedLanguage, ThemeSnapshot.UnpublishedPublication, content);
+            }
+        }
+
+        throw new InvalidOperationException($"The live theme of store '{storeId}' gave no snapshot in {language}.");
     }
 
     protected virtual void ConfigureCache(MemoryCacheEntryOptions cacheOptions, string storeId)

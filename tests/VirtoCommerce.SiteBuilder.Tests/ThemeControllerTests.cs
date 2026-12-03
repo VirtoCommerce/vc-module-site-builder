@@ -245,6 +245,12 @@ public class ThemeControllerTests
             return Task.FromResult(1);
         }
 
+        public Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default)
+        {
+            Calls.Add($"build unpublished {storeId}");
+            return Task.FromResult(new ThemeSnapshotSet { Files = new Dictionary<string, string>() });
+        }
+
         public Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
         {
             Calls.Add($"status {storeId}");

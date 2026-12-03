@@ -119,6 +119,29 @@ public class ThemePublisher(
             cancellationToken: cancellationToken);
     }
 
+    public virtual async Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default)
+    {
+        var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
+        var storage = await themeStorageFactory.OpenAsync(storeId);
+
+        // read without the theme lock: nothing is written, and a publication meanwhile resets the cache the snapshot is kept in
+        var currentCatalog = await schemaCatalogService.GetAsync(storeId, hash: null, cancellationToken);
+        var catalog = currentCatalog == null ? null : ThemeJson.ParseObject(currentCatalog);
+        var source = await GetThemeSourceAsync(storage, includeDrafts: false);
+
+        // as a first publication checks the live files, see PublishFirstAsync
+        LeaveOutFailingCustomSections(storeId, source, catalog);
+        var errors = ValidateThemeSource(source, catalog: null, includeDrafts: false);
+        if (errors.Count > 0)
+        {
+            throw new ThemeValidationException([.. errors]);
+        }
+
+        var languages = store.Languages?.ToList() ?? [];
+        return themeSnapshotBuilder.Build(source, catalog, catalogHash: null, languages, store.GetThemeDefaultLanguage(), ThemeSnapshot.UnpublishedPublication,
+            DateTime.UtcNow);
+    }
+
     public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId);

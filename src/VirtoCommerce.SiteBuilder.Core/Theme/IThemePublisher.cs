@@ -24,6 +24,13 @@ public interface IThemePublisher
     /// <summary>Publishes the live theme files when the store has no publication yet; otherwise returns the current publication.</summary>
     Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The snapshots of the live theme files, as <see cref="PublishFirstAsync"/> would publish them, writing nothing: the storefront's snapshot of
+    /// a store whose theme no one has published yet. Their publication is <see cref="ThemeSnapshot.UnpublishedPublication"/>.
+    /// </summary>
+    /// <exception cref="ThemeValidationException">The live files fail the shape check.</exception>
+    Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default);
+
     Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default);
 
     /// <summary>
