@@ -1,6 +1,5 @@
 <template>
   <VcDropdown
-    v-if="types.length"
     v-model="open"
     :items="types"
     floating

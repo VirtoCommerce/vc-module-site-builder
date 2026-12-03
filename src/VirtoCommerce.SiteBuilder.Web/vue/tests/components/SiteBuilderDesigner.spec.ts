@@ -248,7 +248,7 @@ describe("telling open lists the page changed", () => {
 });
 
 describe("Version history while the page has unsaved changes", () => {
-  it("tells the panel, saves the changes when the panel's alert asks to, and reloads the panel's versions", async () => {
+  it("tells the panel, saves the changes when the panel's banner asks to, and reloads the panel's versions", async () => {
     const reload = vi.fn(async () => undefined);
     const Panel = defineComponent({
       name: "VersionHistory",
@@ -279,13 +279,14 @@ describe("Version history while the page has unsaved changes", () => {
     await flushPromises();
     const panel = wrapper.findComponent(Panel);
     expect(panel.props("dirty")).toBe(true);
+    reload.mockClear();
 
     panel.vm.$emit("save");
     await flushPromises();
 
     expect(platform.to("/api/site-builder/designer/save", "POST")).toHaveLength(1);
     expect(panel.props("dirty")).toBe(false);
-    expect(reload).toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

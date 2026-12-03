@@ -183,6 +183,25 @@ describe("SettingsPanel", () => {
       expect(wrapper.findAll("button").some((x) => x.text() === "Add block")).toBe(false);
     });
 
+    it("are not offered for a section that holds none and may get only hidden types", () => {
+      designer.schemas.value = { ...designer.schemas.value, sections: { bar: { blocks: ["legacy"] } }, blocks: { legacy: { hidden: true } } };
+      select([{ id: "bar-1", type: "bar", blocks: [] }]);
+      const wrapper = mountPanel();
+
+      expect(wrapper.find(".pd-settings__blocks").exists()).toBe(false);
+      expect(wrapper.text()).toContain("Nothing to set here.");
+    });
+
+    it("keep their texts by language when added in the header, which keeps every language", async () => {
+      select([{ id: "bar-1", type: "bar", blocks: [], __group: "header" }]);
+      const wrapper = mountPanel();
+
+      await wrapper.findAll("button").find((x) => x.text() === "Add block")!.trigger("click");
+      await menuItem(wrapper, "Announcement").trigger("click");
+
+      expect(designer.doc.value.content[0].blocks![0].text).toEqual({ "en-US": "Free shipping", "de-DE": "Kostenloser Versand" });
+    });
+
     it("are shown on the first settings tab only", async () => {
       designer.schemas.value = {
         ...designer.schemas.value,

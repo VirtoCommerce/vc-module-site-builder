@@ -5,7 +5,7 @@ using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
-// Mirrors designer/schema.ts newItem, so an agent and the designer create the same item; change both together.
+// Mirrors newItem in vue/src/modules/designer/schema.ts, so an agent and the designer create the same item; change both together.
 public static class SchemaDefaults
 {
     private const string SettingsKey = "settings";
@@ -47,7 +47,7 @@ public static class SchemaDefaults
         }
     }
 
-    // Sorted as the designer sorts them: the sort sets the item's key order and which of two shared fields with one id gives the value.
+    // Sorted as the designer sorts them: the sort sets the order of the setting keys and which of two shared fields with one id gives the value.
     private static IEnumerable<JsonObject> GetFields(JsonObject catalog, JsonObject schema, bool block)
     {
         if (schema == null)

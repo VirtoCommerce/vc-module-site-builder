@@ -150,7 +150,7 @@
             </button>
           </div>
         </li>
-        <li>
+        <li v-if="designer.blockTypes(section).length">
           <AddBlock
             v-slot="{ isActive, toggle: open }"
             :designer="designer"

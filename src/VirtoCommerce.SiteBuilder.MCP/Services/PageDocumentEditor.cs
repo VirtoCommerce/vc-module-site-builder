@@ -746,7 +746,7 @@ public sealed class PageDocumentEditor
     // as in the designer.
     private JsonNode InOneText(JsonNode node) => node switch
     {
-        _ when IsTranslations(node) => ThemeTranslations.Translate(ThemeJson.ParseObject(node.ToJsonString()), PageLanguage, _defaultLanguage),
+        _ when IsTranslations(node) => ThemeTranslations.Translate(ThemeJson.ParseObject(node.ToJsonString()), PageLanguage ?? _defaultLanguage, _defaultLanguage),
         JsonObject value => new JsonObject(value.Select(x => KeyValuePair.Create(x.Key, InOneText(x.Value)))),
         JsonArray list => new JsonArray([.. list.Select(InOneText)]),
         _ => node?.DeepClone(),

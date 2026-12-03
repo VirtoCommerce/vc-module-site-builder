@@ -40,6 +40,7 @@ public sealed class PageDocumentEditorTests
               "default": { "blocks": [ { "type": "announcement" }, { "id": "fixed", "type": "announcement", "text": "Free shipping" } ] }
             },
             "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] },
+            "regional": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-AT": "Servus" } } ] },
             "spaced": { "excludeShared": true, "includeShared": ["spacing"] },
             "unanchored": { "excludeShared": ["anchor"], "includeShared": ["spacing"] }
           },
@@ -154,16 +155,19 @@ public sealed class PageDocumentEditorTests
     }
 
     [Theory]
-    [InlineData(PageDocumentKind.Page, "\"Hallo\"")]
-    [InlineData(PageDocumentKind.SharedComponent, "\"Hallo\"")]
-    [InlineData(PageDocumentKind.Template, """{"en-US":"Hello","de-DE":"Hallo"}""")]
-    public async Task ATextPerLanguageDefault_IsTheTextOfThePagesLanguage_WhereTheStorefrontShowsOneText(PageDocumentKind kind, string expected)
+    [InlineData(PageDocumentKind.Page, "en-US", "greeting", "\"Hello\"")]
+    [InlineData(PageDocumentKind.SharedComponent, null, "greeting", "\"Hallo\"")]
+    [InlineData(PageDocumentKind.SharedComponent, null, "regional", "\"Servus\"")]
+    [InlineData(PageDocumentKind.Template, "en-US", "greeting", """{"en-US":"Hello","de-DE":"Hallo"}""")]
+    public async Task ATextPerLanguageDefault_IsTheTextOfThePagesLanguage_ElseOfTheStores_WhereTheStorefrontShowsOneText(PageDocumentKind kind,
+        string pageLanguage, string type, string expected)
     {
         _sources.Schemas = Schemas;
+        _sources.DefaultLanguage = "de-DE";
         var editor = PageDocumentEditor.Read(Document, kind)!;
-        editor.PageLanguage = "de-DE";
+        editor.PageLanguage = pageLanguage;
 
-        await editor.ApplyAsync([Op("add_section", type: "greeting")], _sources, CancellationToken.None);
+        await editor.ApplyAsync([Op("add_section", type: type)], _sources, CancellationToken.None);
 
         Assert.Equal(expected, Section(editor, 4)["title"]!.ToJsonString());
     }

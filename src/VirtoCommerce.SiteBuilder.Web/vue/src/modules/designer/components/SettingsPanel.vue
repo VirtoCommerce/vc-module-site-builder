@@ -139,6 +139,7 @@
           {{ $t("SITE_BUILDER.DESIGNER.NO_BLOCKS") }}
         </p>
         <AddBlock
+          v-if="designer.blockTypes(blockHolder).length"
           v-slot="{ isActive, toggle }"
           :designer="designer"
           :section="blockHolder"
@@ -215,9 +216,6 @@ const icon = computed(() => {
   return placed.value ? "lucide-link" : iconOf(schema.value);
 });
 const values = computed(() => (sel.value.kind === "page" ? props.designer.doc.value.settings : item.value));
-const blockHolder = computed(() =>
-  sel.value.kind === "section" && item.value && props.designer.canHoldBlocks(item.value) && currentTab.value === tabs.value[0] ? item.value : undefined,
-);
 const textSection = computed(() => (sel.value.kind === "page" ? undefined : props.designer.selectedSection.value));
 const itemKey = computed(() => (sel.value.kind === "page" ? `page:${sel.value.key}` : sel.value.id));
 
@@ -227,6 +225,9 @@ const menuOpen = ref(false);
 watch(itemKey, () => (activeTab.value = undefined));
 const currentTab = computed(() => (activeTab.value && tabs.value.includes(activeTab.value) ? activeTab.value : tabs.value[0]));
 const tabFields = computed(() => props.designer.selectedFields.value.filter((x) => (x.tab ?? t("SITE_BUILDER.DESIGNER.CONTENT")) === currentTab.value));
+const blockHolder = computed(() =>
+  sel.value.kind === "section" && item.value && props.designer.canHoldBlocks(item.value) && currentTab.value === tabs.value[0] ? item.value : undefined,
+);
 
 const context = computed(() => {
   const doc = props.designer.doc.value;

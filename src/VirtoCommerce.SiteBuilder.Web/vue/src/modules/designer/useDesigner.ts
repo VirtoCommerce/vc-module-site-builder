@@ -53,7 +53,7 @@ export function useDesigner() {
   const can = (capability: Capability) => !!handshake.value?.capabilities.includes(capability);
   const selection = ref<Selection | null>(null);
   const hovered = ref<string | null>(null);
-  // The tree's sections that show their blocks.
+  // The tree's sections that show their blocks; kept here so that adding a section can open its blocks.
   const expanded = reactive(new Set<string>());
 
   const eTag = ref<string>();
@@ -107,12 +107,12 @@ export function useDesigner() {
     return typeof limit === "number" && doc.value.content.filter((x) => x.type === type).length >= limit;
   };
   const blockSchema = (type?: string): ItemSchema | undefined => (type ? blockSchemaOf(schemas.value, type) : undefined);
-  const canHoldBlocks = (section: Item) => !isComponentRef(section) && !!sectionSchema(section.type)?.blocks?.length;
   // A hidden type is not offered, though the section may already hold blocks of it.
   const blockTypes = (section: Item) =>
     (sectionSchema(section.type)?.blocks ?? [])
       .map((type) => ({ type, schema: blockSchema(type) ?? { name: type } }))
       .filter((x) => !x.schema.hidden);
+  const canHoldBlocks = (section: Item) => !isComponentRef(section) && (blockTypes(section).length > 0 || !!section.blocks?.length);
 
   const templateKey = computed(() => (file.value?.type === "themes" ? templateKeyOf(file.value.path) : undefined));
   const pageType = computed(() => (templateKey.value ? pageTypeOf(templateKey.value) : undefined));
@@ -266,7 +266,9 @@ export function useDesigner() {
   }
 
   function addBlock(sectionId: string, type: string) {
-    const block = settled(newItem(type, "block", schemas.value), findSection(sectionId));
+    const section = findSection(sectionId);
+    if (!section) return;
+    const block = settled(newItem(type, "block", schemas.value), section);
     updateSection(sectionId, (x) => ({ ...x, blocks: [...(x.blocks ?? []), block] }));
     selection.value = { kind: "block", sectionId, id: block.id };
   }

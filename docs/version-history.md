@@ -7,8 +7,8 @@ This works only for stores whose pages are kept in a git repository (the content
 draft overwrites the page and no versions are kept, so the **Version history** button is not shown at all.
 
 In the Admin Shell, versions are restored from the designer's **Version history** panel. The site's **History**
-widget holds only the repository settings (turning history on or off, testing the connection), so to restore a
-version, open the page in the designer.
+widget shows the repository and its settings (turning history on or off, testing the connection), not the versions,
+so to restore a version, open the page in the designer.
 
 ## Where it comes from
 
