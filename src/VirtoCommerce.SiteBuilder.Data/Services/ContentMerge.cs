@@ -219,13 +219,7 @@ public static class ContentMerge
             return mine;
         }
 
-        var change = new ContentMergeChange
-        {
-            Key = ContentMergeKinds.Order,
-            Kind = ContentMergeKinds.Order,
-            Mine = mineMoved ? ContentMergeActions.Moved : null,
-            Theirs = theirsMoved ? ContentMergeActions.Moved : null,
-        };
+        var change = OrderChange(mineMoved, theirsMoved);
         context.Changes.Add(change);
 
         if (!mineMoved || !theirsMoved)
@@ -242,6 +236,14 @@ public static class ContentMerge
         change.Resolution = context.Resolve(change.Key);
         return change.Resolution == ContentMergeSides.Theirs ? theirs : mine;
     }
+
+    private static ContentMergeChange OrderChange(bool mineMoved, bool theirsMoved) => new()
+    {
+        Key = ContentMergeKinds.Order,
+        Kind = ContentMergeKinds.Order,
+        Mine = mineMoved ? ContentMergeActions.Moved : null,
+        Theirs = theirsMoved ? ContentMergeActions.Moved : null,
+    };
 
     /// <summary>Puts each section of <paramref name="source"/> that is kept and not yet in <paramref name="result"/> after the section it follows there.</summary>
     private static void AddMissing(List<string> result, List<string> source, HashSet<string> kept)

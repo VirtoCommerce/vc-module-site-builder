@@ -391,9 +391,11 @@ public class DesignerContentService(
             }
         }
 
-        result.Conflict = conflict.Page != null || conflict.ThemeFiles.Count > 0 ? conflict : null;
+        result.Conflict = HasStale(conflict) ? conflict : null;
         return result;
     }
+
+    private static bool HasStale(DesignerSaveConflict conflict) => conflict.Page != null || conflict.ThemeFiles.Count > 0;
 
     /// <returns>The page as it is stored now when it stays stale; <c>null</c> when it is current or merged into <paramref name="page"/>.</returns>
     private async Task<DesignerSaveConflictObject> ReconcilePageAsync(GroupedSiteBuilderPage group, DesignerSavePage page, bool merge, DesignerSaveMerge result,

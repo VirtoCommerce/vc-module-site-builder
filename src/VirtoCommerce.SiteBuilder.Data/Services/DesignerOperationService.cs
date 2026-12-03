@@ -95,6 +95,13 @@ public class DesignerOperationService(
         }
 
         var result = await CheckThemeFilesAndSaveAsync(request, group, files, themeFiles, user, cancellationToken);
+        return await AnswerSaveAsync(request, group, result, merged, cancellationToken);
+    }
+
+    /// <summary>The save as it is answered: a stale version with what is stored now, a merged save marked so.</summary>
+    private async Task<SiteBuilderOperationResult<DesignerSaveResult>> AnswerSaveAsync(DesignerSaveOperationRequest request, GroupedSiteBuilderPage group,
+        SiteBuilderOperationResult<DesignerSaveResult> result, bool merged, CancellationToken cancellationToken)
+    {
         if (result.Status == SiteBuilderOperationStatus.Conflict)
         {
             return await TellSaveConflictAsync(request, group, result, cancellationToken);
