@@ -6,9 +6,11 @@ using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.Platform.Core.Common;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.ChangePreview;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
+using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
@@ -16,7 +18,8 @@ public class ThemeOperationService(
     IAuthorizationService authorizationService,
     IValidator<SiteBuilderStoreRequest> storeRequestValidator,
     IThemePublisher themePublisher,
-    IContentHistory contentHistory) : IThemeOperationService
+    IContentHistory contentHistory,
+    IThemeTemplateService themeTemplateService) : IThemeOperationService
 {
     private const string NoHistoryWarning = "The store keeps no content history, so who last changed the drafts is not known.";
 
@@ -57,6 +60,54 @@ public class ThemeOperationService(
         catch (SiteBuilderContentConflictException ex)
         {
             return SiteBuilderOperationResult.Conflict(ex.Message).As<ThemePublicationPointer>();
+        }
+    }
+
+    public virtual Task<SiteBuilderOperationResult<ThemeTemplateDeleteResult>> DeleteTemplateAsync(ThemeTemplateDeleteRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return DeleteTemplateInternalAsync(request, user, cancellationToken);
+    }
+
+    private async Task<SiteBuilderOperationResult<ThemeTemplateDeleteResult>> DeleteTemplateInternalAsync(ThemeTemplateDeleteRequest request,
+        ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        var storeRequest = new SiteBuilderStoreRequest { StoreId = request.StoreId };
+        // a template is a theme file and the delete a write: both permissions, for the store
+        var refused = await authorizationService.CheckStoreOperationAsync(user, storeRequest, Update)
+                      ?? await authorizationService.CheckStoreOperationAsync(user, storeRequest, Templates)
+                      ?? await storeRequestValidator.CheckOperationRequestAsync(storeRequest, request.BindingErrors, cancellationToken);
+        if (refused != null)
+        {
+            return refused.As<ThemeTemplateDeleteResult>();
+        }
+
+        if (!ThemeTemplateDeletion.IsDeletable(request.Key))
+        {
+            return SiteBuilderOperationResult.Invalid(ThemeTemplateService.NotDeletableMessage).As<ThemeTemplateDeleteResult>();
+        }
+
+        try
+        {
+            var result = await themeTemplateService.DeleteAsync(request.StoreId, request.Key, request.ETag, cancellationToken);
+            if (result.References.Count > 0)
+            {
+                return SiteBuilderOperationResult.Invalid(result,
+                    $"Template '{request.Key}' is in use: change or remove the rules and pages that name it, then delete it.",
+                    result.References.Select(ThemeTemplateDeletion.Describe).ToList());
+            }
+
+            return SiteBuilderOperationResult.Success(result);
+        }
+        catch (KeyNotFoundException)
+        {
+            return SiteBuilderOperationResult.NotFound().As<ThemeTemplateDeleteResult>();
+        }
+        catch (SiteBuilderContentConflictException ex)
+        {
+            return SiteBuilderOperationResult.Conflict(ex.Message).As<ThemeTemplateDeleteResult>();
         }
     }
 

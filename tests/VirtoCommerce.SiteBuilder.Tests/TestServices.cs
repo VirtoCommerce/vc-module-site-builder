@@ -120,8 +120,9 @@ internal static class TestServices
             catalogs ?? new NoSchemaCatalogs());
 
     public static ThemeOperationService ThemeOperations(IAuthorizationService authorizationService, IThemePublisher themePublisher,
-        IContentHistory contentHistory = null, string storeId = "s1") =>
-        new(authorizationService, RequestValidators.Stores(storeId), themePublisher, contentHistory ?? new NoContentHistory());
+        IContentHistory contentHistory = null, string storeId = "s1", IThemeTemplateService themeTemplateService = null) =>
+        new(authorizationService, RequestValidators.Stores(storeId), themePublisher, contentHistory ?? new NoContentHistory(),
+            themeTemplateService ?? new Moq.Mock<IThemeTemplateService>(Moq.MockBehavior.Strict).Object);
 
     public static ContentHistoryOperationService ContentHistoryOperations(IAuthorizationService authorizationService, IContentHistory contentHistory,
         IGroupedPageService groupedPageService, IDesignerContentService designerContentService, string storeId = "s1") =>

@@ -17,4 +17,7 @@ public class ThemeTemplate
 
     /// <summary>The template has changes that are not published; without <see cref="Published"/> the draft is its only copy.</summary>
     public bool HasDraft { get; set; }
+
+    /// <summary>The template's draft deletes it: it is published until the theme's next publication, and a Discard of the draft keeps it.</summary>
+    public bool Deleted { get; set; }
 }

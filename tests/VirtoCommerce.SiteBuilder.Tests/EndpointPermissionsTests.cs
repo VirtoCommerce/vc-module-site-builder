@@ -92,6 +92,7 @@ public class EndpointPermissionsTests
         [(typeof(SiteBuilderSharedComponentsController), nameof(SiteBuilderSharedComponentsController.SaveContent))] = Permissions.SharedComponentsUpdate,
         [(typeof(ThemeController), nameof(ThemeController.Publish))] = Permissions.Publish,
         [(typeof(ThemeController), nameof(ThemeController.GetStatus))] = NoPolicy,
+        [(typeof(ThemeController), nameof(ThemeController.DeleteTemplate))] = $"{Permissions.Update} + {Permissions.Templates}",
         [(typeof(ThemeController), nameof(ThemeController.SaveCatalog))] = Permissions.Update,
         [(typeof(ThemeController), nameof(ThemeController.GetCatalog))] = NoPolicy,
         [(typeof(ThemeController), nameof(ThemeController.GeneratePalette))] = Permissions.Theme,

@@ -281,6 +281,7 @@ public class SiteBuilderContentQueryService(
             else
             {
                 template.HasDraft = true;
+                template.Deleted = ThemeTemplateDeletion.IsTombstone(await storage.ReadAsync(storage.GetDraftPath(ThemeStorage.GetTemplateFile(key))));
             }
         }
 

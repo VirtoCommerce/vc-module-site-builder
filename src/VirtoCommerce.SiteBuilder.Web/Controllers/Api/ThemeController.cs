@@ -46,6 +46,32 @@ public class ThemeController(
         return (await themeOperationService.PublishAsync(request, User, cancellationToken)).ToActionResult();
     }
 
+    /// <summary>
+    /// Deletes an alternate template in the theme's draft: the next theme publication removes it, and a Discard of its draft brings it back.
+    /// Answers 409 with the rules and pages that name the template, which keep it from being deleted.
+    /// </summary>
+    [HttpDelete("theme/template")]
+    [Authorize(ModuleConstants.Security.Permissions.Update)]
+    [Authorize(ModuleConstants.Security.Permissions.Templates)]
+    [ProducesResponseType(typeof(ThemeTemplateDeleteResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+    public async Task<ActionResult<ThemeTemplateDeleteResult>> DeleteTemplate([FromQuery] string storeId, [FromQuery] string key, [FromQuery] string eTag,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new ThemeTemplateDeleteRequest { StoreId = storeId, Key = key, ETag = eTag, BindingErrors = ModelState.GetBindingErrors() };
+        var result = await themeOperationService.DeleteTemplateAsync(request, User, cancellationToken);
+        if (result.Status == SiteBuilderOperationStatus.Invalid && result.Value?.References.Count > 0)
+        {
+            return Conflict(new { error = result.Error, errors = result.Errors, references = result.Value.References });
+        }
+
+        return result.ToActionResult();
+    }
+
     [HttpGet("theme/status")]
     [ProducesResponseType(typeof(ThemeStatus), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
