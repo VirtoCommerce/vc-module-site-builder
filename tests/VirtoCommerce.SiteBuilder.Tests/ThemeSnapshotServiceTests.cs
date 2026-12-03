@@ -366,6 +366,22 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
         Assert.Contains("'carousel'", failure.Errors.Single());
     }
 
+    [Theory]
+    [InlineData("templates/product.json")]
+    [InlineData("sections/header-group.json")]
+    [InlineData("sections/footer-group.json")]
+    public async Task ValidateFilesAsync_TypeCatalogLacksThatTheLiveFileHolds_Passes_ButNotANewOne(string file)
+    {
+        var catalog = await SaveCatalogAsync("product-info");
+        _storage.Files[Theme($"default/{file}")] = Template("sample-plugin-promo");
+
+        await _publisher.ValidateFilesAsync(StoreId, catalog, new Dictionary<string, JToken> { [file] = JToken.Parse(Template("product-info", "sample-plugin-promo")) }, Ct);
+        var failure = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            _publisher.ValidateFilesAsync(StoreId, catalog, new Dictionary<string, JToken> { [file] = JToken.Parse(Template("sample-plugin-promo", "carousel")) }, Ct));
+
+        Assert.Equal($"{file}: 's1' has a type the storefront does not have, 'carousel'", failure.Errors.Single());
+    }
+
     [Fact]
     public async Task ValidateFilesAsync_UnknownCatalogHash_Throws()
     {
@@ -387,6 +403,31 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
         Assert.Contains("'carousel'", failure.Errors.Single());
         Assert.Empty(_storage.Written);
         Assert.True(_storage.Files.ContainsKey(Theme(Product + "-draft")));
+    }
+
+    [Fact]
+    public async Task PublishAsync_LiveSectionOfATypeTheCatalogLacks_IsPublishedWithTheDrafts()
+    {
+        var catalog = await SaveCatalogAsync("product-info", "site-header");
+        _storage.Files[Theme(Product)] = Template("product-info", "sample-plugin-promo");
+        _storage.Files[Theme(Header)] = Template("site-header", "sample-plugin-bar");
+        _storage.Files[Theme(Header + "-draft")] = Template("sample-plugin-bar", "site-header");
+
+        await _publisher.PublishAsync(StoreId, catalog, null, Ct);
+
+        Assert.Equal(Template("sample-plugin-bar", "site-header"), _storage.Files[Theme(Header)]);
+    }
+
+    [Fact]
+    public async Task PublishAsync_DraftBringingInATypeTheCatalogLacks_Throws()
+    {
+        var catalog = await SaveCatalogAsync("product-info");
+        _storage.Files[Theme(Product)] = Template("product-info", "sample-plugin-promo");
+        _storage.Files[Theme(Product + "-draft")] = Template("product-info", "sample-plugin-promo", "sample-plugin-banner");
+
+        var failure = await Assert.ThrowsAsync<ThemeValidationException>(() => _publisher.PublishAsync(StoreId, catalog, null, Ct));
+
+        Assert.Equal("templates/product.json: 's2' has a type the storefront does not have, 'sample-plugin-banner'", failure.Errors.Single());
     }
 
     [Fact]

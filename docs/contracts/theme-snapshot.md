@@ -538,8 +538,10 @@ take it.
   new storefront. The server keeps every catalog by its hash and never changes one; the latest upload is the
   store's current catalog, which agents read.
 - A save and a publication name the hash of the catalog the designer previewed. The server validates the theme files
-  against that catalog with the same rules (every section and block type is one the storefront has, a theme file
-  places no shared component, and every value of a field with a closed set of values is one of them) and answers 400
+  against that catalog with the same rules (every section and block type is one the storefront has, or one the live
+  version of the same file already places and is not a custom section type, so that the sections of a storefront
+  plugin that is off or removed stay; a theme file places no shared component; and every value of a field with a
+  closed set of values is one of them) and answers 400
   `{ error, errors }` when one does not fit or the hash is unknown; each error names the file, the item and the field.
   A publication records the hash in the snapshot; one that names none is refused. A designer Save with theme files
   that names none is refused (400 `{ error }`); `api/site-builder/save` that names none is not checked against a

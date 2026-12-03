@@ -37,10 +37,15 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
             }
 
             var allowPageContent = key.StartsWith(ContentPageType, StringComparison.Ordinal);
-            ValidateItems((JArray)pageDocument["content"], ModuleConstants.SchemaKinds.Sections, file, themeCatalog, errors, allowPageContent);
+            var publishedTypes = GetPublishedTypes(source.Published?.Templates.TryGetValue(key, out var published) == true ? published : null);
+            ValidateItems((JArray)pageDocument["content"], ModuleConstants.SchemaKinds.Sections, file, themeCatalog, errors, allowPageContent, publishedTypes);
         }
 
-        foreach (var (file, sectionGroup) in new[] { (ThemeStorage.HeaderGroupFile, source.Header), (ThemeStorage.FooterGroupFile, source.Footer) })
+        foreach (var (file, sectionGroup, published) in new[]
+        {
+            (ThemeStorage.HeaderGroupFile, source.Header, source.Published?.Header),
+            (ThemeStorage.FooterGroupFile, source.Footer, source.Published?.Footer),
+        })
         {
             // A first publication checks the shape only and leaves custom sections out, as it does shared components.
             if (catalog != null)
@@ -48,7 +53,8 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
                 errors.AddRange(ThemeCustomSections.GetSectionGroupErrors(file, sectionGroup, themeCatalog, source.CustomSections.Keys));
             }
 
-            ValidateSectionGroup(ThemeCustomSections.WithoutPlacements(sectionGroup, themeCatalog, source.CustomSections.Keys), file, themeCatalog, errors);
+            ValidateSectionGroup(ThemeCustomSections.WithoutPlacements(sectionGroup, themeCatalog, source.CustomSections.Keys), file, themeCatalog, errors,
+                GetPublishedTypes(published));
         }
 
         if (source.Rules != null && source.Rules is not JObject)
@@ -59,7 +65,8 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
         return errors;
     }
 
-    protected virtual void ValidateSectionGroup(JToken token, string file, JObject catalog, IList<string> errors)
+    /// <param name="publishedTypes">The types the file places as it is live, see <see cref="GetPublishedTypes"/>.</param>
+    protected virtual void ValidateSectionGroup(JToken token, string file, JObject catalog, IList<string> errors, ICollection<string> publishedTypes)
     {
         if (token == null)
         {
@@ -72,10 +79,12 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
             return;
         }
 
-        ValidateItems(content, ModuleConstants.SchemaKinds.Sections, file, catalog, errors, allowPageContent: false);
+        ValidateItems(content, ModuleConstants.SchemaKinds.Sections, file, catalog, errors, allowPageContent: false, publishedTypes);
     }
 
-    protected virtual void ValidateItems(JArray items, string kind, string file, JObject catalog, IList<string> errors, bool allowPageContent)
+    /// <param name="publishedTypes">The types the file places as it is live, see <see cref="GetPublishedTypes"/>.</param>
+    protected virtual void ValidateItems(JArray items, string kind, string file, JObject catalog, IList<string> errors, bool allowPageContent,
+        ICollection<string> publishedTypes)
     {
         foreach (var token in items)
         {
@@ -95,7 +104,7 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
                 continue;
             }
 
-            if (!IsKnownType(catalog, kind, type, allowPageContent))
+            if (!IsKnownType(catalog, kind, type, allowPageContent) && !publishedTypes.Contains(type))
             {
                 errors.Add($"{file}: '{id}' has a type the storefront does not have, '{type}'");
             }
@@ -105,9 +114,22 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
                 ValidateValues(item, GetFields(GetItemSchema(catalog, kind, type), kind, catalog), $"{file}: '{id}'", catalog, errors);
             }
 
-            ValidateBlocks(item, id, file, catalog, errors);
+            ValidateBlocks(item, id, file, catalog, errors, publishedTypes);
         }
     }
+
+    /// <summary>
+    /// The types the live file places, as sections and as blocks at any depth, that are not custom: a type the storefront drops, as when its plugin
+    /// is off, stays in the theme until the storefront has it again, while a type a save or a publication brings in must be one the storefront has.
+    /// A type with the custom prefix is the theme's own and is checked as the theme holds it.
+    /// </summary>
+    protected virtual ICollection<string> GetPublishedTypes(JToken published) =>
+        GetItemTypes(GetPageDocument(published)?["content"] as JArray ?? [])
+            .Where(x => !x.StartsWith(ThemeStorage.CustomSectionTypePrefix, StringComparison.Ordinal))
+            .ToHashSet(StringComparer.Ordinal);
+
+    private static IEnumerable<string> GetItemTypes(JArray items) =>
+        items.OfType<JObject>().SelectMany(x => GetItemTypes(x["blocks"] as JArray ?? []).Prepend(GetString(x, "type"))).Where(x => x != null);
 
     protected virtual void ValidateValues(JObject item, IList<JObject> fields, string itemName, JObject catalog, IList<string> errors)
     {
@@ -167,14 +189,14 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
     private static bool IsPageContent(string kind, string type, bool allowPageContent) =>
         allowPageContent && kind == ModuleConstants.SchemaKinds.Sections && type == PageContentSection;
 
-    private void ValidateBlocks(JObject item, string id, string file, JObject catalog, IList<string> errors)
+    private void ValidateBlocks(JObject item, string id, string file, JObject catalog, IList<string> errors, ICollection<string> publishedTypes)
     {
         switch (item["blocks"])
         {
             case null:
                 break;
             case JArray blocks:
-                ValidateItems(blocks, ModuleConstants.SchemaKinds.Blocks, file, catalog, errors, allowPageContent: false);
+                ValidateItems(blocks, ModuleConstants.SchemaKinds.Blocks, file, catalog, errors, allowPageContent: false, publishedTypes);
                 break;
             default:
                 errors.Add($"{file}: '{id}' has blocks that are not a list");

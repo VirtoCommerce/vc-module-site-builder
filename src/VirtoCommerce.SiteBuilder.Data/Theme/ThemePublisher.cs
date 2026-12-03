@@ -135,17 +135,22 @@ public class ThemePublisher(
     {
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
 
+        var storage = await themeStorageFactory.OpenAsync(storeId);
         var source = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
+        source.Published = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         foreach (var (file, content) in files)
         {
             AddThemeFile(source, file, content);
+            if (PlacesSections(file))
+            {
+                AddThemeFile(source.Published, file, await ReadPublishedFileAsync(storage, file));
+            }
         }
 
         // the validator counts the source's custom types in place of the catalog's, so a type a file places is read as the theme holds it
         var placed = files.Values.SelectMany(ThemeCustomSections.GetPlacedTypes).Where(x => !source.CustomSections.ContainsKey(x)).ToHashSet(StringComparer.Ordinal);
         if (placed.Count > 0)
         {
-            var storage = await themeStorageFactory.OpenAsync(storeId);
             // only the folder's own types are read, so what the files name costs no read of a type the theme does not hold
             foreach (var file in (await GetCustomSectionTypesAsync(storage)).Where(placed.Contains).Select(ThemeStorage.GetCustomSectionFile))
             {
@@ -520,13 +525,42 @@ public class ThemePublisher(
     {
         var source = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         source.ThemeName = storage.ThemeName;
+        source.Published = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
 
         foreach (var file in await GetThemeFilesAsync(storage))
         {
-            AddThemeFile(source, file, await ReadThemeFileAsync(storage, source, file, includeDrafts));
+            var content = await ReadThemeFileAsync(storage, source, file, includeDrafts);
+            AddThemeFile(source, file, content);
+            if (PlacesSections(file))
+            {
+                // a file without a draft is live as the source holds it
+                AddThemeFile(source.Published, file, source.Drafts.ContainsKey(file) ? await ReadPublishedFileAsync(storage, file) : content);
+            }
         }
 
         return source;
+    }
+
+    /// <summary>A template, the header or the footer: a file whose sections the validator checks against the catalog.</summary>
+    protected virtual bool PlacesSections(string file) => GetTemplateKey(file) != null || ThemeCustomSections.IsSectionGroupFile(file);
+
+    /// <summary>The live file; null for none and for one that is not JSON.</summary>
+    protected virtual async Task<JToken> ReadPublishedFileAsync(IThemeStorage storage, string file)
+    {
+        var content = await storage.ReadAsync(file);
+        if (content == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return ThemeJson.Parse(content);
+        }
+        catch (JsonReaderException)
+        {
+            return null;
+        }
     }
 
     protected virtual async Task<IList<string>> GetThemeFilesAsync(IThemeStorage storage)
