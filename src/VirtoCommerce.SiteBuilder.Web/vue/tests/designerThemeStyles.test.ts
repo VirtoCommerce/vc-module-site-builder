@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  addFont,
+  basicTokens,
+  normalizeStyleValue,
+  readStyleTokens,
+  readStyles,
+  removeFont,
+  setStyleToken,
+  styleValueError,
+  stylesFile,
+  otherTokenCount,
+} from "../src/modules/designer/themeStyles";
+
+const TOKENS = readStyleTokens({
+  vc_base_font_family: { type: "font", level: "basic" },
+  vc_radius: { type: "length", level: "basic" },
+  vc_chip_radius: { type: "length", level: "advanced" },
+  vc_future: { type: 5, level: "basic" },
+  vc_text: "length",
+});
+
+test("the storefront's style tokens are those with a type and a level; the basic ones are the designer's fields", () => {
+  assert.deepEqual(Object.keys(TOKENS), ["vc_base_font_family", "vc_radius", "vc_chip_radius"]);
+  assert.deepEqual(basicTokens(TOKENS), ["vc_base_font_family", "vc_radius"]);
+  assert.deepEqual(readStyleTokens(undefined), {});
+});
+
+test("an agent's values the designer has no fields for are kept and counted", () => {
+  const styles = readStyles({ tokens: { vc_chip_radius: "2px", vc_radius: "4px" }, shadow: "none" });
+  const edited = setStyleToken(styles, "vc_radius", "8px");
+  assert.deepEqual(stylesFile(edited), { tokens: { vc_chip_radius: "2px", vc_radius: "8px" }, shadow: "none" });
+  assert.equal(otherTokenCount(edited, TOKENS), 1);
+});
+
+test("a file of styles without its empty parts, so a theme whose styles are cleared has none", () => {
+  assert.deepEqual(stylesFile(readStyles(undefined)), {});
+  assert.deepEqual(stylesFile(setStyleToken(readStyles({ fonts: [], tokens: { vc_radius: "4px" } }), "vc_radius", null)), {});
+});
+
+test("the same Google family replaces its font, files of one family gather in one font, and a fifth font is refused", () => {
+  let styles = addFont(readStyles(undefined), { source: "google", family: "Roboto", weights: [400] });
+  styles = addFont(styles, { source: "google", family: "Roboto", weights: [400, 700], italic: true });
+  styles = addFont(styles, { source: "file", family: "Acme", files: [{ url: "https://a/1.woff2", weight: 400 }] });
+  styles = addFont(styles, { source: "file", family: "Acme", files: [{ url: "https://a/2.woff2", weight: 700 }] });
+  assert.deepEqual(styles.fonts, [
+    { source: "google", family: "Roboto", weights: [400, 700], italic: true },
+    { source: "file", family: "Acme", files: [{ url: "https://a/1.woff2", weight: 400 }, { url: "https://a/2.woff2", weight: 700 }] },
+  ]);
+  for (const family of ["B", "C", "D"]) styles = addFont(styles, { source: "google", family });
+  assert.deepEqual(styles.fonts?.map((x) => x.family), ["Roboto", "Acme", "B", "C"]);
+});
+
+test("removing a font removes the tokens that name it, which a save would refuse", () => {
+  const styles = readStyles({ fonts: [{ source: "google", family: "Roboto" }], tokens: { vc_base_font_family: "Roboto", vc_radius: "4px" } });
+  assert.deepEqual(stylesFile(removeFont(styles, "Roboto", TOKENS)), { tokens: { vc_radius: "4px" } });
+});
+
+test("a bare number gets px; a value the server would refuse is an error", () => {
+  assert.equal(normalizeStyleValue("length", " 12 "), "12px");
+  assert.equal(normalizeStyleValue("length", "0"), "0");
+  assert.equal(normalizeStyleValue("width", "1280"), "1280px");
+  assert.equal(normalizeStyleValue("letter-spacing", "0.1"), "0.1");
+  for (const [type, value] of [["length", "0"], ["length", "64px"], ["length", "0.5rem"], ["width", "640px"], ["width", "160rem"]] as const) assert.equal(styleValueError(type, value), false, value);
+  for (const [type, value] of [["length", "65px"], ["length", "-1px"], ["length", "4"], ["length", "big"], ["width", "0"], ["width", "300px"]] as const) assert.equal(styleValueError(type, value), true, value);
+});

@@ -2,6 +2,7 @@ import type { DesignerSaveFile } from "./designerSave";
 import { THEME_FILES, type ThemePart } from "./history";
 import { isRecord, isText } from "./json";
 import { humanize } from "./schema";
+import { stylesFile, type ThemeStyles } from "./themeStyles";
 
 export interface Brand {
   /** The logo on light backgrounds: the header in the light theme. */
@@ -26,11 +27,15 @@ export interface ThemeLook {
   brand: Brand;
   light: Record<string, string>;
   dark: Record<string, string>;
+  styles: ThemeStyles;
 }
 
 export type LookPart = keyof ThemeLook;
 
-export const LOOK_FILES: Readonly<Record<LookPart, ThemePart>> = { brand: "brand", light: "palette", dark: "darkPalette" };
+export const LOOK_FILES: Readonly<Record<LookPart, ThemePart>> = { brand: "brand", light: "palette", dark: "darkPalette", styles: "styles" };
+
+/** The look's files a version restores. */
+export const LOOK_HISTORY: readonly ThemePart[] = Object.values(LOOK_FILES);
 
 const LOOK_PARTS = Object.keys(LOOK_FILES) as LookPart[];
 
@@ -66,7 +71,10 @@ export const brandFile = (brand: Brand): Brand =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const fileContent = (look: ThemeLook, part: LookPart) => (part === "brand" ? brandFile(look.brand) : look[part]);
+function fileContent(look: ThemeLook, part: LookPart) {
+  if (part === "brand") return brandFile(look.brand);
+  return part === "styles" ? stylesFile(look.styles) : look[part];
+}
 
 export function lookFiles(theme: string, look: ThemeLook, saved: ThemeLook): { part: LookPart; file: Omit<DesignerSaveFile, "eTag"> }[] {
   return LOOK_PARTS.filter((part) => !same(fileContent(look, part), fileContent(saved, part))).map((part) => ({
@@ -79,13 +87,15 @@ export function lookFiles(theme: string, look: ThemeLook, saved: ThemeLook): { p
  * An empty brand is left out so that the published one shows, unless it is the theme's own. A palette without light
  * colors is null, because a publication then keeps none.
  */
-export function lookDraft(look: ThemeLook, emptyBrand = false): { brand?: Brand; palette: Palette | null } {
+export function lookDraft(look: ThemeLook, emptyBrand = false): { brand?: Brand; palette: Palette | null; styles: ThemeStyles | null } {
   const brand = brandFile(look.brand);
   const hasLight = Object.keys(look.light).length > 0;
   const hasDark = Object.keys(look.dark).length > 0;
+  const styles = stylesFile(look.styles);
   return {
     ...(Object.keys(brand).length || emptyBrand ? { brand } : {}),
     palette: hasLight ? { light: look.light, ...(hasDark ? { dark: look.dark } : {}) } : null,
+    styles: Object.keys(styles).length ? styles : null,
   };
 }
 

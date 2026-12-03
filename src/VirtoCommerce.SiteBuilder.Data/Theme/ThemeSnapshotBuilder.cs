@@ -74,6 +74,7 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
         snapshot.Footer = GetSectionGroup(ThemeCustomSections.WithoutPlacements(source.Footer, catalog, source.CustomSections.Keys));
         snapshot.Brand = GetBrand(source.Brand, source.SettingsData);
         snapshot.Palette = GetPalette(source.Palette, source.PaletteDark);
+        snapshot.Styles = ThemeStyles.Read(source.Styles);
         snapshot.CustomSections = GetCustomSections(source.CustomSections);
         snapshot.AssetsBaseUrl = customSectionUrlPolicy.GetAssetsBaseUrl();
         snapshot.Menus = GetMenus(catalog, snapshot.Header, snapshot.Footer);

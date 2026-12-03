@@ -28,7 +28,7 @@ namespace VirtoCommerce.SiteBuilder.Tests;
 
 internal static class TestServices
 {
-    public static SiteBuilderContentGuard ContentGuard { get; } = new(new SiteBuilderHtmlSanitizer());
+    public static SiteBuilderContentGuard ContentGuard { get; } = new(new SiteBuilderHtmlSanitizer(), () => CustomSectionUrlPolicy());
 
     public const string AssetsUrl = "https://cdn.example/assets/";
 

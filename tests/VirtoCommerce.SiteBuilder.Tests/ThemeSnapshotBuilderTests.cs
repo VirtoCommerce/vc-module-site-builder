@@ -16,6 +16,16 @@ public class ThemeSnapshotBuilderTests
     private readonly ThemeSnapshotBuilder _builder = TestServices.ThemeSnapshotBuilder(assetsUrl: null);
 
     [Fact]
+    public void Build_Styles_AreInTheSnapshotAsTheFileHasThem_AndLeftOutWhenItSetsNothing()
+    {
+        var styles = JObject.Parse("""{ "tokens": { "vc_radius": "4px" }, "shadow": "none" }""");
+
+        Assert.True(JToken.DeepEquals(styles, Snapshot(Source(styles: styles))["styles"]));
+        Assert.Null(Snapshot(Source(styles: new JObject()))["styles"]);
+        Assert.Null(Snapshot(Source())["styles"]);
+    }
+
+    [Fact]
     public void Build_RulesWithoutIds_AssignsIdsConditionsAndTheDefaultRulesOfAPageTypeWithoutRules()
     {
         var rules = Snapshot(Source(rules: JObject.Parse("""

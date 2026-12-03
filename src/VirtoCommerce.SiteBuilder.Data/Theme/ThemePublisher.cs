@@ -177,6 +177,7 @@ public class ThemePublisher(
         if (catalogHash == null)
         {
             LeaveOutFailingCustomSections(storeId, source, catalog);
+            LeaveOutFailingStyles(storeId, source);
         }
 
         // a first publication has left out what fails, so a second pass, whose verdict could differ, would only fail it
@@ -298,6 +299,19 @@ public class ThemePublisher(
         {
             source.CustomSections.Remove(type);
             logger.LogWarning("The first theme publication of store {StoreId} leaves out the custom section type {Type}: {Reason}", storeId, type, reason);
+        }
+    }
+
+    /// <summary>Styles that fail, such as a font file of another environment's asset library, would keep the store's storefront from any theme.</summary>
+    protected virtual void LeaveOutFailingStyles(string storeId, ThemeSource source)
+    {
+        var errors = source.InvalidFiles.Remove(ThemeStorage.StylesFile)
+            ? [$"{ThemeStorage.StylesFile}: not valid JSON"]
+            : contentGuard.GuardThemeFile(ThemeStorage.StylesFile, source.Styles, catalog: null).Errors;
+        if (errors.Count > 0)
+        {
+            source.Styles = null;
+            logger.LogWarning("The first theme publication of store {StoreId} leaves out the styles: {Reason}", storeId, string.Join("; ", errors));
         }
     }
 
@@ -477,6 +491,7 @@ public class ThemePublisher(
             [ThemeStorage.SettingsDataFile] = source.SettingsData,
             [ThemeStorage.PaletteFile] = source.Palette,
             [ThemeStorage.DarkPaletteFile] = source.PaletteDark,
+            [ThemeStorage.StylesFile] = source.Styles,
         };
         foreach (var (key, document) in source.Templates)
         {
@@ -492,7 +507,13 @@ public class ThemePublisher(
         foreach (var (file, content) in files.Where(x => x.Value != null))
         {
             var result = contentGuard.GuardThemeFile(file, content, catalog);
-            errors.AddRange(result.Errors);
+
+            // Styles are refused when they are published: the designer has fields for a part of them only, and the asset library may
+            // have moved since. The storefront loads no file from elsewhere.
+            if (file != ThemeStorage.StylesFile || source.Drafts.ContainsKey(file))
+            {
+                errors.AddRange(result.Errors);
+            }
 
             if (result.Changed && source.Drafts.TryGetValue(file, out var draft))
             {
@@ -550,6 +571,7 @@ public class ThemePublisher(
         ThemeStorage.SettingsDataFile => (source, content) => source.SettingsData = content,
         ThemeStorage.PaletteFile => (source, content) => source.Palette = content,
         ThemeStorage.DarkPaletteFile => (source, content) => source.PaletteDark = content,
+        ThemeStorage.StylesFile => (source, content) => source.Styles = content,
         _ => throw new InvalidOperationException($"The theme part '{file}' has no place in the theme source."),
     };
 

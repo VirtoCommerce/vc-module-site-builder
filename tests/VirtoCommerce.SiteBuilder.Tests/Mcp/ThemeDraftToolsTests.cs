@@ -104,6 +104,132 @@ public sealed class ThemeDraftToolsTests : IAsyncDisposable
         Assert.Contains(change.Changes, x => x.Field == "faviconUrl" && x.To?.ToString() == "/new.ico");
     }
 
+    private const string StyleTokens = """{ "vc_base_font_family": { "type": "font", "level": "basic" }, "vc_radius": { "type": "length", "level": "basic" } }""";
+    private const string StylesFile = "config/styles.json";
+
+    private static readonly object Roboto = new { source = "google", family = "Roboto", weights = new[] { 400, 700 } };
+
+    [Fact]
+    public async Task TheStyles_AreSavedAsADraft_AndReadBack()
+    {
+        await _context.SeedThemeAsync(StoreA, styleTokens: StyleTokens);
+
+        var change = (await _context.CallAsync(Designer(), Tool, new
+        {
+            store_id = StoreA,
+            part = "styles",
+            fonts = new[] { Roboto },
+            style_tokens = new Dictionary<string, string> { ["vc_base_font_family"] = "Roboto", ["vc_radius"] = "4px" },
+            shadow = "none",
+        })).EnsureSucceeded().Read<ThemeFileChange>();
+
+        var expected = JsonNode.Parse("""
+            { "fonts": [ { "source": "google", "family": "Roboto", "weights": [400, 700] } ], "tokens": { "vc_base_font_family": "Roboto", "vc_radius": "4px" }, "shadow": "none" }
+            """);
+        Assert.False(change.DryRun);
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(_context.ReadThemeFile(StoreA, StylesFile, draft: true)!)));
+        Assert.Null(_context.ReadThemeFile(StoreA, StylesFile));
+
+        var read = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", dryRun = true })).EnsureSucceeded().Read<ThemeFileChange>();
+
+        Assert.True(read.DryRun);
+        Assert.True(JsonNode.DeepEquals(expected, read.Values));
+        Assert.True(read.VersionTokens.ContainsKey($"default/{StylesFile}"));
+    }
+
+    [Fact]
+    public async Task ReadingTheStyles_ListsTheTokensTheStorefrontTakes_WithTheirTypeAndLevel_AndAnEditDoesNot()
+    {
+        await _context.SeedThemeAsync(StoreA, styleTokens: StyleTokens);
+
+        var read = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", dryRun = true })).EnsureSucceeded().Read<ThemeFileChange>();
+        var edit = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", shadow = "none", dryRun = true })).EnsureSucceeded().Read<ThemeFileChange>();
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(StyleTokens), read.StyleTokens));
+        Assert.Null(edit.StyleTokens);
+    }
+
+    [Fact]
+    public async Task AStylesEdit_ChangesWhatItNames_AndNullOrAnEmptyTextRemoves()
+    {
+        await _context.SeedThemeAsync(StoreA, styleTokens: StyleTokens);
+        _context.SeedThemeFile(StoreA, StylesFile, """{ "fonts": [ { "source": "google", "family": "Roboto" } ], "tokens": { "vc_radius": "4px", "vc_base_font_family": "Roboto" }, "shadow": "none" }""");
+
+        (await _context.CallAsync(Designer(), Tool, new
+        {
+            store_id = StoreA,
+            part = "styles",
+            style_tokens = new Dictionary<string, string> { ["vc_radius"] = null },
+            shadow = "",
+        })).EnsureSucceeded();
+
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{ "fonts": [ { "source": "google", "family": "Roboto" } ], "tokens": { "vc_base_font_family": "Roboto" } }"""),
+            JsonNode.Parse(_context.ReadThemeFile(StoreA, StylesFile, draft: true)!)));
+    }
+
+    [Fact]
+    public async Task AStylesDryRun_ShowsTheChanges_AndWritesNothing()
+    {
+        await _context.SeedThemeAsync(StoreA, styleTokens: StyleTokens);
+        var before = _context.Blobs.Files.ToDictionary(x => x.Key, x => x.Value);
+
+        var change = (await _context.CallAsync(Designer(), Tool, new
+        {
+            store_id = StoreA,
+            part = "styles",
+            style_tokens = new Dictionary<string, string> { ["vc_radius"] = "4px" },
+            dryRun = true,
+        })).EnsureSucceeded().Read<ThemeFileChange>();
+
+        Assert.True(change.DryRun);
+        Assert.NotEmpty(change.Changes);
+        Assert.Equal(before, _context.Blobs.Files);
+    }
+
+    [Theory]
+    [InlineData("vc_radius", "65px", "'vc_radius' must be 0, or up to 64px or 4rem")]
+    [InlineData("vc_base_font_family", "Roboto", "names the font 'Roboto'")]
+    [InlineData("vc_other", "4px", "is not a style token the storefront has")]
+    public async Task AnInvalidStyle_IsRefusedWithTheRule_AndNothingIsSaved(string token, string value, string reason)
+    {
+        await _context.SeedThemeAsync(StoreA, styleTokens: StyleTokens);
+
+        var result = await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", style_tokens = new Dictionary<string, string> { [token] = value } });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains(reason, result.Error, StringComparison.Ordinal);
+        Assert.Null(_context.ReadThemeFile(StoreA, StylesFile, draft: true));
+    }
+
+    [Fact]
+    public async Task AStorefrontWithoutStyleTokens_IsNamedInTheRefusal_ButReadingWorks()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var edit = await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", shadow = "none" });
+        var read = await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, edit.Outcome);
+        Assert.Contains("storefront", edit.Error, StringComparison.Ordinal);
+        Assert.Null(_context.ReadThemeFile(StoreA, StylesFile, draft: true));
+        read.EnsureSucceeded();
+    }
+
+    [Fact]
+    public async Task TheStyles_AreRefusedWithAnOldVersionToken_AndTheirArgumentsWithAnotherPart()
+    {
+        await _context.SeedThemeAsync(StoreA, styleTokens: StyleTokens);
+
+        var old = await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", version_token = "\"old\"", shadow = "none" });
+        var misplaced = await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "palette", shadow = "none" });
+
+        Assert.Equal(McpToolCallOutcome.Failed, old.Outcome);
+        Assert.Contains("changed since you read it", old.Error, StringComparison.Ordinal);
+        Assert.Equal(McpToolCallOutcome.Failed, misplaced.Outcome);
+        Assert.Contains("do not apply to part 'palette'", misplaced.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task APaletteDryRun_ShowsTheFailingPairs_AndWritesNothing()
     {

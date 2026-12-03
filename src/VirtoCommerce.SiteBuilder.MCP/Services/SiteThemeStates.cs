@@ -22,6 +22,7 @@ public class SiteThemeStates(
         (ThemeDraftTools.BrandPart, ThemeStorage.BrandFile),
         (ThemeDraftTools.PalettePart, ThemeStorage.PaletteFile),
         ("palette_dark", ThemeStorage.DarkPaletteFile),
+        (ThemeDraftTools.StylesPart, ThemeStorage.StylesFile),
     ];
 
     public async Task<ThemeOverview> ReadAsync(ClaimsPrincipal user, string storeId, bool full, CancellationToken cancellationToken)

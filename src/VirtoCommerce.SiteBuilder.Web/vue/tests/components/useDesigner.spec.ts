@@ -384,6 +384,13 @@ describe("useDesigner: editing and saving", () => {
     expect(designer.discardable.value).toEqual({ page: true, theme: ["header"] });
   });
 
+  it("offers an agent's first draft of the styles, as the designer has fields for a part of them only", async () => {
+    themeStatus = { publication: 3, drafts: ["config/styles.json", "config/brand.json"], newDrafts: ["config/styles.json", "config/brand.json"] };
+    await openDatabasePage();
+
+    expect(designer.discardable.value).toEqual({ page: false, theme: ["styles"] });
+  });
+
   it("offers each custom section type with a draft, one never published too, and discards it as its theme file", async () => {
     themeStatus = {
       publication: 3,
@@ -832,6 +839,23 @@ describe("api: theme files and what may not exist", () => {
 
     look.setBrand("logoUrl", "/new.svg");
     expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/brand.json"]);
+  });
+
+  it("shows the styles of the theme's file in the preview and never saves them; null when the theme has none", async () => {
+    const styles = { tokens: { vc_radius: "4px" } };
+    themeFiles["default/config/styles.json"] = styles;
+    const look = scope.run(() => useThemeLook())!;
+
+    await look.load(STORE, "default");
+    look.setColor("light", "color_primary_500", "#000000");
+
+    expect(look.draft.value?.styles).toEqual(styles);
+    expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/palette.json"]);
+
+    delete themeFiles["default/config/styles.json"];
+    await look.load(STORE, "default");
+
+    expect(look.draft.value?.styles).toBeNull();
   });
 
   it("reads no settings file for a theme with a brand file; a refusal is the server's, not a theme without a brand", async () => {

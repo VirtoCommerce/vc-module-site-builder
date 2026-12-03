@@ -209,6 +209,54 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_StylesDraft_GoesLiveOrIsRefusedWithTheReason()
+    {
+        const string styles = "default/config/styles.json";
+        await SeedThemeAsync();
+        _storage.Files[Theme(styles + "-draft")] = """{ "tokens": { "vc_radius": "4px;}" } }""";
+
+        var refused = await Service().PublishAsync(Publish(), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, refused.Status);
+        Assert.StartsWith("config/styles.json: 'vc_radius'", Assert.Single(refused.Errors));
+        AssertNothingPublished();
+
+        _storage.Files[Theme(styles + "-draft")] = """{ "tokens": { "vc_radius": "4px" } }""";
+
+        Assert.True((await Service().PublishAsync(Publish(), User, Ct)).Succeeded);
+        Assert.Contains("4px", _storage.Files[Theme(styles)]);
+        Assert.False(_storage.Files.ContainsKey(Theme(styles + "-draft")));
+        Assert.Contains("\"styles\":{\"tokens\":{\"vc_radius\":\"4px\"}}", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
+    public async Task PublishAsync_LiveStylesThatFail_StayLive_WhateverElseIsPublished()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
+
+        var result = await Service().PublishAsync(Publish(), User, Ct);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
+    public async Task PublishFirstAsync_StylesThatFail_AreLeftOut_AndTheThemeIsPublished()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
+
+        await Publisher().PublishFirstAsync(StoreId, Ct);
+
+        Assert.DoesNotContain("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    // the address of an asset library the store had before
+    private const string FailingStyles =
+        """{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://old.example/acme.woff2" } ] } ] }""";
+
+    [Fact]
     public async Task PublishAsync_HeaderDraftWithColorsThatFailInTheDarkPalette_IsRefusedWithTheSection()
     {
         await SeedThemeAsync();

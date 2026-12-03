@@ -1,0 +1,292 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Extensions.Options;
+using ModelContextProtocol;
+using VirtoCommerce.AssetsModule.Core.Assets;
+using VirtoCommerce.MCP.Core.Models;
+using VirtoCommerce.Platform.Core.Exceptions;
+using VirtoCommerce.SiteBuilder.MCP.Tools;
+
+namespace VirtoCommerce.SiteBuilder.MCP.Services;
+
+/// <summary>
+/// A file an agent puts into a store's asset library, for the theme or a page: checked by its content, kept in the folder the
+/// designer's Assets Library opens, and never written over a file already there, so an upload changes nothing a customer sees.
+/// </summary>
+public class AssetUploads(IBlobStorageProvider blobStorageProvider, IBlobUrlResolver blobUrlResolver, IOptions<McpOptions> mcpOptions)
+{
+    // The largest file taken, decoded: 10 MB.
+    public const int MaxFileBytes = 10 * 1024 * 1024;
+
+    // What a call adds to the file's base64: the JSON-RPC envelope and the other arguments.
+    public const int RequestOverheadBytes = 4 * 1024;
+
+    public const string Added = "added";
+    public const string Unchanged = "unchanged";
+
+    // The length of the content hash a name gets when a file of that name holds other content.
+    private const int HashLength = 8;
+
+    private static readonly byte[] _jpegStart = [0xFF, 0xD8, 0xFF];
+    private static readonly byte[] _pngStart = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    private static readonly byte[] _icoStart = [0x00, 0x00, 0x01, 0x00];
+    private static readonly byte[] _trueTypeStart = [0x00, 0x01, 0x00, 0x00];
+
+    // Each type by the file's first bytes, with the extensions its name may carry and whether a font file names it.
+    private static readonly FileKind[] _kinds =
+    [
+        new("JPEG", ["jpg", "jpeg"], Font: false, x => x.StartsWith(_jpegStart)),
+        new("PNG", ["png"], Font: false, x => x.StartsWith(_pngStart)),
+        new("GIF", ["gif"], Font: false, x => x.StartsWith("GIF87a"u8) || x.StartsWith("GIF89a"u8)),
+        new("WebP", ["webp"], Font: false, x => x.Length >= 12 && x.StartsWith("RIFF"u8) && x[8..12].SequenceEqual("WEBP"u8)),
+        new("ICO", ["ico"], Font: false, x => x.StartsWith(_icoStart)),
+        new("WOFF2", ["woff2"], Font: true, x => x.StartsWith("wOF2"u8)),
+        new("WOFF", ["woff"], Font: true, x => x.StartsWith("wOFF"u8)),
+        // TrueType outlines: a .ttf file, or an OpenType font named .otf
+        new("TTF", ["ttf", "otf"], Font: true, x => x.StartsWith(_trueTypeStart) || x.StartsWith("true"u8)),
+        new("OTF", ["otf"], Font: true, x => x.StartsWith("OTTO"u8)),
+    ];
+
+    /// <summary>
+    /// The platform's MCP:MaxRequestBodySize, the largest call in bytes, or null when it sets none. A bigger call is answered with
+    /// 413 before it reaches a tool, so the tool cannot refuse it itself: its answers say the limit instead.
+    /// </summary>
+    public virtual long? MaxRequestBytes => mcpOptions.Value.MaxRequestBodySize > 0 ? mcpOptions.Value.MaxRequestBodySize : null;
+
+    /// <summary>The largest file one call carries: 10 MB, or less when the request limit leaves less room for its base64.</summary>
+    public virtual long MaxCallFileBytes => MaxRequestBytes is { } limit
+        ? Math.Clamp((limit - RequestOverheadBytes) / 4 * 3, 0, MaxFileBytes)
+        : MaxFileBytes;
+
+    /// <summary>The folder of a store's asset library, the one the designer's Assets Library opens.</summary>
+    public static string GetLibraryFolder(string storeId) => $"/stores/{storeId}/Page Builder";
+
+    /// <summary>Checks the file and keeps it, unless <paramref name="dryRun"/>; the answer says where it is and its public link.</summary>
+    public virtual async Task<AssetUpload> UploadAsync(string storeId, string folder, string fileName, byte[] file, bool dryRun)
+    {
+        var folderUrl = GetFolderUrl(storeId, folder);
+        var name = GetFileName(fileName);
+        var kind = GetCheckedKind(file, name);
+
+        var (path, outcome) = await GetTargetAsync(folderUrl, name, file);
+
+        if (!dryRun && outcome == Added)
+        {
+            await SaveAsync(path, file);
+        }
+
+        var upload = new AssetUpload
+        {
+            Action = AssetTools.UploadAction,
+            ObjectType = "asset",
+            ObjectId = path,
+            ObjectName = Path.GetFileName(path),
+            DryRun = dryRun,
+            StoreId = storeId,
+            FolderUrl = folderUrl,
+            FileName = Path.GetFileName(path),
+            Url = await GetUrlAsync(path),
+            Type = kind.Name,
+            IsFont = kind.Font,
+            SizeBytes = file.Length,
+            Outcome = outcome,
+            MaxRequestBytes = MaxRequestBytes,
+            MaxFileBytes = MaxCallFileBytes,
+        };
+
+        if (outcome == Added)
+        {
+            upload.AddChange("file", null, upload.Url);
+        }
+
+        if (upload.FileName != name)
+        {
+            upload.Note = $"A file named '{name}' in this folder holds other content, so this one is kept as '{upload.FileName}': an upload " +
+                "never writes over a file.";
+        }
+        else if (name != fileName.Trim())
+        {
+            upload.Note = $"Kept as '{name}': a name keeps Latin letters, digits, '-', '_' and '.'.";
+        }
+
+        return upload;
+    }
+
+    /// <summary>The store's library folder, or a folder in it; each name of the path keeps Latin letters, digits, '-' and '_'.</summary>
+    public virtual string GetFolderUrl(string storeId, string folder)
+    {
+        var root = GetLibraryFolder(storeId);
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return root;
+        }
+
+        var names = folder.Trim().Trim('/').Split('/');
+        if (names.Any(x => x.Length == 0 || x.Any(c => !IsNameCharacter(c) || c == '.')))
+        {
+            throw new McpException($"folder '{folder}' is not a folder of the store's library: name it with Latin letters, digits, '-' and '_', " +
+                "with '/' between folders, such as brand or fonts/headings.");
+        }
+
+        return root + "/" + string.Join('/', names);
+    }
+
+    /// <summary>The name a file is kept under: other characters than Latin letters, digits, '-', '_' and '.' become '-'.</summary>
+    public virtual string GetFileName(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            throw new McpException("file_name is required: the name to keep the file under, such as logo.png or acme-sans-700.woff2.");
+        }
+
+        var name = Path.GetFileName(fileName.Trim().Replace('\\', '/'));
+        var cleaned = new StringBuilder(name.Length);
+        foreach (var character in name)
+        {
+            cleaned.Append(IsNameCharacter(character) ? character : '-');
+        }
+
+        var result = cleaned.ToString().Trim('-', '.');
+        var stem = Path.GetFileNameWithoutExtension(result);
+        if (stem.Length == 0 || !stem.Any(char.IsAsciiLetterOrDigit) || Path.GetExtension(result).Length < 2)
+        {
+            throw new McpException($"file_name '{fileName}' needs a Latin letter or digit and an extension, such as logo.png: a name keeps " +
+                "Latin letters, digits, '-', '_' and '.'.");
+        }
+
+        return result;
+    }
+
+    /// <summary>The largest file a call carries here, and why: the request limit, when it is what sets it.</summary>
+    public virtual string DescribeLimit()
+    {
+        return MaxRequestBytes is { } limit
+            ? string.Create(CultureInfo.InvariantCulture, $"This platform takes calls of up to {limit:N0} bytes (MCP:MaxRequestBodySize), ") +
+              $"so a call carries a file of up to {FormatSize(MaxCallFileBytes)}; a bigger call is answered with 413."
+            : $"This platform sets no limit on a call, so a call carries a file of up to {FormatSize(MaxCallFileBytes)}.";
+    }
+
+    // 12 bytes, 245.5 KB, 3.2 MB.
+    public static string FormatSize(long bytes)
+    {
+        return bytes switch
+        {
+            1 => "1 byte",
+            < 1024 => $"{bytes} bytes",
+            < 1024 * 1024 => string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024.0:0.#} KB"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{bytes / (1024.0 * 1024):0.#} MB"),
+        };
+    }
+
+    // The type by the file's first bytes, which its name's extension must match. SVG is never taken: it can carry scripts.
+    protected virtual FileKind GetCheckedKind(byte[] file, string name)
+    {
+        if (file == null || file.Length == 0)
+        {
+            throw new McpException("file is empty: send the file's bytes in base64 as file, or its local path as file_path with the client's hook " +
+                $"(Site Builder's README, AI agents). {DescribeLimit()}");
+        }
+
+        if (file.Length > MaxFileBytes)
+        {
+            throw new McpException(string.Create(CultureInfo.InvariantCulture,
+                $"The file has {file.Length:N0} bytes ({FormatSize(file.Length)}); upload_asset takes at most {MaxFileBytes:N0} (10 MB)."));
+        }
+
+        var extension = Path.GetExtension(name).TrimStart('.');
+        if (extension.Equals("svg", StringComparison.OrdinalIgnoreCase) || extension.Equals("svgz", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new McpException("SVG files are not taken: an SVG file can carry scripts. Send the image as PNG or WebP.");
+        }
+
+        var kind = _kinds.FirstOrDefault(x => x.Matches(file))
+            ?? throw new McpException($"'{name}' is not a JPEG, PNG, GIF, WebP or ICO image, nor a WOFF2, WOFF, TTF or OTF font, by its first " +
+                "bytes; only these types are taken.");
+
+        if (!kind.Extensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new McpException($"'{name}' holds a {kind.Name} file by its first bytes: name it .{string.Join(" or .", kind.Extensions)}.");
+        }
+
+        return kind;
+    }
+
+    // The path the file is kept under, never one that holds other content: that name gets a hash of the content.
+    protected virtual async Task<(string Path, string Outcome)> GetTargetAsync(string folderUrl, string name, byte[] file)
+    {
+        var path = $"{folderUrl}/{name}";
+
+        return await GetStoredAsync(path, file) switch
+        {
+            null => (path, Added),
+            true => (path, Unchanged),
+            false => await GetHashedTargetAsync(folderUrl, name, file),
+        };
+    }
+
+    private async Task<(string Path, string Outcome)> GetHashedTargetAsync(string folderUrl, string name, byte[] file)
+    {
+        var hash = Convert.ToHexStringLower(SHA256.HashData(file))[..HashLength];
+        var path = $"{folderUrl}/{Path.GetFileNameWithoutExtension(name)}-{hash}{Path.GetExtension(name)}";
+
+        return await GetStoredAsync(path, file) switch
+        {
+            null => (path, Added),
+            true => (path, Unchanged),
+            false => throw new McpException($"'{name}' and '{Path.GetFileName(path)}' in '{folderUrl}' both hold other files: upload it " +
+                "under another file_name."),
+        };
+    }
+
+    // null when no file is there; whether the file there has this content otherwise.
+    private async Task<bool?> GetStoredAsync(string path, byte[] file)
+    {
+        var existing = await blobStorageProvider.GetBlobInfoAsync(path);
+        if (existing == null)
+        {
+            return null;
+        }
+
+        if (existing.Size != 0 && existing.Size != file.Length)
+        {
+            return false;
+        }
+
+        await using var stream = await blobStorageProvider.OpenReadAsync(path);
+        using var content = new MemoryStream();
+        await stream.CopyToAsync(content);
+
+        return content.ToArray().AsSpan().SequenceEqual(file);
+    }
+
+    private async Task SaveAsync(string path, byte[] file)
+    {
+        try
+        {
+            await using var stream = await blobStorageProvider.OpenWriteAsync(path);
+            await stream.WriteAsync(file);
+        }
+        catch (PlatformException ex)
+        {
+            // The platform's lists of file extensions (IFileExtensionService), which the asset library checks on write.
+            throw new McpException($"The asset library refused the file: {ex.Message}", ex);
+        }
+    }
+
+    // The link the library gives a stored file, as search_assets and the designer show it. Before the file is written the
+    // resolver gives it, escaped; a library path holds no other escaped character than the space of 'Page Builder'.
+    private async Task<string> GetUrlAsync(string path)
+    {
+        var info = await blobStorageProvider.GetBlobInfoAsync(path);
+
+        return string.IsNullOrEmpty(info?.Url) ? blobUrlResolver.GetAbsoluteUrl(path)?.Replace("%20", " ", StringComparison.Ordinal) : info.Url;
+    }
+
+    private static bool IsNameCharacter(char character) => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.';
+
+    protected sealed record FileKind(string Name, string[] Extensions, bool Font, FileKind.Check Matches)
+    {
+        public delegate bool Check(ReadOnlySpan<byte> bytes);
+    }
+}

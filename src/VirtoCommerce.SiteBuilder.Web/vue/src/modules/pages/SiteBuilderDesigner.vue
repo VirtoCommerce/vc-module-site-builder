@@ -83,6 +83,7 @@
           :look="look"
           :store-id="designer.storeId.value"
           :palette-tokens="designer.handshake.value?.paletteTokens"
+          :style-tokens="designer.handshake.value?.styleTokens"
           :overridden="whiteLabeled"
         />
         <SharedPanel
@@ -689,7 +690,7 @@ import { useSharedComponentDesigner } from "../site-builder/composables/usePageD
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
 import { usePreviewUser } from "../designer/usePreviewUser";
-import { LOOK_FILES } from "../designer/themeLook";
+import { LOOK_HISTORY } from "../designer/themeLook";
 import { PERMISSIONS, refusedParts } from "../designer/permissions";
 import { discardOptions, removedSectionTypes, type DiscardOption, type DiscardThemePart } from "../designer/discard";
 import DiscardDialog from "../designer/components/DiscardDialog.vue";
@@ -887,6 +888,7 @@ const bridge = usePreviewBridge({
       conditions: loaded.conditions,
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
+      styleTokens: loaded.styleTokens,
     };
     const sections = namedSections(keptCustomSections(loaded.catalog.sections), locale.value, designer.languages.value.default ?? "");
     designer.schemas.value = {
@@ -1307,7 +1309,7 @@ const shownItems = computed(() =>
     parts: [
       ...(rulesActive.value ? (["rules"] as const) : []),
       ...(designer.groupsPreview.value ? (["header", "footer"] as const) : []),
-      ...(look.loaded.value ? Object.values(LOOK_FILES) : []),
+      ...(look.loaded.value ? LOOK_HISTORY : []),
     ],
   }),
 );
@@ -1479,7 +1481,7 @@ async function restoreSiteVersion(version: HistoryVersion, items: string[]) {
     if (files.includes("page")) notifyPagesChanged();
     await Promise.all([
       files.includes("rules") ? rules.load(storeId, themeName.value!).catch(() => undefined) : undefined,
-      files.some((x) => Object.values<HistoryFile>(LOOK_FILES).includes(x)) ? loadTheme(storeId).catch(() => undefined) : undefined,
+      files.some((x) => (LOOK_HISTORY as readonly HistoryFile[]).includes(x)) ? loadTheme(storeId).catch(() => undefined) : undefined,
     ]);
     if (files.some((x) => !THEME_ONLY_FILES.includes(x))) await reopen().catch(() => undefined);
     else await Promise.all([versionHistory.value?.reload(), designer.refreshThemeStatus()]).catch(() => undefined);
