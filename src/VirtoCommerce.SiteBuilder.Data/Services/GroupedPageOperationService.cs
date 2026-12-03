@@ -269,7 +269,6 @@ public class GroupedPageOperationService(
             : await SaveGroupUpdateAsync(groupedPage, sourcePageId, affectsPublished, cancellationToken);
     }
 
-    // VCST-6722: a published page whose permalink, language, audience or dates change.
     private static bool ChangesWherePublishedPageIsShown(GroupedSiteBuilderPage stored, GroupedSiteBuilderPage groupedPage) =>
         stored?.Status == Published && SiteBuilderPermalinkConflicts.ChangesWhereShown(stored, groupedPage);
 
@@ -277,16 +276,10 @@ public class GroupedPageOperationService(
     private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CheckPublishedSettingsConflictsAsync(GroupedSiteBuilderPage groupedPage)
     {
         var (conflicts, _) = await publishConflictService.FindBlockingConflictsAsync(groupedPage);
-        if (conflicts.Count == 0)
-        {
-            return null;
-        }
 
-        var result = AbstractTypeFactory<SiteBuilderPermalinkConflictResult>.TryCreateInstance();
-        result.Error = SiteBuilderPermalinkConflictException.GetMessage(conflicts);
-        result.Conflicts = conflicts;
-
-        return SiteBuilderOperationResult.PermalinkConflict(result).As<GroupedSiteBuilderPage>();
+        return conflicts.Count == 0
+            ? null
+            : SiteBuilderOperationResult.PermalinkConflict(SiteBuilderPermalinkConflictException.GetMessage(conflicts)).As<GroupedSiteBuilderPage>();
     }
 
     /// <summary>The shared components of the content the update copies into a new draft; <c>null</c> when it copies none.</summary>

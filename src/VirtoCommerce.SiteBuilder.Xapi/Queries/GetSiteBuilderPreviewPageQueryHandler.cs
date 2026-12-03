@@ -46,27 +46,17 @@ public class GetSiteBuilderPreviewPageQueryHandler(
         }
 
         var user = httpContextAccessor.HttpContext?.User;
-        var canPreview = await CanPreviewAsync(request, user);
+        var linkedPageId = previewAccessService.ReadPageLink(request.StoreId, request.PageId);
+        if (linkedPageId != null)
+        {
+            request.PageId = linkedPageId;
+        }
+
+        var canPreview = linkedPageId != null || await previewAccessService.CanPreviewAsync(user, request.StoreId);
 
         return store.Settings.GetValue<bool>(Pages.Core.ModuleConstants.Settings.General.Enable)
             ? await GetBuilderPage(request, canPreview, user)
             : await GetStaticContentPage(request, canPreview);
-    }
-
-    /// <summary>
-    /// Whether the caller sees drafts and hidden pages: for a preview link, whose page then replaces the link in
-    /// <paramref name="request"/>, or for an editor who reads the store's pages.
-    /// </summary>
-    protected virtual async Task<bool> CanPreviewAsync(GetBuilderPageQuery request, ClaimsPrincipal user)
-    {
-        var linkedPageId = previewAccessService.ReadPageLink(request.StoreId, request.PageId);
-        if (linkedPageId == null)
-        {
-            return await previewAccessService.CanPreviewAsync(user, request.StoreId);
-        }
-
-        request.PageId = linkedPageId;
-        return true;
     }
 
     /// <summary>A Site Builder page; for anyone but <paramref name="canPreview"/>, only one the storefront shows the caller now.</summary>
@@ -137,7 +127,6 @@ public class GetSiteBuilderPreviewPageQueryHandler(
         return contentType == ContentTypes.Pages || contentType == ContentTypes.Blogs;
     }
 
-    /// <summary>No step out of the folder, and a draft only for <paramref name="canPreview"/>.</summary>
     protected static bool IsReadablePath(string relativeUrl, bool canPreview)
     {
         return !relativeUrl.Replace('\\', '/').Split('/').Contains("..") &&

@@ -209,7 +209,7 @@ public class MultilanguagePageService(
     }
 
     /// <summary>
-    /// VCST-6723: a published language version takes the root's permalink and audience at once, unless it overrides them, so it gets the check
+    /// A published language version takes the root's permalink and audience at once, unless it overrides them, so it gets the check
     /// its publication got. The versions are checked one at a time without the publish lock, which a save of the root does not take.
     /// </summary>
     /// <exception cref="SiteBuilderPermalinkConflictException">A published version would replace other published pages; nothing is saved.</exception>
@@ -226,13 +226,13 @@ public class MultilanguagePageService(
             {
                 var (versionConflicts, _) = await publishConflictService.FindBlockingConflictsAsync(updated);
                 // the versions all move together, so one is never left in another's way
-                conflicts.AddRange(versionConflicts.Where(x => !versionIds.Contains(x.GroupId) && conflicts.All(c => c.GroupId != x.GroupId)));
+                conflicts.AddRange(versionConflicts.Where(x => !versionIds.Contains(x.GroupId)));
             }
         }
 
         if (conflicts.Count > 0)
         {
-            throw new SiteBuilderPermalinkConflictException(conflicts);
+            throw new SiteBuilderPermalinkConflictException(conflicts.DistinctBy(x => x.GroupId, StringComparer.OrdinalIgnoreCase).ToList());
         }
     }
 

@@ -164,7 +164,7 @@ public class MultilanguagePageOperationServiceTests
         Assert.Equal("/about-us", (await fixture.LoadGroupAsync(version.Id)).Permalink);
     }
 
-    // VCST-6723: a published version takes the root's permalink and audience at once, as publishing it would.
+    // a published version takes the root's permalink and audience at once, as publishing it would.
     [Fact]
     public async Task UpdateAsync_PublishedVersionMovedOntoAPublishedPagesPermalink_IsAPermalinkConflictAndChangesNothing()
     {

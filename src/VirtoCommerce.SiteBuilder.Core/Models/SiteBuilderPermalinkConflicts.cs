@@ -38,7 +38,6 @@ public static class SiteBuilderPermalinkConflicts
         return ChangesAddress(page, changed) || ChangesAudience(page, changed) || ChangesDates(page, changed);
     }
 
-    /// <summary>The store, permalink or language differ.</summary>
     private static bool ChangesAddress(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
     {
         return !string.Equals(page.StoreId, changed.StoreId, StringComparison.OrdinalIgnoreCase) ||
@@ -46,7 +45,6 @@ public static class SiteBuilderPermalinkConflicts
             !AreSameOrBothAny(page.CultureName, changed.CultureName);
     }
 
-    /// <summary>The organization, visibility or user groups differ.</summary>
     private static bool ChangesAudience(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
     {
         return !AreSameOrBothAny(page.OrganizationId, changed.OrganizationId) ||

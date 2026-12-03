@@ -558,7 +558,7 @@ public class SiteBuilderPermalinkConflictTests
         Assert.True(usage.CanUnpublish);
     }
 
-    // VCST-6722: the settings of a published page change where it is shown at once, as publishing it does.
+    // the settings of a published page change where it is shown at once, as publishing it does.
     [Fact]
     public async Task UpdateGroup_PublishedPageMovedOntoAnotherPublishedPagesPermalink_ReturnsConflictAndChangesNothing()
     {

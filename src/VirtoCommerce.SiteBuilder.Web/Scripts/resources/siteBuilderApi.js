@@ -32,16 +32,16 @@ angular.module('virtoCommerce.contentModule')
             // content repository on the git flow, from blob storage otherwise. The blade reads through
             // this instead of blob directly, or on the git flow it would edit a stale copy and save it
             // back over the draft in the repository.
-            // The page id of a preview link: the storefront's preview page shows a draft only for one.
-            previewPageLink: {
-                method: 'POST',
-                url: 'api/site-builder/preview-auth/page-link'
-            },
             getPage: {
                 method: 'GET',
                 url: 'api/site-builder/template',
                 params: { draft: true },
                 transformResponse: function (rawData) { return { data: rawData }; }
+            },
+            // The page id of a preview link: the storefront's preview page shows a draft only for one.
+            previewPageLink: {
+                method: 'POST',
+                url: 'api/site-builder/preview-auth/page-link'
             },
             // published/hasChanges/pending plus the flow in effect ("git" or "blob"). Both flows answer
             // in this shape, so the blade asks once and does not have to guess how the store is set up.

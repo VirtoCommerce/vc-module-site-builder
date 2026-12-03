@@ -83,7 +83,6 @@ public class GetSiteBuilderPreviewPageQueryHandlerTests
     [InlineData(new[] { Archived, Archived }, null)]
     public async Task Handle_ForAGroup_ToAnyoneElse_ReturnsOnlyItsPublishedPage(string[] statuses, string expected)
     {
-        // the reported leak: an anonymous query by the id of a page never published returned its draft
         AddGroup("group-1", "/spring", PagesOf(statuses));
 
         var result = await Handle("group-1");

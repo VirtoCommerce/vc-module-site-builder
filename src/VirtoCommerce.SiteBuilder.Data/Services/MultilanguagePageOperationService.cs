@@ -115,11 +115,7 @@ public class MultilanguagePageOperationService(
         }
         catch (SiteBuilderPermalinkConflictException ex)
         {
-            var conflict = AbstractTypeFactory<SiteBuilderPermalinkConflictResult>.TryCreateInstance();
-            conflict.Error = ex.Message;
-            conflict.Conflicts = ex.Conflicts;
-
-            return SiteBuilderOperationResult.PermalinkConflict(conflict).As<MultilanguagePage>();
+            return SiteBuilderOperationResult.PermalinkConflict(ex.Message).As<MultilanguagePage>();
         }
     }
 
