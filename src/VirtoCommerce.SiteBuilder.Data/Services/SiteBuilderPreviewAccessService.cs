@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Newtonsoft.Json;
+using VirtoCommerce.CustomerModule.Core.Extensions;
 using VirtoCommerce.CustomerModule.Core.Model;
 using VirtoCommerce.CustomerModule.Core.Services;
 using VirtoCommerce.Platform.Core.Common;
@@ -113,7 +114,7 @@ public class SiteBuilderPreviewAccessService(
         // A private page, a page for user groups or for an organization goes only to a signed-in member of them.
         var member = await GetMemberAsync(user);
 
-        return member != null && IsInUserGroups(member, userGroups) && IsInOrganization(member, group.OrganizationId);
+        return member != null && IsInUserGroups(member, userGroups) && IsInCurrentOrganization(user, group.OrganizationId);
     }
 
     protected static bool IsPublishedAt(GroupedSiteBuilderPage group, DateTime now)
@@ -136,10 +137,10 @@ public class SiteBuilderPreviewAccessService(
         return userGroups.Length == 0 || userGroups.Any(x => member.Groups?.Contains(x, StringComparer.OrdinalIgnoreCase) == true);
     }
 
-    protected static bool IsInOrganization(Member member, string organizationId)
+    // The storefront shows an organization's pages only while the visitor acts for it, not for every organization of the contact.
+    protected static bool IsInCurrentOrganization(ClaimsPrincipal user, string organizationId)
     {
-        return string.IsNullOrEmpty(organizationId) ||
-            (member is Contact contact && contact.Organizations?.Contains(organizationId, StringComparer.OrdinalIgnoreCase) == true);
+        return string.IsNullOrEmpty(organizationId) || organizationId.EqualsIgnoreCase(user.GetCurrentOrganizationId());
     }
 
     protected virtual async Task<Member> GetMemberAsync(ClaimsPrincipal user)

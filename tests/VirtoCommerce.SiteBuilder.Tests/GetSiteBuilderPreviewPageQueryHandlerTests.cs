@@ -153,6 +153,21 @@ public class GetSiteBuilderPreviewPageQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ForAPageForAnOrganization_ShowsItToAMemberOnlyWhileTheyActForIt()
+    {
+        AddGroup("group-1", "/spring", Page("page-1", Published));
+        _groups.Single().OrganizationId = "org-1";
+        _authorization = new FakeAuthorizationService(allowed: false);
+        _members.Setup(x => x.GetByIdAsync("member-1", null, null)).ReturnsAsync(new Contact { Id = "member-1", Organizations = ["org-1", "org-2"] });
+
+        _user = Editor(currentOrganizationId: "org-1");
+        Assert.Equal("page-1", (await Handle("group-1")).PageId);
+
+        _user = Editor(currentOrganizationId: "org-2");
+        Assert.Null((await Handle("group-1")).PageId);
+    }
+
+    [Fact]
     public async Task Handle_ForAPreviewLink_ShowsTheDraftToAnyone()
     {
         AddGroup("group-1", "/spring", PagesOf([Published, Draft]));
@@ -250,7 +265,16 @@ public class GetSiteBuilderPreviewPageQueryHandlerTests
     private static string DocumentId(string storeId, string contentType, string relativeUrl) =>
         Convert.ToBase64String(Encoding.ASCII.GetBytes($"{storeId}::{contentType}::{relativeUrl}")).Replace('=', '-');
 
-    private static ClaimsPrincipal Editor() => new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-1")], "test"));
+    private static ClaimsPrincipal Editor(string currentOrganizationId = null)
+    {
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, "user-1") };
+        if (currentOrganizationId != null)
+        {
+            claims.Add(new Claim(CustomerModule.Core.ModuleConstants.Security.Claims.OrganizationId, currentOrganizationId));
+        }
+
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+    }
 
     private static SiteBuilderPage Page(string id, string status, DateTime? modifiedDate = null) =>
         new() { Id = id, StoreId = StoreId, Status = status, ModifiedDate = modifiedDate };
