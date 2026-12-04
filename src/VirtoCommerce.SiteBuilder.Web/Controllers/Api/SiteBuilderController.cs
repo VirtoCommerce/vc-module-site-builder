@@ -301,7 +301,8 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
 
             try
             {
-                var parsed = JsonConvert.DeserializeObject<List<SaveFileModel>>(value.Files);
+                // a string that looks like a date stays as sent, as the other parsers of theme content keep it
+                var parsed = JsonConvert.DeserializeObject<List<SaveFileModel>>(value.Files, new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
                 files = parsed ?? [];
                 return parsed != null;
             }

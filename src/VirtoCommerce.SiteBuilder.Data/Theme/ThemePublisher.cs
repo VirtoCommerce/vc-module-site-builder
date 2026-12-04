@@ -143,7 +143,7 @@ public class ThemePublisher(
             AddThemeFile(source, file, content);
             if (PlacesSections(file))
             {
-                AddThemeFile(source.Published, file, await ReadPublishedFileAsync(storage, file));
+                AddThemeFile(source.Published, file, await ReadThemeFileAsync(storage, source.Published, file, includeDrafts: false));
             }
         }
 
@@ -159,6 +159,7 @@ public class ThemePublisher(
             }
         }
 
+        GuardPublished(source, ThemeCustomSections.AddToCatalog(catalog, source.CustomSections));
         var errors = themeValidator.Validate(source, catalog);
         if (errors.Count > 0)
         {
@@ -244,6 +245,7 @@ public class ThemePublisher(
     protected virtual IList<string> ValidateThemeSource(ThemeSource source, JObject catalog, bool includeDrafts)
     {
         var themeCatalog = catalog == null ? null : ThemeCustomSections.AddToCatalog(catalog, source.CustomSections);
+        GuardPublished(source, themeCatalog);
         var errors = GuardThemeSource(source, themeCatalog)
             .Concat(themeValidator.Validate(source, catalog));
 
@@ -508,6 +510,35 @@ public class ThemePublisher(
         return errors;
     }
 
+    /// <summary>
+    /// Sanitizes the live copies the validator compares the files with, as the files are sanitized, so that an item kept as it is live equals
+    /// its copy. What the guard finds in them refuses nothing: they are live already.
+    /// </summary>
+    protected virtual void GuardPublished(ThemeSource source, JObject catalog)
+    {
+        if (source.Published == null)
+        {
+            return;
+        }
+
+        foreach (var (key, live) in source.Published.Templates)
+        {
+            GuardLive(ThemeStorage.GetTemplateFile(key), live, source.Templates.TryGetValue(key, out var document) ? document : null);
+        }
+
+        GuardLive(ThemeStorage.HeaderGroupFile, source.Published.Header, source.Header);
+        GuardLive(ThemeStorage.FooterGroupFile, source.Published.Footer, source.Footer);
+
+        // a file without a draft is live as the source holds it, and is sanitized with it
+        void GuardLive(string file, JToken live, JToken content)
+        {
+            if (live != null && !ReferenceEquals(live, content))
+            {
+                contentGuard.GuardThemeFile(file, live, catalog);
+            }
+        }
+    }
+
     protected virtual async Task<JObject> GetCatalogAsync(string storeId, string catalogHash, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(catalogHash))
@@ -534,7 +565,8 @@ public class ThemePublisher(
             if (PlacesSections(file))
             {
                 // a file without a draft is live as the source holds it
-                AddThemeFile(source.Published, file, source.Drafts.ContainsKey(file) ? await ReadPublishedFileAsync(storage, file) : content);
+                var live = source.Drafts.ContainsKey(file) ? await ReadThemeFileAsync(storage, source.Published, file, includeDrafts: false) : content;
+                AddThemeFile(source.Published, file, live);
             }
         }
 
@@ -543,25 +575,6 @@ public class ThemePublisher(
 
     /// <summary>A template, the header or the footer: a file whose sections the validator checks against the catalog.</summary>
     protected virtual bool PlacesSections(string file) => GetTemplateKey(file) != null || ThemeCustomSections.IsSectionGroupFile(file);
-
-    /// <summary>The live file; null for none and for one that is not JSON.</summary>
-    protected virtual async Task<JToken> ReadPublishedFileAsync(IThemeStorage storage, string file)
-    {
-        var content = await storage.ReadAsync(file);
-        if (content == null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return ThemeJson.Parse(content);
-        }
-        catch (JsonReaderException)
-        {
-            return null;
-        }
-    }
 
     protected virtual async Task<IList<string>> GetThemeFilesAsync(IThemeStorage storage)
     {

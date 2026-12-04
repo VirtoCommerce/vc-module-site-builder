@@ -28,9 +28,6 @@ public class ThemeSource
 
     public IList<string> InvalidFiles { get; set; } = new List<string>();
 
-    /// <summary>
-    /// The templates, the header and the footer as they are live, where they were read. A type they place is one the theme already holds, so a
-    /// section of a type the storefront has dropped, as when its plugin is off, does not keep the theme from being saved or published.
-    /// </summary>
+    /// <summary>The templates, the header and the footer as they are live, of those read; null keeps no item of a type the catalog lacks.</summary>
     public ThemeSource Published { get; set; }
 }

@@ -88,9 +88,13 @@
           v-else
           type="button"
           class="pd-tree__eye"
-          :disabled="designer.isMainShown(section.id)"
+          :disabled="designer.isMainShown(section.id) || typeLocked(section)"
           :aria-label="$t(section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
-          :title="$t(designer.isMainShown(section.id) ? 'SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED' : section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
+          :title="
+            typeLocked(section)
+              ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED')
+              : $t(designer.isMainShown(section.id) ? 'SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED' : section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')
+          "
           @click.stop="designer.toggleHidden({ kind: 'section', id: section.id })"
         >
           <VcIcon
@@ -140,7 +144,9 @@
             <button
               type="button"
               class="pd-tree__eye"
+              :disabled="blockTypeLocked(section, block)"
               :aria-label="$t(block.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
+              :title="blockTypeLocked(section, block) ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED') : undefined"
               @click.stop="designer.toggleHidden({ kind: 'block', sectionId: section.id, id: block.id })"
             >
               <VcIcon
@@ -220,7 +226,7 @@ const sectionName = (section: Item) =>
 const GAP_BADGES: Record<SectionGap, { icon: string; label: string; hint: string }> = {
   missing: { icon: "lucide-circle-x", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING", hint: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING_HINT" },
   unpublished: { icon: "lucide-clock", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED", hint: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED_HINT" },
-  absent: { icon: "lucide-unplug", label: "SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT", hint: "SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT_HINT" },
+  notInStorefront: { icon: "lucide-unplug", label: "SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT", hint: "SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT_HINT" },
 };
 // The storefront shows nothing for such a section, while the preview shows a draft's type.
 const gapOf = (section: Item) => (isComponentRef(section) ? undefined : props.designer.sectionGap(section.type));
@@ -228,6 +234,8 @@ const gapHint = (section: Item) =>
   t(GAP_BADGES[gapOf(section)!].hint, {
     name: props.designer.sectionSchema(section.type)?.name ?? section.type,
   });
+const typeLocked = (section: Item) => props.designer.inThemeFile(section) && props.designer.isSectionNotInStorefront(section);
+const blockTypeLocked = (section: Item, block: Pick<Item, "type">) => props.designer.inThemeFile(section) && props.designer.isBlockNotInStorefront(block);
 const isSelected = (id: string) => {
   const sel = props.designer.selection.value;
   return !!sel && sel.kind !== "page" && sel.id === id;
@@ -236,7 +244,7 @@ const canHoldBlocks = (section: Item) => !isComponentRef(section) && !!props.des
 const blockTypes = (section: Item) =>
   (props.designer.sectionSchema(section.type)?.blocks ?? [])
     .map((type) => ({ type, schema: props.designer.blockSchema(type) ?? { name: type } }))
-    .filter((x) => !x.schema.hidden);
+    .filter((x) => !x.schema.hidden && !blockTypeLocked(section, x));
 
 // The menu stays open on its own and would cover the rows below.
 function addBlock(sectionId: string, type: string) {

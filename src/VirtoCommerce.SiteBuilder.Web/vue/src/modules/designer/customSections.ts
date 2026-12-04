@@ -1,4 +1,4 @@
-import type { Field, ItemSchema } from "./types";
+import type { Field, ItemSchema, Schemas } from "./types";
 import { byCodeUnit, isRecord } from "./json";
 import { isTranslations, resolveTranslations } from "./translatable";
 import { savedThemeFilesReader } from "./templateDrafts";
@@ -39,11 +39,15 @@ export function customSectionGap(type: string, theme: { sections?: Record<string
 }
 
 /** Why the storefront will not show a section: a custom type's gap, or, for any other type, that it has no such type now, as when the plugin that adds it is off or removed. */
-export type SectionGap = CustomSectionGap | "absent";
+export type SectionGap = CustomSectionGap | "notInStorefront";
 
 /** `sections` is the catalog known, left out until one is; a custom type is left to `customSectionGap`. */
-export const absentSectionGap = (type: string, sections: Record<string, ItemSchema> | undefined): SectionGap | undefined =>
-  !isCustomSectionPart(type) && sections && !(type in sections) ? "absent" : undefined;
+export const storefrontSectionGap = (type: string, sections: Record<string, ItemSchema> | undefined): SectionGap | undefined =>
+  !isCustomSectionPart(type) && sections && !(type in sections) ? "notInStorefront" : undefined;
+
+/** A block's type may be a section's, as the server looks it up: among the blocks, then among the sections. */
+export const storefrontBlockGap = (type: string, catalog: Pick<Schemas, "blocks" | "sections"> | undefined): SectionGap | undefined =>
+  catalog && !(type in catalog.blocks) ? storefrontSectionGap(type, catalog.sections) : undefined;
 
 export const draftedCustomSectionTypes = (status: ThemeStatus | undefined): CustomSectionPart[] =>
   [...new Set((status?.drafts ?? []).map(customSectionTypeOf).filter((x): x is CustomSectionPart => !!x))].sort(byCodeUnit);

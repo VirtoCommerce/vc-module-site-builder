@@ -3,6 +3,7 @@ import { mount, type VueWrapper } from "@vue/test-utils";
 import { effectScope, nextTick } from "vue";
 import SectionTree from "../../src/modules/designer/components/SectionTree.vue";
 import { useDesigner, type Designer } from "../../src/modules/designer/useDesigner";
+import type { FilePage } from "../../src/modules/designer/api";
 import type { Item, Schemas } from "../../src/modules/designer/types";
 
 const SCHEMAS: Schemas = {
@@ -11,6 +12,9 @@ const SCHEMAS: Schemas = {
   shared: {},
   objects: {},
 };
+
+const TEMPLATE: FilePage = { storeId: "B2B-store", theme: "default", type: "themes", path: "default/templates/product.json" };
+const LOCKED = "In a template, header or footer, a section or block of a type the storefront lacks now is kept as it is: it can't be copied or changed until its plugin is back.";
 
 let designer: Designer;
 let scope: ReturnType<typeof effectScope>;
@@ -112,7 +116,7 @@ describe("SectionTree: custom section types the storefront will not show", () =>
     expect(badges[3].find("[data-icon]").attributes("data-icon")).toBe("lucide-circle-x");
   });
 
-  it("marks a section of another type the storefront lacks now, as when its plugin is off, saying the section is kept", async () => {
+  it("marks a section of another type the storefront lacks now, as when its plugin is off, saying the section is kept, and lets it be hidden on a page but not in a template", async () => {
     const wrapper = mountTree([
       { id: "promo-1", type: "promo" },
       { id: "plugin-1", type: "sample-plugin-promo" },
@@ -127,6 +131,38 @@ describe("SectionTree: custom section types the storefront will not show", () =>
     expect(badges[1].attributes("title")).toBe(absent);
     expect(badges[1].classes()).toContain("pd-tree__badge--warning");
     expect(badges[1].find("[data-icon]").attributes("data-icon")).toBe("lucide-unplug");
+    const eyes = () => wrapper.findAll(".pd-tree__item").map((row) => row.find(".pd-tree__eye"));
+    expect(eyes().map((x) => x.attributes("disabled") !== undefined)).toEqual([false, false]);
+
+    designer.file.value = TEMPLATE;
+    await nextTick();
+
+    expect(eyes().map((x) => x.attributes("disabled") !== undefined)).toEqual([false, true]);
+    expect(eyes()[1].attributes("title")).toBe(LOCKED);
+  });
+
+  it("does not hide a template's block of a type the storefront lacks now, saying it is kept as it is, and offers no new one", async () => {
+    designer.file.value = TEMPLATE;
+    designer.schemas.value = { ...SCHEMAS, sections: { promo: { ...SCHEMAS.sections.promo, blocks: ["link", "sample-plugin-badge"] } } };
+    const wrapper = mountTree([
+      {
+        id: "promo-1",
+        type: "promo",
+        blocks: [
+          { id: "link-1", type: "link" },
+          { id: "badge-1", type: "sample-plugin-badge" },
+        ],
+      },
+    ]);
+    await wrapper.find("button.pd-tree__toggle").trigger("click");
+
+    const eyes = wrapper.findAll(".pd-tree__row--block").map((row) => row.findAll("button.pd-tree__eye")[1]);
+    expect(eyes.map((x) => x.attributes("disabled") !== undefined)).toEqual([false, true]);
+    expect(eyes[0].attributes("title")).toBeUndefined();
+    expect(eyes[1].attributes("title")).toBe(LOCKED);
+    // The block picker is a VcDropdown, whose items the test double takes as attributes.
+    const picker = wrapper.findComponent({ name: "VcDropdown" }).vm.$attrs.items as { type: string }[];
+    expect(picker.map((x) => x.type)).toEqual(["link"]);
   });
 
   it("marks no section before a catalog is known, and no custom type by the stored catalog, which holds none", async () => {

@@ -619,9 +619,9 @@ import {
   renderMessage,
   rulesPick,
   selectionFrom,
-  type Catalog,
   type ColorScheme,
   type DraftMessage,
+  type Loaded,
   type PageSubject,
   type RenderInput,
   type RenderMessage,
@@ -894,10 +894,7 @@ const bridge = usePreviewBridge({
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.
   prepare: async (loaded) => {
-    const [hash] = await Promise.all([
-      designer.storeId.value ? ensureCatalog(designer.storeId.value, loaded.catalog, { has: hasCatalog, upload: uploadCatalog }) : undefined,
-      previewAs.refresh(),
-    ]);
+    const [hash] = await Promise.all([sendCatalog(loaded), previewAs.refresh()]);
     // A later `loaded` has a catalog of its own.
     if (bridge.loaded.value === loaded && designer.handshake.value) designer.handshake.value = { ...designer.handshake.value, hash };
   },
@@ -932,7 +929,7 @@ const bridge = usePreviewBridge({
   },
 });
 
-function designerSchemas(storefrontCatalog: Catalog): Schemas {
+function designerSchemas(storefrontCatalog: Schemas): Schemas {
   const sections = namedSections(keptCustomSections(storefrontCatalog.sections), locale.value, designer.languages.value.default ?? "");
   return {
     ...storefrontCatalog,
@@ -940,10 +937,23 @@ function designerSchemas(storefrontCatalog: Catalog): Schemas {
   };
 }
 
+// The preview's catalog becomes the store's current one: when it is not, it is uploaded even if the server has it.
+async function sendCatalog(loaded: Loaded) {
+  if (!designer.storeId.value) return undefined;
+  const { hash, settled } = await ensureCatalog(designer.storeId.value, loaded.catalog, { has: hasCatalog, upload: uploadCatalog, current: designer.currentCatalogHash.value });
+  if (settled && bridge.loaded.value === loaded) designer.currentCatalogHash.value = loaded.catalog.hash;
+  return hash;
+}
+
 // Until the preview names its catalog, the one stored last offers the sections and tells which types the storefront lacks; it may be older.
 async function loadStoredCatalog(storeId: string) {
   const stored = parseStoredCatalog(await currentCatalog(storeId).catch(() => undefined));
-  if (stored && !designer.handshake.value) designer.schemas.value = designer.storedSchemas.value = designerSchemas(stored);
+  if (!stored) return;
+  if (!designer.handshake.value) designer.schemas.value = designer.storedSchemas.value = designerSchemas(stored);
+  if (stored.hash === undefined) return;
+  designer.currentCatalogHash.value = stored.hash;
+  // A preview that loaded first sent its catalog without knowing the current one.
+  if (bridge.loaded.value) await sendCatalog(bridge.loaded.value);
 }
 
 const lockedItem = (itemId: string) =>
@@ -1756,9 +1766,9 @@ onMounted(async () => {
   // The assets library picker works on this store.
   if (!unmounted) releaseStore = useUrlParams().holdStoreId(storeId);
   void previewAs.load(storeId);
+  void loadStoredCatalog(storeId);
   await Promise.all([
     open,
-    loadStoredCatalog(storeId),
     storeTheme(storeId).then((name) => {
       themeName.value = name;
       return Promise.all([
@@ -2009,7 +2019,12 @@ async function createAndOpenTemplate() {
       templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
       return;
     }
-    const doc = startingTemplate(target.type, base, templateEntry(designer.schemas.value, target.type).entry, designer.mainItem);
+    // The new file has no live copy that could keep a section or block of a type the storefront lacks.
+    const kept = base && {
+      ...base,
+      content: base.content.filter((x) => !designer.isSectionNotInStorefront(x)).map((x) => (x.blocks ? { ...x, blocks: x.blocks.filter((b) => !designer.isBlockNotInStorefront(b)) } : x)),
+    };
+    const doc = startingTemplate(target.type, kept, templateEntry(designer.schemas.value, target.type).entry, designer.mainItem);
     const content = filePageContent({ ...doc, settings: { ...doc.settings, name: target.name.trim() } });
     await saveDesigner(storeId, { themeFiles: [{ path: file(key).path, eTag: created.eTag, content }] }, designer.handshake.value?.hash);
   } catch (e) {

@@ -26,7 +26,7 @@ const SCHEMAS: Schemas = {
     "site-header": { name: "Header", groups: ["header"], settings: [{ id: "announcement", type: "string", translatable: true }] },
     "site-footer": { name: "Footer", groups: ["footer"], settings: [] },
   },
-  blocks: {},
+  blocks: { link: { name: "Link" } },
   shared: {},
   objects: {},
 };
@@ -645,6 +645,78 @@ describe("useDesigner: translatable settings and the main section", () => {
 
     designer.remove({ kind: "section", id: "header-1" });
     expect(designer.groupSectionTypes("header").map((x) => x.type)).toContain("site-header");
+  });
+
+  it("copies and hides a page's section and block of a type the storefront lacks now, as the server checks no page's types, but not the header's", async () => {
+    const plugin = { id: "plugin-1", type: "sample-plugin-promo", title: "Sale" };
+    const hero = { ...PAGE.content[0], blocks: [{ id: "badge-1", type: "sample-plugin-badge" }] };
+    platform.on("GET", "/api/site-builder-pages/grouped/g1/content", { content: JSON.stringify({ ...PAGE, content: [hero, plugin] }), eTag: '"v1"' });
+    themeFiles["default/sections/header-group.json"] = { ...HEADER, content: [...HEADER.content, { id: "plugin-h", type: "sample-plugin-promo" }] };
+    await openDatabasePage();
+    const plugins = () => designer.doc.value.content.filter((x) => x.type === "sample-plugin-promo");
+
+    designer.duplicate({ kind: "section", id: "plugin-1" });
+    designer.toggleHidden({ kind: "section", id: "plugin-1" });
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    expect(designer.paste({ type: "section", content: plugin })).toBeUndefined();
+    designer.duplicate({ kind: "block", sectionId: "hero-1", id: "badge-1" });
+    designer.toggleHidden({ kind: "block", sectionId: "hero-1", id: "badge-1" });
+    expect(section("plugin-1").hidden).toBe(true);
+    expect(plugins()).toHaveLength(4);
+    expect(section("hero-1").blocks).toMatchObject([{ id: "badge-1", hidden: true }, { type: "sample-plugin-badge" }]);
+
+    designer.duplicate({ kind: "section", id: "plugin-h" });
+    designer.toggleHidden({ kind: "section", id: "plugin-h" });
+    expect(plugins()).toHaveLength(4);
+    expect(section("plugin-h").hidden).toBeUndefined();
+  });
+
+  it("keeps a template's section of a type the storefront lacks now as it is: no copy and no hiding, though it can be removed", async () => {
+    const plugin = { id: "plugin-1", type: "sample-plugin-promo", title: "Sale" };
+    themeFiles["default/templates/product.json"] = { ...PRODUCT_TEMPLATE, content: [...PRODUCT_TEMPLATE.content, plugin] };
+    await openTemplate();
+    const before = designer.doc.value.content;
+
+    designer.duplicate({ kind: "section", id: "plugin-1" });
+    designer.toggleHidden({ kind: "section", id: "plugin-1" });
+    designer.selection.value = { kind: "section", id: "hero-t" };
+    expect(designer.paste({ type: "section", content: plugin })).toBe("SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED");
+    expect(designer.doc.value.content).toEqual(before);
+
+    designer.remove({ kind: "section", id: "plugin-1" });
+    expect(section("plugin-1")).toBeUndefined();
+  });
+
+  it("keeps a template's block of a type the storefront lacks now as it is, so no new one, no copy of it or of its section, and no hiding of it, though it can be removed", async () => {
+    const hero = { ...PRODUCT_TEMPLATE.content[0], blocks: [{ id: "badge-1", type: "sample-plugin-badge" }] };
+    themeFiles["default/templates/product.json"] = { ...PRODUCT_TEMPLATE, content: [hero, PRODUCT_TEMPLATE.content[1]] };
+    await openTemplate();
+    designer.schemas.value = { ...SCHEMAS, sections: { ...SCHEMAS.sections, hero: { ...SCHEMAS.sections.hero, blocks: ["link", "sample-plugin-badge"] } } };
+    const before = designer.doc.value.content;
+
+    designer.duplicate({ kind: "block", sectionId: "hero-t", id: "badge-1" });
+    designer.toggleHidden({ kind: "block", sectionId: "hero-t", id: "badge-1" });
+    designer.addBlock("hero-t", "sample-plugin-badge");
+    designer.duplicate({ kind: "section", id: "hero-t" });
+    designer.selection.value = { kind: "section", id: "hero-t" };
+    expect(designer.paste({ type: "block", content: { id: "badge-2", type: "sample-plugin-badge" } })).toBe("SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED");
+    expect(designer.paste({ type: "section", content: hero })).toBe("SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED");
+    expect(designer.doc.value.content).toEqual(before);
+
+    designer.remove({ kind: "block", sectionId: "hero-t", id: "badge-1" });
+    expect(section("hero-t").blocks).toEqual([]);
+  });
+
+  it("hides and duplicates a template's block of a known type in a section of a type the storefront lacks now, as the server checks each block on its own", async () => {
+    const plugin = { id: "plugin-1", type: "sample-plugin-promo", blocks: [{ id: "link-1", type: "link" }] };
+    themeFiles["default/templates/product.json"] = { ...PRODUCT_TEMPLATE, content: [...PRODUCT_TEMPLATE.content, plugin] };
+    await openTemplate();
+
+    designer.toggleHidden({ kind: "block", sectionId: "plugin-1", id: "link-1" });
+    designer.duplicate({ kind: "block", sectionId: "plugin-1", id: "link-1" });
+
+    expect(section("plugin-1")).toMatchObject({ type: "sample-plugin-promo", blocks: [{ id: "link-1", hidden: true }, { type: "link", hidden: true }] });
+    expect(section("plugin-1").hidden).toBeUndefined();
   });
 
   it("pastes a header section the header does not take into the page's own sections with the language's text", async () => {

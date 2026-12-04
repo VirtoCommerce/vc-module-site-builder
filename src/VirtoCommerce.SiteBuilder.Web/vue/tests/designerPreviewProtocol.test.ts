@@ -72,7 +72,8 @@ test("a stored catalog is the one an earlier loaded uploaded, without the handsh
   const stored = JSON.parse(JSON.stringify((parseLoaded(loadedData()) as Loaded).catalog));
 
   assert.deepEqual(parseStoredCatalog(stored), stored);
-  for (const data of [undefined, {}, [], "catalog", { ...stored, objects: undefined }, { ...stored, sections: [] }, { ...stored, templates: "product" }])
+  assert.equal(parseStoredCatalog(stored)?.hash, "0badc0de");
+  for (const data of [undefined, {}, [], "catalog", { ...stored, objects: undefined }, { ...stored, sections: [] }, { ...stored, templates: "product" }, { ...stored, hash: 1 }])
     assert.equal(parseStoredCatalog(data), undefined, JSON.stringify(data));
 });
 
@@ -392,8 +393,8 @@ const status = (code: number) => Object.assign(new Error(String(code)), { status
 test("a catalog the server has is not uploaded, and not asked about again", async () => {
   const known = new Map<string, Map<string, string>>();
   const server = fakeServer(() => true);
-  assert.equal(await ensureCatalog("b2b", catalog, server.api, known), sha);
-  assert.equal(await ensureCatalog("b2b", catalog, server.api, known), sha);
+  assert.deepEqual(await ensureCatalog("b2b", catalog, server.api, known), { hash: sha, settled: true });
+  assert.deepEqual(await ensureCatalog("b2b", catalog, server.api, known), { hash: sha, settled: true });
   assert.deepEqual(server.calls, [`GET b2b ${sha}`]);
 });
 
@@ -405,7 +406,7 @@ test("a catalog the server lacks is uploaded as the text its SHA-256 names, once
     await ensureCatalog("b2b", catalog, server.api, known),
     await ensureCatalog("b2c", catalog, server.api, known),
   ];
-  assert.deepEqual(hashes, [sha, sha, sha]);
+  assert.deepEqual(hashes, [{ hash: sha, settled: true }, { hash: sha, settled: true }, { hash: sha, settled: true }]);
   assert.deepEqual(server.calls, [`GET b2b ${sha}`, "PUT b2b", `GET b2c ${sha}`, "PUT b2c"]);
   assert.deepEqual(server.sent, [text, text]);
   assert.equal(JSON.parse(text).hash, "0badc0de");
@@ -415,21 +416,33 @@ test("a catalog the server lacks is uploaded as the text its SHA-256 names, once
 test("a catalog is uploaded without the custom types the draft adds, so the same storefront names the same catalog", async () => {
   const withTypes = { ...catalog, sections: { ...catalog.sections, "custom-hero": { name: "Hero", custom: true, settings: [] } } };
   const server = fakeServer(() => false);
-  assert.equal(await ensureCatalog("b2b", withTypes, server.api, new Map()), sha);
+  assert.equal((await ensureCatalog("b2b", withTypes, server.api, new Map())).hash, sha);
   assert.deepEqual(server.sent, [text]);
+});
+
+test("a catalog other than the store's current one is uploaded though the server has it, so it is current again; the current one is not", async () => {
+  const known = new Map([["b2b", new Map([["0badc0de", sha]])]]);
+  const server = fakeServer(() => true);
+
+  assert.deepEqual(await ensureCatalog("b2b", catalog, { ...server.api, current: "0ld" }, known), { hash: sha, settled: true });
+  assert.deepEqual(server.calls, ["PUT b2b"]);
+  assert.deepEqual(server.sent, [text]);
+
+  assert.deepEqual(await ensureCatalog("b2b", catalog, { ...server.api, current: "0badc0de" }, new Map()), { hash: sha, settled: true });
+  assert.deepEqual(server.calls, ["PUT b2b", `GET b2b ${sha}`]);
 });
 
 test("a storefront hash already known answers its catalog's hash without hashing the catalog again", async () => {
   const known = new Map([["b2b", new Map([["0badc0de", "f".repeat(64)]])]]);
   const server = fakeServer(() => false);
-  assert.equal(await ensureCatalog("b2b", catalog, server.api, known), "f".repeat(64));
+  assert.deepEqual(await ensureCatalog("b2b", catalog, server.api, known), { hash: "f".repeat(64), settled: true });
   assert.deepEqual(server.calls, []);
 });
 
-test("a failed upload is logged and tried again; an editor who may not upload it skips it quietly; both still get the hash", async () => {
+test("a failed upload is logged, unsettled and tried again; an editor who may not upload it skips it quietly; both still get the hash", async () => {
   const known = new Map<string, Map<string, string>>();
   const failing = fakeServer(() => false, () => status(500));
-  const hashes: string[] = [];
+  const hashes: { hash: string; settled: boolean }[] = [];
   const logged = await warnings(async () => {
     hashes.push(await ensureCatalog("b2b", catalog, failing.api, known));
     hashes.push(await ensureCatalog("b2b", catalog, failing.api, known));
@@ -444,7 +457,7 @@ test("a failed upload is logged and tried again; an editor who may not upload it
   });
   assert.equal(quiet.length, 0);
   assert.deepEqual(forbidden.calls, [`GET b2c ${sha}`, "PUT b2c"]);
-  assert.deepEqual(hashes, [sha, sha, sha, sha]);
+  assert.deepEqual(hashes, [false, false, true, true].map((settled) => ({ hash: sha, settled })));
 });
 
 function channel(options: { prepare?: () => Promise<void>; colorScheme?: () => ColorScheme } = {}) {

@@ -276,6 +276,7 @@
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "Abschnittstyp „{name}“ ist noch nicht veröffentlicht: Dieser Abschnitt wird erst angezeigt, wenn das Theme veröffentlicht ist.",
       "SECTION_NOT_IN_STOREFRONT": "Nicht in diesem Shop",
       "SECTION_NOT_IN_STOREFRONT_HINT": "Der Shop hat den Abschnittstyp „{name}“ derzeit nicht, zum Beispiel weil sein Plugin deaktiviert oder entfernt ist. Der Abschnitt bleibt erhalten und wird wieder angezeigt, sobald der Typ zurück ist.",
+      "NOT_IN_STOREFRONT_LOCKED": "In einer Vorlage, Kopf- oder Fußzeile bleibt ein Abschnitt oder Block eines Typs, den der Shop derzeit nicht hat, unverändert erhalten: Er kann weder kopiert noch geändert werden, bis sein Plugin zurück ist.",
       "SHARED_COMPONENT": "Geteilte Komponente",
       "SHARED_INFO": "„{name}“ ist eine geteilte Komponente und wird auf {count} Seite(n) verwendet. Wenn Sie sie bearbeiten, ändern sich alle.",
       "SHARED_MISSING": "Diese geteilte Komponente existiert nicht mehr. Entfernen Sie sie von der Seite.",

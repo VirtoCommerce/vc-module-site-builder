@@ -375,11 +375,23 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
         var catalog = await SaveCatalogAsync("product-info");
         _storage.Files[Theme($"default/{file}")] = Template("sample-plugin-promo");
 
-        await _publisher.ValidateFilesAsync(StoreId, catalog, new Dictionary<string, JToken> { [file] = JToken.Parse(Template("product-info", "sample-plugin-promo")) }, Ct);
+        await _publisher.ValidateFilesAsync(StoreId, catalog, new Dictionary<string, JToken> { [file] = JToken.Parse(Template("sample-plugin-promo", "product-info")) }, Ct);
         var failure = await Assert.ThrowsAsync<ThemeValidationException>(() =>
-            _publisher.ValidateFilesAsync(StoreId, catalog, new Dictionary<string, JToken> { [file] = JToken.Parse(Template("sample-plugin-promo", "carousel")) }, Ct));
+            _publisher.ValidateFilesAsync(StoreId, catalog, new Dictionary<string, JToken> { [file] = JToken.Parse(Template("sample-plugin-promo", "sample-plugin-promo")) }, Ct));
 
-        Assert.Equal($"{file}: 's1' has a type the storefront does not have, 'carousel'", failure.Errors.Single());
+        Assert.Equal($"{file}: 's1' has a type the storefront does not have, 'sample-plugin-promo'", failure.Errors.Single());
+    }
+
+    [Fact]
+    public async Task ValidateFilesAsync_LiveFileNotJson_RefusesATypeTheCatalogLacks()
+    {
+        var catalog = await SaveCatalogAsync("product-info");
+        _storage.Files[Theme(Product)] = "{";
+
+        var failure = await Assert.ThrowsAsync<ThemeValidationException>(() => _publisher.ValidateFilesAsync(StoreId, catalog,
+            new Dictionary<string, JToken> { ["templates/product.json"] = JToken.Parse(Template("product-info", "sample-plugin-promo")) }, Ct));
+
+        Assert.Equal("templates/product.json: 's1' has a type the storefront does not have, 'sample-plugin-promo'", failure.Errors.Single());
     }
 
     [Fact]
@@ -411,11 +423,36 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
         var catalog = await SaveCatalogAsync("product-info", "site-header");
         _storage.Files[Theme(Product)] = Template("product-info", "sample-plugin-promo");
         _storage.Files[Theme(Header)] = Template("site-header", "sample-plugin-bar");
-        _storage.Files[Theme(Header + "-draft")] = Template("sample-plugin-bar", "site-header");
+        _storage.Files[Theme(Header + "-draft")] = Template("site-header", "sample-plugin-bar", "site-header");
 
         await _publisher.PublishAsync(StoreId, catalog, null, Ct);
 
-        Assert.Equal(Template("sample-plugin-bar", "site-header"), _storage.Files[Theme(Header)]);
+        Assert.Equal(Template("site-header", "sample-plugin-bar", "site-header"), _storage.Files[Theme(Header)]);
+    }
+
+    [Fact]
+    public async Task PublishAsync_LiveSectionOfATypeTheCatalogLacksWithHtmlTheGuardChanges_IsPublishedWithTheDrafts()
+    {
+        var catalog = await SaveCatalogAsync("product-info");
+        const string promo = """{ "id": "p", "type": "sample-plugin-promo", "text": { "markdown": "Sale", "html": "<p>Sale</p><img src=x onerror=alert(1)>" } }""";
+        _storage.Files[Theme(Product)] = $$"""{ "settings": {}, "content": [ {{promo}} ] }""";
+        _storage.Files[Theme(Product + "-draft")] = $$"""{ "settings": {}, "content": [ {{promo}}, { "id": "i", "type": "product-info" } ] }""";
+
+        await _publisher.PublishAsync(StoreId, catalog, null, Ct);
+
+        Assert.Equal("<p>Sale</p><img src=\"x\">", JObject.Parse(_storage.Files[Theme(Product)])["content"]![0]!["text"]!.Value<string>("html"));
+    }
+
+    [Fact]
+    public async Task PublishAsync_LiveTemplateNotJsonWithAValidDraft_PublishesTheDraft()
+    {
+        var catalog = await SaveCatalogAsync("product-info");
+        _storage.Files[Theme(Product)] = "{";
+        _storage.Files[Theme(Product + "-draft")] = Template("product-info");
+
+        await _publisher.PublishAsync(StoreId, catalog, null, Ct);
+
+        Assert.Equal(Template("product-info"), _storage.Files[Theme(Product)]);
     }
 
     [Fact]
