@@ -56,10 +56,21 @@ public class SiteBuilderPublishConflictService(
             return publish();
         }
 
-        var resource = $"sitebuilder:publish:{page.StoreId?.ToLowerInvariant()}:{SiteBuilderPermalinkConflicts.Normalize(page.Permalink)}";
-
-        return distributedLock.ExecuteAsync(resource, _ => publish(), cancellationToken: cancellationToken);
+        return distributedLock.ExecuteAsync(GetLockResource(page), _ => publish(), cancellationToken: cancellationToken);
     }
+
+    public virtual Task<T> ExecuteExclusiveAsync<T>(IList<GroupedSiteBuilderPage> pages, Func<Task<T>> publish, CancellationToken cancellationToken = default)
+    {
+        // The locks are taken in one order, so two saves of pages with the same permalinks never wait for each other. The last page wrapped
+        // is locked first, hence the descending order.
+        return pages
+            .DistinctBy(GetLockResource)
+            .OrderByDescending(GetLockResource, StringComparer.Ordinal)
+            .Aggregate(publish, (locked, page) => () => ExecuteExclusiveAsync(page, locked, cancellationToken))();
+    }
+
+    private static string GetLockResource(GroupedSiteBuilderPage page) =>
+        $"sitebuilder:publish:{page.StoreId?.ToLowerInvariant()}:{SiteBuilderPermalinkConflicts.Normalize(page.Permalink)}";
 
     // A page for any language competes with a page in the store's default language. Unknown without a store service.
     protected virtual async Task<string> GetStoreDefaultLanguageAsync(string storeId)

@@ -164,6 +164,106 @@ public class MultilanguagePageOperationServiceTests
         Assert.Equal("/about-us", (await fixture.LoadGroupAsync(version.Id)).Permalink);
     }
 
+    // a published version takes the root's permalink and audience at once, as publishing it would.
+    [Fact]
+    public async Task UpdateAsync_PublishedVersionMovedOntoAPublishedPagesPermalink_IsAPermalinkConflictAndChangesNothing()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var landing = await PublishedLandingAsync(fixture, "/about");
+        var root = await fixture.CreateRootAsync();
+        var version = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content);
+        await fixture.PublishNewDraftAsync(version.Id, content: null);
+
+        var model = root.CloneTyped();
+        model.Permalink = "/about";
+        var result = await Operations(fixture).UpdateAsync(new MultilanguagePageSaveOperationRequest { Page = model }, _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.PermalinkConflict, result.Status);
+        Assert.Contains("'Landing'", result.Error);
+        Assert.Equal("/about-us", (await fixture.Roots.GetByIdAsync(root.Id)).Permalink);
+        Assert.Equal("/about-us", (await fixture.LoadGroupAsync(version.Id)).Permalink);
+        Assert.Equal(ModuleConstants.PageStatuses.Published, (await fixture.Groups.GetByIdAsync(landing.Id)).Status);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_PublishedVersionWidenedOntoAPublishedPage_IsAPermalinkConflict()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var root = await fixture.CreateRootAsync();
+        root.Visibility = false;
+        await fixture.Roots.SaveChangesAsync([root]);
+        var landing = await PublishedLandingAsync(fixture, "/about-us");
+        var version = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content);
+        await fixture.PublishNewDraftAsync(version.Id, content: null);
+
+        // registered users only, beside a public page: both are shown, so no conflict until the version goes public too
+        var model = (await fixture.Roots.GetByIdAsync(root.Id)).CloneTyped();
+        model.Visibility = true;
+        var result = await Operations(fixture).UpdateAsync(new MultilanguagePageSaveOperationRequest { Page = model }, _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.PermalinkConflict, result.Status);
+        Assert.False((await fixture.LoadGroupAsync(version.Id)).Visibility);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_PublishedVersionThatKeepsItsOwnPermalink_IsSavedBesideTheOtherPage()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var landing = await PublishedLandingAsync(fixture, "/about");
+        var root = await fixture.CreateRootAsync();
+        var version = await fixture.CreateLanguageAsync(root, "en-US", permalink: "/about-en", overriddenFields: "Permalink", draftContent: Content);
+        await fixture.PublishNewDraftAsync(version.Id, content: null);
+
+        var model = root.CloneTyped();
+        model.Permalink = "/about";
+        var result = await Operations(fixture).UpdateAsync(new MultilanguagePageSaveOperationRequest { Page = model }, _user, Ct);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("/about", (await fixture.Roots.GetByIdAsync(root.Id)).Permalink);
+        Assert.Equal("/about-en", (await fixture.LoadGroupAsync(version.Id)).Permalink);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_DryRunMovingAPublishedVersionOntoAPublishedPage_IsRefusedAsTheSaveIs()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await PublishedLandingAsync(fixture, "/about");
+        var root = await fixture.CreateRootAsync();
+        var version = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content);
+        await fixture.PublishNewDraftAsync(version.Id, content: null);
+
+        var model = root.CloneTyped();
+        model.Permalink = "/about";
+        var result = await Operations(fixture).UpdateAsync(new MultilanguagePageSaveOperationRequest { Page = model, DryRun = true }, _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.PermalinkConflict, result.Status);
+        Assert.Contains("'Landing'", result.Error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResetOverridesAsync_PublishedVersionResetOntoAPublishedPagesPermalink_IsAPermalinkConflictAndChangesNothing(bool dryRun)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var landing = await PublishedLandingAsync(fixture, "/about-us");
+        var root = await fixture.CreateRootAsync();
+        var version = await fixture.CreateLanguageAsync(root, "en-US", permalink: "/about-en", overriddenFields: "Permalink", draftContent: Content);
+        await fixture.PublishNewDraftAsync(version.Id, content: null);
+
+        var result = await Operations(fixture).ResetOverridesAsync(new MultilanguagePageResetOverridesOperationRequest
+        {
+            MultilanguagePageId = root.Id,
+            Fields = ["permalink"],
+            DryRun = dryRun,
+        }, _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.PermalinkConflict, result.Status);
+        Assert.Contains("'Landing'", result.Error);
+        Assert.Equal("/about-en", (await fixture.LoadGroupAsync(version.Id)).Permalink);
+        Assert.Equal(ModuleConstants.PageStatuses.Published, (await fixture.Groups.GetByIdAsync(landing.Id)).Status);
+    }
+
     [Fact]
     public async Task UpdateAsync_DraftOnlyVersions_DoNotAffectPublished()
     {
@@ -374,6 +474,18 @@ public class MultilanguagePageOperationServiceTests
         Assert.Equal((true, false), (result.Succeeded, result.AffectsPublished));
         Assert.Equal([ModuleConstants.ChangePreview.MultilanguagePage, ModuleConstants.ChangePreview.Page], result.Preview.Objects.Select(x => x.ObjectType));
         Assert.Single((await fixture.RootSearch.SearchAsync(new MultilanguagePageSearchCriteria { StoreId = StoreId })).Results);
+    }
+
+    /// <summary>A public page for every visitor in en-US, as a language version of <see cref="Fixture.CreateRootAsync"/> is.</summary>
+    private static async Task<GroupedSiteBuilderPage> PublishedLandingAsync(Fixture fixture, string permalink)
+    {
+        var landing = await fixture.CreateLanguageAsync(null, "en-US", permalink: permalink, name: "Landing", draftContent: Content);
+        landing = await fixture.Groups.GetByIdAsync(landing.Id);
+        landing.Visibility = true;
+        await fixture.Groups.SaveChangesAsync([landing]);
+        await fixture.PublishNewDraftAsync(landing.Id, content: null);
+
+        return landing;
     }
 
     private static MultilanguagePageOperationService Operations(Fixture fixture, IAuthorizationService authorization = null) =>

@@ -331,6 +331,7 @@
       "PUBLISH": "Publish",
       "UNPUBLISH": "Unpublish",
       "OPEN_PREVIEW": "Preview",
+      "OPEN_PREVIEW_FAILED": "The preview could not be opened.",
       "CONFLICT": "This page changed while you were editing it. Reopen it to get the latest version; your changes weren't saved.",
       "NO_VERSION": "This page can't be saved: its version is unknown. Reopen it and try again.",
       "ASSISTANT_CHANGED": "The AI assistant changed this page. Your unsaved edits are kept: copy what you need, then reopen the page to see its changes.",

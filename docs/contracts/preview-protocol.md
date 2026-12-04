@@ -235,6 +235,16 @@ login events are left alone, and the sign-in log records it as `SiteBuilderPrevi
 The storefront still accepts `{ token: { access_token: string }, userId: string }`, which the released Page Builder
 designer sends.
 
+### Preview in a new tab
+
+The designer's **Preview** opens `/designer-preview?pageId=…` in a new tab, where the storefront loads the page with the
+x-cms `builderPage` query. That query is anonymous, so it shows a visitor only the published page the storefront would
+show them (status, audience and dates). For a draft, the designer first asks the platform for a preview link:
+`POST /api/site-builder/preview-auth/page-link` (`{ storeId, pageId }` → `{ pageId, expiresInSeconds }`), which asks for
+`builder:read` in the store. The `pageId` it returns starts with `preview.`, is signed with the platform's Data
+Protection keys, and opens the page's draft in that store only, for one hour. A signed-in caller with `builder:read`
+in the store gets drafts without a link.
+
 ## Preview to designer
 
 | Type | Data | When |

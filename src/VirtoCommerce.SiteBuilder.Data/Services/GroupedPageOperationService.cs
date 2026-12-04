@@ -234,17 +234,52 @@ public class GroupedPageOperationService(
             return refusedContent.As<GroupedSiteBuilderPage>();
         }
 
+        return await PreviewOrSaveGroupUpdateAsync(request, stored, groupedPage, sourcePageId, cancellationToken);
+    }
+
+    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> PreviewOrSaveGroupUpdateAsync(GroupedPageSaveOperationRequest request,
+        GroupedSiteBuilderPage stored, GroupedSiteBuilderPage groupedPage, string sourcePageId, CancellationToken cancellationToken)
+    {
         var preview = CreatePreview();
         var change = preview.AddPage(stored, groupedPage);
-        if (request.DryRun)
+        if (!ChangesWherePublishedPageIsShown(stored, groupedPage))
         {
-            return PreviewGroupUpdate(preview, change, stored);
+            return request.DryRun
+                ? PreviewGroupUpdate(preview, change, stored)
+                : await SaveRequestedGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken);
         }
 
+        // The published page moves to the new permalink or audience at once, so it gets the check its publication got.
+        if (request.DryRun)
+        {
+            return await CheckPublishedSettingsConflictsAsync(groupedPage) ?? PreviewGroupUpdate(preview, change, stored);
+        }
+
+        return await publishConflictService.ExecuteExclusiveAsync(groupedPage, async () =>
+            await CheckPublishedSettingsConflictsAsync(groupedPage) ?? await SaveRequestedGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken),
+            cancellationToken);
+    }
+
+    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> SaveRequestedGroupUpdateAsync(GroupedPageSaveOperationRequest request,
+        GroupedSiteBuilderPage groupedPage, string sourcePageId, SiteBuilderChangePreview preview, CancellationToken cancellationToken)
+    {
         var affectsPublished = request.ReportImpact && preview.AffectsPublished;
         return GetSaveCondition(request) is { } condition
             ? await SaveGroupUpdateAsync(groupedPage, condition, affectsPublished, cancellationToken)
             : await SaveGroupUpdateAsync(groupedPage, sourcePageId, affectsPublished, cancellationToken);
+    }
+
+    private static bool ChangesWherePublishedPageIsShown(GroupedSiteBuilderPage stored, GroupedSiteBuilderPage groupedPage) =>
+        stored?.Status == Published && SiteBuilderPermalinkConflicts.ChangesWhereShown(stored, groupedPage);
+
+    /// <returns>The refusal when the published page would replace other published pages with its new settings; <c>null</c> to go on.</returns>
+    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CheckPublishedSettingsConflictsAsync(GroupedSiteBuilderPage groupedPage)
+    {
+        var (conflicts, _) = await publishConflictService.FindBlockingConflictsAsync(groupedPage);
+
+        return conflicts.Count == 0
+            ? null
+            : SiteBuilderOperationResult.PermalinkConflict(SiteBuilderPermalinkConflictException.GetMessage(conflicts)).As<GroupedSiteBuilderPage>();
     }
 
     /// <summary>The shared components of the content the update copies into a new draft; <c>null</c> when it copies none.</summary>

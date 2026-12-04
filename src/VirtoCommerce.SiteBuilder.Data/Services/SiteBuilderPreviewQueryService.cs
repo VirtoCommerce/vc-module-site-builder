@@ -31,7 +31,8 @@ public class SiteBuilderPreviewQueryService(
     IGitContentRepository gitContentRepository,
     IGitHubConnectionService gitHubConnectionService,
     IOptions<GitContentOptions> gitContentOptions,
-    CustomSectionUrlPolicy customSectionUrlPolicy) : ISiteBuilderPreviewQueryService
+    CustomSectionUrlPolicy customSectionUrlPolicy,
+    ISiteBuilderPreviewAccessService previewAccessService) : ISiteBuilderPreviewQueryService
 {
     private const string Themes = "themes";
     private const string PagesContentType = "pages";
@@ -148,9 +149,10 @@ public class SiteBuilderPreviewQueryService(
             return NoStorefrontUrl(group.StoreId).As<SiteBuilderPreviewLink>();
         }
 
-        // the storefront's preview page reads a page of the database by its group id, as the designer opens it
+        // the storefront's preview page reads a page of the database by its group id; the draft only for a preview link
+        var pageId = previewAccessService.CreatePageLink(group.StoreId, group.Id).PageId;
         var link = AbstractTypeFactory<SiteBuilderPreviewLink>.TryCreateInstance();
-        link.Url = $"{storeUrl.TrimEnd('/')}{await GetPreviewPathAsync()}?pageId={Uri.EscapeDataString(group.Id)}";
+        link.Url = $"{storeUrl.TrimEnd('/')}{await GetPreviewPathAsync()}?pageId={Uri.EscapeDataString(pageId)}";
 
         return SiteBuilderOperationResult.Success(link);
     }

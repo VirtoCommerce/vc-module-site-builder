@@ -11,7 +11,7 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api;
 
 [Route("api/site-builder/preview-auth")]
 [Authorize]
-public class PreviewAuthController(IPreviewAuthCodeService previewAuthCodeService) : Controller
+public class PreviewAuthController(IPreviewAuthCodeService previewAuthCodeService, ISiteBuilderPreviewAccessService previewAccessService) : Controller
 {
     /// <summary>A one-time code the designer's preview exchanges at the storefront's own token endpoint, to render as one of the store's preview users.</summary>
     [HttpPost("code")]
@@ -33,5 +33,30 @@ public class PreviewAuthController(IPreviewAuthCodeService previewAuthCodeServic
         };
 
         return (await previewAuthCodeService.CreateCodeAsync(operationRequest, User, cancellationToken)).ToActionResult();
+    }
+
+    /// <summary>
+    /// The page id of a preview link: the storefront's preview page (<c>/designer-preview?pageId=…</c>) shows the page's draft for it until
+    /// it expires, while the page's own id shows only what the storefront shows the visitor. For an editor who reads the store's pages.
+    /// </summary>
+    [HttpPost("page-link")]
+    [ProducesResponseType(typeof(PreviewPageLink), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PreviewPageLink>> CreatePageLink([FromBody] PreviewPageLinkRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request == null)
+        {
+            return BadRequest(new { error = "The request has no body." });
+        }
+
+        var operationRequest = new PreviewPageLinkOperationRequest
+        {
+            StoreId = request.StoreId,
+            PageId = request.PageId,
+            BindingErrors = ModelState.GetBindingErrors(),
+        };
+
+        return (await previewAccessService.CreatePageLinkAsync(operationRequest, User, cancellationToken)).ToActionResult();
     }
 }
