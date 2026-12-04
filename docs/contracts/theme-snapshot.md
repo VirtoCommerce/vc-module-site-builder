@@ -43,7 +43,8 @@ of `config/settings_data.json`: `logo_image`, `logo_inverted_image` and `favicon
 The storefront built for Site Builder never reads the store theme's `config/settings_data.json`: it reads its
 bundled `config/settings_data.json` only, and takes the brand and the palette from `config/brand.json` and
 `config/palette*.json` through the snapshot. The designer therefore does not edit `config/settings_data.json`: it
-neither shows, saves, discards nor restores it. A publication reads it only for the brand of a theme without
+neither saves nor restores it. A draft of it saved over the API is listed in the designer's Discard all with the
+other theme files, and a publication takes it live. A publication reads it only for the brand of a theme without
 `config/brand.json`.
 
 ## Publishing
