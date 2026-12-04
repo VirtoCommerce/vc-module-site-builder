@@ -32,7 +32,6 @@ export function alternateKey(type: PageType, name: string): string | undefined {
   return `${type}.${end > 0 ? slug.slice(0, end) : slug.slice(0, ALTERNATE_MAX_LENGTH)}`;
 }
 
-/** The name the template was given, else one read from its key. */
 export const alternateName = (key: string, names?: Readonly<Record<string, string>>) => names?.[key] ?? humanize(key.split(".").slice(1).join("."));
 
 export function templateNamesOf(templates: Readonly<Record<string, PageDocument>> | undefined): Record<string, string> {

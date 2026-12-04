@@ -96,7 +96,7 @@ const choice = computed(() => discardChoice(props.options, ticked.value));
 const removals = computed(() => removedParts(props.options, ticked.value));
 
 const partName = (option: DiscardOption) =>
-  isCustomSectionPart(option.part) ? t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_TYPE", { name: option.name }) : t(partLabel(option.part, props.template));
+  isCustomSectionPart(option.part) ? t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_TYPE", { name: option.name }) : (option.name ?? t(partLabel(option.part, props.template)));
 const optionLabel = (option: DiscardOption) => (option.removes ? t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_NEW", { name: partName(option) }) : partName(option));
 </script>
 

@@ -59,7 +59,7 @@ export function savedThemeFilesReader<T>(
   return Object.assign(read, { forget, keysOf });
 }
 
-/** Every template, drafted or not: the switcher names each by its file's name. */
+/** Every template, drafted or not: the switcher shows the name each one's settings hold. */
 export const savedTemplatesReader = () =>
   savedThemeFilesReader<PageDocument>(draftedTemplateKeys, (doc) => ({ settings: doc.settings, content: doc.content }), { withoutDraft: true });
 

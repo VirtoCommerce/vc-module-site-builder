@@ -142,7 +142,7 @@
             :current="designer.templateKey.value ?? null"
             :page="homeTitle"
             :keys="templateKeyList"
-            :names="templateNames"
+            :template-names="templateNames"
             :rule-count="(key) => rulesFor(rules.rules.value, key).length"
             :disabled="!!designer.busy.value"
             :notice="templateKeysNotice"
@@ -866,7 +866,7 @@ function draft(groups = designer.groupsPreview.value): DraftMessage {
   });
 }
 
-// Every template as read: the preview takes them while one has a draft, and the switcher their names.
+// Every template as read: the preview takes them while one has a draft.
 const themeTemplates = shallowRef<{ files: Record<string, PageDocument>; drafted: boolean }>();
 const savedTemplates = computed(() => (themeTemplates.value?.drafted ? themeTemplates.value.files : undefined));
 const templateNames = computed(() => templateNamesOf(themeTemplates.value?.files));
@@ -1493,7 +1493,6 @@ async function restoreSiteVersion(version: HistoryVersion, items: string[]) {
   }
 }
 
-// A draft never published is the only copy: discarding it deletes the file, which the dialog says.
 const discardChoices = computed(() =>
   discardOptions({
     page: designer.discardable.value.page,
@@ -1501,6 +1500,7 @@ const discardChoices = computed(() =>
     template: designer.themeFileOpen.value,
     hasAccess,
     sectionName: (type) => designer.sectionSchema(type)?.name,
+    pageName: designer.templateKey.value?.includes(".") ? templateName(designer.templateKey.value) : undefined,
     neverPublished: designer.neverPublished.value,
   }),
 );

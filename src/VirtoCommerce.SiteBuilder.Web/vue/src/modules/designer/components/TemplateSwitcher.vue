@@ -115,7 +115,7 @@ const props = defineProps<{
   ruleCount: (key: string) => number;
   disabled?: boolean;
   notice?: string;
-  names?: Readonly<Record<string, string>>;
+  templateNames?: Readonly<Record<string, string>>;
 }>();
 const emit = defineEmits<{ open: [key: string | null]; create: [type: PageType] }>();
 
@@ -131,7 +131,7 @@ const TYPE_ICONS: Record<PageType, string> = { product: "lucide-package", catego
 
 /** The default is listed even without a file, because the site has a built-in one. */
 const keysOf = (type: PageType) => [type, ...props.keys.filter((key) => key !== type && pageTypeOf(key) === type)];
-const nameOf = (key: string) => (key.includes(".") ? alternateName(key, props.names) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
+const nameOf = (key: string) => (key.includes(".") ? alternateName(key, props.templateNames) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
 
 function pick(key: string | null, close: () => void) {
   close();

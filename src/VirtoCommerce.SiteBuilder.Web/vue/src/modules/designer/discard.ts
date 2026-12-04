@@ -11,7 +11,7 @@ export interface DiscardOption {
   part: DiscardPart;
   checked: boolean;
   allowed: boolean;
-  /** a custom section type's name, as the section picker shows it */
+  /** the name the editor knows the part by: a custom section type's, as the section picker shows it, or an alternate template's */
   name?: string;
   /** never published: its draft is the only copy, so discarding it deletes the file (a custom section type: the type) */
   removes: boolean;
@@ -23,11 +23,14 @@ export function discardOptions(input: {
   template: boolean;
   hasAccess: (permission: string) => boolean;
   sectionName?: (type: CustomSectionPart) => string | undefined;
+  pageName?: string;
   neverPublished?: DiscardPart[];
 }): DiscardOption[] {
   const allowed = (part: DiscardPart) => !refusedParts([part], input.template, input.hasAccess).length;
   const removes = (part: DiscardPart) => !!input.neverPublished?.includes(part);
-  const page: DiscardOption[] = input.page ? [{ part: "page", checked: allowed("page") && !removes("page"), allowed: allowed("page"), removes: removes("page") }] : [];
+  const page: DiscardOption[] = input.page
+    ? [{ part: "page", checked: allowed("page") && !removes("page"), allowed: allowed("page"), ...(input.pageName ? { name: input.pageName } : {}), removes: removes("page") }]
+    : [];
   return [
     ...page,
     ...input.theme.map((part) =>
