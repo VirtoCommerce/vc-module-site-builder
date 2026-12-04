@@ -23,7 +23,7 @@
       icon="lucide-triangle-alert"
       class="vh__unsaved"
     >
-      <p class="vh__unsaved-text">{{ $t("SITE_BUILDER.DESIGNER.HISTORY.UNSAVED") }}</p>
+      <template #title>{{ $t("SITE_BUILDER.DESIGNER.HISTORY.UNSAVED") }}</template>
       <div class="vh__unsaved-actions">
         <VcButton
           size="sm"
@@ -252,10 +252,6 @@ defineExpose({ reload: () => load() });
   &__unsaved {
     flex: none;
     margin: 8px 12px 0;
-  }
-
-  &__unsaved-text {
-    margin: 0;
   }
 
   &__unsaved-actions {

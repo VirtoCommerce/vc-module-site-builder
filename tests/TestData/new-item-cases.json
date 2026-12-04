@@ -1,0 +1,88 @@
+{
+  "schemas": {
+    "sections": {
+      "text": { "excludeShared": true, "settings": [{ "id": "title", "type": "string", "default": "Hello" }, { "id": "size", "type": "number", "default": 2 }] },
+      "gallery": {
+        "excludeShared": true,
+        "settings": [
+          { "id": "images", "type": "list", "element": [{ "id": "url", "type": "string" }] },
+          { "id": "link", "type": "object", "element": [{ "id": "url", "type": "string", "default": "/" }, { "id": "label", "type": "string" }] }
+        ]
+      },
+      "plain": { "settings": [{ "id": "title", "type": "string", "default": "plain" }] },
+      "kept": { "excludeShared": false, "settings": [] },
+      "cta": { "includeShared": ["buttons"], "settings": [{ "id": "title", "type": "string", "default": "Go" }] },
+      "bare": { "includeShared": ["buttons"], "excludeShared": true, "settings": [] },
+      "partial": { "includeShared": ["buttons"], "excludeShared": ["anchor", "buttons"], "settings": [] },
+      "own-anchor": { "settings": [{ "id": "anchor", "type": "string", "default": "top", "sort": 9 }] },
+      "sorted": {
+        "excludeShared": true,
+        "settings": [{ "id": "c", "type": "string", "default": "3", "sort": 3 }, { "id": "a", "type": "string", "default": "1", "sort": 1 }, { "id": "b", "type": "string", "default": "2" }]
+      },
+      "spaced": { "includeShared": ["spacing"], "excludeShared": ["anchor"], "settings": [] },
+      "unpadded": { "includeShared": ["late"], "excludeShared": ["anchor"], "settings": [] },
+      "banner": {
+        "excludeShared": true,
+        "settings": [{ "id": "title", "type": "string", "default": "t" }, { "id": "tone", "type": "string", "default": "light" }],
+        "default": { "tone": "dark", "extra": "e" }
+      },
+      "list": {
+        "excludeShared": true,
+        "blocks": ["item"],
+        "settings": [],
+        "default": { "blocks": [{ "id": "b1", "type": "item", "label": "first" }, { "type": "item" }] }
+      },
+      "empty-list": { "excludeShared": true, "blocks": ["item"], "settings": [] },
+      "grid": {
+        "excludeShared": true,
+        "blocks": ["column"],
+        "settings": [],
+        "default": { "blocks": [{ "type": "column" }, { "type": "column", "width": "third", "blocks": [{ "type": "item", "label": "inner" }] }] }
+      }
+    },
+    "blocks": {
+      "item": { "settings": [{ "id": "label", "type": "string", "default": "x" }] },
+      "column": { "blocks": ["column", "item"], "settings": [{ "id": "width", "type": "string", "default": "half" }], "default": { "blocks": [{ "type": "column", "width": "full" }] } }
+    },
+    "shared": {
+      "_sections": { "settings": [{ "id": "anchor", "type": "string", "default": null }, { "id": "padding", "type": "string", "default": "m", "sort": 5 }] },
+      "_blocks": { "settings": [{ "id": "name", "type": "string", "default": "block" }] },
+      "buttons": { "settings": [{ "id": "buttons", "type": "list", "element": [{ "id": "label", "type": "string" }] }] },
+      "spacing": { "settings": [{ "id": "gap", "type": "string", "default": "s" }, { "id": "padding", "type": "string", "default": "l", "sort": 5 }] },
+      "late": { "settings": [{ "id": "padding", "type": "string", "sort": 5 }] }
+    },
+    "objects": {}
+  },
+  "cases": [
+    { "name": "a section takes the defaults of its own settings", "type": "text", "kind": "section", "expected": { "type": "text", "title": "Hello", "size": 2 } },
+    { "name": "a list starts empty and an object from the defaults of its element", "type": "gallery", "kind": "section", "expected": { "type": "gallery", "images": [], "link": { "url": "/" } } },
+    { "name": "a section takes the shared section fields after its own", "type": "plain", "kind": "section", "expected": { "type": "plain", "title": "plain", "anchor": null, "padding": "m" } },
+    { "name": "excludeShared false keeps the shared section fields", "type": "kept", "kind": "section", "expected": { "type": "kept", "anchor": null, "padding": "m" } },
+    { "name": "a block takes the shared block fields after its own", "type": "item", "kind": "block", "expected": { "type": "item", "label": "x", "name": "block" } },
+    { "name": "a block made from a section schema takes the shared block fields", "type": "plain", "kind": "block", "expected": { "type": "plain", "title": "plain", "name": "block" } },
+    { "name": "includeShared adds the fields of the named shared schemas", "type": "cta", "kind": "section", "expected": { "type": "cta", "title": "Go", "anchor": null, "buttons": [], "padding": "m" } },
+    { "name": "excludeShared true leaves only the included fields", "type": "bare", "kind": "section", "expected": { "type": "bare", "buttons": [] } },
+    { "name": "excludeShared ids drop shared and included fields alike", "type": "partial", "kind": "section", "expected": { "type": "partial", "padding": "m" } },
+    { "name": "an own setting hides the shared field with its id", "type": "own-anchor", "kind": "section", "expected": { "type": "own-anchor", "padding": "m", "anchor": "top" } },
+    { "name": "the settings come in the order of their sort, unsorted ones as 0", "type": "sorted", "kind": "section", "expected": { "type": "sorted", "b": "2", "a": "1", "c": "3" } },
+    { "name": "of two fields with one id the later one gives the value", "type": "spaced", "kind": "section", "expected": { "type": "spaced", "gap": "s", "padding": "l" } },
+    { "name": "of two fields with one id the later one gives the value also when it has none", "type": "unpadded", "kind": "section", "expected": { "type": "unpadded" } },
+    { "name": "a section's default overrides and adds values", "type": "banner", "kind": "section", "expected": { "type": "banner", "title": "t", "tone": "dark", "extra": "e" } },
+    { "name": "a section's default blocks are built from their schemas under the values the default gives them", "type": "list", "kind": "section", "expected": { "type": "list", "blocks": [{ "type": "item", "label": "first", "name": "block" }, { "type": "item", "label": "x", "name": "block" }] } },
+    { "name": "a section that holds blocks starts with an empty list when its default gives none", "type": "empty-list", "kind": "section", "expected": { "type": "empty-list", "blocks": [] } },
+    { "name": "a block's own default blocks are copied as they are", "type": "column", "kind": "block", "expected": { "type": "column", "width": "half", "name": "block", "blocks": [{ "type": "column", "width": "full" }] } },
+    {
+      "name": "a section's default block brings its own default blocks, or the blocks the section's default gives it, copied",
+      "type": "grid",
+      "kind": "section",
+      "expected": {
+        "type": "grid",
+        "blocks": [
+          { "type": "column", "width": "half", "name": "block", "blocks": [{ "type": "column", "width": "full" }] },
+          { "type": "column", "width": "third", "name": "block", "blocks": [{ "type": "item", "label": "inner" }] }
+        ]
+      }
+    },
+    { "name": "a type without a schema gets only its type", "type": "missing", "kind": "section", "expected": { "type": "missing" } }
+  ]
+}

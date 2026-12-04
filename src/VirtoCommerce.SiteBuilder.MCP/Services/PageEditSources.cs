@@ -30,14 +30,14 @@ public sealed class PageEditSources(
     string storeId) : IPageEditSources
 {
     public const string SchemasKey = "schemas";
-    public const string LanguageKey = "language";
+    public const string StoreLanguageKey = "store_language";
 
     private readonly Dictionary<string, string> _pageVersions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _inputVersions = new(StringComparer.Ordinal);
 
     public IReadOnlyDictionary<string, string> PageVersions => _pageVersions;
 
-    // What new sections and blocks were made from: the schemas (SchemasKey) and the store's language (LanguageKey), when an edit read them.
+    // The versions of what new sections and blocks were made from, when an edit read them: the catalog's hash and the store's default language.
     public IReadOnlyDictionary<string, string> InputVersions => _inputVersions;
 
     public async Task<JsonArray> GetPageSectionsAsync(string pageId, CancellationToken cancellationToken)
@@ -80,7 +80,7 @@ public sealed class PageEditSources(
         await authorizationService.EnsureStoreAllowedAsync(user, storeId);
 
         var language = (await storeService.GetNoCloneAsync(storeId))?.DefaultLanguage;
-        _inputVersions[LanguageKey] = language;
+        _inputVersions[StoreLanguageKey] = language;
 
         return language;
     }

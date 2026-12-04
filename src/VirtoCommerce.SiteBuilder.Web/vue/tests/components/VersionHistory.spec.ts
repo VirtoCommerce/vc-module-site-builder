@@ -45,10 +45,10 @@ describe("restoring a version", () => {
 describe("restoring while there are unsaved changes", () => {
   const button = (wrapper: VueWrapper, text: string) => wrapper.findAll("button").filter((x) => x.text() === text);
 
-  it("is not offered, and the alert above the list says why and offers Save and Discard in place of the footer's Discard", async () => {
+  it("is not offered, and the alert above the list says why in its title and offers Save and Discard in place of the footer's Discard", async () => {
     const wrapper = await mountPanel({ dirty: true, canDiscard: true });
 
-    expect(wrapper.find('[role="alert"]').text()).toContain("You have unsaved changes. Save or discard them to restore an earlier version.");
+    expect(wrapper.find('[role="alert"] .vc-banner__title').text()).toBe("You have unsaved changes. Save or discard them to restore an earlier version.");
     expect(restore(wrapper).attributes("disabled")).toBeDefined();
     expect(restore(wrapper).attributes("title")).toBeUndefined();
     expect(button(wrapper, "Discard all changes")).toHaveLength(1);

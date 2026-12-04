@@ -6,7 +6,7 @@ using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
-// Mirrors newItem in vue/src/modules/designer/schema.ts, so an agent and the designer create the same item; change both together.
+// Mirrors the designer's new item, so an agent and the designer create the same one; the shared new item cases in the test data pin the two together.
 public static class SchemaDefaults
 {
     private const string DefaultKey = "default";
@@ -48,7 +48,7 @@ public static class SchemaDefaults
     }
 
     // Sorted as the designer sorts them: the sort sets the order of the setting keys and which of two shared fields with one id gives the value.
-    // The shared fields are picked as ThemeContentReader picks them for the storefront.
+    // The shared fields are picked as the designer and the theme reader pick them, so an agent's item has the fields theirs have.
     private static IEnumerable<JsonObject> GetFields(JsonObject catalog, JsonObject schema, bool block)
     {
         if (schema == null)
@@ -67,10 +67,10 @@ public static class SchemaDefaults
     private static IEnumerable<JsonObject> GetSharedFields(JsonObject catalog, JsonObject schema, bool block)
     {
         var shared = catalog[SchemaKinds.Shared] as JsonObject;
-        var included = GetStrings(schema["includeShared"]).SelectMany(x => GetSettings(shared?[x]));
-        var common = GetSettings(shared?[block ? "_blocks" : "_sections"]);
+        var included = GetStrings(schema[CustomSectionFields.IncludeSharedKey]).SelectMany(x => GetSettings(shared?[x]));
+        var common = GetSettings(shared?[block ? CustomSectionFields.SharedBlocksKey : CustomSectionFields.SharedSectionsKey]);
 
-        return schema["excludeShared"] switch
+        return schema[CustomSectionFields.ExcludeSharedKey] switch
         {
             JsonValue all when all.TryGetValue<bool>(out var excludesAll) && excludesAll => included,
             JsonArray excluded => common.Concat(included).Where(x => !GetStrings(excluded).Contains(GetId(x))),

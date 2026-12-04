@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -186,6 +187,31 @@ public sealed class PageDocumentEditorTests
         await editor.ApplyAsync([Op("add_section", type: "greeting", settings: new() { ["title"] = "Hi" })], _sources, CancellationToken.None);
 
         Assert.Equal("\"Hi\"", Section(editor, 4)["title"].ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(PageDocumentKind.Template, "cta", "button.label")]
+    [InlineData(PageDocumentKind.Template, "greetings", "blocks.0.text")]
+    [InlineData(PageDocumentKind.SectionGroup, "greetings", "blocks.0.text")]
+    public async Task AnAddedItemsNestedTextWithoutALanguage_ReplacesItsTextPerLanguageDefault(PageDocumentKind kind, string type, string path)
+    {
+        _sources.Schemas = JsonNode.Parse("""
+            {
+              "sections": {
+                "cta": { "settings": [ { "id": "button", "type": "object", "element": [ { "id": "label", "type": "string", "translatable": true, "default": { "en-US": "Go", "de-DE": "Los" } } ] } ] },
+                "greetings": { "blocks": ["greeting"], "default": { "blocks": [ { "type": "greeting" } ] } }
+              },
+              "blocks": {
+                "greeting": { "settings": [ { "id": "text", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] }
+              }
+            }
+            """).AsObject();
+        var editor = PageDocumentEditor.Read(Document, kind);
+
+        await editor.ApplyAsync([Op("add_section", type: type, settings: new() { [path] = "Hi" })], _sources, CancellationToken.None);
+
+        var value = path.Split('.').Aggregate<string, JsonNode>(Section(editor, 4), (node, key) => node is JsonArray list ? list[int.Parse(key, CultureInfo.InvariantCulture)] : node[key]);
+        Assert.Equal("\"Hi\"", value.ToJsonString());
     }
 
     [Fact]

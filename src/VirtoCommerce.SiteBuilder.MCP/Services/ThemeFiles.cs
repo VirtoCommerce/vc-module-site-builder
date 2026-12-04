@@ -5,6 +5,7 @@ using ModelContextProtocol;
 using Newtonsoft.Json.Linq;
 using VirtoCommerce.ContentModule.Core;
 using VirtoCommerce.MCP.Core;
+using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
@@ -19,6 +20,8 @@ public static class ThemeFiles
 {
     public const string CatalogHashKey = "hash";
     public const string PaletteTokensKey = "paletteTokens";
+
+    private static readonly string[] ItemKinds = [SchemaKinds.Blocks, SchemaKinds.Sections];
 
     public static async Task<string> GetPathAsync(IThemeStorageFactory themeStorageFactory, string storeId, string fileInTheme) =>
         $"{await themeStorageFactory.GetThemeNameAsync(storeId)}/{fileInTheme}";
@@ -44,8 +47,8 @@ public static class ThemeFiles
         }
     }
 
-    // With the theme's custom section types, which the storefront's preview may not have seen yet; only the named ones (null for all), as each is a file
-    // to read, and those the default blocks of the named types hold.
+    // With the theme's custom section types, which the storefront's preview may not have seen yet. Each is a file to read, so with types only those
+    // are read, and the ones their default blocks name.
     public static async Task<JObject> GetCatalogWithCustomSectionsAsync(ISchemaCatalogService schemaCatalogService, ICustomSectionService customSectionService,
         string storeId, IList<string> types, CancellationToken cancellationToken)
     {
@@ -73,8 +76,7 @@ public static class ThemeFiles
             }
 
             result.Add(type);
-            var schema = catalog[SchemaKinds.Blocks]?[type] as JObject ?? catalog[SchemaKinds.Sections]?[type] as JObject;
-            foreach (var block in (schema?["default"]?[SiteBuilderPageItems.BlocksKey] as JArray ?? []).OfType<JObject>())
+            foreach (var block in GetDefaultBlocks(catalog, type))
             {
                 pending.Enqueue(ThemeJson.GetString(block, SiteBuilderPageItems.TypeKey));
             }
@@ -82,6 +84,13 @@ public static class ThemeFiles
 
         return result;
     }
+
+    // The types mix sections and blocks, and one name can be both.
+    private static IEnumerable<JObject> GetDefaultBlocks(JObject catalog, string type) =>
+        ItemKinds
+            .Select(kind => ((catalog[kind] as JObject)?[type] as JObject)?["default"] as JObject)
+            .SelectMany(x => x?[SiteBuilderPageItems.BlocksKey] as JArray ?? [])
+            .OfType<JObject>();
 
     public static async Task<string> RequireCatalogHashAsync(ISchemaCatalogService schemaCatalogService, string storeId, CancellationToken cancellationToken) =>
         await schemaCatalogService.GetCurrentHashAsync(storeId, cancellationToken) ?? throw NoCatalog(storeId);
@@ -92,6 +101,15 @@ public static class ThemeFiles
     public static McpException NoCatalog(string storeId) =>
         new($"The storefront of store '{storeId}' has not sent its schema catalog yet, so theme files cannot be checked and nothing was " +
             "saved. Open the store once in the designer (its preview sends the catalog), then repeat the call.");
+
+    public static void AddNoCatalogWarning(McpChangePreview change, PageDocumentEditor editor, string storeId)
+    {
+        if (editor.SchemasMissing)
+        {
+            change.AddWarning($"The storefront of store '{storeId}' has not sent its schema catalog yet, so the new sections and blocks start " +
+                "without their defaults and default blocks. Open the store once in the designer (its preview sends the catalog), then add them again.");
+        }
+    }
 
     public static ThemePaletteTokens GetPaletteTokens(JsonObject catalog)
     {

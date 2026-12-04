@@ -97,6 +97,20 @@ public sealed class CreatePageToolTests : IAsyncDisposable
         Assert.Equal("Hallo", content["content"][0]["title"].GetValue<string>());
     }
 
+    [Fact]
+    public async Task APageCreatedWithSections_OnAStoreWhoseStorefrontSentNoSchemaCatalog_WarnsThatTheyStartWithoutTheirDefaults()
+    {
+        var change = (await _context.CallAsync(Author(), Tool, new
+        {
+            store_id = StoreA,
+            name = "Faq",
+            permalink = "/faq",
+            sections = new object[] { new { op = "add_section", type = "faq" } },
+        })).EnsureSucceeded().Read<SiteBuilderChange>();
+
+        Assert.Contains(change.Warnings, x => x.StartsWith($"The storefront of store '{StoreA}' has not sent its schema catalog", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(false, false, "the theme does not hold")]
     [InlineData(true, false, "the theme holds only as a draft")]

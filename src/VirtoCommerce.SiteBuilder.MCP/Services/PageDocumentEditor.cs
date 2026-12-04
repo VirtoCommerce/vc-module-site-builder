@@ -19,7 +19,7 @@ public interface IPageEditSources
     Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken);
 
     // New sections and blocks start from it; null until the storefront sends one. Of the custom section types, only those among types are in it,
-    // as each is a file to read.
+    // and the ones the default blocks of those types name, in turn, as each is a file to read.
     Task<JsonObject> GetSchemasAsync(IList<string> types, CancellationToken cancellationToken);
 
     // The store's default language: the text a new item keeps where the page has no language of its own, as in the designer.
@@ -67,6 +67,9 @@ public sealed class PageDocumentEditor
     public bool IsLegacyShape { get; }
 
     public string PageLanguage { get; set; }
+
+    // The edit added a section or block while the store has no schema catalog, so they start without the defaults of their types.
+    public bool SchemasMissing { get; private set; }
 
     public static PageDocumentEditor Read(string content) => Read(content, PageDocumentKind.Page);
 
@@ -135,6 +138,7 @@ public sealed class PageDocumentEditor
         if (added.Count > 0)
         {
             _schemas = await sources.GetSchemasAsync([.. added], cancellationToken);
+            SchemasMissing = _schemas == null;
             _defaultLanguage = KeepsOneText ? await sources.GetDefaultLanguageAsync(cancellationToken) : null;
         }
 
@@ -288,7 +292,7 @@ public sealed class PageDocumentEditor
             }
 
             var segments = path.Split('.');
-            var parent = segments[..^1].Aggregate<string, JsonNode>(item, (node, key) => (node as JsonObject)?[key]) as JsonObject;
+            var parent = segments[..^1].Aggregate<string, JsonNode>(item, GetChild) as JsonObject;
             if (IsTranslations(parent?[segments[^1]]))
             {
                 parent.Remove(segments[^1]);
@@ -649,6 +653,7 @@ public sealed class PageDocumentEditor
         }
 
         var parentObjectNode = (JsonObject)parent;
+        language = GetTextLanguage(parentObjectNode[last], language, path);
         if (value == null && language == null)
         {
             parentObjectNode.Remove(last);
@@ -704,7 +709,30 @@ public sealed class PageDocumentEditor
             throw new EditException($"'{path}' is an item of a list; to remove it, set the whole list.");
         }
 
+        language = GetTextLanguage(list[index], language, path);
         list[index] = SetText(list[index]?.DeepClone(), value, language, path);
+    }
+
+    // On a page, a setting that holds one text takes the page's own language: the value is then set as a text without one.
+    private string GetTextLanguage(JsonNode current, string language, string path)
+    {
+        if (language == null || IsTranslations(current))
+        {
+            return language;
+        }
+
+        if (string.IsNullOrEmpty(PageLanguage))
+        {
+            throw new EditException($"'{path}' holds one text for every language, so language does not apply; set it without language.");
+        }
+
+        if (!language.Equals(PageLanguage, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new EditException($"'{path}' holds one text, in the page's language {PageLanguage}, so the text's language must be " +
+                $"{PageLanguage}; a {language} text goes into the page's {language} language version.");
+        }
+
+        return null;
     }
 
     private JsonNode SetText(JsonNode current, JsonNode value, string language, string path) =>
@@ -728,24 +756,8 @@ public sealed class PageDocumentEditor
         return value;
     }
 
-    private JsonNode SetTranslatedText(JsonNode current, JsonNode value, string language, string path)
+    private static JsonNode SetTranslatedText(JsonNode current, JsonNode value, string language, string path)
     {
-        if (!IsTranslations(current))
-        {
-            if (string.IsNullOrEmpty(PageLanguage))
-            {
-                throw new EditException($"'{path}' holds one text for every language, so language does not apply; set it without language.");
-            }
-
-            if (!language.Equals(PageLanguage, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new EditException($"'{path}' holds one text, in the page's language {PageLanguage}, so the text's language must be " +
-                    $"{PageLanguage}; a {language} text goes into the page's {language} language version.");
-            }
-
-            return value;
-        }
-
         var translations = (JsonObject)current;
         var key = translations.Select(x => x.Key).FirstOrDefault(x => x.Equals(language, StringComparison.OrdinalIgnoreCase)) ?? language;
         if (value == null)

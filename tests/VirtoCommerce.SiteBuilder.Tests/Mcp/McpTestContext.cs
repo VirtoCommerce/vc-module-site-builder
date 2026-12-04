@@ -486,7 +486,6 @@ internal sealed class McpTestContext : IAsyncDisposable
 
     public const string ProductTemplate = """{ "settings": {}, "content": [ { "id": "main", "type": "product-info" }, { "id": "reviews", "type": "product-reviews" } ] }""";
 
-    // The store in the given default language, with a catalog whose greeting section defaults its title to a text per language.
     public async Task SeedGreetingAsync(string storeId, string storeLanguage)
     {
         (await Stores.GetAsync([storeId])).Single().DefaultLanguage = storeLanguage;

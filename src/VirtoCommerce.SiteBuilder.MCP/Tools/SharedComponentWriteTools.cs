@@ -94,6 +94,7 @@ public class SharedComponentWriteTools(
         change.DryRun = true;
         change.AddChanges(check.Preview);
         change.Sections = SectionRow.From(editor.Sections);
+        ThemeFiles.AddNoCatalogWarning(change, editor, storeId);
         if (dryRun)
         {
             return change;
@@ -119,7 +120,7 @@ public class SharedComponentWriteTools(
         "shows nowhere on the storefront, so a call with name only runs at once. Read the component first with " +
         "search_shared_components (shared_component_id) for its section ids. Call it with dryRun first: it shows the user the " +
         "change and the pages, and answers expected_versions (the version of the component's content, of every page " +
-        "copy_sections_from copies from, and of the schemas and store language new sections are made from). Then call it with operations and those expected_versions unchanged: it waits for " +
+        "copy_sections_from copies from, and of the schemas and store language new sections and blocks are made from). Then call it with operations and those expected_versions unchanged: it waits for " +
         "approval, and is refused if any of them changed since. To change one page only, detach the " +
         "component there with edit_page_draft instead.")]
     public async Task<SharedComponentChange> ChangeSharedComponent(
@@ -312,7 +313,7 @@ public class SharedComponentWriteTools(
         };
 
         // The content to write was made from the schemas and the language a moment ago, and they matched the review then.
-        versions.AddRange(keys.Where(x => x is PageEditSources.SchemasKey or PageEditSources.LanguageKey)
+        versions.AddRange(keys.Where(x => x is PageEditSources.SchemasKey or PageEditSources.StoreLanguageKey)
             .Select(x => new KeyValuePair<string, string>(x, ReviewedVersions.Of(change, x))));
 
         foreach (var pageId in keys.Where(x => x.StartsWith(PageKeyPrefix, StringComparison.OrdinalIgnoreCase)).Select(x => x[PageKeyPrefix.Length..]))
@@ -355,9 +356,11 @@ public class SharedComponentWriteTools(
             return (null, []);
         }
 
+        ThemeFiles.AddNoCatalogWarning(change, editor, component.StoreId);
+
         var versions = new List<KeyValuePair<string, string>> { new(ComponentKeyPrefix + component.Id, VersionOf(current)) };
         versions.AddRange(sources.PageVersions.Select(x => new KeyValuePair<string, string>(PageKeyPrefix + x.Key, x.Value)));
-        // A new section is made from the theme's schemas and the store's language, so a change to them changes what the approval writes.
+        // New sections and blocks are made from the theme's schemas and the store's language, so a change to them changes what the approval writes.
         versions.AddRange(sources.InputVersions);
 
         return (JObject.Parse(editor.Write()), versions);

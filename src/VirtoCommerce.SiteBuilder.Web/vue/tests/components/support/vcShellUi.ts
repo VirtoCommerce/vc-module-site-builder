@@ -88,10 +88,15 @@ export const VcBlade = defineComponent({
   },
 });
 
+// As VcBanner: the title stands apart from the content, which is the part the banner folds under "Show more".
 export const VcBanner = defineComponent({
   name: "VcBanner",
   props: { variant: String, icon: String },
-  setup: (_, { slots }) => () => h("div", { role: "alert" }, slots.default?.()),
+  setup: (_, { slots }) => () =>
+    h("div", { role: "alert" }, [
+      slots.title && h("div", { class: "vc-banner__title" }, slots.title()),
+      slots.default && h("div", { class: "vc-banner__content" }, slots.default()),
+    ]),
 });
 
 export const VcStatus = defineComponent({ name: "VcStatus", props: { variant: String }, setup: (_, { slots }) => () => h("span", slots.default?.()) });

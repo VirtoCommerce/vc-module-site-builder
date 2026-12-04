@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
@@ -325,6 +326,39 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
         Assert.Equal("Our year", SiteBuilderPageItems.GetString(block["title"]));
     }
 
+    [Theory]
+    [InlineData("""{ "sections": { "faq": {} }, "blocks": null }""")]
+    [InlineData("""{ "sections": { "faq": { "default": true } } }""")]
+    public async Task AnAdd_OnACatalogWithAKindOfNoSchemas_OrADefaultThatIsNoObject_IsSaved(string catalog)
+    {
+        await _context.SeedThemeAsync(StoreA);
+        await _context.SaveCatalogAsync(StoreA, catalog);
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "faq" }]);
+
+        Assert.Equal("faq", edit.Sections.Last().Type);
+    }
+
+    [Fact]
+    public async Task AnAdd_OnAStoreWhoseStorefrontSentNoSchemaCatalog_WarnsThatTheNewItemsStartWithoutTheirDefaults()
+    {
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "faq" }], dryRun: true);
+
+        Assert.Contains($"The storefront of store '{StoreA}' has not sent its schema catalog yet, so the new sections and blocks start without their defaults",
+            Assert.Single(edit.Warnings), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnEditThatAddsNothing_OrAnAddOnAStoreWithASchemaCatalog_HasNoSchemaCatalogWarning()
+    {
+        var token = await _context.DraftVersionAsync("a1");
+        var edit = await EditAsync(Editor(), "a1", token, [SetTitle("Summer")], dryRun: true);
+        await _context.SeedThemeAsync(StoreA);
+        var add = await EditAsync(Editor(), "a1", token, [new { op = "add_section", type = "faq" }], dryRun: true);
+
+        Assert.DoesNotContain(edit.Warnings.Concat(add.Warnings), x => x.Contains("schema catalog", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task ATextInThePagesLanguage_ForOneText_IsSet()
     {
@@ -345,6 +379,36 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("must be de-DE", result.Error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("title", """{ "en-US": "Spring", "de-DE": "Frühling" }""")]
+    [InlineData("button", """{ "text": { "en-US": "Shop", "de-DE": "Kaufen" } }""")]
+    [InlineData("columns", """[ { "title": { "en-US": "Fast", "de-DE": "Schnell" } } ]""")]
+    public async Task ATextPerLanguage_InThePagesLanguage_ForOneText_IsRefused(string setting, string value)
+    {
+        _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
+
+        var result = await _context.CallAsync(Editor(), Tool, new
+        {
+            page_id = "d1",
+            version_token = await _context.DraftVersionAsync("d1"),
+            operations = new[] { new { op = "set_section_settings", section_id = "hero", language = "de-DE", settings = new Dictionary<string, JsonNode> { [setting] = JsonNode.Parse(value) } } },
+        });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains($"'{setting}' takes one text", result.Error, StringComparison.Ordinal);
+        Assert.Equal(Content, await _context.DraftContentAsync("d1"));
+    }
+
+    [Fact]
+    public async Task ANullInThePagesLanguage_ForOneText_RemovesTheSetting()
+    {
+        _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
+
+        await EditAsync(Editor(), "d1", await _context.DraftVersionAsync("d1"), [SetTitle(null, language: "de-DE")]);
+
+        Assert.False(JsonNode.Parse(await _context.DraftContentAsync("d1"))["content"][0].AsObject().ContainsKey("title"));
     }
 
     [Fact]

@@ -130,6 +130,7 @@ public class PageCreateTools(
 
         var change = await RunCreatePageAsync(user, page, dryRun, cancellationToken);
         await WarnOfSectionTypesAsync(user, change, page.StoreId, page.Name, editor, prefix: null, cancellationToken);
+        ThemeFiles.AddNoCatalogWarning(change, editor, page.StoreId);
 
         return change;
     }
