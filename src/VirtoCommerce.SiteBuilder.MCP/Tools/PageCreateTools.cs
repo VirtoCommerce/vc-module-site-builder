@@ -225,7 +225,6 @@ public class PageCreateTools(
         {
             Action = "create_page",
             ObjectType = ChangePreview.MultilanguagePage,
-            ObjectName = root.Name,
             DryRun = dryRun,
         };
         var (_, result) = await SiteBuilderChanges.RunAsync(change,
@@ -236,10 +235,10 @@ public class PageCreateTools(
 
         change.ObjectId = change.MultilanguagePageId = result.Value?.Id;
 
-        var name = result.Value?.Name ?? GetPreviewName(result.Preview) ?? root.Name;
+        change.ObjectName = result.Value?.Name ?? GetPreviewName(result.Preview) ?? root.Name;
         foreach (var version in await GetLanguageVersionsAsync(root, cancellationToken))
         {
-            await WarnOfCopiedSectionTypesAsync(user, change, name, version, version.CultureName, cancellationToken);
+            await WarnOfCopiedSectionTypesAsync(user, change, change.ObjectName, version, version.CultureName, cancellationToken);
         }
 
         return change;

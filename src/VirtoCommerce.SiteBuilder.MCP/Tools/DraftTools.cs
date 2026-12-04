@@ -15,6 +15,7 @@ using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using VirtoCommerce.StoreModule.Core.Services;
@@ -128,6 +129,12 @@ public class DraftTools(
         await authorizationService.EnsureStoreAllowedAsync(context.User, storeId);
 
         var path = themeFile.Trim().TrimStart('/');
+        if (!SiteBuilderContentPaths.CanSaveThemeFile(path))
+        {
+            throw new McpException($"{SiteBuilderContentPaths.GetNotSavedError(path)} It has no draft to discard; name a theme file with the theme " +
+                "folder, as search_templates and list_versions name it.");
+        }
+
         var pathInTheme = ThemeFileEdits.GetPathInTheme(path);
         var permission = contentPermissionService.GetThemeFileEditPermission(path);
         var status = await themeOperationService.GetStatusAsync(new SiteBuilderOperationRequest { StoreId = storeId }, context.User, cancellationToken);

@@ -138,6 +138,27 @@ public sealed class CreatePageToolTests : IAsyncDisposable
             warning, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASectionOfATypeThatIsNoValidCustomSectionTypeName_IsCreatedWithAWarning(bool dryRun)
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var change = (await _context.CallAsync(Author(), Tool, new
+        {
+            store_id = StoreA,
+            name = "Stats",
+            permalink = "/stats",
+            sections = new object[] { new { op = "add_section", type = "custom-Agent-Test" } },
+            dryRun,
+        })).EnsureSucceeded().Read<SiteBuilderChange>();
+
+        var warning = Assert.Single(change.Warnings, x => x.Contains("custom-Agent-Test", StringComparison.Ordinal) && x.StartsWith("Page ", StringComparison.Ordinal));
+        Assert.StartsWith("Page 'Stats' places sections whose types are not valid custom section type names ('custom-Agent-Test'): it can still be " +
+            "published, but the storefront shows nothing in their place", warning, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ACopyOfAPageThatPlacesACustomSectionTypeTheThemeDoesNotHold_IsCreatedWithAWarning()
     {
@@ -274,6 +295,23 @@ public sealed class CreatePageToolTests : IAsyncDisposable
         const string warning = "Page 'Root ml-a (copy)' places custom section types the theme does not hold (custom-stats)";
         Assert.Equal([$"en-US: {warning}", $"fr-FR: {warning}"],
             change.Warnings.Where(x => x.Contains("(custom-stats)", StringComparison.Ordinal)).Select(x => x[..(warning.Length + 7)]).Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACopyOfAMultilanguagePage_IsAnsweredByTheCopysName(bool dryRun)
+    {
+        _context.MultilanguagePageOperations
+            .Setup(x => x.CloneAsync(It.IsAny<MultilanguagePageOperationRequest>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((MultilanguagePageOperationRequest request, ClaimsPrincipal _, CancellationToken _) => request.DryRun
+                ? SiteBuilderOperationResult.DryRun<MultilanguagePage>(Preview("name", null, "Root ml-a (copy)", "multilanguage-page"))
+                : SiteBuilderOperationResult.Success(new MultilanguagePage { Id = "ml-copy", Name = "Root ml-a (copy)", StoreId = StoreA }));
+
+        var change = (await _context.CallAsync(Author(), Tool, new { kind = "multilanguage_page_copy", multilanguage_page_id = "ml-a", dryRun }))
+            .EnsureSucceeded().Read<SiteBuilderChange>();
+
+        Assert.Equal((dryRun ? null : "ml-copy", "Root ml-a (copy)"), (change.ObjectId, change.ObjectName));
     }
 
     private async Task SeedLanguageVersionsPlacingAMissingTypeAsync()

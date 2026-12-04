@@ -212,6 +212,17 @@ public sealed class DiscardDraftToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AFileTheBuilderDoesNotSave_IsRefusedAsSuch()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var result = await _context.CallAsync(ThemeEditor(), Tool, new { kind = "theme_file", store_id = StoreA, theme_file = "default/config/settings.json", dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.StartsWith("\"default/config/settings.json\" is not a theme file the builder saves", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ACustomSectionTypeNeverPublished_IsRemoved_AndTheChangeSaysSo()
     {
         await _context.SeedThemeAsync(StoreA);

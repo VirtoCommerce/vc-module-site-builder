@@ -265,6 +265,11 @@ public class TemplateTools(
         {
             content = await ReadCopySourceAsync(user, storeId, key, type, templates, copyOf, content, cancellationToken);
         }
+        else if (!ThemeTemplates.BuiltIn.Contains(key))
+        {
+            throw new McpException($"The theme has no template '{key}'. To create it, pass copy_of, the {type} template to start from; to edit a " +
+                "template, pass a key search_templates lists.");
+        }
 
         var root = JsonNode.Parse(content) as JsonObject;
         root?.Remove("version");

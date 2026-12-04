@@ -117,6 +117,23 @@ public sealed class TemplateToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AKeyTheThemeDoesNotHave_WithoutCopyOf_IsRefused_AndCreatesNothing()
+    {
+        await SeedAsync();
+
+        var result = await _context.CallAsync(Designer(), "edit_template", new
+        {
+            store_id = StoreA,
+            template_key = "product.bicycels",
+            operations = new[] { new { op = "add_section", type = "text", settings = new { title = "Sizes" } } },
+        });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("The theme has no template 'product.bicycels'. To create it, pass copy_of", result.Error, StringComparison.Ordinal);
+        Assert.Null(_context.ReadThemeFile(StoreA, "templates/product.bicycels.json", draft: true));
+    }
+
+    [Fact]
     public async Task ADefaultTemplateCreated_IsNotSentToTheRules()
     {
         await SeedAsync();

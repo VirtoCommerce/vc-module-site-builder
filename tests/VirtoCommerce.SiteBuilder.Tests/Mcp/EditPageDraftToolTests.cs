@@ -276,6 +276,20 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
             warning, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("custom-Agent-Test")]
+    [InlineData("custom-agent-test-")]
+    public async Task AddingASectionOfATypeThatIsNoValidCustomSectionTypeName_WarnsThatThePageShowsNothingInItsPlace(string type)
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type }], dryRun: true);
+
+        var warning = Assert.Single(edit.Warnings, x => x.Contains($"('{type}')", StringComparison.Ordinal));
+        Assert.Contains($"places sections whose types are not valid custom section type names ('{type}'): it can still be published, but the " +
+            "storefront shows nothing in their place", warning, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task AddingASectionOfAPublishedCustomSectionType_HasNoSectionTypeWarning()
     {
