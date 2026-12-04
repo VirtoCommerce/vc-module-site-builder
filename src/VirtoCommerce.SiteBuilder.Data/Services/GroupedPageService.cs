@@ -92,7 +92,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Services
                         publishGroupedEvents = prepared.PublishGroupedEvents;
                         contentOnly = prepared.ContentOnly;
                     }
-                    // the group is saved as it was just read: normalizing it could archive a page or rename the group
+                    // a content-only replacement saves the group as it was just read: normalizing it could archive a page or rename the group
                     if (!contentOnly)
                     {
                         await PrepareModelsForSaveAsync(

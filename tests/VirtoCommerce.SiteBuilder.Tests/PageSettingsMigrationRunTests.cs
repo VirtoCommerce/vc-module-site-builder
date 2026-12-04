@@ -132,7 +132,7 @@ public class PageSettingsMigrationRunTests
         var request = new SiteBuilderOperationRequest { StoreId = StoreId };
         Assert.Equal(SiteBuilderOperationStatus.Forbidden, (await store.CreateOperations().GetStatusAsync(request, store.User, Token)).Status);
         Assert.Equal(SiteBuilderOperationStatus.Forbidden, (await store.CreateOperations().SearchDocumentsAsync(
-            new PageSettingsMigrationDocumentsRequest { StoreId = StoreId, RunId = "x", Take = 10 }, store.User, Token)).Status);
+            new PageSettingsMigrationDocumentSearchOperationRequest { StoreId = StoreId, RunId = "x", Take = 10 }, store.User, Token)).Status);
         Assert.Empty(store.Payloads);
     }
 
@@ -239,11 +239,11 @@ public class PageSettingsMigrationRunTests
     {
         await using var store = await PageSettingsMigrationFixture.CreateAsync();
         var run = (await store.StartAsync()).Value;
-        var runStore = store.CreateRunStore();
+        var runService = store.CreateRunService();
 
-        Assert.True(await runStore.SaveProgressAsync(run, [], Token));
+        Assert.True(await runService.SaveProgressAsync(run, [], Token));
         await store.UpdateRunAsync(run.Id, PageSettingsMigrationState.Running, DateTime.UtcNow.AddMinutes(-11));
-        Assert.False(await runStore.SaveProgressAsync(run, [], Token));
+        Assert.False(await runService.SaveProgressAsync(run, [], Token));
     }
 
     [Theory]
@@ -339,7 +339,7 @@ public class PageSettingsMigrationRunTests
                 _ => PageSettingsMigrationOutcome.Changed,
             },
         }).ToList();
-        await store.CreateRunStore().FinishAsync(run, PageSettingsMigrationState.Completed, documents);
+        await store.CreateRunService().FinishAsync(run, PageSettingsMigrationState.Completed, documents, Token);
 
         var all = await SearchAsync(store, run.Id, outcome: null, skip: 0, take: 20);
         Assert.Equal((4995, 20), (all.TotalCount, all.Results.Count));
@@ -347,14 +347,30 @@ public class PageSettingsMigrationRunTests
         Assert.Equal(5, (await SearchAsync(store, run.Id, PageSettingsMigrationOutcome.Unchanged, skip: 0, take: 20)).TotalCount);
         Assert.Equal(["g4998", "g4999"], (await SearchAsync(store, run.Id, outcome: null, skip: 4993, take: 20)).Results.Select(x => x.Id));
 
-        var missing = new PageSettingsMigrationDocumentsRequest { StoreId = StoreId, RunId = "unknown", Take = 20 };
+        var missing = new PageSettingsMigrationDocumentSearchOperationRequest { StoreId = StoreId, RunId = "unknown", Take = 20 };
         Assert.Equal(SiteBuilderOperationStatus.NotFound, (await store.CreateOperations().SearchDocumentsAsync(missing, store.User, Token)).Status);
+    }
+
+    [Theory]
+    [InlineData(null, 0, 20)]
+    [InlineData("run", -1, 20)]
+    [InlineData("run", 0, 0)]
+    [InlineData("run", 0, 1001)]
+    public async Task SearchDocuments_WithoutARunOrWithAPageOutOfRange_IsInvalid(string runId, int skip, int take)
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        var request = new PageSettingsMigrationDocumentSearchOperationRequest { StoreId = StoreId, RunId = runId, Skip = skip, Take = take };
+
+        var result = await store.CreateOperations().SearchDocumentsAsync(request, store.User, Token);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+        Assert.NotEmpty(result.Error);
     }
 
     private static async Task<PageSettingsMigrationDocumentSearchResult> SearchAsync(PageSettingsMigrationFixture store, string runId,
         PageSettingsMigrationOutcome? outcome, int skip, int take)
     {
-        var request = new PageSettingsMigrationDocumentsRequest { StoreId = StoreId, RunId = runId, Outcome = outcome, Skip = skip, Take = take };
+        var request = new PageSettingsMigrationDocumentSearchOperationRequest { StoreId = StoreId, RunId = runId, Outcome = outcome, Skip = skip, Take = take };
 
         return (await store.CreateOperations().SearchDocumentsAsync(request, store.User, Token)).Value;
     }

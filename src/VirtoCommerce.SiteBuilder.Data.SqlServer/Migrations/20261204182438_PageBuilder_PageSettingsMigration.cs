@@ -14,7 +14,7 @@ namespace VirtoCommerce.SiteBuilder.Data.SqlServer.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "PageBuilderSettingsMigrationRun",
+                name: "PageBuilderPageSettingsMigrationRun",
                 columns: table => new
                 {
                     Id = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
@@ -35,11 +35,11 @@ namespace VirtoCommerce.SiteBuilder.Data.SqlServer.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_PageBuilderSettingsMigrationRun", x => x.Id);
+                    table.PrimaryKey("PK_PageBuilderPageSettingsMigrationRun", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "PageBuilderSettingsMigrationBackup",
+                name: "PageBuilderPageSettingsMigrationBackup",
                 columns: table => new
                 {
                     Id = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
@@ -48,27 +48,27 @@ namespace VirtoCommerce.SiteBuilder.Data.SqlServer.Migrations
                     DocumentId = table.Column<string>(type: "nvarchar(1024)", maxLength: 1024, nullable: false),
                     Version = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
                     OriginalContent = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    WrittenVersion = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false)
+                    WrittenContentVersion = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_PageBuilderSettingsMigrationBackup", x => x.Id);
+                    table.PrimaryKey("PK_PageBuilderPageSettingsMigrationBackup", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_PageBuilderSettingsMigrationBackup_PageBuilderSettingsMigrationRun_RunId",
+                        name: "FK_PageBuilderPageSettingsMigrationBackup_PageBuilderPageSettingsMigrationRun_RunId",
                         column: x => x.RunId,
-                        principalTable: "PageBuilderSettingsMigrationRun",
+                        principalTable: "PageBuilderPageSettingsMigrationRun",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_PageBuilderSettingsMigrationBackup_RunId",
-                table: "PageBuilderSettingsMigrationBackup",
+                name: "IX_PageBuilderPageSettingsMigrationBackup_RunId",
+                table: "PageBuilderPageSettingsMigrationBackup",
                 column: "RunId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PageBuilderSettingsMigrationRun_StoreId_CreatedDate",
-                table: "PageBuilderSettingsMigrationRun",
+                name: "IX_PageBuilderPageSettingsMigrationRun_StoreId_CreatedDate",
+                table: "PageBuilderPageSettingsMigrationRun",
                 columns: _runIndexColumns);
         }
 
@@ -76,10 +76,10 @@ namespace VirtoCommerce.SiteBuilder.Data.SqlServer.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "PageBuilderSettingsMigrationBackup");
+                name: "PageBuilderPageSettingsMigrationBackup");
 
             migrationBuilder.DropTable(
-                name: "PageBuilderSettingsMigrationRun");
+                name: "PageBuilderPageSettingsMigrationRun");
         }
     }
 }

@@ -3,34 +3,27 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using VirtoCommerce.SiteBuilder.Core.Models;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
-public enum PageSettingsConversionStatus
+internal enum PageSettingsConversionStatus
 {
     Unchanged,
     Converted,
     Skipped,
 }
 
-public static class PageSettingsConversionProblems
-{
-    public const string Empty = "empty";
-    public const string InvalidJson = "invalid-json";
-    public const string UnknownFormat = "unknown-format";
-    public const string HeaderIsNotText = "header-is-not-text";
-}
-
 /// <param name="Content">The converted page; the page as it was given when nothing is converted.</param>
-/// <param name="Problem">One of <see cref="PageSettingsConversionProblems"/> for a skipped page; <c>null</c> otherwise.</param>
-public sealed record PageSettingsConversion(PageSettingsConversionStatus Status, string Content, bool AddedBreadcrumbs = false, bool AddedHeading = false,
+/// <param name="Problem">One of <see cref="PageSettingsMigrationReasons"/> for a skipped page; <c>null</c> otherwise.</param>
+internal sealed record PageSettingsConversion(PageSettingsConversionStatus Status, string Content, bool AddedBreadcrumbs = false, bool AddedHeading = false,
     string Problem = null);
 
 /// <summary>
-/// Moves a page's H1 and breadcrumbs from its settings, where Page Builder kept them, into sections at its top, where the storefront drew them.
+/// Moves a page's H1 and breadcrumbs from its settings, where Page Builder kept them, into sections at its top, where the storefront draws them.
 /// The rest of the page stays as it is written: it is not sanitized, which would rewrite the HTML of every page.
 /// </summary>
-public static class PageSettingsConverter
+internal static class PageSettingsConverter
 {
     public const string BreadcrumbsType = "breadcrumbs";
     public const string HeadingType = "page-heading";
@@ -53,7 +46,7 @@ public static class PageSettingsConverter
     {
         if (string.IsNullOrWhiteSpace(content))
         {
-            return Skip(content, PageSettingsConversionProblems.Empty);
+            return Skip(content, PageSettingsMigrationReasons.Empty);
         }
 
         try
@@ -63,7 +56,7 @@ public static class PageSettingsConverter
         // a repeated property is found when it is first read, half of a surrogate pair when it is written
         catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
         {
-            return Skip(content, PageSettingsConversionProblems.InvalidJson);
+            return Skip(content, PageSettingsMigrationReasons.InvalidJson);
         }
     }
 
@@ -71,13 +64,13 @@ public static class PageSettingsConverter
     {
         if (!TryRead(root, out var settings, out var sections, out var firstSection))
         {
-            return Skip(content, PageSettingsConversionProblems.UnknownFormat);
+            return Skip(content, PageSettingsMigrationReasons.UnknownFormat);
         }
 
         var header = settings[HeaderSetting];
         if (header != null && header.GetValueKind() != JsonValueKind.String)
         {
-            return Skip(content, PageSettingsConversionProblems.HeaderIsNotText);
+            return Skip(content, PageSettingsMigrationReasons.HeaderIsNotText);
         }
 
         var headerText = (string)header;

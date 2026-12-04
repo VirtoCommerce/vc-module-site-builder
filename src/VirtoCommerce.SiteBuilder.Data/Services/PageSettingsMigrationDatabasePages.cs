@@ -15,7 +15,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Services;
 public class PageSettingsMigrationDatabasePages(
     Func<ISiteBuilderRepository> repositoryFactory,
     IGroupedPageContentReplacementService contentReplacementService,
-    PageSettingsMigrationRunStore runStore,
+    PageSettingsMigrationRunService runService,
     ILogger<PageSettingsMigrationDatabasePages> logger)
 {
     private const int GroupBatchSize = 500;
@@ -68,18 +68,20 @@ public class PageSettingsMigrationDatabasePages(
             return documents;
         }
 
-        var backupIds = await runStore.AddBackupsAsync(context.RunId, writes.Select(x => (PageSettingsMigrationKind.DatabasePage,
-            $"{page.Id}{DocumentIdSeparator}{x.Stored.PageId}", GetVersion(x.Stored.Status), x.Stored.Content, x.Content)));
+        var backups = writes.Select(x => new PageSettingsMigrationBackupWrite(PageSettingsMigrationKind.DatabasePage,
+            $"{page.Id}{DocumentIdSeparator}{x.Stored.PageId}", GetVersion(x.Stored.Status), x.Stored.Content, x.Content));
+        var backupIds = await runService.AddBackupsAsync(context.RunId, backups, cancellationToken);
         if (!await TryWriteAsync(context, page.Id, contents, writes, PageSettingsMigrationReasons.ChangedMeanwhile, cancellationToken))
         {
-            await runStore.DeleteBackupsAsync(backupIds);
+            // a backup of a document that was not written would make a rollback report it as edited
+            await runService.DeleteBackupsAsync(backupIds, CancellationToken.None);
         }
 
         return documents;
     }
 
     /// <summary>The backups by page group, and the groups as they are named now.</summary>
-    public virtual async Task<IList<(PageSettingsMigrationDocument Page, IList<PageSettingsMigrationBackup> Backups)>> ListBackedUpAsync(
+    public virtual async Task<IList<PageSettingsMigrationBackedUpPage>> ListBackedUpAsync(
         IEnumerable<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
     {
         var backupsByGroup = backups
@@ -102,7 +104,8 @@ public class PageSettingsMigrationDatabasePages(
         }
 
         return backupsByGroup
-            .Select(x => (pages.GetValueOrDefault(x.Key) ?? Describe(x.Key, name: x.Key, permalink: null, cultureName: null), x.Value))
+            .Select(x => new PageSettingsMigrationBackedUpPage(
+                pages.GetValueOrDefault(x.Key) ?? Describe(x.Key, name: x.Key, permalink: null, cultureName: null), x.Value))
             .ToList();
     }
 
@@ -118,7 +121,7 @@ public class PageSettingsMigrationDatabasePages(
     private async Task<IList<PageSettingsMigrationDocument>> RestoreInternalAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
         IList<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
     {
-        var originals = await runStore.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
+        var originals = await runService.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
         var contents = await ReadContentsAsync(page.Id, cancellationToken);
         var (documents, writes) = FindOriginals(page, backups, originals, contents);
 
@@ -132,14 +135,14 @@ public class PageSettingsMigrationDatabasePages(
 
     /// <summary>What a rollback would do to the page groups, read a batch of groups at a time.</summary>
     public virtual async Task<IList<PageSettingsMigrationDocument>> PreviewRestoreAsync(
-        IList<(PageSettingsMigrationDocument Page, IList<PageSettingsMigrationBackup> Backups)> groups, CancellationToken cancellationToken)
+        IList<PageSettingsMigrationBackedUpPage> groups, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(groups);
 
         var documents = new List<PageSettingsMigrationDocument>();
         foreach (var batch in groups.Chunk(ContentBatchSize))
         {
-            var originals = await runStore.GetOriginalContentsAsync(batch.SelectMany(x => x.Backups).Select(x => x.Id), cancellationToken);
+            var originals = await runService.GetOriginalContentsAsync(batch.SelectMany(x => x.Backups).Select(x => x.Id), cancellationToken);
             var contents = await ReadContentsAsync(batch.Select(x => x.Page.Id).ToArray(), cancellationToken);
             foreach (var (page, backups) in batch)
             {
@@ -231,14 +234,17 @@ public class PageSettingsMigrationDatabasePages(
     private static PageSettingsMigrationVersion GetVersion(string status) =>
         status == Published ? PageSettingsMigrationVersion.Published : PageSettingsMigrationVersion.Draft;
 
-    private static PageSettingsMigrationDocument Describe(string groupId, string name, string permalink, string cultureName) => new()
+    private static PageSettingsMigrationDocument Describe(string groupId, string name, string permalink, string cultureName)
     {
-        Kind = PageSettingsMigrationKind.DatabasePage,
-        Id = groupId,
-        Name = name,
-        Path = permalink,
-        Language = cultureName,
-    };
+        var page = AbstractTypeFactory<PageSettingsMigrationDocument>.TryCreateInstance();
+        page.Kind = PageSettingsMigrationKind.DatabasePage;
+        page.Id = groupId;
+        page.Name = name;
+        page.Path = permalink;
+        page.Language = cultureName;
+
+        return page;
+    }
 
     private sealed record DatabaseContent(string PageId, string Status, string Content);
 

@@ -407,6 +407,19 @@ public class PageSettingsMigrationFileTests
     }
 
     [Fact]
+    public async Task Move_RepositoryLookupFailsUnexpectedly_TellsNoTextOfTheFailure()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = Unusable(new InvalidOperationException("Server=db;Password=secret"));
+        store.Blobs.Files[Live] = Original;
+
+        var (run, documents) = await store.MoveAsync();
+
+        Assert.Equal(PageSettingsMigrationReasons.GitUnavailable, Assert.Single(documents).Reason);
+        Assert.DoesNotContain("secret", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Rollback_GitHubNotUsable_IsUnfinished_AndCanBeRunAgain()
     {
         await using var store = await PageSettingsMigrationFixture.CreateAsync();
@@ -473,11 +486,11 @@ public class PageSettingsMigrationFileTests
 
     private static GitPageVersion Version(string branch) => new() { Sha = branch, Published = false, Branches = new List<string> { branch } };
 
-    private static IGitContentPolicy Unusable()
+    private static IGitContentPolicy Unusable(Exception failure = null)
     {
         var policy = new Mock<IGitContentPolicy>();
         policy.Setup(x => x.GetRepositoryInfoAsync(It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>()))
-            .ThrowsAsync(new GitContentException("GitHub is not connected.", GitContentFailureKind.NotConfigured));
+            .ThrowsAsync(failure ?? new GitContentException("GitHub is not connected.", GitContentFailureKind.NotConfigured));
 
         return policy.Object;
     }

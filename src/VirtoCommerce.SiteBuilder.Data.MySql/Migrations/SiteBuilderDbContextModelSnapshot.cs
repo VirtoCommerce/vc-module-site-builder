@@ -190,7 +190,7 @@ namespace VirtoCommerce.SiteBuilder.Data.MySql.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
 
-                    b.Property<string>("WrittenVersion")
+                    b.Property<string>("WrittenContentVersion")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
@@ -199,7 +199,7 @@ namespace VirtoCommerce.SiteBuilder.Data.MySql.Migrations
 
                     b.HasIndex("RunId");
 
-                    b.ToTable("PageBuilderSettingsMigrationBackup", (string)null);
+                    b.ToTable("PageBuilderPageSettingsMigrationBackup", (string)null);
                 });
 
             modelBuilder.Entity("VirtoCommerce.SiteBuilder.Data.Models.PageSettingsMigrationRunEntity", b =>
@@ -263,7 +263,7 @@ namespace VirtoCommerce.SiteBuilder.Data.MySql.Migrations
 
                     b.HasIndex("StoreId", "CreatedDate");
 
-                    b.ToTable("PageBuilderSettingsMigrationRun", (string)null);
+                    b.ToTable("PageBuilderPageSettingsMigrationRun", (string)null);
                 });
 
             modelBuilder.Entity("VirtoCommerce.SiteBuilder.Data.Models.SiteBuilderAssetReferenceEntity", b =>

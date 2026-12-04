@@ -98,7 +98,7 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
     public GroupedPageService CreatePages() =>
         new(CreateRepository, () => throw new NotSupportedException(), new TestPlatformMemoryCache(), PageEvents, NullLogger<GroupedPageService>.Instance);
 
-    public PageSettingsMigrationRunStore CreateRunStore() => new HookedRunStore(CreateRepository, Lock, AfterBackup);
+    public PageSettingsMigrationRunService CreateRunService() => new HookedRunService(CreateRepository, Lock, AfterBackup);
 
     public PageSettingsMigrationRunner CreateRunner()
     {
@@ -106,13 +106,13 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
         var connection = GitHubConnections.CreateService(options.Value);
         var paths = PathResolver ?? Blobs;
         var live = new GitLivePageService(Git, GitHistory, connection, paths, Blobs, Blobs, Blobs);
-        var runStore = CreateRunStore();
-        var databasePages = new PageSettingsMigrationDatabasePages(CreateRepository, new HookedReplacement(CreatePages(), BeforeReplace), runStore,
+        var runService = CreateRunService();
+        var databasePages = new PageSettingsMigrationDatabasePages(CreateRepository, new HookedReplacement(CreatePages(), BeforeReplace), runService,
             NullLogger<PageSettingsMigrationDatabasePages>.Instance);
-        var filePages = new PageSettingsMigrationFilePages(Policy, Git, GitHistory, live, connection, options, paths, Blobs, Blobs, Blobs, runStore,
+        var filePages = new PageSettingsMigrationFilePages(Policy, Git, GitHistory, live, connection, options, paths, Blobs, Blobs, Blobs, runService,
             NullLogger<PageSettingsMigrationFilePages>.Instance);
 
-        return new PageSettingsMigrationRunner(runStore, databasePages, filePages, History,
+        return new PageSettingsMigrationRunner(runService, databasePages, filePages, History,
             new ThemeStorageFactory(Blobs.StoreService, Blobs, Blobs, Blobs), NullLogger<PageSettingsMigrationRunner>.Instance);
     }
 
@@ -120,7 +120,8 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
     {
         ISchemaCatalogService catalogs = Catalog == null ? new TestServices.NoSchemaCatalogs() : new TestServices.CurrentSchemaCatalog(Catalog);
 
-        return new PageSettingsMigrationOperationService(Authorization, RequestValidators.Stores(StoreId), catalogs, CreateRunStore(), CreateRunner(), Jobs.Object);
+        return new PageSettingsMigrationOperationService(Authorization, RequestValidators.Stores(StoreId), RequestValidators.MigrationDocuments(StoreId), catalogs,
+            CreateRunService(), CreateRunner(), Jobs.Object, Mock.Of<IUserNameResolver>());
     }
 
     public Task<SiteBuilderOperationResult<PageSettingsMigrationRun>> StartAsync(bool dryRun = false) =>
@@ -156,7 +157,7 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
         var run = (await GetStatusAsync()).Run;
         Assert.Equal(started.Value.Id, run.Id);
 
-        return (run, await CreateRunStore().GetDocumentsAsync(StoreId, run.Id, TestContext.Current.CancellationToken));
+        return (run, await CreateRunService().GetDocumentsAsync(StoreId, run.Id, TestContext.Current.CancellationToken));
     }
 
     /// <param name="pages">Their statuses and contents; a page's id is the group's id and its status.</param>
@@ -224,13 +225,13 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
         }
     }
 
-    private sealed class HookedRunStore(Func<IPageSettingsMigrationRepository> repositoryFactory, InProcessDistributedLock distributedLock, Action afterBackup)
-        : PageSettingsMigrationRunStore(repositoryFactory, distributedLock)
+    private sealed class HookedRunService(Func<IPageSettingsMigrationRepository> repositoryFactory, InProcessDistributedLock distributedLock, Action afterBackup)
+        : PageSettingsMigrationRunService(repositoryFactory, distributedLock)
     {
-        public override async Task<IList<string>> AddBackupsAsync(string runId,
-            IEnumerable<(PageSettingsMigrationKind Kind, string DocumentId, PageSettingsMigrationVersion Version, string OriginalContent, string WrittenContent)> documents)
+        public override async Task<IList<string>> AddBackupsAsync(string runId, IEnumerable<PageSettingsMigrationBackupWrite> documents,
+            CancellationToken cancellationToken)
         {
-            var ids = await base.AddBackupsAsync(runId, documents);
+            var ids = await base.AddBackupsAsync(runId, documents, cancellationToken);
             afterBackup?.Invoke();
 
             return ids;

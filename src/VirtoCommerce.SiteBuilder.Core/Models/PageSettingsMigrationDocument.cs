@@ -1,25 +1,5 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-public enum PageSettingsMigrationKind
-{
-    DatabasePage,
-    FilePage,
-}
-
-public enum PageSettingsMigrationVersion
-{
-    Draft,
-    Published,
-}
-
-public enum PageSettingsMigrationOutcome
-{
-    Changed,
-    Unchanged,
-    Skipped,
-    Failed,
-}
-
 /// <summary>What a run did, or a check would do, with the draft or the published version of one page.</summary>
 public class PageSettingsMigrationDocument
 {

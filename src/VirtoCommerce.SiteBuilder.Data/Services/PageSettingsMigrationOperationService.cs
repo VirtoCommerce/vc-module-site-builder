@@ -10,6 +10,7 @@ using VirtoCommerce.SiteBuilder.Data.BackgroundJobs;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.Jobs;
+using VirtoCommerce.Platform.Core.Security;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
@@ -17,12 +18,13 @@ namespace VirtoCommerce.SiteBuilder.Data.Services;
 public class PageSettingsMigrationOperationService(
     IAuthorizationService authorizationService,
     IValidator<SiteBuilderStoreRequest> storeRequestValidator,
+    IValidator<PageSettingsMigrationDocumentSearchRequest> documentSearchRequestValidator,
     ISchemaCatalogService schemaCatalogService,
-    PageSettingsMigrationRunStore runStore,
+    PageSettingsMigrationRunService runService,
     PageSettingsMigrationRunner runner,
-    IBackgroundJob backgroundJob) : IPageSettingsMigrationOperationService
+    IBackgroundJob backgroundJob,
+    IUserNameResolver userNameResolver) : IPageSettingsMigrationOperationService
 {
-    private const int MaxPageSize = 1000;
     private const string ActiveRunError = "Another run of this store is in progress.";
     private const string NothingToRollBackError = "There is nothing to roll back.";
 
@@ -50,14 +52,14 @@ public class PageSettingsMigrationOperationService(
         status.CanRun = status.MissingPermissions.Count == 0;
         status.MissingSections = await GetMissingSectionsAsync(request.StoreId, cancellationToken);
         status.StorefrontReady = status.MissingSections.Count == 0;
-        status.CanRollback = await runStore.HasBackupsAsync(request.StoreId, cancellationToken);
-        status.Run = await runStore.GetLatestAsync(request.StoreId, cancellationToken);
+        status.CanRollback = await runService.HasBackupsAsync(request.StoreId, cancellationToken);
+        status.Run = await runService.GetLatestAsync(request.StoreId, cancellationToken);
 
         return SiteBuilderOperationResult.Success(status);
     }
 
     public virtual Task<SiteBuilderOperationResult<PageSettingsMigrationDocumentSearchResult>> SearchDocumentsAsync(
-        PageSettingsMigrationDocumentsRequest request, ClaimsPrincipal user, CancellationToken cancellationToken = default)
+        PageSettingsMigrationDocumentSearchOperationRequest request, ClaimsPrincipal user, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -65,14 +67,22 @@ public class PageSettingsMigrationOperationService(
     }
 
     private async Task<SiteBuilderOperationResult<PageSettingsMigrationDocumentSearchResult>> SearchDocumentsInternalAsync(
-        PageSettingsMigrationDocumentsRequest request, ClaimsPrincipal user, CancellationToken cancellationToken)
+        PageSettingsMigrationDocumentSearchOperationRequest request, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
-        if (await CheckRequestAsync(request, user, cancellationToken) is { } refused)
+        var searchRequest = new PageSettingsMigrationDocumentSearchRequest
+        {
+            StoreId = request.StoreId,
+            RunId = request.RunId,
+            Skip = request.Skip,
+            Take = request.Take,
+        };
+        if ((await authorizationService.CheckStoreOperationAsync(user, searchRequest)
+             ?? await documentSearchRequestValidator.CheckOperationRequestAsync(searchRequest, request.BindingErrors, cancellationToken)) is { } refused)
         {
             return refused.As<PageSettingsMigrationDocumentSearchResult>();
         }
 
-        var documents = await runStore.GetDocumentsAsync(request.StoreId, request.RunId, cancellationToken);
+        var documents = await runService.GetDocumentsAsync(request.StoreId, request.RunId, cancellationToken);
         if (documents == null)
         {
             return SiteBuilderOperationResult.NotFound().As<PageSettingsMigrationDocumentSearchResult>();
@@ -85,7 +95,7 @@ public class PageSettingsMigrationOperationService(
 
         var result = AbstractTypeFactory<PageSettingsMigrationDocumentSearchResult>.TryCreateInstance();
         result.TotalCount = found.Count;
-        result.Results = found.Skip(Math.Max(request.Skip, 0)).Take(Math.Clamp(request.Take, 0, MaxPageSize)).ToList();
+        result.Results = found.Skip(request.Skip).Take(request.Take).ToList();
 
         return SiteBuilderOperationResult.Success(result);
     }
@@ -163,14 +173,14 @@ public class PageSettingsMigrationOperationService(
     private Task<SiteBuilderOperationResult<PageSettingsMigrationRun>> EnqueueAsync(string storeId, PageSettingsMigrationAction action, ClaimsPrincipal user,
         Func<Task<SiteBuilderOperationResult>> check, CancellationToken cancellationToken)
     {
-        return runStore.ExecuteExclusiveAsync(storeId, async () =>
+        return runService.ExecuteExclusiveAsync(storeId, async () =>
         {
             if ((await CheckActiveRunAsync(storeId, cancellationToken) ?? await check()) is { } refused)
             {
                 return refused.As<PageSettingsMigrationRun>();
             }
 
-            var run = await runStore.CreateAsync(storeId, action, user?.Identity?.Name);
+            var run = await runService.CreateAsync(storeId, action, user?.Identity?.Name, cancellationToken);
             try
             {
                 await backgroundJob.Enqueue<PageSettingsMigrationJob>(new PageSettingsMigrationJobPayload
@@ -180,12 +190,13 @@ public class PageSettingsMigrationOperationService(
                     Action = action,
                     UserName = user?.Identity?.Name,
                     UserEmail = user?.FindFirstValue(ClaimTypes.Email),
+                    CurrentUserName = userNameResolver.GetCurrentUserName(),
                 }, cancellationToken: cancellationToken);
             }
             catch
             {
                 // nobody will execute it, and it would block the store until it counts as interrupted
-                await runStore.DeleteAsync(run.Id);
+                await runService.DeleteAsync(run.Id, CancellationToken.None);
                 throw;
             }
 
@@ -194,12 +205,12 @@ public class PageSettingsMigrationOperationService(
     }
 
     private async Task<SiteBuilderOperationResult> CheckActiveRunAsync(string storeId, CancellationToken cancellationToken) =>
-        PageSettingsMigrationRunStore.IsActive(await runStore.GetLatestAsync(storeId, cancellationToken))
+        PageSettingsMigrationRunService.IsActive(await runService.GetLatestAsync(storeId, cancellationToken))
             ? SiteBuilderOperationResult.ConcurrentChange(ActiveRunError)
             : null;
 
     private async Task<SiteBuilderOperationResult> CheckRollbackAsync(string storeId, CancellationToken cancellationToken) =>
-        await runStore.HasBackupsAsync(storeId, cancellationToken) ? null : SiteBuilderOperationResult.Invalid(NothingToRollBackError);
+        await runService.HasBackupsAsync(storeId, cancellationToken) ? null : SiteBuilderOperationResult.Invalid(NothingToRollBackError);
 
     private async Task<SiteBuilderOperationResult> CheckRunRequestAsync(SiteBuilderOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken)

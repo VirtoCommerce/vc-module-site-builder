@@ -132,7 +132,7 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IPageBuilderSettingsMigrationService, PageBuilderSettingsMigrationService>();
             serviceCollection.AddTransient<PageBuilderSettingsMigrationService>();
             serviceCollection.AddBackgroundJob<PageBuilderSettingsCopyJob, PageBuilderSettingsCopyJobPayload>(triggerable: false);
-            serviceCollection.AddTransient<PageSettingsMigrationRunStore>();
+            serviceCollection.AddTransient<PageSettingsMigrationRunService>();
             serviceCollection.AddTransient<PageSettingsMigrationDatabasePages>();
             serviceCollection.AddTransient<PageSettingsMigrationFilePages>();
             serviceCollection.AddTransient<PageSettingsMigrationRunner>();
@@ -197,6 +197,7 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddGrantTypeHandler<SiteBuilderPreviewGrantTypeHandler>(ModuleConstants.Security.GrantTypes.SiteBuilderPreview);
             serviceCollection.AddTransient<IValidator<SiteBuilderStoreRequest>, SiteBuilderStoreRequestValidator>();
             serviceCollection.AddTransient<IValidator<ContentHistoryRequest>, ContentHistoryRequestValidator>();
+            serviceCollection.AddTransient<IValidator<PageSettingsMigrationDocumentSearchRequest>, PageSettingsMigrationDocumentSearchRequestValidator>();
             serviceCollection.AddTransient<IValidator<ContentHistoryRestoreRequest>, ContentHistoryRestoreRequestValidator>();
             serviceCollection.AddTransient<IValidator<GitHubAppSetupRequest>, GitHubAppSetupRequestValidator>();
             serviceCollection.AddTransient<IValidator<ThemePaletteTokens>, ThemePaletteTokensValidator>();

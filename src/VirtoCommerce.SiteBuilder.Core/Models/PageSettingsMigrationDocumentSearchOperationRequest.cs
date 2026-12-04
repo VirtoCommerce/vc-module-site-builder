@@ -1,6 +1,6 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-public class PageSettingsMigrationDocumentsRequest : SiteBuilderOperationRequest
+public class PageSettingsMigrationDocumentSearchOperationRequest : SiteBuilderOperationRequest
 {
     public string RunId { get; set; }
 
@@ -9,5 +9,5 @@ public class PageSettingsMigrationDocumentsRequest : SiteBuilderOperationRequest
 
     public int Skip { get; set; }
 
-    public int Take { get; set; }
+    public int Take { get; set; } = ModuleConstants.PageSettingsMigration.DefaultPageSize;
 }

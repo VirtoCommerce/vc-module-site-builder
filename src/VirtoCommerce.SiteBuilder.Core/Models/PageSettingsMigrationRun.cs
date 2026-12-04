@@ -1,23 +1,5 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-public enum PageSettingsMigrationAction
-{
-    Check,
-    Move,
-    Rollback,
-}
-
-public enum PageSettingsMigrationState
-{
-    Queued,
-    Running,
-    Completed,
-    Failed,
-
-    /// <summary>It told nothing for too long: the process that ran it is gone.</summary>
-    Interrupted,
-}
-
 /// <summary>A check, a move or a rollback of a store's page settings.</summary>
 public class PageSettingsMigrationRun
 {

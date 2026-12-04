@@ -14,8 +14,6 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api;
 [Authorize]
 public class PageSettingsMigrationController(IPageSettingsMigrationOperationService migrationService) : Controller
 {
-    private const int DefaultPageSize = 20;
-
     [HttpGet]
     [ProducesResponseType(typeof(PageSettingsMigrationStatus), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -31,10 +29,10 @@ public class PageSettingsMigrationController(IPageSettingsMigrationOperationServ
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PageSettingsMigrationDocumentSearchResult>> SearchDocuments([FromQuery] string storeId, [FromQuery] string runId,
-        [FromQuery] PageSettingsMigrationOutcome? outcome = null, [FromQuery] int skip = 0, [FromQuery] int take = DefaultPageSize,
-        CancellationToken cancellationToken = default)
+        [FromQuery] PageSettingsMigrationOutcome? outcome = null, [FromQuery] int skip = 0,
+        [FromQuery] int take = ModuleConstants.PageSettingsMigration.DefaultPageSize, CancellationToken cancellationToken = default)
     {
-        var request = new PageSettingsMigrationDocumentsRequest
+        var request = new PageSettingsMigrationDocumentSearchOperationRequest
         {
             StoreId = storeId,
             RunId = runId,

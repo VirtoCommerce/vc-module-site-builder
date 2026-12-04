@@ -15,7 +15,7 @@ public class PageSettingsMigrationHistory(IContentHistory contentHistory, string
 
     /// <param name="published">What the page has published now; <c>null</c> when the run did not change it.</param>
     /// <param name="draft">The draft the page has now, changed or not; <c>null</c> for none.</param>
-    public virtual async Task AddAsync(string groupId, string published, string draft, CancellationToken cancellationToken)
+    public async Task AddAsync(string groupId, string published, string draft, CancellationToken cancellationToken)
     {
         _pages.Add((groupId, published, draft));
         if (_pages.Count >= BatchSize)
@@ -25,7 +25,7 @@ public class PageSettingsMigrationHistory(IContentHistory contentHistory, string
     }
 
     /// <summary>The drafts after the published contents: the newest version of a page is what is edited, the published one is found by its bytes.</summary>
-    public virtual async Task FlushAsync(CancellationToken cancellationToken)
+    public async Task FlushAsync(CancellationToken cancellationToken)
     {
         var pages = _pages.ToList();
         _pages.Clear();

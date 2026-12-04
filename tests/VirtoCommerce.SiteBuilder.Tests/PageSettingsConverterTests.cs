@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text.Json.Nodes;
+using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using Xunit;
 
@@ -101,14 +102,14 @@ public class PageSettingsConverterTests
     }
 
     [Theory]
-    [InlineData(null, PageSettingsConversionProblems.Empty)]
-    [InlineData("", PageSettingsConversionProblems.Empty)]
-    [InlineData("{", PageSettingsConversionProblems.InvalidJson)]
-    [InlineData("""{ "settings": {}, "settings": {}, "content": [] }""", PageSettingsConversionProblems.InvalidJson)]
-    [InlineData("""{ "pageContent": [] }""", PageSettingsConversionProblems.UnknownFormat)]
-    [InlineData("""{ "content": [] }""", PageSettingsConversionProblems.UnknownFormat)]
-    [InlineData("""[{ "type": "text" }]""", PageSettingsConversionProblems.UnknownFormat)]
-    [InlineData("""{ "settings": { "header": { "en-US": "About us" } }, "content": [] }""", PageSettingsConversionProblems.HeaderIsNotText)]
+    [InlineData(null, PageSettingsMigrationReasons.Empty)]
+    [InlineData("", PageSettingsMigrationReasons.Empty)]
+    [InlineData("{", PageSettingsMigrationReasons.InvalidJson)]
+    [InlineData("""{ "settings": {}, "settings": {}, "content": [] }""", PageSettingsMigrationReasons.InvalidJson)]
+    [InlineData("""{ "pageContent": [] }""", PageSettingsMigrationReasons.UnknownFormat)]
+    [InlineData("""{ "content": [] }""", PageSettingsMigrationReasons.UnknownFormat)]
+    [InlineData("""[{ "type": "text" }]""", PageSettingsMigrationReasons.UnknownFormat)]
+    [InlineData("""{ "settings": { "header": { "en-US": "About us" } }, "content": [] }""", PageSettingsMigrationReasons.HeaderIsNotText)]
     public void Page_that_cannot_be_converted_is_skipped_with_the_reason(string content, string problem)
     {
         var result = PageSettingsConverter.Convert(content);
@@ -173,6 +174,6 @@ public class PageSettingsConverterTests
 
         var converted = PageSettingsConverter.Convert(content);
 
-        Assert.Equal((PageSettingsConversionStatus.Skipped, PageSettingsConversionProblems.InvalidJson, content), (converted.Status, converted.Problem, converted.Content));
+        Assert.Equal((PageSettingsConversionStatus.Skipped, PageSettingsMigrationReasons.InvalidJson, content), (converted.Status, converted.Problem, converted.Content));
     }
 }

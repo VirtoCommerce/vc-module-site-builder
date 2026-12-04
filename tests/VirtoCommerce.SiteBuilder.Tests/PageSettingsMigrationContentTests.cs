@@ -31,5 +31,5 @@ public class PageSettingsMigrationContentTests
     }
 
     private static PageSettingsMigrationBackup Backup(string id, string written) =>
-        new(id, PageSettingsMigrationKind.FilePage, "pages/about.page", PageSettingsMigrationVersion.Published, PageSettingsMigrationContent.GetVersion(written));
+        new(id, PageSettingsMigrationKind.FilePage, "pages/about.page", PageSettingsMigrationVersion.Published, PageSettingsMigrationContent.GetContentVersion(written));
 }

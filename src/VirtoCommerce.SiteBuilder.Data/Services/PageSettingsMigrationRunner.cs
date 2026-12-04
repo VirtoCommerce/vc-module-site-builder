@@ -4,12 +4,13 @@ using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.History;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
 /// <summary>Executes a queued run page by page: a page that fails is reported and never stops it.</summary>
 public class PageSettingsMigrationRunner(
-    PageSettingsMigrationRunStore runStore,
+    PageSettingsMigrationRunService runService,
     PageSettingsMigrationDatabasePages databasePages,
     PageSettingsMigrationFilePages filePages,
     IContentHistory contentHistory,
@@ -26,13 +27,15 @@ public class PageSettingsMigrationRunner(
 
     public virtual async Task RunAsync(string storeId, string runId, PageSettingsMigrationAction action, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
-        if (!await runStore.TryClaimAsync(storeId, runId, cancellationToken))
+        if (!await runService.TryClaimAsync(storeId, runId, cancellationToken))
         {
             logger.LogWarning("Page settings run {RunId} of store {StoreId} was not executed: it is not queued any more, or waited for too long.", runId, storeId);
             return;
         }
 
-        var run = new PageSettingsMigrationRun { Id = runId, Action = action };
+        var run = AbstractTypeFactory<PageSettingsMigrationRun>.TryCreateInstance();
+        run.Id = runId;
+        run.Action = action;
         var documents = new List<PageSettingsMigrationDocument>();
         try
         {
@@ -41,22 +44,23 @@ public class PageSettingsMigrationRunner(
             if (!await ProcessAsync(context, run, pages, documents, cancellationToken))
             {
                 logger.LogWarning("Page settings run {RunId} of store {StoreId} stopped: it was silent for so long that another one may have started.", runId, storeId);
-                await runStore.FinishAsync(run, PageSettingsMigrationState.Interrupted, documents);
+                // here and below not cancelled with the job: the end of the run has to be told
+                await runService.FinishAsync(run, PageSettingsMigrationState.Interrupted, documents, CancellationToken.None);
                 return;
             }
 
-            await runStore.FinishAsync(run, GetFinalState(run), documents);
+            await runService.FinishAsync(run, GetFinalState(run), documents, CancellationToken.None);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await runStore.FinishAsync(run, PageSettingsMigrationState.Interrupted, documents);
+            await runService.FinishAsync(run, PageSettingsMigrationState.Interrupted, documents, CancellationToken.None);
             throw;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Page settings run {RunId} of store {StoreId} failed.", runId, storeId);
             run.Error = UnexpectedError;
-            await runStore.FinishAsync(run, PageSettingsMigrationState.Failed, documents);
+            await runService.FinishAsync(run, PageSettingsMigrationState.Failed, documents, CancellationToken.None);
         }
     }
 
@@ -64,15 +68,16 @@ public class PageSettingsMigrationRunner(
     public virtual async Task<PageSettingsMigrationTotals> PreviewRollbackAsync(string storeId, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var context = new PageSettingsMigrationContext(storeId, RunId: null, DryRun: true, user, History: null);
-        var backups = await runStore.GetBackupsAsync(storeId, cancellationToken);
-        var totals = new PageSettingsMigrationTotals();
+        var backups = await runService.GetBackupsAsync(storeId, cancellationToken);
+        var totals = AbstractTypeFactory<PageSettingsMigrationTotals>.TryCreateInstance();
         // the database pages in batches: this answers a request
         foreach (var document in await databasePages.PreviewRestoreAsync(await databasePages.ListBackedUpAsync(backups, cancellationToken), cancellationToken))
         {
             totals.Add(document);
         }
 
-        foreach (var page in await ListBackedUpFilePagesAsync(context, new PageSettingsMigrationRun(), backups, cancellationToken))
+        var run = AbstractTypeFactory<PageSettingsMigrationRun>.TryCreateInstance();
+        foreach (var page in await ListBackedUpFilePagesAsync(context, run, backups, cancellationToken))
         {
             foreach (var document in await ProcessPageAsync(context, page, cancellationToken))
             {
@@ -120,7 +125,7 @@ public class PageSettingsMigrationRunner(
     private async Task<IList<PageToProcess>> ListBackedUpPagesAsync(PageSettingsMigrationContext context, PageSettingsMigrationRun run,
         CancellationToken cancellationToken)
     {
-        var backups = await runStore.GetBackupsAsync(context.StoreId, cancellationToken);
+        var backups = await runService.GetBackupsAsync(context.StoreId, cancellationToken);
         var databaseList = await databasePages.ListBackedUpAsync(backups, cancellationToken);
 
         return
@@ -161,7 +166,7 @@ public class PageSettingsMigrationRunner(
         List<PageSettingsMigrationDocument> documents, CancellationToken cancellationToken)
     {
         run.TotalCount = pages.Count;
-        var alive = await runStore.SaveProgressAsync(run, documents: null, cancellationToken);
+        var alive = await runService.SaveProgressAsync(run, documents: null, cancellationToken);
         var progressDate = DateTime.UtcNow;
         var reportDate = progressDate;
 
@@ -184,7 +189,7 @@ public class PageSettingsMigrationRunner(
                 if (now - progressDate >= _progressInterval)
                 {
                     var withReport = now - reportDate >= _reportInterval;
-                    alive = await runStore.SaveProgressAsync(run, withReport ? documents : null, cancellationToken);
+                    alive = await runService.SaveProgressAsync(run, withReport ? documents : null, cancellationToken);
                     progressDate = now;
                     reportDate = withReport ? now : reportDate;
                 }

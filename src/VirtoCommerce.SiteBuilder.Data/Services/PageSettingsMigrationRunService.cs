@@ -4,16 +4,21 @@ using Microsoft.EntityFrameworkCore;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Models;
 using VirtoCommerce.SiteBuilder.Data.Repositories;
+using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.DistributedLock;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
 /// <summary>A backup without the content it keeps.</summary>
 public sealed record PageSettingsMigrationBackup(string Id, PageSettingsMigrationKind Kind, string DocumentId, PageSettingsMigrationVersion Version,
-    string WrittenVersion);
+    string WrittenContentVersion);
+
+/// <summary>A document as it is before a run writes it, and what the run writes.</summary>
+public sealed record PageSettingsMigrationBackupWrite(PageSettingsMigrationKind Kind, string DocumentId, PageSettingsMigrationVersion Version,
+    string OriginalContent, string WrittenContent);
 
 /// <summary>Keeps the runs of the page settings move, one active run per store at a time, and the originals of what they wrote.</summary>
-public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository> repositoryFactory, IDistributedLock distributedLock)
+public class PageSettingsMigrationRunService(Func<IPageSettingsMigrationRepository> repositoryFactory, IDistributedLock distributedLock)
 {
     /// <summary>For how long a run may tell nothing before it counts as interrupted.</summary>
     public static readonly TimeSpan SilenceLimit = TimeSpan.FromMinutes(10);
@@ -23,7 +28,7 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() },
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
     private static readonly string[] _activeStates = [nameof(PageSettingsMigrationState.Queued), nameof(PageSettingsMigrationState.Running)];
@@ -83,7 +88,8 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
         return string.IsNullOrEmpty(run.Report) ? [] : JsonSerializer.Deserialize<List<PageSettingsMigrationDocument>>(run.Report, _jsonOptions);
     }
 
-    public virtual async Task<PageSettingsMigrationRun> CreateAsync(string storeId, PageSettingsMigrationAction action, string userName)
+    public virtual async Task<PageSettingsMigrationRun> CreateAsync(string storeId, PageSettingsMigrationAction action, string userName,
+        CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
         var entity = new PageSettingsMigrationRunEntity
@@ -104,10 +110,10 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
         return ToModel(entity);
     }
 
-    public virtual async Task DeleteAsync(string runId)
+    public virtual async Task DeleteAsync(string runId, CancellationToken cancellationToken)
     {
         using var repository = repositoryFactory();
-        await repository.PageSettingsMigrationRuns.Where(x => x.Id == runId).ExecuteDeleteAsync();
+        await repository.PageSettingsMigrationRuns.Where(x => x.Id == runId).ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <returns>
@@ -166,21 +172,22 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
         return saved > 0;
     }
 
-    public virtual Task FinishAsync(PageSettingsMigrationRun run, PageSettingsMigrationState state, IList<PageSettingsMigrationDocument> documents)
+    public virtual Task FinishAsync(PageSettingsMigrationRun run, PageSettingsMigrationState state, IList<PageSettingsMigrationDocument> documents,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
 
-        return FinishInternalAsync(run, state, documents);
+        return FinishInternalAsync(run, state, documents, cancellationToken);
     }
 
-    private async Task FinishInternalAsync(PageSettingsMigrationRun run, PageSettingsMigrationState state, IList<PageSettingsMigrationDocument> documents)
+    private async Task FinishInternalAsync(PageSettingsMigrationRun run, PageSettingsMigrationState state, IList<PageSettingsMigrationDocument> documents,
+        CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
         var summary = SerializeSummary(run);
         var report = JsonSerializer.Serialize(documents, _jsonOptions);
 
         using var repository = repositoryFactory();
-        // not cancelled with the job: its end has to be told
         await repository.PageSettingsMigrationRuns.Where(x => x.Id == run.Id).ExecuteUpdateAsync(x => x
             .SetProperty(entity => entity.State, state.ToString())
             .SetProperty(entity => entity.HeartbeatDate, now)
@@ -189,7 +196,7 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
             .SetProperty(entity => entity.TotalCount, run.TotalCount)
             .SetProperty(entity => entity.Error, run.Error)
             .SetProperty(entity => entity.Summary, summary)
-            .SetProperty(entity => entity.Report, report), CancellationToken.None);
+            .SetProperty(entity => entity.Report, report), cancellationToken);
     }
 
     /// <summary>The backups a rollback covers: those of the store since its last completed rollback, newest first.</summary>
@@ -197,12 +204,12 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
     {
         using var repository = repositoryFactory();
         var backups = await (await GetCoveredBackupsAsync(repository, storeId, cancellationToken))
-            .Select(x => new { x.Id, x.Kind, x.DocumentId, x.Version, x.WrittenVersion })
+            .Select(x => new { x.Id, x.Kind, x.DocumentId, x.Version, x.WrittenContentVersion })
             .ToListAsync(cancellationToken);
 
         return backups
             .Select(x => new PageSettingsMigrationBackup(x.Id, Enum.Parse<PageSettingsMigrationKind>(x.Kind), x.DocumentId,
-                Enum.Parse<PageSettingsMigrationVersion>(x.Version), x.WrittenVersion))
+                Enum.Parse<PageSettingsMigrationVersion>(x.Version), x.WrittenContentVersion))
             .ToList();
     }
 
@@ -225,8 +232,8 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
 
     /// <summary>Before the document is written, so that whatever a dying run wrote can be rolled back.</summary>
     /// <returns>The ids of the backups, in order.</returns>
-    public virtual async Task<IList<string>> AddBackupsAsync(string runId,
-        IEnumerable<(PageSettingsMigrationKind Kind, string DocumentId, PageSettingsMigrationVersion Version, string OriginalContent, string WrittenContent)> documents)
+    public virtual async Task<IList<string>> AddBackupsAsync(string runId, IEnumerable<PageSettingsMigrationBackupWrite> documents,
+        CancellationToken cancellationToken)
     {
         using var repository = repositoryFactory();
         var ids = new List<string>();
@@ -240,7 +247,7 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
                 DocumentId = document.DocumentId,
                 Version = document.Version.ToString(),
                 OriginalContent = document.OriginalContent,
-                WrittenVersion = PageSettingsMigrationContent.GetVersion(document.WrittenContent),
+                WrittenContentVersion = PageSettingsMigrationContent.GetContentVersion(document.WrittenContent),
             };
             repository.Add(entity);
             ids.Add(entity.Id);
@@ -252,10 +259,10 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
     }
 
     /// <summary>Of documents that were not written after all: a rollback would report them as edited.</summary>
-    public virtual async Task DeleteBackupsAsync(IList<string> ids)
+    public virtual async Task DeleteBackupsAsync(IList<string> ids, CancellationToken cancellationToken)
     {
         using var repository = repositoryFactory();
-        await repository.PageSettingsMigrationBackups.Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync();
+        await repository.PageSettingsMigrationBackups.Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync(cancellationToken);
     }
 
     private static async Task<IQueryable<PageSettingsMigrationBackupEntity>> GetCoveredBackupsAsync(IPageSettingsMigrationRepository repository, string storeId,
@@ -281,20 +288,9 @@ public class PageSettingsMigrationRunStore(Func<IPageSettingsMigrationRepository
     private static PageSettingsMigrationRun ToModel(PageSettingsMigrationRunEntity entity)
     {
         var summary = string.IsNullOrEmpty(entity.Summary) ? new RunSummary() : JsonSerializer.Deserialize<RunSummary>(entity.Summary, _jsonOptions);
-        var run = new PageSettingsMigrationRun
-        {
-            Id = entity.Id,
-            Action = Enum.Parse<PageSettingsMigrationAction>(entity.Action),
-            State = Enum.Parse<PageSettingsMigrationState>(entity.State),
-            CreatedBy = entity.CreatedBy,
-            CreatedDate = entity.CreatedDate,
-            FinishedDate = entity.FinishedDate,
-            ProcessedCount = entity.ProcessedCount,
-            TotalCount = entity.TotalCount,
-            Error = entity.Error,
-            HasProductTemplate = summary.HasProductTemplate,
-            Totals = summary.Totals ?? new PageSettingsMigrationTotals(),
-        };
+        var run = entity.ToModel(AbstractTypeFactory<PageSettingsMigrationRun>.TryCreateInstance());
+        run.HasProductTemplate = summary.HasProductTemplate;
+        run.Totals = summary.Totals ?? AbstractTypeFactory<PageSettingsMigrationTotals>.TryCreateInstance();
 
         if (IsActive(run) && entity.HeartbeatDate <= DateTime.UtcNow - SilenceLimit)
         {

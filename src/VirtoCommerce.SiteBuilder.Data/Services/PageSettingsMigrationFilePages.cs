@@ -42,13 +42,14 @@ public class PageSettingsMigrationFilePages(
     IBlobContentStorageProviderFactory blobContentStorageProviderFactory,
     IPublishingService publishingService,
     IEventPublisher eventPublisher,
-    PageSettingsMigrationRunStore runStore,
+    PageSettingsMigrationRunService runService,
     ILogger<PageSettingsMigrationFilePages> logger)
 {
     private const string PageExtension = ".page";
     private const string FolderEntryType = "folder";
     private const string Pages = ContentConstants.ContentTypes.Pages;
     private const string Blogs = ContentConstants.ContentTypes.Blogs;
+    private const string UnexpectedGitError = "an unexpected error, which the platform log has.";
 
     // a byte order mark is read as a part of the text, and written back with it
     private static readonly Encoding _encoding = PageJson.Encoding;
@@ -77,7 +78,9 @@ public class PageSettingsMigrationFilePages(
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "The file pages of store {StoreId} are left as they are: its repository cannot be used.", storeId);
-            return new PageSettingsMigrationGit(repository, BaseBranch: null, ex.Message);
+            // whoever reads the store reads the run's error: only the git failures the module's endpoints tell them anyway
+            var error = ex is GitContentException or GitRepositoryOwnershipException ? ex.Message : UnexpectedGitError;
+            return new PageSettingsMigrationGit(repository, BaseBranch: null, error);
         }
     }
 
@@ -148,8 +151,7 @@ public class PageSettingsMigrationFilePages(
         return documents;
     }
 
-    public virtual IList<(PageSettingsMigrationDocument Page, IList<PageSettingsMigrationBackup> Backups)> ListBackedUp(
-        IEnumerable<PageSettingsMigrationBackup> backups)
+    public virtual IList<PageSettingsMigrationBackedUpPage> ListBackedUp(IEnumerable<PageSettingsMigrationBackup> backups)
     {
         return backups
             .Where(x => x.Kind == PageSettingsMigrationKind.FilePage)
@@ -157,7 +159,7 @@ public class PageSettingsMigrationFilePages(
             .Select(x =>
             {
                 var (contentType, path) = ParseId(x.Key);
-                return (Describe(contentType, path), (IList<PageSettingsMigrationBackup>)x.ToList());
+                return new PageSettingsMigrationBackedUpPage(Describe(contentType, path), x.ToList());
             })
             .ToList();
     }
@@ -175,7 +177,7 @@ public class PageSettingsMigrationFilePages(
     private async Task<IList<PageSettingsMigrationDocument>> RestoreInternalAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
         PageSettingsMigrationDocument page, IList<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
     {
-        var originals = await runStore.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
+        var originals = await runService.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
         var documents = new List<PageSettingsMigrationDocument>();
         foreach (var versionBackups in backups.GroupBy(x => x.Version))
         {
@@ -307,7 +309,7 @@ public class PageSettingsMigrationFilePages(
     private async Task<string> FindEmptiedPageAsync(string storeId, PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
         CancellationToken cancellationToken)
     {
-        var backups = (await runStore.GetBackupsAsync(storeId, cancellationToken))
+        var backups = (await runService.GetBackupsAsync(storeId, cancellationToken))
             .Where(x => x.Kind == PageSettingsMigrationKind.FilePage && x.DocumentId == page.Id && x.Version == version)
             .ToList();
         if (backups.Count == 0)
@@ -315,7 +317,7 @@ public class PageSettingsMigrationFilePages(
             return null;
         }
 
-        var originals = await runStore.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
+        var originals = await runService.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
         PageSettingsMigrationContent.FindOriginal(string.Empty, backups, originals, out var original);
 
         return original;
@@ -366,10 +368,12 @@ public class PageSettingsMigrationFilePages(
     private async Task BackUpAndWriteAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page, PageSettingsMigrationDocument document,
         string original, string content, Func<Task> write, CancellationToken cancellationToken)
     {
-        var backupIds = await runStore.AddBackupsAsync(context.RunId, [(PageSettingsMigrationKind.FilePage, page.Id, document.Version, original, content)]);
+        var backupIds = await runService.AddBackupsAsync(context.RunId,
+            [new PageSettingsMigrationBackupWrite(PageSettingsMigrationKind.FilePage, page.Id, document.Version, original, content)], cancellationToken);
         if (!await TryWriteAsync(context, page, document, PageSettingsMigrationReasons.ChangedMeanwhile, write, cancellationToken))
         {
-            await runStore.DeleteBackupsAsync(backupIds);
+            // a backup of a document that was not written would make a rollback report it as edited
+            await runService.DeleteBackupsAsync(backupIds, CancellationToken.None);
         }
     }
 
@@ -565,14 +569,17 @@ public class PageSettingsMigrationFilePages(
     private string GetFile(PageSettingsMigrationDocument page, PageSettingsMigrationVersion version) =>
         publishingService.GetRelativeDraftUrl(page.Path, version == PageSettingsMigrationVersion.Draft);
 
-    private static PageSettingsMigrationDocument Describe(string contentType, string path) => new()
+    private static PageSettingsMigrationDocument Describe(string contentType, string path)
     {
-        Kind = PageSettingsMigrationKind.FilePage,
-        Id = $"{contentType}/{path}",
-        Name = path.GetFileNameWithoutLanguage(),
-        Path = path,
-        Language = path.GetLanguage(),
-    };
+        var page = AbstractTypeFactory<PageSettingsMigrationDocument>.TryCreateInstance();
+        page.Kind = PageSettingsMigrationKind.FilePage;
+        page.Id = $"{contentType}/{path}";
+        page.Name = path.GetFileNameWithoutLanguage();
+        page.Path = path;
+        page.Language = path.GetLanguage();
+
+        return page;
+    }
 
     private static (string ContentType, string Path) ParseId(string id)
     {

@@ -58,6 +58,11 @@ namespace VirtoCommerce.SiteBuilder.Core
             public const int RestoredVersionLength = 7;
         }
 
+        public static class PageSettingsMigration
+        {
+            public const int DefaultPageSize = 20;
+        }
+
         public static class Headers
         {
             public const string SaveId = "X-SiteBuilder-Save";

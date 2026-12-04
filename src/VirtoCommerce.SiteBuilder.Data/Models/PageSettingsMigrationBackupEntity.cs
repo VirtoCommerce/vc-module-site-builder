@@ -15,7 +15,7 @@ public class PageSettingsMigrationBackupEntity : Entity
     [Required]
     public string Kind { get; set; }
 
-    /// <summary>The page id of a database page; the content type and the path of a file page.</summary>
+    /// <summary>The group id and the page id of a database page, as <c>{groupId}/{pageId}</c>; the content type and the path of a file page.</summary>
     [StringLength(1024)]
     [Required]
     public string DocumentId { get; set; }
@@ -27,8 +27,8 @@ public class PageSettingsMigrationBackupEntity : Entity
     [Required]
     public string OriginalContent { get; set; }
 
-    /// <summary>The version of what the run wrote: a document at another one was edited since, and a rollback leaves it alone.</summary>
+    /// <summary>The content version of what the run wrote: a document at another one was edited since, and a rollback leaves it alone.</summary>
     [StringLength(64)]
     [Required]
-    public string WrittenVersion { get; set; }
+    public string WrittenContentVersion { get; set; }
 }

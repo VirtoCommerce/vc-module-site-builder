@@ -1,6 +1,6 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-/// <summary>Why a run left a document as it was.</summary>
+/// <summary>Why a run skipped a document, or failed to write it.</summary>
 public static class PageSettingsMigrationReasons
 {
     public const string Empty = "empty";

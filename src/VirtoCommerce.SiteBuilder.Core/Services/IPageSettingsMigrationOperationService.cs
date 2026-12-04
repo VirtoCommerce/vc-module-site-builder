@@ -10,8 +10,8 @@ public interface IPageSettingsMigrationOperationService
         CancellationToken cancellationToken = default);
 
     /// <summary>The documents of a run, the skipped and the failed ones first.</summary>
-    Task<SiteBuilderOperationResult<PageSettingsMigrationDocumentSearchResult>> SearchDocumentsAsync(PageSettingsMigrationDocumentsRequest request,
-        ClaimsPrincipal user, CancellationToken cancellationToken = default);
+    Task<SiteBuilderOperationResult<PageSettingsMigrationDocumentSearchResult>> SearchDocumentsAsync(
+        PageSettingsMigrationDocumentSearchOperationRequest request, ClaimsPrincipal user, CancellationToken cancellationToken = default);
 
     /// <summary>Queues a move, or a check on a dry run. Refused while the storefront lacks the sections, and while another run of the store goes on.</summary>
     Task<SiteBuilderOperationResult<PageSettingsMigrationRun>> StartAsync(PageSettingsMigrationOperationRequest request, ClaimsPrincipal user,

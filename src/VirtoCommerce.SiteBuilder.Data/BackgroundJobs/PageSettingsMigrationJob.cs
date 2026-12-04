@@ -18,6 +18,9 @@ public class PageSettingsMigrationJobPayload
     public string UserName { get; set; }
 
     public string UserEmail { get; set; }
+
+    /// <summary>Whom the platform records as the author of a save in the request that started the run: under login on behalf, the operator.</summary>
+    public string CurrentUserName { get; set; }
 }
 
 public class PageSettingsMigrationJob(PageSettingsMigrationRunner runner, IUserNameResolver userNameResolver)
@@ -28,7 +31,7 @@ public class PageSettingsMigrationJob(PageSettingsMigrationRunner runner, IUserN
     public virtual Task Execute(PageSettingsMigrationJobPayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         // a job has no request user, so without this the saved entities record no author
-        userNameResolver.SetCurrentUserName(payload.UserName);
+        userNameResolver.SetCurrentUserName(payload.CurrentUserName);
 
         return runner.RunAsync(payload.StoreId, payload.RunId, payload.Action, CreateUser(payload), cancellationToken);
     }

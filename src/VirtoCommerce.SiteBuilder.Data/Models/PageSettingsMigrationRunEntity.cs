@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.Platform.Core.Common;
 using static VirtoCommerce.Platform.Data.Infrastructure.DbContextBase;
 
@@ -35,4 +36,23 @@ public class PageSettingsMigrationRunEntity : AuditableEntity
 
     /// <summary>The documents of the run as JSON.</summary>
     public string Report { get; set; }
+
+    /// <summary>Without the summary and the report, which are JSON.</summary>
+    public PageSettingsMigrationRun ToModel(PageSettingsMigrationRun model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        model.Id = Id;
+        model.CreatedBy = CreatedBy;
+        model.CreatedDate = CreatedDate;
+
+        model.Action = Enum.Parse<PageSettingsMigrationAction>(Action);
+        model.State = Enum.Parse<PageSettingsMigrationState>(State);
+        model.FinishedDate = FinishedDate;
+        model.ProcessedCount = ProcessedCount;
+        model.TotalCount = TotalCount;
+        model.Error = Error;
+
+        return model;
+    }
 }

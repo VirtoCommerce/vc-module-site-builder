@@ -1,31 +1,30 @@
 using VirtoCommerce.SiteBuilder.Core.GitContent;
 using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
 /// <summary>What the move and the rollback have in common for every document, wherever it is kept.</summary>
-public static class PageSettingsMigrationContent
+internal static class PageSettingsMigrationContent
 {
-    private const char Bom = '\uFEFF';
-
     /// <summary>
     /// The version of what a run wrote, as the rollback compares it. Line ends and a trailing one do not count: the live copy of a page kept in git
     /// is written again from the repository with its own.
     /// </summary>
-    public static string GetVersion(string content) =>
+    public static string GetContentVersion(string content) =>
         SiteBuilderContentVersion.CreateForFileContent(PageJson.Canonicalize(content)?.TrimEnd('\n'));
 
     /// <summary>Converts a file, whose byte order mark is part of its content here and no part of the JSON.</summary>
     public static PageSettingsConversion ConvertFile(string content)
     {
-        if (content?.StartsWith(Bom) != true)
+        if (content?.StartsWith(PageJson.Bom) != true)
         {
             return PageSettingsConverter.Convert(content);
         }
 
         var conversion = PageSettingsConverter.Convert(content[1..]);
 
-        return conversion with { Content = Bom + conversion.Content };
+        return conversion with { Content = PageJson.Bom + conversion.Content };
     }
 
     /// <summary>The report of a document as the conversion left it; a converted one counts as changed until its write fails.</summary>
@@ -51,17 +50,17 @@ public static class PageSettingsMigrationContent
     {
         ArgumentNullException.ThrowIfNull(page);
 
-        return new PageSettingsMigrationDocument
-        {
-            Kind = page.Kind,
-            Id = page.Id,
-            Name = page.Name,
-            Path = page.Path,
-            Language = page.Language,
-            Version = version,
-            Outcome = outcome,
-            Reason = reason,
-        };
+        var document = AbstractTypeFactory<PageSettingsMigrationDocument>.TryCreateInstance();
+        document.Kind = page.Kind;
+        document.Id = page.Id;
+        document.Name = page.Name;
+        document.Path = page.Path;
+        document.Language = page.Language;
+        document.Version = version;
+        document.Outcome = outcome;
+        document.Reason = reason;
+
+        return document;
     }
 
     public static void Refuse(PageSettingsMigrationDocument document, PageSettingsMigrationOutcome outcome, string reason)
@@ -86,17 +85,17 @@ public static class PageSettingsMigrationContent
         ArgumentNullException.ThrowIfNull(originals);
 
         original = null;
-        var currentVersion = GetVersion(current);
+        var currentVersion = GetContentVersion(current);
         var isOriginal = false;
         foreach (var backup in backups)
         {
             var backedUp = originals[backup.Id];
-            if (GetVersion(original ?? current) == backup.WrittenVersion || (original == null && current is { Length: 0 }))
+            if (GetContentVersion(original ?? current) == backup.WrittenContentVersion || (original == null && current is { Length: 0 }))
             {
                 original = backedUp;
             }
 
-            isOriginal |= GetVersion(backedUp) == currentVersion;
+            isOriginal |= GetContentVersion(backedUp) == currentVersion;
         }
 
         if (original != null)
