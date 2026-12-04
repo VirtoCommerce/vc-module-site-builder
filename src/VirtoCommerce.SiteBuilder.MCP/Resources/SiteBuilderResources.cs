@@ -60,6 +60,11 @@ public class SiteBuilderResources(
 
     private static readonly string[] SchemaKindsListed = [SchemaKinds.Sections, SchemaKinds.Blocks, SchemaKinds.Objects, SchemaKinds.Templates];
 
+    private static readonly string[] SchemaTextKeys = ["name", "label", "info", "placeholder", "title", "tab"];
+
+    // a default may be a text per language that the document keeps, and a request's label is a path
+    private static readonly string[] SchemaDataKeys = ["default", "preview", "request", "requests", "value"];
+
     [McpServerResource(UriTemplate = SchemasUri, Name = "section_schemas", MimeType = JsonMimeType)]
     [McpPermission(Read)]
     [Description("The schemas the store's storefront sent: the section, block, object and template types with their names, " +
@@ -94,8 +99,8 @@ public class SiteBuilderResources(
 
     [McpServerResource(UriTemplate = "site-builder://stores/{store_id}/schemas/{kind}/{key}", Name = "section_schema", MimeType = JsonMimeType)]
     [McpPermission(Read)]
-    [Description("One schema the store's storefront sent, or of a custom section type of the store's theme, with its settings and blocks: " +
-        "kind is sections, blocks, objects or templates; key is the type.")]
+    [Description("One schema the store's storefront sent, or of a custom section type of the store's theme, with its settings and blocks, " +
+        "its texts in the store's default language: kind is sections, blocks, objects or templates; key is the type.")]
     public async Task<string> SectionSchema(RequestContext<ReadResourceRequestParams> context, string store_id, string kind, string key, CancellationToken cancellationToken)
     {
         var catalog = await ReadThemeCatalogAsync(context.User, store_id, cancellationToken);
@@ -114,13 +119,15 @@ public class SiteBuilderResources(
             });
         }
 
+        var language = (await storeService.GetNoCloneAsync(store_id))?.DefaultLanguage;
+
         return Serialize(new
         {
             StoreId = store_id,
             Available = true,
             Kind = kind,
             Key = key,
-            Schema = JsonNode.Parse(schema.ToString(Formatting.None)),
+            Schema = JsonNode.Parse(LocalizeTexts(schema, language).ToString(Formatting.None)),
             StorefrontDataNote = "The schema's name, labels and other texts are the storefront's own, as its catalog sends them, or a custom section " +
                 $"type's as its author wrote it: {SectionKitGuide.StorefrontData}.",
         });
@@ -269,6 +276,20 @@ public class SiteBuilderResources(
             .Select(x => new SchemaRow(x.Name, ThemeCustomSections.GetName((x.Value as JObject)?[NameKey], language) ?? x.Name, x.Value is JObject schema && ThemeCustomSections.IsCustom(schema) ? true : null))
             .OrderBy(x => x.Key, StringComparer.Ordinal)
             .ToList() ?? [];
+
+    private static JToken LocalizeTexts(JToken token, string language) => token switch
+    {
+        JArray items => new JArray(items.Select(x => LocalizeTexts(x, language))),
+        JObject item => new JObject(item.Properties().Select(x => new JProperty(x.Name, LocalizeText(x, language)))),
+        _ => token,
+    };
+
+    private static JToken LocalizeText(JProperty property, string language) => property switch
+    {
+        _ when SchemaDataKeys.Contains(property.Name) => property.Value,
+        { Value: JObject texts } when SchemaTextKeys.Contains(property.Name) && ThemeTranslations.IsTranslation(texts) => ThemeTranslations.Translate(texts, language, language),
+        _ => LocalizeTexts(property.Value, language),
+    };
 
     internal static string Serialize(object value) => JsonSerializer.Serialize(value, McpSerialization.Options);
 }

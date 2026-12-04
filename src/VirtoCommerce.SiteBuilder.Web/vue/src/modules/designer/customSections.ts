@@ -1,6 +1,5 @@
 import type { Field, ItemSchema } from "./types";
 import { byCodeUnit, isRecord } from "./json";
-import { isTranslations, resolveTranslations } from "./translatable";
 import { savedThemeFilesReader } from "./templateDrafts";
 import type { ThemeStatus } from "./themePublication";
 
@@ -75,13 +74,3 @@ export function keptCustomSections(sections: Record<string, ItemSchema>): Record
   );
 }
 
-/** A custom type's name may be a dictionary by language; the designer shows the one for its own language. */
-export function namedSections(sections: Record<string, ItemSchema>, language: string, defaultLanguage: string): Record<string, ItemSchema> {
-  return Object.fromEntries(
-    Object.entries(sections).map(([type, schema]) => {
-      const name: unknown = schema.name;
-      if (name === undefined || typeof name === "string") return [type, schema];
-      return [type, { ...schema, name: isTranslations(name) ? resolveTranslations(name, language, defaultLanguage) : undefined }];
-    }),
-  );
-}

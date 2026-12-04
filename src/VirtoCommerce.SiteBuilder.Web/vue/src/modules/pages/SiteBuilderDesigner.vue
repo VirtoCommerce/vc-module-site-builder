@@ -618,6 +618,7 @@ import {
   renderMessage,
   rulesPick,
   selectionFrom,
+  type Catalog,
   type ColorScheme,
   type DraftMessage,
   type PageSubject,
@@ -676,7 +677,8 @@ import { publishActions, themeErrors, themePublishButton } from "../designer/the
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, SectionGroup, Selection } from "../designer/types";
 import { draftTemplates, savedTemplatesReader } from "../designer/templateDrafts";
-import { customSectionTypeOf, keptCustomSections, namedSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
+import { customSectionTypeOf, keptCustomSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
+import { localizedSchemas } from "../designer/schemaLabels";
 import TemplateSwitcher from "../designer/components/TemplateSwitcher.vue";
 import EntityPicker from "../designer/components/EntityPicker.vue";
 import RulesPanel from "../designer/components/RulesPanel.vue";
@@ -870,6 +872,14 @@ const colorScheme = ref<ColorScheme>("light");
 
 let versionView: { draft: DraftMessage; render: RenderMessage } | undefined;
 
+function showCatalog(schemaCatalog: Catalog) {
+  const localized = localizedSchemas({ ...schemaCatalog, sections: keptCustomSections(schemaCatalog.sections) }, locale.value, designer.languages.value.default ?? "");
+  designer.schemas.value = {
+    ...localized,
+    sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...localized.sections },
+  };
+}
+
 const previewAs = usePreviewUser({
   send: (message) => bridge.send(message),
   onFailed: (user) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: user?.name ?? "" })),
@@ -887,11 +897,7 @@ const bridge = usePreviewBridge({
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
     };
-    const sections = namedSections(keptCustomSections(loaded.catalog.sections), locale.value, designer.languages.value.default ?? "");
-    designer.schemas.value = {
-      ...loaded.catalog,
-      sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...sections },
-    };
+    showCatalog(loaded.catalog);
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.
   prepare: async (loaded) => {
@@ -985,6 +991,7 @@ function toggleInspector() {
 }
 
 watch(colorScheme, (scheme) => bridge.send({ type: "colorScheme", scheme }));
+watch(locale, () => bridge.loaded.value && showCatalog(bridge.loaded.value.catalog));
 
 // Inline and !important on the blade's element: the shells pin a maximized blade with !important rules, and VcBlade passes no style through.
 const designerRoot = ref<HTMLElement>();

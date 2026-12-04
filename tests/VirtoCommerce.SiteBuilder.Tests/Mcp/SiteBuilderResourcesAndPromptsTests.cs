@@ -131,6 +131,36 @@ public sealed partial class SiteBuilderResourcesAndPromptsTests : IAsyncDisposab
     }
 
     [Fact]
+    public async Task OneSchema_HoldsItsTextsInTheStoresLanguage_AndItsDefaultsAsTheyAre()
+    {
+        (await _context.Stores.GetAsync([StoreA], clone: false))[0].DefaultLanguage = "de-DE";
+        const string catalog = """
+            {
+              "hash": "catalog-store-a",
+              "sections": {
+                "banner": {
+                  "name": { "en-US": "Banner", "de-DE": "Banner-Bereich" },
+                  "settings": [
+                    { "id": "title", "type": "string", "label": { "en-US": "Title", "de-DE": "Titel" }, "default": { "en-US": "Hello", "de-DE": "Hallo" } },
+                    { "id": "view", "type": "select", "label": { "en-US": "Optional", "fr-FR": "Facultatif" }, "options": [ { "value": "grid", "label": { "en-US": "Grid", "de-DE": "Raster" } } ] }
+                  ]
+                }
+              }
+            }
+            """;
+        await new SchemaCatalogService(_context.ThemeStorage).SaveAsync(StoreA, catalog, TestContext.Current.CancellationToken);
+
+        var schema = (await ReadAsync(Reader(), "site-builder://stores/store-a/schemas/sections/banner")).GetProperty("schema");
+
+        var settings = schema.GetProperty("settings");
+        Assert.Equal("Banner-Bereich", schema.GetProperty("name").GetString());
+        Assert.Equal("Titel", settings[0].GetProperty("label").GetString());
+        Assert.Equal("Hallo", settings[0].GetProperty("default").GetProperty("de-DE").GetString());
+        Assert.Equal("Optional", settings[1].GetProperty("label").GetString());
+        Assert.Equal("Raster", settings[1].GetProperty("options")[0].GetProperty("label").GetString());
+    }
+
+    [Fact]
     public async Task TheSchemasOfAnotherStore_AreRefused()
     {
         await _context.SeedCatalogAsync(StoreB, ["hero-banner"]);
