@@ -152,7 +152,7 @@
         </li>
         <li v-if="designer.blockTypes(section).length">
           <AddBlock
-            v-slot="{ isActive, toggle: open, panelId }"
+            v-slot="{ isActive, toggle, panelId }"
             :designer="designer"
             :section="section"
           >
@@ -162,7 +162,7 @@
               aria-haspopup="menu"
               :aria-expanded="isActive"
               :aria-controls="panelId"
-              @click="open"
+              @click="toggle"
             >
               <VcIcon
                 icon="lucide-circle-plus"
@@ -220,7 +220,7 @@ const isSelected = (id: string) => {
 };
 
 function select(sel: Selection) {
-  props.designer.selection.value = sel;
+  props.designer.select(sel);
 }
 
 watch(

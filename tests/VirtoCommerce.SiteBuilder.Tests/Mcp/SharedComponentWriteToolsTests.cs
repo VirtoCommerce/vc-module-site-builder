@@ -220,6 +220,33 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ADryRunThatAddsASection_PinsTheSchemasAndTheLanguageItIsMadeFrom()
+    {
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
+
+        var versions = (IDictionary<string, string>)(await ReviewAsync(Revise(new { op = "add_section", type = "greeting" })))["expected_versions"];
+
+        Assert.Equal(["language", "schemas", "shared_component:sc-a"], versions.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("de-DE", versions["language"]);
+    }
+
+    [Fact]
+    public async Task AnApprovedAdd_AfterTheSchemasChanged_IsRefused_AndSavesNothing()
+    {
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
+        var call = await ReviewAsync(Revise(new { op = "add_section", type = "greeting" }));
+        await _context.SaveCatalogAsync(StoreA, """
+            { "sections": { "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hi", "de-DE": "Servus" } } ] } } }
+            """);
+
+        var result = await _context.CallAsync(Reviser(), "change_shared_component", call, Approved);
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("changed since the dry run", result.Error, StringComparison.Ordinal);
+        Assert.Equal(Content, _contents["sc-a"]);
+    }
+
+    [Fact]
     public async Task ADryRunWithCopiedSections_PinsTheComponentAndEveryPageCopiedFrom()
     {
         var call = await ReviewAsync(Revise(CopyFrom("promo")));

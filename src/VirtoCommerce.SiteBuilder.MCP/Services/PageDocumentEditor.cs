@@ -20,7 +20,7 @@ public interface IPageEditSources
 
     // New sections and blocks start from it; null until the storefront sends one. Of the custom section types, only those among types are in it,
     // as each is a file to read.
-    Task<JsonObject> GetSchemasAsync(ICollection<string> types, CancellationToken cancellationToken);
+    Task<JsonObject> GetSchemasAsync(IList<string> types, CancellationToken cancellationToken);
 
     // The store's default language: the text a new item keeps where the page has no language of its own, as in the designer.
     Task<string> GetDefaultLanguageAsync(CancellationToken cancellationToken);
@@ -134,7 +134,7 @@ public sealed class PageDocumentEditor
             .ToHashSet(StringComparer.Ordinal);
         if (added.Count > 0)
         {
-            _schemas = await sources.GetSchemasAsync(added, cancellationToken);
+            _schemas = await sources.GetSchemasAsync([.. added], cancellationToken);
             _defaultLanguage = KeepsOneText ? await sources.GetDefaultLanguageAsync(cancellationToken) : null;
         }
 
@@ -258,7 +258,7 @@ public sealed class PageDocumentEditor
             throw new EditException("A Shared Component is placed with place_shared_component.");
         }
 
-        var item = SchemaDefaults.NewItem(_schemas, type, block, _ids);
+        var item = SchemaDefaults.CreateItem(_schemas, type, block, _ids);
         if (KeepsOneText)
         {
             item = (JsonObject)InOneText(item);
@@ -266,10 +266,34 @@ public sealed class PageDocumentEditor
 
         if (operation.Settings?.Count > 0)
         {
+            if (operation.Language == null)
+            {
+                RemoveTranslatedDefaults(item, operation.Settings);
+            }
+
             SetValues(item, operation.Settings, operation.Language, page: false);
         }
 
         return item;
+    }
+
+    // The item is new, so a text passed without language replaces a default that holds a text per language instead of being refused by it.
+    private static void RemoveTranslatedDefaults(JsonObject item, Dictionary<string, JsonNode> values)
+    {
+        foreach (var (path, value) in values)
+        {
+            if (value is not JsonValue || string.IsNullOrEmpty(path))
+            {
+                continue;
+            }
+
+            var segments = path.Split('.');
+            var parent = segments[..^1].Aggregate<string, JsonNode>(item, (node, key) => (node as JsonObject)?[key]) as JsonObject;
+            if (IsTranslations(parent?[segments[^1]]))
+            {
+                parent.Remove(segments[^1]);
+            }
+        }
     }
 
     private void DuplicateSection(PageEditOperation operation)

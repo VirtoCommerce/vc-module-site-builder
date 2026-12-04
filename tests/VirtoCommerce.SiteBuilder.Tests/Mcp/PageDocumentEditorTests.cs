@@ -175,6 +175,38 @@ public sealed class PageDocumentEditorTests
     }
 
     [Theory]
+    [InlineData(PageDocumentKind.Template)]
+    [InlineData(PageDocumentKind.SectionGroup)]
+    [InlineData(PageDocumentKind.FilePage)]
+    public async Task AnAddedSectionsTextWithoutALanguage_ReplacesItsTextPerLanguageDefault(PageDocumentKind kind)
+    {
+        _sources.Schemas = Schemas;
+        var editor = PageDocumentEditor.Read(Document, kind);
+
+        await editor.ApplyAsync([Op("add_section", type: "greeting", settings: new() { ["title"] = "Hi" })], _sources, CancellationToken.None);
+
+        Assert.Equal("\"Hi\"", Section(editor, 4)["title"].ToJsonString());
+    }
+
+    [Fact]
+    public async Task OfTwoSharedFieldsWithOneId_TheLaterOne_GivesTheValue_AlsoWhenItHasNone()
+    {
+        _sources.Schemas = JsonNode.Parse("""
+            {
+              "sections": { "spaced": { "includeShared": ["spacing"] } },
+              "shared": {
+                "_sections": { "settings": [ { "id": "gap", "type": "number", "default": 4, "sort": -1 } ] },
+                "spacing": { "settings": [ { "id": "gap", "type": "number" } ] }
+              }
+            }
+            """).AsObject();
+
+        var editor = await EditAsync(Op("add_section", type: "spaced"));
+
+        Assert.False(Section(editor, 4).ContainsKey("gap"));
+    }
+
+    [Theory]
     [InlineData(0, null, null, 0)]
     [InlineData(null, "hero", null, 1)]
     [InlineData(null, null, "promo", 2)]
@@ -211,6 +243,19 @@ public sealed class PageDocumentEditorTests
         Assert.NotEqual("list", Text(copy["id"]));
         Assert.Equal(["One", "Two"], copy["blocks"]!.AsArray().Select(x => Text(x!["label"])));
         Assert.DoesNotContain(copy["blocks"]!.AsArray(), x => Text(x!["id"]) is "b1" or "b2");
+    }
+
+    [Fact]
+    public async Task DuplicateSection_GivesBlocksOfBlocksNewIdsToo()
+    {
+        var editor = PageDocumentEditor.Read("""
+            { "settings": {}, "content": [ { "id": "row", "type": "row", "blocks": [ { "id": "c1", "type": "column", "blocks": [ { "id": "c2", "type": "column" } ] } ] } ] }
+            """);
+
+        await editor.ApplyAsync([Op("duplicate_section", sectionId: "row")], _sources, CancellationToken.None);
+
+        var inner = Section(editor, 1)["blocks"][0]["blocks"][0];
+        Assert.NotEqual("c2", Text(inner["id"]));
     }
 
     [Fact]
@@ -682,7 +727,7 @@ public sealed class PageDocumentEditorTests
 
         public JsonObject Schemas { get; set; }
 
-        public List<ICollection<string>> SchemaRequests { get; } = [];
+        public List<IList<string>> SchemaRequests { get; } = [];
 
         public string DefaultLanguage { get; set; }
 
@@ -698,7 +743,7 @@ public sealed class PageDocumentEditorTests
         public Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken) =>
             Task.FromResult(Components.TryGetValue(sharedComponentId, out var sections) ? sections : throw new McpForbiddenException("no"));
 
-        public Task<JsonObject> GetSchemasAsync(ICollection<string> types, CancellationToken cancellationToken)
+        public Task<JsonObject> GetSchemasAsync(IList<string> types, CancellationToken cancellationToken)
         {
             SchemaRequests.Add(types);
             return Task.FromResult(Schemas);

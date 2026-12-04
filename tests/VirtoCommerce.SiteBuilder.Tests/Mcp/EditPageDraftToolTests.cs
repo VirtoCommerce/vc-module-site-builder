@@ -310,6 +310,44 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ADefaultBlockOfACustomSectionType_StartsFromTheDefaultsOfItsSchema()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json", StatsSectionType.Replace("\"translatable\": true", "\"translatable\": true, \"default\": \"Our year\"",
+            StringComparison.Ordinal));
+        await _context.SaveCatalogAsync(StoreA, """
+            { "sections": { "stats-row": { "blocks": ["custom-stats"], "default": { "blocks": [ { "type": "custom-stats" } ] } } } }
+            """);
+
+        await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "stats-row" }]);
+
+        var block = JsonNode.Parse((await _context.LoadDraftAsync("a1")).Content)["content"][2]["blocks"][0];
+        Assert.Equal("Our year", SiteBuilderPageItems.GetString(block["title"]));
+    }
+
+    [Fact]
+    public async Task ATextInThePagesLanguage_ForOneText_IsSet()
+    {
+        _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
+
+        await EditAsync(Editor(), "d1", await _context.DraftVersionAsync("d1"), [SetTitle("Frühling", language: "de-DE")]);
+
+        Assert.Equal("Frühling", SiteBuilderPageItems.GetString(JsonNode.Parse(await _context.DraftContentAsync("d1"))["content"][0]["title"]));
+    }
+
+    [Fact]
+    public async Task ATextInAnotherLanguageThanThePages_ForOneText_IsRefused()
+    {
+        _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
+
+        var result = await _context.CallAsync(Editor(), Tool,
+            new { page_id = "d1", version_token = await _context.DraftVersionAsync("d1"), operations = new[] { SetTitle("Printemps", language: "fr-FR") } });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("must be de-DE", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AnEditThatAddsNoSuchSection_DoesNotWarnAgainOfOneThePageAlreadyPlaces()
     {
         await _context.SeedThemeAsync(StoreA);
@@ -328,5 +366,6 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
 
     private static object SetTemplate(string template) => new { op = "set_page_settings", settings = new { template } };
 
-    private static object SetTitle(string title) => new { op = "set_section_settings", section_id = "hero", settings = new { title } };
+    private static object SetTitle(string title, string language = null) =>
+        new { op = "set_section_settings", section_id = "hero", language, settings = new { title } };
 }

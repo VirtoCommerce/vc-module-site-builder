@@ -132,7 +132,7 @@ public class PageDraftJobRunner(
 
         public Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken) => throw Unsupported();
 
-        public Task<JsonObject> GetSchemasAsync(ICollection<string> types, CancellationToken cancellationToken) => Task.FromResult<JsonObject>(null);
+        public Task<JsonObject> GetSchemasAsync(IList<string> types, CancellationToken cancellationToken) => Task.FromResult<JsonObject>(null);
 
         public Task<string> GetDefaultLanguageAsync(CancellationToken cancellationToken) => Task.FromResult<string>(null);
 

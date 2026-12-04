@@ -234,7 +234,7 @@ const isPageRow = (key: string) => {
 };
 
 function select(sel: Selection) {
-  props.designer.selection.value = sel;
+  props.designer.select(sel);
 }
 </script>
 

@@ -118,9 +118,9 @@ public class SharedComponentWriteTools(
         "call with operations waits for a second person's approval, who sees the change and the pages it reaches. A new name " +
         "shows nowhere on the storefront, so a call with name only runs at once. Read the component first with " +
         "search_shared_components (shared_component_id) for its section ids. Call it with dryRun first: it shows the user the " +
-        "change and the pages, and answers expected_versions (the version of the component's content and of every page " +
-        "copy_sections_from copies from). Then call it with operations and those expected_versions unchanged: it waits for " +
-        "approval, and is refused if the component or a copied page changed since. To change one page only, detach the " +
+        "change and the pages, and answers expected_versions (the version of the component's content, of every page " +
+        "copy_sections_from copies from, and of the schemas and store language new sections are made from). Then call it with operations and those expected_versions unchanged: it waits for " +
+        "approval, and is refused if any of them changed since. To change one page only, detach the " +
         "component there with edit_page_draft instead.")]
     public async Task<SharedComponentChange> ChangeSharedComponent(
         RequestContext<CallToolRequestParams> context,
@@ -223,7 +223,7 @@ public class SharedComponentWriteTools(
     {
         if (content != null)
         {
-            ReviewedVersions.EnsureUnchanged(change, await ReadVersionsAsync(component, change.ExpectedVersions.Keys, cancellationToken));
+            ReviewedVersions.EnsureUnchanged(change, await ReadVersionsAsync(component, change, cancellationToken));
             var result = await sharedComponentOperationService.SaveContentAsync(
                 ContentRequest(component, content, isDryRun: false, ReviewedVersions.Of(change, ComponentKeyPrefix + component.Id)), user, cancellationToken);
             if (result.Status == SiteBuilderOperationStatus.Conflict)
@@ -302,13 +302,18 @@ public class SharedComponentWriteTools(
 
     private sealed record ReviewedCall(IDictionary<string, string> ExpectedVersions, bool DryRun);
 
-    private async Task<IList<KeyValuePair<string, string>>> ReadVersionsAsync(SiteBuilderSharedComponent component, IEnumerable<string> keys,
+    private async Task<IList<KeyValuePair<string, string>>> ReadVersionsAsync(SiteBuilderSharedComponent component, SharedComponentChange change,
         CancellationToken cancellationToken)
     {
+        var keys = change.ExpectedVersions.Keys;
         var versions = new List<KeyValuePair<string, string>>
         {
             new(ComponentKeyPrefix + component.Id, VersionOf(await sharedComponentContentService.TryLoadContentAsync(component, cancellationToken))),
         };
+
+        // The content to write was made from the schemas and the language a moment ago, and they matched the review then.
+        versions.AddRange(keys.Where(x => x is PageEditSources.SchemasKey or PageEditSources.LanguageKey)
+            .Select(x => new KeyValuePair<string, string>(x, ReviewedVersions.Of(change, x))));
 
         foreach (var pageId in keys.Where(x => x.StartsWith(PageKeyPrefix, StringComparison.OrdinalIgnoreCase)).Select(x => x[PageKeyPrefix.Length..]))
         {
@@ -352,6 +357,8 @@ public class SharedComponentWriteTools(
 
         var versions = new List<KeyValuePair<string, string>> { new(ComponentKeyPrefix + component.Id, VersionOf(current)) };
         versions.AddRange(sources.PageVersions.Select(x => new KeyValuePair<string, string>(PageKeyPrefix + x.Key, x.Value)));
+        // A new section is made from the theme's schemas and the store's language, so a change to them changes what the approval writes.
+        versions.AddRange(sources.InputVersions);
 
         return (JObject.Parse(editor.Write()), versions);
     }

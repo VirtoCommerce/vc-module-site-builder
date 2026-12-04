@@ -9,6 +9,7 @@ using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
+using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
 
@@ -43,9 +44,10 @@ public static class ThemeFiles
         }
     }
 
-    // With the theme's custom section types, which the storefront's preview may not have seen yet; only the named ones (null for all), as each is a file to read.
+    // With the theme's custom section types, which the storefront's preview may not have seen yet; only the named ones (null for all), as each is a file
+    // to read, and those the default blocks of the named types hold.
     public static async Task<JObject> GetCatalogWithCustomSectionsAsync(ISchemaCatalogService schemaCatalogService, ICustomSectionService customSectionService,
-        string storeId, ICollection<string> types, CancellationToken cancellationToken)
+        string storeId, IList<string> types, CancellationToken cancellationToken)
     {
         var catalog = await schemaCatalogService.GetCatalogObjectAsync(storeId, hash: null, cancellationToken);
         if (catalog == null)
@@ -53,7 +55,32 @@ public static class ThemeFiles
             return null;
         }
 
-        return ThemeCustomSections.AddToCatalog(catalog, await customSectionService.GetTypesAsync(storeId, themeName: null, types: types, cancellationToken: cancellationToken));
+        var read = types == null ? null : WithDefaultBlockTypes(catalog, types);
+        return ThemeCustomSections.AddToCatalog(catalog, await customSectionService.GetTypesAsync(storeId, themeName: null, types: read, cancellationToken: cancellationToken));
+    }
+
+    // A custom type's schema has no default blocks, so the theme's own schemas name every type a new item's default blocks can hold.
+    private static List<string> WithDefaultBlockTypes(JObject catalog, IList<string> types)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Queue<string>(types);
+        while (pending.TryDequeue(out var type))
+        {
+            if (string.IsNullOrEmpty(type) || !seen.Add(type))
+            {
+                continue;
+            }
+
+            result.Add(type);
+            var schema = catalog[SchemaKinds.Blocks]?[type] as JObject ?? catalog[SchemaKinds.Sections]?[type] as JObject;
+            foreach (var block in (schema?["default"]?[SiteBuilderPageItems.BlocksKey] as JArray ?? []).OfType<JObject>())
+            {
+                pending.Enqueue(ThemeJson.GetString(block, SiteBuilderPageItems.TypeKey));
+            }
+        }
+
+        return result;
     }
 
     public static async Task<string> RequireCatalogHashAsync(ISchemaCatalogService schemaCatalogService, string storeId, CancellationToken cancellationToken) =>

@@ -1,6 +1,6 @@
 <template>
   <VcDropdown
-    v-model="open"
+    v-model="menuOpen"
     class="pd-add-block"
     :items="types"
     :aria-label="$t('SITE_BUILDER.DESIGNER.ADD_BLOCK')"
@@ -36,7 +36,7 @@ defineSlots<{
   default(props: { isActive: boolean; toggle: () => void; open: () => void; close: () => void; panelId: string }): unknown;
 }>();
 
-const open = ref(false);
+const menuOpen = ref(false);
 const types = computed(() => props.designer.blockTypes(props.section));
 
 function add(item: { type: string }) {

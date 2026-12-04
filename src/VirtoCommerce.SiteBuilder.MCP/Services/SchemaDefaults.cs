@@ -11,9 +11,9 @@ public static class SchemaDefaults
 {
     private const string DefaultKey = "default";
 
-    public static JsonObject NewItem(JsonObject catalog, string type, bool block, ISet<string> used) => NewItem(catalog, type, block, used, values: null);
+    public static JsonObject CreateItem(JsonObject catalog, string type, bool block, ISet<string> used) => CreateItem(catalog, type, block, used, values: null);
 
-    private static JsonObject NewItem(JsonObject catalog, string type, bool block, ISet<string> used, JsonObject values)
+    private static JsonObject CreateItem(JsonObject catalog, string type, bool block, ISet<string> used, JsonObject values)
     {
         var schema = (block ? GetSchema(catalog, SchemaKinds.Blocks, type) : null) ?? GetSchema(catalog, SchemaKinds.Sections, type);
         var item = new JsonObject { [IdKey] = NewId(type, used), [TypeKey] = type };
@@ -24,7 +24,7 @@ public static class SchemaDefaults
         if (schema?[BlocksKey] is JsonArray)
         {
             // A block's default blocks may name the block itself, so only a section's are built from their schemas.
-            var blocks = GetBlocks(item)?.OfType<JsonObject>().Select(x => block ? Copy(x, used) : NewItem(catalog, GetItemType(x), block: true, used, x)) ?? [];
+            var blocks = GetBlocks(item)?.OfType<JsonObject>().Select(x => block ? Copy(x, used) : CreateItem(catalog, GetItemType(x), block: true, used, x)) ?? [];
             item[BlocksKey] = new JsonArray([.. blocks]);
         }
 
@@ -83,9 +83,19 @@ public static class SchemaDefaults
         var values = new JsonObject();
         foreach (var field in fields)
         {
-            if (GetId(field) is { Length: > 0 } id && TryGetDefault(field, out var value))
+            if (GetId(field) is not { Length: > 0 } id)
+            {
+                continue;
+            }
+
+            // as in the designer, of two fields with one id the later one gives the value, also when it has none
+            if (TryGetDefault(field, out var value))
             {
                 values[id] = value;
+            }
+            else
+            {
+                values.Remove(id);
             }
         }
 
