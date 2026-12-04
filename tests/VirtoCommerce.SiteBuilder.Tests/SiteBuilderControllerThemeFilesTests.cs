@@ -20,6 +20,7 @@ using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.SiteBuilder.Web.Controllers.Api;
+using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.Events;
 using Xunit;
 using Permissions = VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
@@ -521,15 +522,36 @@ public class SiteBuilderControllerThemeFilesTests
         return request;
     }
 
-    private FilePageOperationService DiscardOperations(RecordingContentHistory history = null)
+    private FilePageOperationService DiscardOperations(RecordingContentHistory history = null, IThemeDraftService themeDrafts = null)
     {
         var options = Options.Create(new GitContentOptions());
         var policy = new FakeGitContentPolicy(enabled: false);
 
         return TestServices.FilePageOperations(new FakeAuthorizationService(true), RequestValidators.Content("s1"), options, null, policy, null,
             filePageDraftService: TestServices.FilePageDrafts(_live, options, null, policy),
-            themeDraftService: new ThemeDraftService(_themeStorageFactory, _lock, _live, NullLogger<ThemeDraftService>.Instance),
+            themeDraftService: themeDrafts ?? new ThemeDraftService(_themeStorageFactory, _lock, _live, NullLogger<ThemeDraftService>.Instance),
             contentHistory: history ?? new RecordingContentHistory());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DiscardDraftOperation_ThemeFileTheDraftServiceKeepsAsTheOnlyCopy_IsRefused_DryRunOrNot(bool dryRun)
+    {
+        _live.Files[Theme($"{Path}-draft")] = "draft";
+        var operations = DiscardOperations(themeDrafts: new KeepsNeverPublishedDrafts(_themeStorageFactory, _lock, _live));
+
+        var result = await operations.DiscardDraftAsync(DiscardRequest("themes", Path, dryRun), Alice, Ct);
+
+        Assert.Equal((SiteBuilderOperationStatus.Invalid, DraftDiscardStatus.OnlyCopy), (result.Status, result.Value?.Status));
+        Assert.Equal("draft", _live.Files[Theme($"{Path}-draft")]);
+    }
+
+    private sealed class KeepsNeverPublishedDrafts(IThemeStorageFactory themeStorageFactory, IDistributedLock distributedLock, IEventPublisher eventPublisher)
+        : ThemeDraftService(themeStorageFactory, distributedLock, eventPublisher, NullLogger<ThemeDraftService>.Instance)
+    {
+        protected override DraftDiscardStatus GetDiscardStatus(ThemeDraft draft, string publishedContent) =>
+            draft.Content != null && publishedContent == null ? DraftDiscardStatus.OnlyCopy : base.GetDiscardStatus(draft, publishedContent);
     }
 
     [Fact]

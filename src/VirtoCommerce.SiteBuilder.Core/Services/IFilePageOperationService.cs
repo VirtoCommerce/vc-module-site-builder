@@ -57,7 +57,8 @@ public interface IFilePageOperationService
 
     /// <summary>
     /// Deletes the draft in blob storage of a page, a blog article or a theme file; a theme file's in the content history too.
-    /// Refused, with a value telling why, for a page of a store that keeps its pages in git, and for a page's draft that is the only copy.
+    /// Refused, with a value telling why, for a page of a store that keeps its pages in git, and for a page's or a blog article's draft that is
+    /// the only copy.
     /// </summary>
     Task<SiteBuilderOperationResult<FileDraftDiscard>> DiscardDraftAsync(FileDraftDiscardOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default);

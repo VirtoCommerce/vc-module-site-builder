@@ -51,7 +51,8 @@ public class PageCreateTools(
         "with search_site_pages (page_id) for its version_token before editing it with edit_page_draft. A page of any kind that " +
         "places a section of a custom section type the theme does not hold, or holds only as a draft, is created with a warning, " +
         "which names the language for a language version: it can still be published, but the section shows nothing until the type " +
-        "is published. Call it with dryRun first to show the user what will be created.")]
+        "is published. A page that places a section of a type that starts with custom- but is not a valid name is created with a warning " +
+        "too: it shows nothing in its place. Call it with dryRun first to show the user what will be created.")]
     public async Task<SiteBuilderChange> CreatePage(
         RequestContext<CallToolRequestParams> context,
         [Description("'landing_page' (default), 'language_version' or 'multilanguage_page_copy'.")] string kind = null,

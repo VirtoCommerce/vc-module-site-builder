@@ -19,7 +19,7 @@ public interface IPageEditSources
     Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken);
 
     // New sections and blocks start from it; null until the storefront sends one. Of the custom section types, only those among types are in it,
-    // and the ones the default blocks of those types name, in turn, as each is a file to read.
+    // and the ones the default blocks of those types name, in turn.
     Task<JsonObject> GetSchemasAsync(IList<string> types, CancellationToken cancellationToken);
 
     // The store's default language: the text a new item keeps where the page has no language of its own, as in the designer.
@@ -71,8 +71,8 @@ public sealed class PageDocumentEditor
     // The edit added a section or block while the store has no schema catalog, so they start without the defaults of their types.
     public bool SchemasMissing { get; private set; }
 
-    // Section and block types the edit added that the store's schema catalog does not have, so they start without defaults. Custom section
-    // types are left out: on a page, one the theme lacks gets a warning of its own.
+    // Section and block types the edit added that the store's schema catalog does not have, so they start without defaults. On a page, section
+    // types that start with custom- are left out: each gets a warning of its own, valid name or not.
     public IList<string> UnknownSectionTypes { get; private set; } = [];
 
     public IList<string> UnknownBlockTypes { get; private set; } = [];
@@ -118,6 +118,8 @@ public sealed class PageDocumentEditor
 
     // the storefront picks the language in templates, section groups and pages stored as files only; elsewhere it shows the dictionary
     private bool KeepsOneText => _kind is PageDocumentKind.Page or PageDocumentKind.SharedComponent;
+
+    private bool WarnsOfCustomSectionTypes => _kind is PageDocumentKind.Page or PageDocumentKind.FilePage;
 
     public string Write()
     {
@@ -255,13 +257,19 @@ public sealed class PageDocumentEditor
         }
     }
 
-    private List<string> GetUnknownTypes(IEnumerable<PageEditOperation> operations, string op) =>
-    [
-        .. operations.Where(x => OpName(x) == op)
-            .Select(x => x.Type?.Trim())
-            .Where(x => !string.IsNullOrEmpty(x) && !ThemeStorage.IsCustomSectionType(x) && !SchemaDefaults.HasSchema(_schemas, x, op == "add_block"))
-            .Distinct(StringComparer.Ordinal),
-    ];
+    private List<string> GetUnknownTypes(IEnumerable<PageEditOperation> operations, string op)
+    {
+        var block = op == "add_block";
+        var skipCustom = !block && WarnsOfCustomSectionTypes;
+        return
+        [
+            .. operations.Where(x => OpName(x) == op)
+                .Select(x => x.Type?.Trim())
+                .Where(x => !string.IsNullOrEmpty(x) && !(skipCustom && ThemeStorage.HasCustomSectionTypePrefix(x))
+                    && !SchemaDefaults.HasSchema(_schemas, x, block))
+                .Distinct(StringComparer.Ordinal),
+        ];
+    }
 
     private static string OpName(PageEditOperation operation) => operation?.Op?.Trim().ToLowerInvariant();
 

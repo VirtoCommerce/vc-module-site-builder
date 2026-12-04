@@ -9,7 +9,7 @@ namespace VirtoCommerce.SiteBuilder.MCP.Services;
 // Mirrors the designer's new item, so an agent and the designer create the same one; the shared new item cases in the test data pin the two together.
 public static class SchemaDefaults
 {
-    private const string DefaultKey = "default";
+    internal const string DefaultKey = "default";
 
     public static JsonObject CreateItem(JsonObject catalog, string type, bool block, ISet<string> used) => CreateItem(catalog, type, block, used, values: null);
 

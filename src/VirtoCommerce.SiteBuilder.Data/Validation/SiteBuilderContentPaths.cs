@@ -52,7 +52,9 @@ public static class SiteBuilderContentPaths
     public static bool HasPathCharactersOnly(string path) =>
         !path.Any(character => character is '\\' or ':' || char.IsControl(character));
 
-    /// <summary>Every name between the slashes is one: "//", "./" and a trailing "/" fail. A path from the root passes.</summary>
+    /// <summary>
+    /// Each name between slashes is non-empty and not ".": "a//b", "./a" and "a/" fail; leading slashes, a path from the root, are ignored.
+    /// </summary>
     public static bool HasNoEmptyOrDotNames(string path)
     {
         var trimmed = path.TrimStart('/');
@@ -61,12 +63,7 @@ public static class SiteBuilderContentPaths
     }
 
     /// <summary>A path from the root passes: the admin blade names pages that way.</summary>
-    public static bool StaysInsideTheFolder(string path)
-    {
-        var trimmed = path.TrimStart('/');
-
-        return trimmed.Length > 0 && !trimmed.Split('/').Any(segment => segment is "" or "." or "..");
-    }
+    public static bool StaysInsideTheFolder(string path) => HasNoEmptyOrDotNames(path) && !path.Split('/').Contains("..");
 
     /// <summary>Windows file storage reads a name with a trailing dot or space as another name.</summary>
     public static bool HasPortableNames(string path) =>

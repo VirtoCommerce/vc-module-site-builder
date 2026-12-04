@@ -100,6 +100,19 @@ public sealed class PublishPageToolTests : IAsyncDisposable
             "nothing in their place.", warning, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ADryRun_WarnsOfASectionWhoseTypeIsNoValidCustomSectionTypeName()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedDraft("stats", StoreA, """{ "settings": {}, "content": [ { "id": "s1", "type": "custom-Agent-Test" } ] }""");
+
+        var review = (await _context.CallAsync(Publisher(), "publish_page", new { page_id = "stats", dryRun = true })).EnsureSucceeded().Read<SiteBuilderChange>();
+
+        var warning = Assert.Single(review.Warnings, x => x.Contains("('custom-Agent-Test')", StringComparison.Ordinal));
+        Assert.Contains("places sections whose types are not valid custom section type names ('custom-Agent-Test'): it can still be published, but " +
+            "the storefront shows nothing in their place.", warning, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

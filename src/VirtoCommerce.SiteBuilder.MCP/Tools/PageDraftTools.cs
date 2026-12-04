@@ -51,7 +51,8 @@ public class PageDraftTools(
         "the page's sections. Call it with dryRun first to show the user the change. A page stored as a file is named " +
         "by its path ('pages/about.page') with store_id, and holds no Shared Component. A section it adds of a custom section " +
         "type the theme does not hold, or holds only as a draft, is saved with a warning: the page can still be published, but " +
-        "the section shows nothing until the type is published. Not for the page's name, address, language, audience or dates.")]
+        "the section shows nothing until the type is published. A section of a type that starts with custom- but is not a valid name is " +
+        "saved with a warning too: it shows nothing in its place. Not for the page's name, address, language, audience or dates.")]
     public async Task<PageDraftEdit> EditPageDraft(
         RequestContext<CallToolRequestParams> context,
         [Description("Id of the page (a Landing Page or a language version of a Multilanguage Page), as search_site_pages returns it, " +

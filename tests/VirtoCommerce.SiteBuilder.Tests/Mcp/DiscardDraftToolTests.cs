@@ -223,7 +223,18 @@ public sealed class DiscardDraftToolTests : IAsyncDisposable
         var result = await _context.CallAsync(ThemeEditor(), Tool, new { kind = "theme_file", store_id = StoreA, theme_file = "default/config/settings.json", dryRun = true });
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
-        Assert.StartsWith("\"default/config/settings.json\" is not a theme file the builder saves", result.Error, StringComparison.Ordinal);
+        Assert.Contains("\"default/config/settings.json\" is in the theme's config folder, which is deployed with the theme", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFileOutsideTheStoresThemeFolder_IsRefusedAsSuch()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var result = await _context.CallAsync(ThemeEditor(), Tool, new { kind = "theme_file", store_id = StoreA, theme_file = "other/config/palette.json", dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("\"other/config/palette.json\" is not in the store's theme folder \"default\"", result.Error, StringComparison.Ordinal);
     }
 
     [Fact]

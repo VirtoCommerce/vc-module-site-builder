@@ -288,6 +288,7 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
         var warning = Assert.Single(edit.Warnings, x => x.Contains($"('{type}')", StringComparison.Ordinal));
         Assert.Contains($"places sections whose types are not valid custom section type names ('{type}'): it can still be published, but the " +
             "storefront shows nothing in their place", warning, StringComparison.Ordinal);
+        Assert.DoesNotContain(edit.Warnings, x => x.Contains("has no section type", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -404,6 +405,17 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
 
         Assert.Equal($"The schema catalog of store '{StoreA}' has no section type 'faq', so the ones this call added start without defaults.",
             Assert.Single(edit.Warnings, x => x.Contains("schema catalog", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task AnAdd_OfATypeTheSchemaCatalogLacks_QuotesTheTypeOnOneLine()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "it's\nfaq" }], dryRun: true);
+
+        Assert.Contains("has no section type 'it''s faq', so", Assert.Single(edit.Warnings, x => x.Contains("schema catalog", StringComparison.Ordinal)),
+            StringComparison.Ordinal);
     }
 
     [Fact]

@@ -154,7 +154,7 @@ public sealed class CreatePageToolTests : IAsyncDisposable
             dryRun,
         })).EnsureSucceeded().Read<SiteBuilderChange>();
 
-        var warning = Assert.Single(change.Warnings, x => x.Contains("custom-Agent-Test", StringComparison.Ordinal) && x.StartsWith("Page ", StringComparison.Ordinal));
+        var warning = Assert.Single(change.Warnings, x => x.Contains("custom-Agent-Test", StringComparison.Ordinal));
         Assert.StartsWith("Page 'Stats' places sections whose types are not valid custom section type names ('custom-Agent-Test'): it can still be " +
             "published, but the storefront shows nothing in their place", warning, StringComparison.Ordinal);
     }

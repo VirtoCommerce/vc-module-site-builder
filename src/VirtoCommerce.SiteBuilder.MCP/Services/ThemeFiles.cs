@@ -92,7 +92,7 @@ public static class ThemeFiles
     // The types mix sections and blocks, and one name can be both.
     private static IEnumerable<JObject> GetDefaultBlocks(JObject catalog, string type) =>
         ItemKinds
-            .Select(kind => ((catalog[kind] as JObject)?[type] as JObject)?["default"] as JObject)
+            .Select(kind => ((catalog[kind] as JObject)?[type] as JObject)?[SchemaDefaults.DefaultKey] as JObject)
             .SelectMany(x => x?[SiteBuilderPageItems.BlocksKey] as JArray ?? [])
             .OfType<JObject>();
 
@@ -131,7 +131,7 @@ public static class ThemeFiles
             change.AddWarning($"The schema catalog of store '{storeId}' has {string.Join(" and ", unknown)}, so the ones this call added start without defaults.");
         }
 
-        static string Quote(IEnumerable<string> types) => string.Join(", ", types.Select(x => $"'{x}'"));
+        static string Quote(IEnumerable<string> types) => string.Join(", ", types.Select(x => $"'{CustomSectionText.Quote(x)}'"));
     }
 
     public static ThemePaletteTokens GetPaletteTokens(JsonObject catalog)

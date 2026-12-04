@@ -15,7 +15,6 @@ using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Theme;
-using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using VirtoCommerce.StoreModule.Core.Services;
@@ -129,21 +128,17 @@ public class DraftTools(
         await authorizationService.EnsureStoreAllowedAsync(context.User, storeId);
 
         var path = themeFile.Trim().TrimStart('/');
-        if (!SiteBuilderContentPaths.CanSaveThemeFile(path))
-        {
-            throw new McpException($"{SiteBuilderContentPaths.GetNotSavedError(path)} It has no draft to discard; name a theme file with the theme " +
-                "folder, as search_templates and list_versions name it.");
-        }
+        var permission = contentPermissionService.GetThemeFileEditPermission(path);
+        var forbidden = $"You may not discard '{path}': it needs builder:update and {permission}, and builder:read in store '{storeId}'.";
+        var check = await designerOperationService.DiscardAsync(ThemeFileDiscard(storeId, path, isDryRun: true, versions: null), context.User, cancellationToken);
+        SiteBuilderChanges.EnsureSucceeded(check, $"'{path}'", forbidden);
 
         var pathInTheme = ThemeFileEdits.GetPathInTheme(path);
-        var permission = contentPermissionService.GetThemeFileEditPermission(path);
         var status = await themeOperationService.GetStatusAsync(new SiteBuilderOperationRequest { StoreId = storeId }, context.User, cancellationToken);
         SiteBuilderChanges.EnsureSucceeded(status, $"The theme of store '{storeId}'", $"Your builder:read permission does not cover store '{storeId}'.");
 
         EnsureHasDraft(status.Value, path, pathInTheme);
         var neverPublished = status.Value.NewDrafts.Contains(pathInTheme, StringComparer.OrdinalIgnoreCase);
-        var newType = neverPublished ? ThemeCustomSections.GetCustomSectionType(pathInTheme) : null;
-
         var change = new SiteBuilderChange
         {
             Action = "discard_draft",
@@ -153,38 +148,7 @@ public class DraftTools(
             DryRun = true,
         };
 
-        if (newType != null)
-        {
-            change.AddChange("section type", newType, "removed for good: it was never published, so its draft is its only copy and cannot be restored");
-            change.AddWarning(await DescribeLostTypeAsync(context.User, storeId, path, newType, cancellationToken));
-            change.AddWarning($"A page that places it shows nothing in its place, and get_publish_readiness names such a page; a template draft that " +
-                $"places it blocks publish_theme until the section is removed, as the theme no longer has {newType}.");
-        }
-        else
-        {
-            var draft = await ThemeFiles.ReadAsync(designerOperationService, context.User, storeId, path, cancellationToken);
-            var live = await ThemeFiles.ReadLiveAsync(contentQueryService, context.User, storeId, path, cancellationToken);
-            var changes = ThemeFileEdits.Compare(path, draft.Content, live);
-            foreach (var item in changes)
-            {
-                change.AddChange(item.Field, item.From, item.To);
-            }
-
-            if (changes.Count == 0)
-            {
-                change.AddChange("draft", "saved draft", neverPublished ? "deleted" : "published version");
-            }
-
-            if (neverPublished)
-            {
-                change.AddWarning($"'{path}' was never published, so its draft is its only copy: the discard deletes the file for good.");
-            }
-        }
-
-        var forbidden = $"You may not discard '{path}': it needs builder:update and {permission}, and builder:read in store '{storeId}'.";
-        var check = await designerOperationService.DiscardAsync(ThemeFileDiscard(storeId, path, isDryRun: true, versions: null), context.User, cancellationToken);
-        EnsureNotChanged(check, change);
-        SiteBuilderChanges.EnsureSucceeded(check, $"'{path}'", forbidden);
+        await DescribeThemeFileDiscardAsync(change, context.User, storeId, path, neverPublished, cancellationToken);
         await PinAsync(change, check.Preview?.Objects.Where(x => x.ObjectType == ChangePreview.ThemeFile).Select(x => Version(x.ObjectId, x.ETag)),
             expectedVersions, dryRun);
         if (dryRun)
@@ -199,6 +163,38 @@ public class DraftTools(
 
         change.DryRun = false;
         return change;
+    }
+
+    private async Task DescribeThemeFileDiscardAsync(SiteBuilderChange change, ClaimsPrincipal user, string storeId, string path, bool neverPublished,
+        CancellationToken cancellationToken)
+    {
+        var newType = neverPublished ? ThemeCustomSections.GetCustomSectionType(ThemeFileEdits.GetPathInTheme(path)) : null;
+        if (newType != null)
+        {
+            change.AddChange("section type", newType, "removed for good: it was never published, so its draft is its only copy and cannot be restored");
+            change.AddWarning(await DescribeLostTypeAsync(user, storeId, path, newType, cancellationToken));
+            change.AddWarning($"A page that places it shows nothing in its place, and get_publish_readiness names such a page; a template draft that " +
+                $"places it blocks publish_theme until the section is removed, as the theme no longer has {newType}.");
+            return;
+        }
+
+        var draft = await ThemeFiles.ReadAsync(designerOperationService, user, storeId, path, cancellationToken);
+        var live = await ThemeFiles.ReadLiveAsync(contentQueryService, user, storeId, path, cancellationToken);
+        var changes = ThemeFileEdits.Compare(path, draft.Content, live);
+        foreach (var item in changes)
+        {
+            change.AddChange(item.Field, item.From, item.To);
+        }
+
+        if (changes.Count == 0)
+        {
+            change.AddChange("draft", "saved draft", neverPublished ? "deleted" : "published version");
+        }
+
+        if (neverPublished)
+        {
+            change.AddWarning($"'{path}' was never published, so its draft is its only copy: the discard deletes the file for good.");
+        }
     }
 
     private static void EnsureHasDraft(ThemeStatus status, string path, string pathInTheme)

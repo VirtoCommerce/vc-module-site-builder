@@ -273,9 +273,9 @@ public class TemplateTools(
 
         var root = JsonNode.Parse(content) as JsonObject;
         root?.Remove("version");
-        (root?["settings"] as JsonObject)?.Remove("name");
         var editor = PageDocumentEditor.Read(root?.ToJsonString(), PageDocumentKind.Template)
             ?? throw new McpException($"Template '{copyOf}' is not a template document, so it cannot be copied here.");
+        editor.Settings.Remove("name");
 
         var main = ThemeTemplateMainSections.GetMainSection(key);
         if (!editor.Sections.OfType<JsonObject>().Any(x => GetItemType(x) == main))
