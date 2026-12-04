@@ -380,7 +380,7 @@ public class SiteBuilderControllerThemeFilesTests
     }
 
     [Fact]
-    public async Task DiscardDraft_ThemeFileNeverPublished_DeletesTheDraftAndRecordsTheFileGone()
+    public async Task DiscardDraft_ThemeFileNeverPublished_DeletesTheDraftAndRecordsNothing()
     {
         var history = new RecordingContentHistory();
         _live.Files[Theme($"{Path}-draft")] = "{}";
@@ -389,7 +389,7 @@ public class SiteBuilderControllerThemeFilesTests
 
         Assert.IsType<NoContentResult>(result);
         Assert.DoesNotContain(_live.Files.Keys, x => x.StartsWith(Theme(Path), System.StringComparison.Ordinal));
-        Assert.Equal([($"theme:{Path}", null)], Assert.Single(history.Records).Record.Entries.Select(x => (x.Item.ToString(), x.Content)));
+        Assert.Empty(history.Records);
     }
 
     [Fact]

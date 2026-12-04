@@ -217,10 +217,7 @@ public class ThemeDraftService(
         }
     }
 
-    /// <summary>
-    /// A draft of a file never published goes as well, and the file with it: the storefront keeps what it shows without the file, its
-    /// built-in default, and a custom section type is removed.
-    /// </summary>
+    /// <summary>A draft of a file never published goes as well, and the file with it.</summary>
     protected virtual DraftDiscardStatus GetDiscardStatus(ThemeDraft draft, string publishedContent) =>
         draft.Content == null ? DraftDiscardStatus.NoDraft : DraftDiscardStatus.Discarded;
 

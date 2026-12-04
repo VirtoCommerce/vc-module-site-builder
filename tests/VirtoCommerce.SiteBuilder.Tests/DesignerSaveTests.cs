@@ -736,7 +736,7 @@ public class DesignerSaveTests
     }
 
     [Fact]
-    public async Task DiscardDesignerChanges_ThemeFileNeverPublished_DeletesItsDraftAndRecordsItGone()
+    public async Task DiscardDesignerChanges_ThemeFileNeverPublished_DeletesItsDraftAndRecordsNothingForIt()
     {
         _live.Files[Theme(Header)] = "live header";
         _live.Files[Theme($"{Header}-draft")] = HeaderFile;
@@ -747,7 +747,7 @@ public class DesignerSaveTests
         Assert.IsType<OkObjectResult>(result.Result);
         Assert.DoesNotContain(_live.Files.Keys, x => x.EndsWith("-draft"));
         Assert.False(_live.Files.ContainsKey(Theme(Rules)));
-        Assert.Equal([($"theme:{Header}", "live header"), ($"theme:{Rules}", null)],
+        Assert.Equal([($"theme:{Header}", "live header")],
             Assert.Single(_history.Records).Record.Entries.Select(x => (x.Item.ToString(), x.Content)));
     }
 
@@ -776,6 +776,20 @@ public class DesignerSaveTests
         Assert.Equal(HeaderFile, _live.Files[Theme($"{Header}-draft")]);
         Assert.Single((await _pages.GetByIdAsync("new")).Pages);
         Assert.Empty(_live.Events.OfType<SiteBuilderContentChangedEvent>());
+        Assert.Empty(_history.Records);
+    }
+
+    [Fact]
+    public async Task DiscardDesignerChanges_PageNeverPublished_PutsTheDraftOfAThemeFileNeverPublishedBack()
+    {
+        _pages.SeedGroup(new GroupedSiteBuilderPage { Id = "new", StoreId = "s1", Pages = [new SiteBuilderPage { Id = "d1", StoreId = "s1", Status = Draft }] });
+        _live.Files[Theme($"{Rules}-draft")] = RulesFile;
+
+        var result = await Builder().DiscardDesignerChanges("s1", Discard(new DesignerSavePage { GroupId = "new" }, Rules));
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Equal(RulesFile, _live.Files[Theme($"{Rules}-draft")]);
+        Assert.False(_live.Files.ContainsKey(Theme(Rules)));
         Assert.Empty(_history.Records);
     }
 

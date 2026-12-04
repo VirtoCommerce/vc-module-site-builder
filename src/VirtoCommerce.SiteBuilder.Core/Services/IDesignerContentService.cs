@@ -23,7 +23,7 @@ public interface IDesignerContentService
     /// <exception cref="InvalidDataException">Something in the content can run script.</exception>
     Task<SiteBuilderChangePreview> PreviewSaveAsync(DesignerSaveCommand command, ClaimsPrincipal user, CancellationToken cancellationToken = default);
 
-    /// <summary>A theme file never published loses its draft as well, which deletes the file; a custom section type's removes the type.</summary>
+    /// <summary>A theme file never published goes with its draft.</summary>
     /// <exception cref="InvalidDataException">The page has never been published.</exception>
     Task<ContentSaveResult> DiscardAsync(DesignerDiscardCommand command, ClaimsPrincipal user, CancellationToken cancellationToken = default);
 

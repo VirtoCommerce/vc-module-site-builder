@@ -468,7 +468,8 @@ public class DesignerContentService(
             record.AddEntry(new HistoryItem(HistoryItemType.Page, command.Group.Id), publishedPageContent);
         }
 
-        foreach (var draft in themeDrafts.Where(x => x.Status == DraftDiscardStatus.Discarded))
+        // a file never published leaves nothing to record: the history keeps contents, not deletions
+        foreach (var draft in themeDrafts.Where(x => x.Status == DraftDiscardStatus.Discarded && x.PublishedContent != null))
         {
             record.AddEntry(HistoryItem.ForThemeFile(draft.Path), draft.PublishedContent);
         }

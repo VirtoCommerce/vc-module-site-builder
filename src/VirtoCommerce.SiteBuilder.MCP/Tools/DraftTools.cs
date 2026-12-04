@@ -117,7 +117,7 @@ public class DraftTools(
         return change;
     }
 
-    // A draft with no live file is the file's only copy: the discard deletes the file, and a custom section type's removes the type.
+    // A draft with no live file is the file's only copy: the discard deletes the file.
     private async Task<SiteBuilderChange> DiscardThemeFileAsync(RequestContext<CallToolRequestParams> context, string storeId, string themeFile,
         IDictionary<string, string> expectedVersions, bool dryRun, CancellationToken cancellationToken)
     {
@@ -177,8 +177,7 @@ public class DraftTools(
 
             if (neverPublished)
             {
-                change.AddWarning($"'{path}' was never published, so its draft is its only copy: the discard deletes the file for good, and the " +
-                    "storefront keeps what it shows without it, its built-in default.");
+                change.AddWarning($"'{path}' was never published, so its draft is its only copy: the discard deletes the file for good.");
             }
         }
 

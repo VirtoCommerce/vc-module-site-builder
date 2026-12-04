@@ -307,7 +307,7 @@ public class PublishReadinessTools(
             {
                 Id = "permalink-shared",
                 Severity = McpFindingSeverities.Warning,
-                Title = $"Another page serves the address '{group.Permalink}' in {group.CultureName}, so the storefront picks one of them.",
+                Title = $"Another page serves the address '{group.Permalink}' in the same language, so the storefront picks one of them.",
                 Evidence = string.Join("; ", usage.Select(x => $"page '{x.GroupId}' ({CustomSectionText.Quote(x.Name)}, {x.CultureName})")),
                 Fix = "Give one of the pages another address with change_page_settings, or archive the other page in the designer.",
                 Category = "address",
