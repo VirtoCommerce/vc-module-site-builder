@@ -8,6 +8,8 @@ namespace VirtoCommerce.SiteBuilder.Data.MySql.Migrations
     /// <inheritdoc />
     public partial class PageBuilder_PageSettingsMigration : Migration
     {
+        private static readonly string[] _runIndexColumns = ["StoreId", "CreatedDate"];
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -85,7 +87,7 @@ namespace VirtoCommerce.SiteBuilder.Data.MySql.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_PageBuilderSettingsMigrationRun_StoreId_CreatedDate",
                 table: "PageBuilderSettingsMigrationRun",
-                columns: new[] { "StoreId", "CreatedDate" });
+                columns: _runIndexColumns);
         }
 
         /// <inheritdoc />
