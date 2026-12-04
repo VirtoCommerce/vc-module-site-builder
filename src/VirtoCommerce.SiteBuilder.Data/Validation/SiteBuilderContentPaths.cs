@@ -52,6 +52,14 @@ public static class SiteBuilderContentPaths
     public static bool HasPathCharactersOnly(string path) =>
         !path.Any(character => character is '\\' or ':' || char.IsControl(character));
 
+    /// <summary>Every name between the slashes is one: "//", "./" and a trailing "/" fail. A path from the root passes.</summary>
+    public static bool HasNoEmptyOrDotNames(string path)
+    {
+        var trimmed = path.TrimStart('/');
+
+        return trimmed.Length > 0 && !trimmed.Split('/').Any(segment => segment is "" or ".");
+    }
+
     /// <summary>A path from the root passes: the admin blade names pages that way.</summary>
     public static bool StaysInsideTheFolder(string path)
     {

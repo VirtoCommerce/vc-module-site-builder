@@ -176,6 +176,42 @@ public class DesignerSaveTests
     }
 
     [Fact]
+    public async Task SaveDesignerChanges_PageVersionNotOneTheServerGives_ReturnsBadRequest()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = DatabasePage();
+        page.ETag = "\"v1\"";
+
+        var result = await Builder().SaveDesignerChanges("s1", Save(page, (Header, HeaderFile)), catalog);
+
+        Assert.Equal(SiteBuilderContentRules.VersionError, (string)PlatformJson.ParseBody(Assert.IsType<BadRequestObjectResult>(result.Result))["error"]);
+        AssertNothingWritten();
+    }
+
+    [Theory]
+    [InlineData("default/config/other.json", false, "\"default/config/other.json\" is in the theme's config folder")]
+    [InlineData("default/templates/product.json/", false, "has an empty or \".\" name")]
+    [InlineData("default/config/other.json", true, "\"default/config/other.json\" is in the theme's config folder")]
+    public async Task SaveDesignerChanges_PathRefusedWithAVersionNoReadReturns_AnswersThePathFirst(string path, bool onThePage, string error)
+    {
+        var catalog = await SaveCatalogAsync();
+        var request = Save(DatabasePage(), (path, "{}"));
+        if (onThePage)
+        {
+            request.Page.ETag = "\"v1\"";
+        }
+        else
+        {
+            request.ThemeFiles[0].ETag = "\"v1\"";
+        }
+
+        var result = await Builder().SaveDesignerChanges("s1", request, catalog);
+
+        Assert.Contains(error, (string)PlatformJson.ParseBody(Assert.IsType<BadRequestObjectResult>(result.Result))["error"]);
+        AssertNothingWritten();
+    }
+
+    [Fact]
     public async Task SaveDesignerChanges_ThemeFilesAtTheirVersions_SavesThemAndReturnsTheirNewVersions()
     {
         var catalog = await SaveCatalogAsync();

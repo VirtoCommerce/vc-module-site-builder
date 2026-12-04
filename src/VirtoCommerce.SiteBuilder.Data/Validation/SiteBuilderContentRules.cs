@@ -15,6 +15,8 @@ public static class SiteBuilderContentRules
             .WithMessage("A path is required.")
             .Must(SiteBuilderContentPaths.HasPathCharactersOnly)
             .WithMessage("Path \"{PropertyValue}\" contains \"\\\", \":\" or a control character.")
+            .Must(SiteBuilderContentPaths.HasNoEmptyOrDotNames)
+            .WithMessage("Path \"{PropertyValue}\" has an empty or \".\" name: write it without \"//\", \"./\" or a trailing \"/\".")
             .Must(SiteBuilderContentPaths.StaysInsideTheFolder)
             .WithMessage("Path \"{PropertyValue}\" must stay inside the store's content folder.")
             .Must(SiteBuilderContentPaths.HasPortableNames)
@@ -77,8 +79,11 @@ public static class SiteBuilderContentRules
             }
         });
 
+    public const string VersionError = "The ETag must be the single strong ETag its read returned.";
+
+    [Obsolete("A version is checked after the paths it goes with, where a missing one is: the designer's save checks it itself.")]
     public static IRuleBuilderOptions<T, string> ReadVersion<T>(this IRuleBuilder<T, string> rule, bool trim = false) =>
         rule
             .Must(eTag => string.IsNullOrWhiteSpace(eTag) || SiteBuilderContentVersion.IsWellFormed(trim ? eTag.Trim() : eTag))
-            .WithMessage("The ETag must be the single strong ETag its read returned.");
+            .WithMessage(VersionError);
 }

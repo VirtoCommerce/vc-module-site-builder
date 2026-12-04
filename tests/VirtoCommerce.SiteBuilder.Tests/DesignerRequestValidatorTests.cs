@@ -24,8 +24,6 @@ public class DesignerRequestValidatorTests
         { "a file page of the theme", Save(new DesignerSavePage { Path = "header.json", Type = "themes", Content = Envelope }) },
         { "a database page without content", Save(new DesignerSavePage { GroupId = "g1" }) },
         { "a database page outside its envelope", Save(new DesignerSavePage { GroupId = "g1", Content = """{"content":[]}""" }) },
-        { "a page version no read returns", Save(new DesignerSavePage { GroupId = "g1", Content = Envelope, ETag = "\"x\"" }) },
-        { "a theme file version no read returns", new DesignerSaveRequest { ThemeFiles = [File(Header, "\"x\"")] } },
     };
 
     public static TheoryData<string, DesignerSaveRequest> ValidSaves => new()
