@@ -216,7 +216,7 @@ public class PageSettingsMigrationFilePages(
         }
 
         var outcome = PageSettingsMigrationContent.FindOriginal(current, backups, originals, out var original);
-        if (inGit == null && current.Length == 0 && await IsEmptiedByRunAsync(context.StoreId, page, version, cancellationToken))
+        if (inGit == null && current.Length == 0 && await IsEmptiedByRunAsync(context, page, version, cancellationToken))
         {
             original = PageSettingsMigrationContent.FindEmptiedOriginal(backups, originals);
             outcome = PageSettingsMigrationOutcome.Changed;
@@ -291,7 +291,7 @@ public class PageSettingsMigrationFilePages(
                 continue;
             }
 
-            var original = content.Length == 0 ? await FindEmptiedOriginalAsync(context.StoreId, page, version, cancellationToken) ?? content : content;
+            var original = content.Length == 0 ? await FindEmptiedOriginalAsync(context, page, version, cancellationToken) ?? content : content;
             var conversion = PageSettingsMigrationContent.ConvertFile(original);
             var document = PageSettingsMigrationContent.Report(page, version, conversion);
             documents.Add(document);
@@ -309,30 +309,30 @@ public class PageSettingsMigrationFilePages(
     /// The original of an empty file from the newest backup since the last completed rollback, when a move or a rollback was running as the file was
     /// emptied; <c>null</c> otherwise.
     /// </summary>
-    private async Task<string> FindEmptiedOriginalAsync(string storeId, PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
-        CancellationToken cancellationToken)
+    private async Task<string> FindEmptiedOriginalAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
+        PageSettingsMigrationVersion version, CancellationToken cancellationToken)
     {
-        if (!await IsEmptiedByRunAsync(storeId, page, version, cancellationToken))
+        if (!await IsEmptiedByRunAsync(context, page, version, cancellationToken))
         {
             return null;
         }
 
-        var backups = await GetBackupsAsync(storeId, page, version, cancellationToken);
+        var backups = await GetBackupsAsync(context.StoreId, page, version, cancellationToken);
         var originals = await runService.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
 
         return PageSettingsMigrationContent.FindEmptiedOriginal(backups, originals);
     }
 
     /// <summary>
-    /// Whether a move or a rollback was running when the file was last written: storage empties a file when it opens it, so a write that failed
-    /// after that leaves nothing.
+    /// Whether another move or rollback was running when the file was last written: storage empties a file when it opens it, so a write that failed
+    /// after that leaves nothing. The current run reads each file before it writes it.
     /// </summary>
-    private async Task<bool> IsEmptiedByRunAsync(string storeId, PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
+    private async Task<bool> IsEmptiedByRunAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
         CancellationToken cancellationToken)
     {
-        var file = await GetStorageProvider(storeId, ParseId(page.Id).ContentType).GetBlobInfoAsync(GetFile(page, version));
+        var file = await GetStorageProvider(context.StoreId, ParseId(page.Id).ContentType).GetBlobInfoAsync(GetFile(page, version));
 
-        return file?.ModifiedDate is { } modified && await runService.WasRunningAtAsync(storeId, modified, cancellationToken);
+        return file?.ModifiedDate is { } modified && await runService.WasRunningAtAsync(context.StoreId, modified, context.RunId, cancellationToken);
     }
 
     private async Task<IList<PageSettingsMigrationBackup>> GetBackupsAsync(string storeId, PageSettingsMigrationDocument page,

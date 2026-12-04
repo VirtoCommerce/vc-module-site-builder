@@ -295,6 +295,24 @@ public class PageSettingsMigrationFileTests
         Assert.Equal(Original, store.Blobs.Files[Live]);
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(-2, false)]
+    public async Task Move_NoGit_FileEmptiedInTheFirstSecondOfARun_StorageReportingWholeSeconds(int seconds, bool finished)
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Blobs.Files[Live] = Original;
+        store.Blobs.BeforeWrite = EmptyAndFail(store);
+        var (failed, _) = await store.MoveAsync();
+        var startSecond = new DateTime(failed.CreatedDate.Ticks - failed.CreatedDate.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+        store.Blobs.Modified[Live] = startSecond.AddSeconds(seconds);
+
+        store.Blobs.BeforeWrite = null;
+        await store.MoveAsync();
+
+        Assert.Equal(finished ? Converted : string.Empty, store.Blobs.Files[Live]);
+    }
+
     [Fact]
     public async Task Rollback_TwoMovesWithAnEditBetween_RestoresTheEdit()
     {

@@ -15,6 +15,9 @@ public class PageSettingsMigrationRunService(Func<IPageSettingsMigrationReposito
     /// <summary>For how long a run may tell nothing before it counts as interrupted.</summary>
     public static readonly TimeSpan SilenceLimit = TimeSpan.FromMinutes(10);
 
+    /// <summary>Azure Blob Storage reports when a blob changed in whole seconds, dropping the fraction.</summary>
+    private static readonly TimeSpan _storageTimePrecision = TimeSpan.FromSeconds(1);
+
     private static readonly TimeSpan _lockTimeout = TimeSpan.FromSeconds(30);
 
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web)
@@ -213,13 +216,14 @@ public class PageSettingsMigrationRunService(Func<IPageSettingsMigrationReposito
     }
 
     /// <summary>Whether a move or a rollback that a rollback covers was running at the time.</summary>
-    public virtual async Task<bool> WasRunningAtAsync(string storeId, DateTime time, CancellationToken cancellationToken)
+    public virtual async Task<bool> WasRunningAtAsync(string storeId, DateTime time, string excludedRunId, CancellationToken cancellationToken)
     {
         var oldestAlive = time - SilenceLimit;
+        var latestStart = time.Ticks % _storageTimePrecision.Ticks == 0 ? time + _storageTimePrecision : time.AddTicks(1);
         using var repository = repositoryFactory();
 
         return await (await GetCoveredRunsAsync(repository, storeId, cancellationToken))
-            .Where(x => x.Action != nameof(PageSettingsMigrationAction.Check) && x.CreatedDate <= time)
+            .Where(x => x.Id != excludedRunId && x.Action != nameof(PageSettingsMigrationAction.Check) && x.CreatedDate < latestStart)
             .AnyAsync(x => x.FinishedDate != null ? x.FinishedDate >= time : x.HeartbeatDate >= oldestAlive, cancellationToken);
     }
 
