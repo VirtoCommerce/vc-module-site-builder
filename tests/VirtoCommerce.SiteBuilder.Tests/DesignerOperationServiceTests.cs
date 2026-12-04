@@ -322,6 +322,7 @@ public class DesignerOperationServiceTests
         var page = SeedPage(MergeBase);
         _pages.SeedContent("p1", MergeBase.Replace("\"B\"", "\"B theirs\""));
         page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+        var (sentContent, sentETag) = (page.Content, page.ETag);
         var changes = Save(page);
         changes.Merge = true;
 
@@ -332,6 +333,7 @@ public class DesignerOperationServiceTests
         Assert.Equal(CurrentETag(), result.Value.ETag);
         Assert.Contains("A mine", CurrentContent());
         Assert.Contains("B theirs", CurrentContent());
+        Assert.Equal((sentContent, sentETag), (page.Content, page.ETag));
     }
 
     [Fact]

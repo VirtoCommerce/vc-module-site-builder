@@ -1,6 +1,6 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-public class DesignerSaveFile
+public class DesignerSaveFile : ICloneable
 {
     /// <summary>The theme folder and the file path: "default/sections/header-group.json".</summary>
     public string Path { get; set; }
@@ -20,4 +20,6 @@ public class DesignerSaveFile
     /// <see cref="ContentMergeChange.Key"/>.
     /// </summary>
     public IDictionary<string, string> Resolutions { get; set; }
+
+    public virtual object Clone() => MemberwiseClone();
 }

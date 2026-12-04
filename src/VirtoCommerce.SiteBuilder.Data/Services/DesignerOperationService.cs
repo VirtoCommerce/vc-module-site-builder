@@ -66,36 +66,36 @@ public class DesignerOperationService(
     private async Task<SiteBuilderOperationResult<DesignerSaveResult>> SaveInternalAsync(DesignerSaveOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        var page = request.Changes?.Page;
-        var themeFiles = request.Changes?.ThemeFiles ?? [];
         var contentRequest = new SiteBuilderContentRequest { StoreId = request.StoreId, CatalogHash = request.CatalogHash };
-        var (group, refused) = await CheckDesignerRequestAsync(contentRequest, themeFiles.Select(x => x?.Path), page?.GroupId, designerSaveValidator,
-            request.Changes, user, cancellationToken);
+        var (group, refused) = await CheckDesignerRequestAsync(contentRequest, request.Changes?.ThemeFiles?.Select(x => x?.Path) ?? [],
+            request.Changes?.Page?.GroupId, designerSaveValidator, request.Changes, user, cancellationToken);
         if (refused != null)
         {
             return refused.As<DesignerSaveResult>();
         }
 
         // merged before the checks, so that the merge is checked as what is saved
-        var (merged, unmerged) = await MergeChangesAsync(request, group, cancellationToken);
+        var (toSave, unmerged) = await MergeChangesAsync(request, group, cancellationToken);
         if (unmerged != null)
         {
             return unmerged;
         }
 
+        var page = toSave.Changes.Page;
+        var themeFiles = toSave.Changes.ThemeFiles ?? [];
         if (!TryParseDesignerFiles(page, themeFiles, out var files, out var parseError))
         {
             return SiteBuilderOperationResult.Invalid(parseError).As<DesignerSaveResult>();
         }
 
         contentRequest.Files = files;
-        if (await CheckDesignerChangesAsync(contentRequest, request, group, page, user, cancellationToken) is { } refusedChanges)
+        if (await CheckDesignerChangesAsync(contentRequest, toSave, group, page, user, cancellationToken) is { } refusedChanges)
         {
             return refusedChanges.As<DesignerSaveResult>();
         }
 
-        var result = await CheckThemeFilesAndSaveAsync(request, group, files, themeFiles, user, cancellationToken);
-        return await AnswerSaveAsync(request, group, result, merged, cancellationToken);
+        var result = await CheckThemeFilesAndSaveAsync(toSave, group, files, themeFiles, user, cancellationToken);
+        return await AnswerSaveAsync(request, group, result, merged: toSave != request, cancellationToken);
     }
 
     /// <summary>The save as it is answered: a stale version with what is stored now, a merged save marked so.</summary>
@@ -115,20 +115,32 @@ public class DesignerOperationService(
         return result;
     }
 
-    /// <summary>Merges the changes into what is stored now when the request asks to; the refusal when a conflict has no side picked.</summary>
-    private async Task<(bool Merged, SiteBuilderOperationResult<DesignerSaveResult> Refused)> MergeChangesAsync(DesignerSaveOperationRequest request,
-        GroupedSiteBuilderPage group, CancellationToken cancellationToken)
+    /// <summary>
+    /// The request as it is saved: merged into what is stored now when it asks to, as a copy; the refusal when a conflict has no side picked.
+    /// The request itself stays as it was sent, so that a save refused later answers what each side changed from it.
+    /// </summary>
+    private async Task<(DesignerSaveOperationRequest ToSave, SiteBuilderOperationResult<DesignerSaveResult> Refused)> MergeChangesAsync(
+        DesignerSaveOperationRequest request, GroupedSiteBuilderPage group, CancellationToken cancellationToken)
     {
         if (!request.Changes.Merge)
         {
-            return (false, null);
+            return (request, null);
         }
 
         var reconciled = await designerContentService.ReconcileAsync(request.StoreId, group, request.Changes, merge: true, cancellationToken);
+        if (reconciled.Conflict != null)
+        {
+            return (null, SiteBuilderOperationResult.Conflict(reconciled.Conflict).As<DesignerSaveResult>());
+        }
 
-        return reconciled.Conflict != null
-            ? (false, SiteBuilderOperationResult.Conflict(reconciled.Conflict).As<DesignerSaveResult>())
-            : (reconciled.Merged, null);
+        if (!reconciled.Merged)
+        {
+            return (request, null);
+        }
+
+        var toSave = request.CloneTyped();
+        toSave.Changes = reconciled.Changes;
+        return (toSave, null);
     }
 
     /// <summary>

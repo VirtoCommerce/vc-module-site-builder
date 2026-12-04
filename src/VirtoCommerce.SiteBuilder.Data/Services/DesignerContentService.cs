@@ -364,15 +364,16 @@ public class DesignerContentService(
         CancellationToken cancellationToken)
     {
         var result = AbstractTypeFactory<DesignerSaveMerge>.TryCreateInstance();
+        result.Changes = changes.CloneTyped();
         var conflict = AbstractTypeFactory<DesignerSaveConflict>.TryCreateInstance();
         conflict.Error = SiteBuilderContentConflictException.SavedMeanwhileMessage;
 
-        if (group != null && changes.Page != null)
+        if (group != null && result.Changes.Page != null)
         {
-            conflict.Page = await ReconcilePageAsync(group, changes.Page, merge, result, cancellationToken);
+            conflict.Page = await ReconcilePageAsync(group, result.Changes.Page, merge, result, cancellationToken);
         }
 
-        foreach (var file in changes.ThemeFiles?.Where(x => x != null) ?? [])
+        foreach (var file in result.Changes.ThemeFiles?.Where(x => x != null) ?? [])
         {
             var current = await themeDraftService.ReadAsync(storeId, file.Path, cancellationToken);
             if (current.ETag == file.ETag)

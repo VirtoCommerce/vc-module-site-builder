@@ -1,6 +1,8 @@
+using VirtoCommerce.Platform.Core.Common;
+
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-public class DesignerSaveRequest
+public class DesignerSaveRequest : ICloneable
 {
     public DesignerSavePage Page { get; set; }
 
@@ -12,4 +14,13 @@ public class DesignerSaveRequest
     /// refuses the save, as a stale version does, with what each side changed.
     /// </summary>
     public bool Merge { get; set; }
+
+    public virtual object Clone()
+    {
+        var result = (DesignerSaveRequest)MemberwiseClone();
+        result.Page = Page?.CloneTyped();
+        result.ThemeFiles = ThemeFiles?.Select(x => x?.CloneTyped()).ToList();
+
+        return result;
+    }
 }
