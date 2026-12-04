@@ -21,13 +21,23 @@ public class PageSettingsMigrationContentTests
         Assert.Equal((PageSettingsMigrationOutcome.Changed, First), (outcome, original));
     }
 
+    // only the caller knows whether storage emptied it
     [Fact]
-    public void FindOriginal_EmptiedByAWrite_TakesTheNewestBackup()
+    public void FindOriginal_EmptyDocument_StaysAsItIs()
     {
-        var outcome = PageSettingsMigrationContent.FindOriginal(string.Empty, [Backup("newer", Third), Backup("older", Third)],
-            new Dictionary<string, string> { ["newer"] = Second, ["older"] = First }, out var original);
+        var outcome = PageSettingsMigrationContent.FindOriginal(string.Empty, [Backup("newer", Third)],
+            new Dictionary<string, string> { ["newer"] = Second }, out var original);
 
-        Assert.Equal((PageSettingsMigrationOutcome.Changed, Second), (outcome, original));
+        Assert.Equal((PageSettingsMigrationOutcome.Skipped, null), (outcome, original));
+    }
+
+    [Fact]
+    public void FindEmptiedOriginal_TakesTheNewestBackup()
+    {
+        var original = PageSettingsMigrationContent.FindEmptiedOriginal([Backup("newer", Third), Backup("older", Third)],
+            new Dictionary<string, string> { ["newer"] = Second, ["older"] = First });
+
+        Assert.Equal(Second, original);
     }
 
     private static PageSettingsMigrationBackup Backup(string id, string written) =>

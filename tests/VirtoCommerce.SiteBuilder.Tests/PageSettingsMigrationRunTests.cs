@@ -133,7 +133,22 @@ public class PageSettingsMigrationRunTests
         Assert.Equal(SiteBuilderOperationStatus.Forbidden, (await store.CreateOperations().GetStatusAsync(request, store.User, Token)).Status);
         Assert.Equal(SiteBuilderOperationStatus.Forbidden, (await store.CreateOperations().SearchDocumentsAsync(
             new PageSettingsMigrationDocumentSearchOperationRequest { StoreId = StoreId, RunId = "x", Take = 10 }, store.User, Token)).Status);
+        // refused before its page is checked
+        Assert.Equal(SiteBuilderOperationStatus.Forbidden, (await store.CreateOperations().SearchDocumentsAsync(
+            new PageSettingsMigrationDocumentSearchOperationRequest { StoreId = StoreId, RunId = "x", Take = 0 }, store.User, Token)).Status);
         Assert.Empty(store.Payloads);
+    }
+
+    // under login on behalf the platform names the operator, as in the saves of the job
+    [Fact]
+    public async Task Start_RunAndJob_NameTheUserThePlatformResolves()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.CurrentUserName = "operator";
+
+        var started = await store.StartAsync();
+
+        Assert.Equal(("operator", "operator"), (started.Value.CreatedBy, Assert.Single(store.Payloads).CurrentUserName));
     }
 
     [Fact]

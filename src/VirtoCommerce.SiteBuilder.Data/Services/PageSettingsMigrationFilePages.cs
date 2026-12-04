@@ -216,12 +216,19 @@ public class PageSettingsMigrationFilePages(
         }
 
         var outcome = PageSettingsMigrationContent.FindOriginal(current, backups, originals, out var original);
+        if (inGit == null && current.Length == 0 && await IsEmptiedByRunAsync(context.StoreId, page, version, cancellationToken))
+        {
+            original = PageSettingsMigrationContent.FindEmptiedOriginal(backups, originals);
+            outcome = PageSettingsMigrationOutcome.Changed;
+        }
+
         var document = PageSettingsMigrationContent.Report(page, version, outcome,
             outcome == PageSettingsMigrationOutcome.Skipped ? PageSettingsMigrationReasons.EditedSince : null);
 
-        // a rollback that failed between the repository and the live copy
+        // a rollback that failed between the repository and the live copy, which has no settings back yet or was emptied
         var liveIsBehind = inGit != null && outcome == PageSettingsMigrationOutcome.Unchanged &&
-            await IsLiveBehindAsync(context, page, location, inGit, cancellationToken);
+            await ReadBlobAsync(context.StoreId, page, version) is { } live &&
+            PageSettingsMigrationContent.ConvertFile(live).Status != PageSettingsConversionStatus.Converted;
         if (liveIsBehind)
         {
             document.Outcome = PageSettingsMigrationOutcome.Changed;
@@ -249,13 +256,6 @@ public class PageSettingsMigrationFilePages(
         }
 
         return (location, await gitContentRepository.ReadFileAsync(location.Repository, location.RepoPath, git.BaseBranch, cancellationToken));
-    }
-
-    /// <summary>Whether the live copy is another document than the published page in the repository, as the publish status tells it.</summary>
-    private Task<bool> IsLiveBehindAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page, GitPageFileLocation location, string published,
-        CancellationToken cancellationToken)
-    {
-        return gitLivePageService.IsLivePageBehindAsync(context.StoreId, ParseId(page.Id).ContentType, page.Path, location, published, cancellationToken);
     }
 
     private async Task WriteRestoredAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git, PageSettingsMigrationDocument page,
@@ -291,7 +291,7 @@ public class PageSettingsMigrationFilePages(
                 continue;
             }
 
-            var original = content.Length == 0 ? await FindEmptiedPageAsync(context.StoreId, page, version, cancellationToken) ?? content : content;
+            var original = content.Length == 0 ? await FindEmptiedOriginalAsync(context.StoreId, page, version, cancellationToken) ?? content : content;
             var conversion = PageSettingsMigrationContent.ConvertFile(original);
             var document = PageSettingsMigrationContent.Report(page, version, conversion);
             documents.Add(document);
@@ -305,22 +305,42 @@ public class PageSettingsMigrationFilePages(
         return documents;
     }
 
-    /// <summary>The page that a write of a run emptied, from the run's backup; <c>null</c> for a file that no run wrote.</summary>
-    private async Task<string> FindEmptiedPageAsync(string storeId, PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
+    /// <summary>
+    /// The original of an empty file from the newest backup since the last completed rollback, when a move or a rollback was running as the file was
+    /// emptied; <c>null</c> otherwise.
+    /// </summary>
+    private async Task<string> FindEmptiedOriginalAsync(string storeId, PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
         CancellationToken cancellationToken)
     {
-        var backups = (await runService.GetBackupsAsync(storeId, cancellationToken))
-            .Where(x => x.Kind == PageSettingsMigrationKind.FilePage && x.DocumentId == page.Id && x.Version == version)
-            .ToList();
-        if (backups.Count == 0)
+        if (!await IsEmptiedByRunAsync(storeId, page, version, cancellationToken))
         {
             return null;
         }
 
+        var backups = await GetBackupsAsync(storeId, page, version, cancellationToken);
         var originals = await runService.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
-        PageSettingsMigrationContent.FindOriginal(string.Empty, backups, originals, out var original);
 
-        return original;
+        return PageSettingsMigrationContent.FindEmptiedOriginal(backups, originals);
+    }
+
+    /// <summary>
+    /// Whether a move or a rollback was running when the file was last written: storage empties a file when it opens it, so a write that failed
+    /// after that leaves nothing.
+    /// </summary>
+    private async Task<bool> IsEmptiedByRunAsync(string storeId, PageSettingsMigrationDocument page, PageSettingsMigrationVersion version,
+        CancellationToken cancellationToken)
+    {
+        var file = await GetStorageProvider(storeId, ParseId(page.Id).ContentType).GetBlobInfoAsync(GetFile(page, version));
+
+        return file?.ModifiedDate is { } modified && await runService.WasRunningAtAsync(storeId, modified, cancellationToken);
+    }
+
+    private async Task<IList<PageSettingsMigrationBackup>> GetBackupsAsync(string storeId, PageSettingsMigrationDocument page,
+        PageSettingsMigrationVersion version, CancellationToken cancellationToken)
+    {
+        return (await runService.GetBackupsAsync(storeId, cancellationToken))
+            .Where(x => x.Kind == PageSettingsMigrationKind.FilePage && x.DocumentId == page.Id && x.Version == version)
+            .ToList();
     }
 
     private async Task<PageSettingsMigrationDocument> MoveInGitAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
@@ -328,24 +348,21 @@ public class PageSettingsMigrationFilePages(
     {
         const PageSettingsMigrationVersion version = PageSettingsMigrationVersion.Published;
         var conversion = PageSettingsMigrationContent.ConvertFile(published);
-        if (conversion.Status == PageSettingsConversionStatus.Unchanged && await ReadBlobAsync(context.StoreId, page, version) is { } live)
+        // an earlier move that failed between the repository and the live copy, which still has settings to move or was emptied; only while the
+        // repository holds what the move wrote, as a merge waiting to be published must not be published by a move
+        if (conversion.Status == PageSettingsConversionStatus.Unchanged &&
+            await ReadBlobAsync(context.StoreId, page, version) is { } live &&
+            PageSettingsMigrationContent.ConvertFile(live).Status != PageSettingsConversionStatus.Unchanged &&
+            await FindMovedOriginalAsync(context.StoreId, page, published, cancellationToken) is { } original)
         {
-            // an earlier move that failed between the repository and the live copy, or emptied it; not a live copy with nothing to move, which reads
-            // as behind on every run when it only writes a date otherwise than the repository
-            var liveConversion = PageSettingsMigrationContent.ConvertFile(live);
-            if (liveConversion.Status != PageSettingsConversionStatus.Unchanged && await IsLiveBehindAsync(context, page, location, published, cancellationToken))
+            var late = PageSettingsMigrationContent.Report(page, version, PageSettingsMigrationContent.ConvertFile(original));
+            if (!context.DryRun)
             {
-                var late = PageSettingsMigrationContent.Report(page, version, PageSettingsMigrationOutcome.Changed);
-                late.AddedBreadcrumbs = liveConversion.AddedBreadcrumbs;
-                late.AddedHeading = liveConversion.AddedHeading;
-                if (!context.DryRun)
-                {
-                    await TryWriteAsync(context, page, late, PageSettingsMigrationReasons.ChangedMeanwhile,
-                        () => SyncLivePageAsync(context, page, location, cancellationToken), cancellationToken);
-                }
-
-                return late;
+                await TryWriteAsync(context, page, late, PageSettingsMigrationReasons.ChangedMeanwhile,
+                    () => SyncLivePageAsync(context, page, location, cancellationToken), cancellationToken);
             }
+
+            return late;
         }
 
         var document = PageSettingsMigrationContent.Report(page, version, conversion);
@@ -363,6 +380,18 @@ public class PageSettingsMigrationFilePages(
         }, cancellationToken);
 
         return document;
+    }
+
+    /// <summary>
+    /// The original of a published page whose repository copy is what a move wrote; <c>null</c> when no move since the last completed rollback wrote it.
+    /// </summary>
+    private async Task<string> FindMovedOriginalAsync(string storeId, PageSettingsMigrationDocument page, string published, CancellationToken cancellationToken)
+    {
+        var publishedVersion = PageSettingsMigrationContent.GetContentVersion(published);
+        var backup = (await GetBackupsAsync(storeId, page, PageSettingsMigrationVersion.Published, cancellationToken))
+            .FirstOrDefault(x => x.WrittenContentVersion == publishedVersion);
+
+        return backup == null ? null : (await runService.GetOriginalContentsAsync([backup.Id], cancellationToken))[backup.Id];
     }
 
     private async Task BackUpAndWriteAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page, PageSettingsMigrationDocument document,

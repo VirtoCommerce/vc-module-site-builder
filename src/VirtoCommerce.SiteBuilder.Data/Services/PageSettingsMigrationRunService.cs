@@ -9,14 +9,6 @@ using VirtoCommerce.Platform.Core.DistributedLock;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
-/// <summary>A backup without the content it keeps.</summary>
-public sealed record PageSettingsMigrationBackup(string Id, PageSettingsMigrationKind Kind, string DocumentId, PageSettingsMigrationVersion Version,
-    string WrittenContentVersion);
-
-/// <summary>A document as it is before a run writes it, and what the run writes.</summary>
-public sealed record PageSettingsMigrationBackupWrite(PageSettingsMigrationKind Kind, string DocumentId, PageSettingsMigrationVersion Version,
-    string OriginalContent, string WrittenContent);
-
 /// <summary>Keeps the runs of the page settings move, one active run per store at a time, and the originals of what they wrote.</summary>
 public class PageSettingsMigrationRunService(Func<IPageSettingsMigrationRepository> repositoryFactory, IDistributedLock distributedLock)
 {
@@ -220,6 +212,17 @@ public class PageSettingsMigrationRunService(Func<IPageSettingsMigrationReposito
         return await (await GetCoveredBackupsAsync(repository, storeId, cancellationToken)).AnyAsync(cancellationToken);
     }
 
+    /// <summary>Whether a move or a rollback that a rollback covers was running at the time.</summary>
+    public virtual async Task<bool> WasRunningAtAsync(string storeId, DateTime time, CancellationToken cancellationToken)
+    {
+        var oldestAlive = time - SilenceLimit;
+        using var repository = repositoryFactory();
+
+        return await (await GetCoveredRunsAsync(repository, storeId, cancellationToken))
+            .Where(x => x.Action != nameof(PageSettingsMigrationAction.Check) && x.CreatedDate <= time)
+            .AnyAsync(x => x.FinishedDate != null ? x.FinishedDate >= time : x.HeartbeatDate >= oldestAlive, cancellationToken);
+    }
+
     public virtual async Task<IDictionary<string, string>> GetOriginalContentsAsync(IEnumerable<string> backupIds, CancellationToken cancellationToken)
     {
         var ids = backupIds.ToArray();
@@ -268,21 +271,26 @@ public class PageSettingsMigrationRunService(Func<IPageSettingsMigrationReposito
     private static async Task<IQueryable<PageSettingsMigrationBackupEntity>> GetCoveredBackupsAsync(IPageSettingsMigrationRepository repository, string storeId,
         CancellationToken cancellationToken)
     {
-        var lastRollback = await repository.PageSettingsMigrationRuns
-            .Where(x => x.StoreId == storeId && x.Action == nameof(PageSettingsMigrationAction.Rollback) && x.State == nameof(PageSettingsMigrationState.Completed))
-            .MaxAsync(x => (DateTime?)x.CreatedDate, cancellationToken);
-
-        var runs = repository.PageSettingsMigrationRuns.Where(x => x.StoreId == storeId);
-        if (lastRollback != null)
-        {
-            runs = runs.Where(x => x.CreatedDate > lastRollback);
-        }
+        var runs = await GetCoveredRunsAsync(repository, storeId, cancellationToken);
 
         return repository.PageSettingsMigrationBackups.AsNoTracking()
             .Join(runs, backup => backup.RunId, run => run.Id, (backup, run) => new { Backup = backup, run.CreatedDate })
             .OrderByDescending(x => x.CreatedDate)
             .ThenBy(x => x.Backup.Id)
             .Select(x => x.Backup);
+    }
+
+    /// <summary>The runs of the store since its last completed rollback.</summary>
+    private static async Task<IQueryable<PageSettingsMigrationRunEntity>> GetCoveredRunsAsync(IPageSettingsMigrationRepository repository, string storeId,
+        CancellationToken cancellationToken)
+    {
+        var lastRollback = await repository.PageSettingsMigrationRuns
+            .Where(x => x.StoreId == storeId && x.Action == nameof(PageSettingsMigrationAction.Rollback) && x.State == nameof(PageSettingsMigrationState.Completed))
+            .MaxAsync(x => (DateTime?)x.CreatedDate, cancellationToken);
+
+        var runs = repository.PageSettingsMigrationRuns.AsNoTracking().Where(x => x.StoreId == storeId);
+
+        return lastRollback == null ? runs : runs.Where(x => x.CreatedDate > lastRollback);
     }
 
     private static PageSettingsMigrationRun ToModel(PageSettingsMigrationRunEntity entity)

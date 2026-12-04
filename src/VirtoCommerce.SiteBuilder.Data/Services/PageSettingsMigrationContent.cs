@@ -75,7 +75,7 @@ internal static class PageSettingsMigrationContent
 
     /// <summary>
     /// Walks the backups of one document newest first and takes each one whose run wrote what the document holds by then; a backup that does not
-    /// match is passed over. An empty document is taken for what the newest backup's run wrote: storage empties a file when it opens it for a write.
+    /// match is passed over.
     /// </summary>
     /// <param name="original">What to restore; <c>null</c> for a document that stays as it is.</param>
     public static PageSettingsMigrationOutcome FindOriginal(string current, IEnumerable<PageSettingsMigrationBackup> backups,
@@ -90,7 +90,7 @@ internal static class PageSettingsMigrationContent
         foreach (var backup in backups)
         {
             var backedUp = originals[backup.Id];
-            if (GetContentVersion(original ?? current) == backup.WrittenContentVersion || (original == null && current is { Length: 0 }))
+            if (GetContentVersion(original ?? current) == backup.WrittenContentVersion)
             {
                 original = backedUp;
             }
@@ -105,5 +105,23 @@ internal static class PageSettingsMigrationContent
 
         // restored by a rollback that did not finish, or never written by a move that did not
         return isOriginal ? PageSettingsMigrationOutcome.Unchanged : PageSettingsMigrationOutcome.Skipped;
+    }
+
+    /// <summary>What to restore of a document a run emptied: the original of the newest backup, and further back as <see cref="FindOriginal"/> goes.</summary>
+    /// <returns><c>null</c> without a backup.</returns>
+    public static string FindEmptiedOriginal(IList<PageSettingsMigrationBackup> backups, IDictionary<string, string> originals)
+    {
+        ArgumentNullException.ThrowIfNull(backups);
+        ArgumentNullException.ThrowIfNull(originals);
+
+        if (backups.Count == 0)
+        {
+            return null;
+        }
+
+        var newest = originals[backups[0].Id];
+        FindOriginal(newest, backups.Skip(1), originals, out var older);
+
+        return older ?? newest;
     }
 }

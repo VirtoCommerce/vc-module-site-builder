@@ -1,5 +1,6 @@
 using FluentValidation;
 using VirtoCommerce.SiteBuilder.Core.Models;
+using static VirtoCommerce.Platform.Data.Infrastructure.DbContextBase;
 
 namespace VirtoCommerce.SiteBuilder.Data.Validation;
 
@@ -15,7 +16,9 @@ public class PageSettingsMigrationDocumentSearchRequestValidator : AbstractValid
 
         RuleFor(x => x.RunId)
             .NotEmpty()
-            .WithMessage("runId is required.");
+            .WithMessage("runId is required.")
+            .MaximumLength(IdLength)
+            .WithMessage($"runId must not be longer than {IdLength} characters.");
 
         RuleFor(x => x.Skip)
             .GreaterThanOrEqualTo(0)

@@ -312,6 +312,108 @@ public class PageSettingsMigrationFileTests
         Assert.Equal(edited, store.Blobs.Files[Live]);
     }
 
+    // a merge on the base branch waits for its publication, which is not the move's to do
+    [Fact]
+    public async Task Move_PageInGit_ChangedOnTheBaseBranchByAnother_LeavesTheLiveCopy()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        store.Git.Files[(RepoPath, "dev")] = Converted.Replace("Überschrift", "Merged", StringComparison.Ordinal);
+        store.Blobs.Files[Live] = Original;
+
+        var (run, _) = await store.MoveAsync();
+
+        Assert.Equal((0, 1), (run.Totals.Changed, run.Totals.Unchanged));
+        Assert.Equal(Original, store.Blobs.Files[Live]);
+        Assert.Empty(store.Blobs.Written);
+    }
+
+    // the live copy writes a date otherwise than the repository, so it never reads as the same text
+    [Fact]
+    public async Task Move_PageInGit_WithADate_MovedTwice_IsUnchangedTheSecondTime()
+    {
+        const string dated = "{\n  \"settings\": {\n    \"header\": \"Sale\",\n    \"startDate\": \"2026-01-01T00:00:00.000Z\"\n  },\n  \"content\": []\n}";
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        store.Git.Files[(RepoPath, "dev")] = dated;
+        store.Blobs.Files[Live] = dated.Replace(".000Z", "Z", StringComparison.Ordinal);
+        await store.MoveAsync();
+        store.Blobs.Written.Clear();
+
+        var (run, _) = await store.MoveAsync();
+
+        Assert.Equal((0, 1), (run.Totals.Changed, run.Totals.Unchanged));
+        Assert.Empty(store.Blobs.Written);
+    }
+
+    [Fact]
+    public async Task Rollback_PageInGit_WithADate_RolledBackAgain_IsUnchanged()
+    {
+        const string dated = "{\n  \"settings\": {\n    \"header\": \"Sale\",\n    \"startDate\": \"2026-01-01T00:00:00.000Z\"\n  },\n  \"content\": []\n}";
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        store.Git.Files[(RepoPath, "dev")] = dated;
+        store.Blobs.Files[Live] = dated.Replace(".000Z", "Z", StringComparison.Ordinal);
+        await store.AddGroupAsync("g1", (Published, Original));
+        await store.MoveAsync();
+        // a database page that fails keeps the rollback unfinished
+        store.BeforeReplace = _ => throw new InvalidOperationException("The database does not answer.");
+        Assert.Equal(PageSettingsMigrationState.Failed, (await store.RollbackAsync()).Run.State);
+        store.BeforeReplace = null;
+        store.Blobs.Written.Clear();
+
+        var (_, documents) = await store.RollbackAsync();
+
+        Assert.Equal(PageSettingsMigrationOutcome.Unchanged, documents.Single(x => x.Kind == PageSettingsMigrationKind.FilePage).Outcome);
+        Assert.Empty(store.Blobs.Written);
+    }
+
+    [Fact]
+    public async Task MoveAndRollback_NoGit_EmptyFileThatNoRunEmptied_StaysEmpty()
+    {
+        const string other = "pages/s1/other.page";
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Blobs.Files[Live] = Original;
+        store.Blobs.Files[other] = string.Empty;
+        // emptied while a move ran, which never wrote it
+        store.Blobs.BeforeWrite = _ => store.Blobs.Modified[other] = DateTime.UtcNow;
+        var (moved, _) = await store.MoveAsync();
+        store.Blobs.BeforeWrite = null;
+        // emptied after the move
+        store.Blobs.Files[Live] = string.Empty;
+        store.Blobs.Modified[Live] = moved.FinishedDate!.Value.AddTicks(1);
+
+        var (run, documents) = await store.MoveAsync();
+
+        Assert.Equal(2, run.Totals.Skipped);
+        Assert.All(documents, x => Assert.Equal(PageSettingsMigrationReasons.Empty, x.Reason));
+        Assert.Equal((string.Empty, string.Empty), (store.Blobs.Files[Live], store.Blobs.Files[other]));
+
+        var (rollback, _) = await store.RollbackAsync();
+
+        Assert.Equal((0, 1), (rollback.Totals.Changed, rollback.Totals.Skipped));
+        Assert.Equal(string.Empty, store.Blobs.Files[Live]);
+    }
+
+    // neither a commit nor a database save leaves a page empty by failing
+    [Fact]
+    public async Task Rollback_PageEmptiedInGitOrInTheDatabase_StaysEmpty()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        store.Git.Files[(RepoPath, "dev")] = Original;
+        store.Blobs.Files[Live] = Original;
+        await store.AddGroupAsync("g1", (Published, Original));
+        await store.MoveAsync();
+        store.Git.Files[(RepoPath, "dev")] = string.Empty;
+        await store.WritePageAsync("g1-Published", string.Empty);
+
+        var (run, _) = await store.RollbackAsync();
+
+        Assert.Equal((0, 2), (run.Totals.Changed, run.Totals.Skipped));
+        Assert.Equal((string.Empty, string.Empty), (store.Git.Files[(RepoPath, "dev")], await store.ReadPageAsync("g1-Published")));
+    }
+
     [Fact]
     public async Task Move_PageWithADraftOnAnEditorsBranch_ConvertsThePublishedPage_AndListsTheDraft()
     {

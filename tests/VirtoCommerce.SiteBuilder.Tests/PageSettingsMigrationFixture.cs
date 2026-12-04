@@ -62,6 +62,9 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
     public IAuthorizationService Authorization { get; set; } = new FakeAuthorizationService(allowed: true);
     public string Catalog { get; set; } = ReadyCatalog;
 
+    /// <summary>The user the platform resolves for a request: under login on behalf, the operator rather than <see cref="User"/>.</summary>
+    public string CurrentUserName { get; set; } = "anna";
+
     /// <summary>Between the backup of a document and its write.</summary>
     public Action AfterBackup { get; set; }
 
@@ -121,7 +124,7 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
         ISchemaCatalogService catalogs = Catalog == null ? new TestServices.NoSchemaCatalogs() : new TestServices.CurrentSchemaCatalog(Catalog);
 
         return new PageSettingsMigrationOperationService(Authorization, RequestValidators.Stores(StoreId), RequestValidators.MigrationDocuments(StoreId), catalogs,
-            CreateRunService(), CreateRunner(), Jobs.Object, Mock.Of<IUserNameResolver>());
+            CreateRunService(), CreateRunner(), Jobs.Object, Mock.Of<IUserNameResolver>(x => x.GetCurrentUserName() == CurrentUserName));
     }
 
     public Task<SiteBuilderOperationResult<PageSettingsMigrationRun>> StartAsync(bool dryRun = false) =>

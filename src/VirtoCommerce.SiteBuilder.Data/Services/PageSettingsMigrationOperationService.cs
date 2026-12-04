@@ -76,8 +76,7 @@ public class PageSettingsMigrationOperationService(
             Skip = request.Skip,
             Take = request.Take,
         };
-        if ((await authorizationService.CheckStoreOperationAsync(user, searchRequest)
-             ?? await documentSearchRequestValidator.CheckOperationRequestAsync(searchRequest, request.BindingErrors, cancellationToken)) is { } refused)
+        if (await CheckDocumentsRequestAsync(searchRequest, request.BindingErrors, user, cancellationToken) is { } refused)
         {
             return refused.As<PageSettingsMigrationDocumentSearchResult>();
         }
@@ -180,7 +179,8 @@ public class PageSettingsMigrationOperationService(
                 return refused.As<PageSettingsMigrationRun>();
             }
 
-            var run = await runService.CreateAsync(storeId, action, user?.Identity?.Name, cancellationToken);
+            var userName = userNameResolver.GetCurrentUserName();
+            var run = await runService.CreateAsync(storeId, action, userName, cancellationToken);
             try
             {
                 await backgroundJob.Enqueue<PageSettingsMigrationJob>(new PageSettingsMigrationJobPayload
@@ -190,7 +190,7 @@ public class PageSettingsMigrationOperationService(
                     Action = action,
                     UserName = user?.Identity?.Name,
                     UserEmail = user?.FindFirstValue(ClaimTypes.Email),
-                    CurrentUserName = userNameResolver.GetCurrentUserName(),
+                    CurrentUserName = userName,
                 }, cancellationToken: cancellationToken);
             }
             catch
@@ -231,6 +231,14 @@ public class PageSettingsMigrationOperationService(
 
         return await authorizationService.CheckStoreOperationAsync(user, storeRequest)
             ?? await storeRequestValidator.CheckOperationRequestAsync(storeRequest, request.BindingErrors, cancellationToken);
+    }
+
+    /// <summary>Store access first, as for the other requests.</summary>
+    protected virtual async Task<SiteBuilderOperationResult> CheckDocumentsRequestAsync(PageSettingsMigrationDocumentSearchRequest request,
+        IList<string> bindingErrors, ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        return await authorizationService.CheckStoreOperationAsync(user, request)
+               ?? await documentSearchRequestValidator.CheckOperationRequestAsync(request, bindingErrors, cancellationToken);
     }
 
     private async Task<IList<string>> GetMissingPermissionsAsync(string storeId, ClaimsPrincipal user)
