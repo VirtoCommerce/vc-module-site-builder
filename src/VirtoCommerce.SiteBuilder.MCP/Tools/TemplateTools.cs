@@ -256,7 +256,7 @@ public class TemplateTools(
             ?? throw new McpException($"Template '{key}' is not a template document, so it cannot be edited here. Open it in the designer.");
     }
 
-    // As the designer does, a copy drops its source's version.
+    // As the designer does, a copy drops its source's version; it drops its source's name too, which would list it as the source.
     private async Task<PageDocumentEditor> CreateAsync(ClaimsPrincipal user, string storeId, string key, string type, IList<ThemeTemplate> templates,
         string copyOf, CancellationToken cancellationToken)
     {
@@ -273,6 +273,7 @@ public class TemplateTools(
 
         var root = JsonNode.Parse(content) as JsonObject;
         root?.Remove("version");
+        (root?["settings"] as JsonObject)?.Remove("name");
         var editor = PageDocumentEditor.Read(root?.ToJsonString(), PageDocumentKind.Template)
             ?? throw new McpException($"Template '{copyOf}' is not a template document, so it cannot be copied here.");
 

@@ -134,6 +134,21 @@ public sealed class TemplateToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ACopy_DoesNotTakeItsSourcesName_AndKeepsItsOtherSettings()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.bicycles.json",
+            """{ "settings": { "name": "Bicycles", "color_scheme": "dark" }, "content": [ { "id": "main", "type": "product-info" } ] }""", draft: true);
+
+        (await _context.CallAsync(Designer(), "edit_template", new { store_id = StoreA, template_key = "product.gloves", copy_of = "product.bicycles" }))
+            .EnsureSucceeded();
+
+        var settings = JsonNode.Parse(_context.ReadThemeFile(StoreA, "templates/product.gloves.json", draft: true)!)!["settings"]!.AsObject();
+        Assert.Null(settings["name"]);
+        Assert.Equal("dark", settings["color_scheme"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task ADefaultTemplateCreated_IsNotSentToTheRules()
     {
         await SeedAsync();
