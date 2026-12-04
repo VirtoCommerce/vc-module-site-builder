@@ -27,4 +27,7 @@ public class ThemeSource
     public IDictionary<string, string> Drafts { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     public IList<string> InvalidFiles { get; set; } = new List<string>();
+
+    /// <summary>The templates, the header and the footer as they are live, of those read; null keeps no item of a type the catalog lacks.</summary>
+    public ThemeSource Published { get; set; }
 }

@@ -643,6 +643,8 @@ describe("the theme's custom section types", () => {
   const FILES: Record<string, unknown> = { "default/custom-sections/custom-hero.json": HERO, "default/custom-sections/custom-promo.json": PROMO };
   const LISTED = [{ name: "custom-hero.json-draft" }, { name: "custom-promo.json" }];
   let platform: FakePlatform;
+  // The designer also reads the store's current catalog when it opens, which names no hash.
+  const catalogChecks = () => platform.to("/api/site-builder/catalog").filter((x) => x.query.hash);
   // A change of the draft goes to the preview once changes pause for 120 ms.
   const draftSent = async () => {
     await flushPromises();
@@ -660,7 +662,8 @@ describe("the theme's custom section types", () => {
       listed = () => LISTED,
       publication = 3,
       shared = false,
-    }: { agent?: ReturnType<typeof fakeAgent>; listed?: () => unknown; publication?: number | null; shared?: boolean } = {},
+      stored = () => status(404),
+    }: { agent?: ReturnType<typeof fakeAgent>; listed?: () => unknown; publication?: number | null; shared?: boolean; stored?: () => unknown } = {},
   ) {
     platform = fakePlatform()
       .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
@@ -673,7 +676,7 @@ describe("the theme's custom section types", () => {
       .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) => (request.query.path in FILES ? FILES[request.query.path] : status(404)))
       .on("GET", "/api/site-builder/theme/status", { publication, drafts })
       .on("GET", "/api/site-builder/designer/storefront", { url: "https://shop.test", previewPath: "/designer-preview", assetsBaseUrl: "https://cdn.test/assets/" })
-      .on("GET", "/api/site-builder/catalog", {})
+      .on("GET", "/api/site-builder/catalog", (request: { query: Record<string, string> }) => (request.query.hash ? {} : stored()))
       .on("GET", SEARCH, (request: { query: Record<string, string> }) => (request.query.folderUrl === "default/custom-sections" ? listed() : []))
       .install();
     if (!shared) blade.param.value = "g1";
@@ -730,6 +733,7 @@ describe("the theme's custom section types", () => {
 
   it("replace the picker's types when the storefront sends loaded again with a new set, each named in the admin's language and listed once", async () => {
     const page = await openPage([]);
+    platform.on("PUT", "/api/site-builder/catalog", "");
     // Hashes no other test loads: the designer remembers the catalogs the server has for as long as it runs.
     await page.load("c0ffee01", { text: { name: "Text" }, "custom-old": { name: "Old", custom: true, settings: [] } });
     const sections = { text: { name: "Text" }, "custom-hero": { name: { "de-DE": "Held", "en-US": "Hero" }, custom: true, settings: [] } };
@@ -741,9 +745,9 @@ describe("the theme's custom section types", () => {
       ["custom-hero", "Hero"],
       ["text", "Text"],
     ]);
-    const asked = platform.to("/api/site-builder/catalog").map((x) => x.query.hash);
-    expect(asked).toHaveLength(2);
-    expect(new Set(asked).size).toBe(2);
+    // the second set replaces the current catalog, so it goes up once without asking whether the server has it
+    expect(catalogChecks()).toHaveLength(1);
+    expect(platform.to("/api/site-builder/catalog", "PUT").map((x) => (x.body as { hash: string }).hash)).toEqual(["c0ffee02"]);
   });
 
   it("leave the preview where the user scrolled it, and the template it reported, when a type change sends loaded again", async () => {
@@ -789,17 +793,140 @@ describe("the theme's custom section types", () => {
     let answerEarlier = () => {};
     platform.on("GET", "/api/site-builder/catalog", () => new Promise((resolve) => (answerEarlier = () => resolve({}))));
     await page.sendLoaded("c0ffee06", { text: { name: "Text" } });
-    await vi.waitFor(() => expect(platform.to("/api/site-builder/catalog")).toHaveLength(1));
+    await vi.waitFor(() => expect(catalogChecks()).toHaveLength(1));
     expect(page.designer.handshake.value?.hash).toBeUndefined();
     platform.on("GET", "/api/site-builder/catalog", {});
     await page.load("c0ffee07", { hero: { name: "Hero" } });
-    const [earlier, later] = platform.to("/api/site-builder/catalog").map((x) => x.query.hash);
+    const [earlier, later] = catalogChecks().map((x) => x.query.hash);
 
     answerEarlier();
     await flushPromises();
 
     expect(later).not.toBe(earlier);
     expect(page.designer.handshake.value?.hash).toBe(later);
+  });
+
+  it("are told apart from the other types the storefront lacks by the preview's catalog, not by the one stored, which replaces it", async () => {
+    const stored = { hash: "0ld", sections: { text: { name: "Text" } }, blocks: {}, shared: {}, objects: {}, paletteTokens: { light: [], dark: [] } };
+    const page = await openPage([], { stored: () => stored });
+    platform.on("PUT", "/api/site-builder/catalog", "");
+
+    expect(page.designer.schemas.value.sections.text).toEqual({ name: "Text" });
+    expect(page.designer.sectionGap("sample-plugin-promo")).toBe("notInStorefront");
+    expect(page.designer.sectionGap("custom-gone")).toBeUndefined();
+
+    await page.load("c0ffee08", { hero: { name: "Hero" } });
+
+    expect(page.designer.schemas.value.sections).not.toHaveProperty("text");
+    expect(page.designer.sectionGap("text")).toBe("notInStorefront");
+    expect(page.designer.sectionGap("custom-gone")).toBe("missing");
+  });
+
+  it("leave nothing known to be missing until the preview loads when the store has no catalog stored", async () => {
+    const page = await openPage([]);
+
+    expect(Object.keys(page.designer.schemas.value.sections)).toEqual([]);
+    expect(page.designer.sectionGap("sample-plugin-promo")).toBeUndefined();
+  });
+
+  it("make the preview's catalog the store's current one again when it is not the one stored, though the server has it", async () => {
+    const stored = { hash: "0ld", sections: { text: { name: "Text" } }, blocks: {}, shared: {}, objects: {}, paletteTokens: { light: [], dark: [] } };
+    const page = await openPage([], { stored: () => stored });
+    platform.on("PUT", "/api/site-builder/catalog", "");
+
+    await page.load("c0ffee0a", { hero: { name: "Hero" } });
+    await page.load("c0ffee0a", { hero: { name: "Hero" } });
+
+    expect(platform.to("/api/site-builder/catalog", "PUT").map((x) => (x.body as { hash: string }).hash)).toEqual(["c0ffee0a"]);
+    expect(catalogChecks()).toEqual([]);
+  });
+
+  it("try again on the next load to make the preview's catalog the store's current one when the upload fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const stored = { hash: "0ld", sections: { text: { name: "Text" } }, blocks: {}, shared: {}, objects: {}, paletteTokens: { light: [], dark: [] } };
+    const page = await openPage([], { stored: () => stored });
+    let failures = 1;
+    platform.on("PUT", "/api/site-builder/catalog", () => (failures-- > 0 ? status(500) : ""));
+
+    await page.load("c0ffee0f", { hero: { name: "Hero" } });
+    await page.load("c0ffee0f", { hero: { name: "Hero" } });
+    await page.load("c0ffee0f", { hero: { name: "Hero" } });
+
+    expect(platform.to("/api/site-builder/catalog", "PUT").map((x) => (x.body as { hash: string }).hash)).toEqual(["c0ffee0f", "c0ffee0f"]);
+    expect(catalogChecks()).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it("send up no catalog the server has when the preview's is the one stored", async () => {
+    const stored = { hash: "c0ffee0b", sections: { hero: { name: "Hero" } }, blocks: {}, shared: {}, objects: {}, paletteTokens: { light: [], dark: [] } };
+    const page = await openPage([], { stored: () => stored });
+
+    await page.load("c0ffee0b", { hero: { name: "Hero" } });
+
+    expect(platform.to("/api/site-builder/catalog", "PUT")).toEqual([]);
+    expect(catalogChecks()).toHaveLength(1);
+  });
+
+  it("make the preview's catalog the store's current one again when the stored catalog answers after the preview loaded", async () => {
+    let answerStored = (_: unknown) => {};
+    const page = await openPage([], { stored: () => new Promise((resolve) => (answerStored = resolve)) });
+    platform.on("PUT", "/api/site-builder/catalog", "");
+    const uploaded = () => platform.to("/api/site-builder/catalog", "PUT").map((x) => (x.body as { hash: string }).hash);
+
+    await page.load("c0ffee0d", { hero: { name: "Hero" } });
+    expect(uploaded()).toEqual([]);
+    answerStored({ hash: "0ld", sections: { text: { name: "Text" } }, blocks: {}, shared: {}, objects: {} });
+    await vi.waitFor(() => expect(uploaded()).toEqual(["c0ffee0d"]));
+    await page.load("c0ffee0d", { hero: { name: "Hero" } });
+
+    expect(uploaded()).toEqual(["c0ffee0d"]);
+    expect(page.designer.schemas.value.sections).not.toHaveProperty("text");
+  });
+
+  it("leave out of a new template the sections and blocks it copies from the base one whose type the storefront lacks", async () => {
+    const page = await openPage([]);
+    const BASE = {
+      settings: {},
+      content: [
+        { id: "plugin-1", type: "sample-plugin-promo" },
+        { id: "hero-t", type: "hero", blocks: [{ id: "link-1", type: "link" }, { id: "badge-1", type: "sample-plugin-badge" }] },
+        { id: "info-1", type: "product-info" },
+      ],
+    };
+    platform
+      .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) =>
+        request.query.path === "default/templates/product.json" ? BASE : request.query.path in FILES ? FILES[request.query.path] : status(404),
+      )
+      .on("POST", "/api/site-builder/designer/save", {});
+    await page.load("c0ffee0e", { hero: { name: "Hero" }, "product-info": { name: "Product info" } }, { blocks: { link: { name: "Link" } } });
+    const vm = page.wrapper.vm as unknown as { creating?: { type: string; name: string }; createTemplate: () => Promise<void> };
+
+    vm.creating = { type: "product", name: "Printers" };
+    await vm.createTemplate();
+
+    const saved = platform.to("/api/site-builder/designer/save", "POST").map((x) => (x.body as { themeFiles: { path: string; content: string }[] }).themeFiles[0]);
+    expect(saved.map((x) => x.path)).toEqual(["default/templates/product.printers.json"]);
+    const content = JSON.parse(saved[0].content).content as { id: string; blocks?: { id: string }[] }[];
+    expect(content.map((x) => [x.id, x.blocks?.map((b) => b.id)])).toEqual([
+      ["hero-t", ["link-1"]],
+      ["info-1", undefined],
+    ]);
+  });
+
+  it("leave nothing known to be missing while the stored catalog is still loading, and keep the preview's over one stored late", async () => {
+    let answerStored = (_: unknown) => {};
+    const late = await openPage([], { stored: () => new Promise((resolve) => (answerStored = resolve)) });
+    platform.on("PUT", "/api/site-builder/catalog", "");
+
+    expect(Object.keys(late.designer.schemas.value.sections)).toEqual([]);
+    expect(late.designer.sectionGap("sample-plugin-promo")).toBeUndefined();
+
+    await late.load("c0ffee09", { hero: { name: "Hero" } });
+    answerStored({ hash: "0ld", sections: { text: { name: "Text" } }, blocks: {}, shared: {}, objects: {} });
+    await flushPromises();
+
+    expect(late.designer.schemas.value.sections).toHaveProperty("hero");
+    expect(late.designer.schemas.value.sections).not.toHaveProperty("text");
   });
 
   it("are read again when the AI assistant creates one without placing it", async () => {
