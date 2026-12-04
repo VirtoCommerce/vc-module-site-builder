@@ -66,7 +66,7 @@ public class PublicationDryRuns(
             return true;
         }
 
-        readiness.Findings.Add(Warning("permalink-conflict", $"Publishing every language skips the {group.CultureName} version: published pages serve " +
+        readiness.Findings.Add(Warning("permalink-conflict", "Publishing every language skips this version: published pages serve " +
             $"its permalink '{group.Permalink}' to the same visitors, and it would replace them.", PermalinkConflicts.Describe(conflicts),
             $"{PermalinkConflicts.FixSkippedVersion(group.CultureName, conflicts)}.", "address", group));
 

@@ -11,10 +11,10 @@ export interface DiscardOption {
   part: DiscardPart;
   checked: boolean;
   allowed: boolean;
-  /** a custom section type's name, as the section picker shows it */
+  /** the name the editor knows the part by: a custom section type's, as the section picker shows it, or an alternate template's */
   name?: string;
-  /** a custom section type never published: its draft is the only copy, so discarding it deletes the type */
-  removes?: boolean;
+  /** never published: its draft is the only copy, so discarding it deletes the file (a custom section type: the type) */
+  removes: boolean;
 }
 
 export function discardOptions(input: {
@@ -23,16 +23,20 @@ export function discardOptions(input: {
   template: boolean;
   hasAccess: (permission: string) => boolean;
   sectionName?: (type: CustomSectionPart) => string | undefined;
-  neverPublished?: CustomSectionPart[];
+  pageName?: string;
+  neverPublished?: DiscardPart[];
 }): DiscardOption[] {
   const allowed = (part: DiscardPart) => !refusedParts([part], input.template, input.hasAccess).length;
-  const page: DiscardOption[] = input.page ? [{ part: "page", checked: allowed("page"), allowed: allowed("page") }] : [];
+  const removes = (part: DiscardPart) => !!input.neverPublished?.includes(part);
+  const page: DiscardOption[] = input.page
+    ? [{ part: "page", checked: allowed("page") && !removes("page"), allowed: allowed("page"), ...(input.pageName ? { name: input.pageName } : {}), removes: removes("page") }]
+    : [];
   return [
     ...page,
     ...input.theme.map((part) =>
       isCustomSectionPart(part)
-        ? { part, checked: false, allowed: allowed(part), name: input.sectionName?.(part) || part, removes: !!input.neverPublished?.includes(part) }
-        : { part, checked: false, allowed: allowed(part) },
+        ? { part, checked: false, allowed: allowed(part), name: input.sectionName?.(part) || part, removes: removes(part) }
+        : { part, checked: false, allowed: allowed(part), removes: removes(part) },
     ),
   ];
 }
@@ -44,4 +48,4 @@ export function discardChoice(options: DiscardOption[], ticked: DiscardPart[]): 
   return { page: parts.includes("page"), theme: parts.filter((x): x is DiscardThemePart => x !== "page") };
 }
 
-export const removedSectionTypes = (options: DiscardOption[], ticked: DiscardPart[]): DiscardOption[] => picked(options, ticked).filter((x) => x.removes);
+export const removedParts = (options: DiscardOption[], ticked: DiscardPart[]): DiscardOption[] => picked(options, ticked).filter((x) => x.removes);

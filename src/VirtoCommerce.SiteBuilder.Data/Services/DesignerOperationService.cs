@@ -271,6 +271,12 @@ public class DesignerOperationService(
             return SiteBuilderOperationResult.VersionRequired(PageVersionRequiredError);
         }
 
+        // read trimmed, as a page content save reads its If-Match
+        if (!SiteBuilderContentVersion.IsWellFormed(page.ETag.Trim()))
+        {
+            return SiteBuilderOperationResult.Invalid(SiteBuilderContentRules.VersionError);
+        }
+
         var placement = await sharedComponentPlacementValidator.ValidateAsync(user, storeId, page.Content, cancellationToken);
         if (placement.IsForbidden)
         {
@@ -287,6 +293,11 @@ public class DesignerOperationService(
         if (themeFiles.Any(x => string.IsNullOrWhiteSpace(x.ETag)))
         {
             return SiteBuilderOperationResult.VersionRequired(ThemeFileVersionRequiredError).As<ThemeFilesValidationResult>();
+        }
+
+        if (!themeFiles.All(x => SiteBuilderContentVersion.IsWellFormed(x.ETag)))
+        {
+            return SiteBuilderOperationResult.Invalid(SiteBuilderContentRules.VersionError).As<ThemeFilesValidationResult>();
         }
 
         var themeSaveFiles = files.Where(IsThemeFile).ToList();
