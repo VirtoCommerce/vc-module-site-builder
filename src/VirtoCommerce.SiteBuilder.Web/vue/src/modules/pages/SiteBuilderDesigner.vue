@@ -1985,6 +1985,38 @@ const deletedTemplates = computed(() => deletedTemplateKeys(designer.themeStatus
 /** What a rule or a page may pick: a deleted template is gone with the next publication. */
 const usableTemplateKeys = computed(() => templateKeyList.value.filter((key) => !deletedTemplates.value.includes(key)));
 
+function deleteConfirmation(theme: string, path: string, open: boolean) {
+  const status = designer.themeStatus.value;
+  if (isNewThemeDraft(status, theme, path)) return "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_NEW";
+  if (hasThemeDraft(status, theme, path) || (open && unsaved.value)) return "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_CHANGES";
+  return "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE";
+}
+
+async function notifyDeleteRefused(name: string, e: unknown) {
+  if (e instanceof ApiError && e.status === 412) {
+    notification.error(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED", { name }));
+    await designer.refreshThemeStatus().catch(() => undefined);
+  } else if (e instanceof TemplateInUseError) {
+    const lines = describeReferences(e.references, t);
+    notification.error(
+      h("div", [h("p", t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_IN_USE", { name })), h("ul", { style: ERROR_LIST_STYLE }, lines.map((x) => h("li", x)))]),
+      { timeout: false },
+    );
+  } else notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_FAILED", { name }), e);
+}
+
+/** The deleted template's editor holds nothing to keep: the default template of its type opens in its place. */
+async function openDefaultTemplate(storeId: string, theme: string, type: PageType) {
+  look.revert();
+  if (rules.dirty.value) await rules.load(storeId, theme).catch(() => undefined);
+  historyOpen.value = false;
+  endVersionPreview();
+  reported.value = undefined;
+  if ((await openTemplate({ storeId, theme, type: "themes", path: templatePath(theme, type) })) === "template") await enterTemplate();
+  else rulesOpen.value = false;
+  reloadPreview();
+}
+
 async function deleteTemplateKey(key: string) {
   const storeId = designer.storeId.value;
   const theme = themeName.value;
@@ -2004,25 +2036,12 @@ async function deleteTemplateKey(key: string) {
     notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_FAILED", { name }), e);
     return;
   }
-  const status = designer.themeStatus.value;
-  let confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE";
-  if (isNewThemeDraft(status, theme, path)) confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_NEW";
-  else if (hasThemeDraft(status, theme, path) || (open && unsaved.value)) confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_CHANGES";
-  if (!(await showConfirmation(t(confirm, { name })))) return;
+  if (!(await showConfirmation(t(deleteConfirmation(theme, path, open), { name })))) return;
   let published: boolean;
   try {
     published = (await deleteTemplate(storeId, key, version)).published;
   } catch (e) {
-    if (e instanceof ApiError && e.status === 412) {
-      notification.error(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED", { name }));
-      await designer.refreshThemeStatus().catch(() => undefined);
-    } else if (e instanceof TemplateInUseError) {
-      const lines = describeReferences(e.references, t);
-      notification.error(
-        h("div", [h("p", t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_IN_USE", { name })), h("ul", { style: ERROR_LIST_STYLE }, lines.map((x) => h("li", x)))]),
-        { timeout: false },
-      );
-    } else notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_FAILED", { name }), e);
+    await notifyDeleteRefused(name, e);
     return;
   }
   // A template never published is gone at once; a published one stays listed as deleted until the theme is published.
@@ -2031,19 +2050,8 @@ async function deleteTemplateKey(key: string) {
     readSavedTemplates.forget([key]);
   }
   notification.success(t(published ? "SITE_BUILDER.DESIGNER.TEMPLATES.DELETED_DRAFT" : "SITE_BUILDER.DESIGNER.TEMPLATES.DELETED_NOW", { name }));
-  if (!open) {
-    await designer.refreshThemeStatus().catch(() => undefined);
-    return;
-  }
-  // The deleted template's editor holds nothing to keep: the default template of its type opens in its place.
-  look.revert();
-  if (rules.dirty.value) await rules.load(storeId, theme).catch(() => undefined);
-  historyOpen.value = false;
-  endVersionPreview();
-  reported.value = undefined;
-  if ((await openTemplate({ storeId, theme, type: "themes", path: templatePath(theme, type) })) === "template") await enterTemplate();
-  else rulesOpen.value = false;
-  reloadPreview();
+  if (open) await openDefaultTemplate(storeId, theme, type);
+  else await designer.refreshThemeStatus().catch(() => undefined);
 }
 
 async function restoreTemplateKey(key: string) {
