@@ -207,7 +207,8 @@ public class TemplateTools(
     [Authorize(Templates)]
     [McpRequiresConfirmation("Delete template {template_key} from the theme draft of store {store_id}?", Fallback = McpConfirmationFallback.Refuse)]
     [Description("Delete an alternate template, such as 'product.bicycles', from a store's theme draft. The live site keeps it " +
-        "until the theme is published (publish_theme), and until then discard_draft (theme_file, the template's path) brings it back. " +
+        "until the theme is published (publish_theme), and until then discard_draft (theme_file, the template's path) brings back its " +
+        "published version; its unpublished changes are lost. " +
         "A template never published has no other copy, so its deletion cannot be undone. product, category and page cannot be " +
         "deleted. A template that a template rule or a page names is not deleted: the dry run lists them in errors; give those rules " +
         "(edit_template_rules) and pages (edit_page_draft, set_page_settings template; a published page then publish_page) another " +
@@ -244,6 +245,10 @@ public class TemplateTools(
         if (!template.Published)
         {
             change.AddWarning($"Template '{key}' was never published: the deletion removes its only copy, and discard_draft cannot bring it back.");
+        }
+        else if (template.HasDraft)
+        {
+            change.AddWarning($"Template '{key}' has changes that are not published: the deletion drops them, and discard_draft brings back only the published version.");
         }
 
         if (dryRun)

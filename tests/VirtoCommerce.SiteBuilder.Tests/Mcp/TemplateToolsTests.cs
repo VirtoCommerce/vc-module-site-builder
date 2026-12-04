@@ -342,6 +342,19 @@ public sealed class TemplateToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TheDeleteDryRun_WarnsThatThePublishedTemplatesUnpublishedChangesAreLost()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate, draft: true);
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video", dryRun = true });
+
+        var change = result.EnsureSucceeded().Read<ThemeFileChange>();
+        Assert.Contains(change.Warnings, x => x.Contains("changes that are not published", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task ATemplateInUse_IsNotDeleted()
     {
         await SeedAsync();

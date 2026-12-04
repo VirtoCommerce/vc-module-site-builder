@@ -9,7 +9,8 @@ namespace VirtoCommerce.SiteBuilder.Data.Services;
 
 /// <summary>
 /// The database pages whose settings name a template: only a page whose content holds the key as a JSON string is read, and it names the
-/// template when its settings' "template" is that key. Pages kept as files are not searched.
+/// template when its settings' "template" is that key. Pages kept as files are not searched: there is no query over them, and the storefront
+/// leaves a template it does not have to the template rules.
 /// </summary>
 public class ThemeTemplatePageReferenceService(Func<ISiteBuilderRepository> repositoryFactory) : IThemeTemplatePageReferenceService
 {

@@ -6,6 +6,7 @@ using Moq;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using Xunit;
 using static VirtoCommerce.SiteBuilder.Tests.Mcp.McpTestContext;
@@ -242,6 +243,20 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains($"no page template '{template}'", result.Error, StringComparison.Ordinal);
         Assert.Contains("page.landing", result.Error, StringComparison.Ordinal);
+        Assert.Equal(Content, await _context.DraftContentAsync("a1"));
+    }
+
+    [Fact]
+    public async Task ATemplateTheThemeDraftDeletes_IsRefused()
+    {
+        _context.SeedThemeFile(StoreA, "templates/page.landing.json", ProductTemplate);
+        _context.SeedThemeFile(StoreA, "templates/page.landing.json", ThemeTemplateDeletion.Tombstone, draft: true);
+        var token = await _context.DraftVersionAsync("a1");
+
+        var result = await _context.CallAsync(Editor(), Tool, new { page_id = "a1", version_token = token, operations = new[] { SetTemplate("page.landing") } });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("no page template 'page.landing'", result.Error, StringComparison.Ordinal);
         Assert.Equal(Content, await _context.DraftContentAsync("a1"));
     }
 

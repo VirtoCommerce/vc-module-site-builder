@@ -679,7 +679,7 @@ import {
   type HistoryStatus,
   type HistoryVersion,
 } from "../designer/history";
-import { isNewThemeDraft, publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
+import { hasThemeDraft, isNewThemeDraft, publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, SectionGroup, Selection } from "../designer/types";
 import { deletedTemplateKeys, draftTemplates, savedTemplatesReader } from "../designer/templateDrafts";
@@ -1992,15 +1992,31 @@ async function deleteTemplateKey(key: string) {
   if (!storeId || !theme || !type || designer.busy.value) return;
   const open = designer.templateKey.value === key;
   const name = templateName(key);
+  const path = templatePath(theme, key);
+  let version: string | undefined;
+  try {
+    // The version the editor shows, or else the one read before asking: a save after it refuses the deletion.
+    [version] = await Promise.all([
+      open ? designer.themeFileVersion(path) : loadThemeFile(storeId, path).then((x) => x.eTag),
+      designer.refreshThemeStatus(),
+    ]);
+  } catch (e) {
+    notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_FAILED", { name }), e);
+    return;
+  }
+  const status = designer.themeStatus.value;
   let confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE";
-  if (isNewThemeDraft(designer.themeStatus.value, theme, templatePath(theme, key))) confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_NEW";
-  else if (open && unsaved.value) confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_UNSAVED";
+  if (isNewThemeDraft(status, theme, path)) confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_NEW";
+  else if (hasThemeDraft(status, theme, path) || (open && unsaved.value)) confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_CHANGES";
   if (!(await showConfirmation(t(confirm, { name })))) return;
   let published: boolean;
   try {
-    published = (await deleteTemplate(storeId, key)).published;
+    published = (await deleteTemplate(storeId, key, version)).published;
   } catch (e) {
-    if (e instanceof TemplateInUseError) {
+    if (e instanceof ApiError && e.status === 412) {
+      notification.error(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED", { name }));
+      await designer.refreshThemeStatus().catch(() => undefined);
+    } else if (e instanceof TemplateInUseError) {
       const lines = describeReferences(e.references, t);
       notification.error(
         h("div", [h("p", t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_IN_USE", { name })), h("ul", { style: ERROR_LIST_STYLE }, lines.map((x) => h("li", x)))]),
@@ -2120,8 +2136,10 @@ watchEffect(() => {
   } else if (page) {
     const chosen = designer.doc.value.settings.template;
     const r = rulesChoice.value?.pageType === "page" ? rulesChoice.value : undefined;
+    const own = typeof chosen === "string" && chosen ? chosen : undefined;
     let info = t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE_HINT");
-    if (typeof chosen === "string" && chosen) info = t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE_CHOSEN", { name: templateName(chosen) });
+    // The storefront leaves a template it does not have to the rules, so the preview tells what is in effect.
+    if (own && (!r || r.template === own)) info = t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE_CHOSEN", { name: templateName(own) });
     else if (r)
       info = t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE_IN_EFFECT", { name: templateName(r.template), why: whyOf(r) });
     fields.push({
