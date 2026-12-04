@@ -377,7 +377,6 @@
         "YOUR_DRAFT": "Su borrador",
         "PREVIEW": "Vista previa",
         "RESTORE": "Restaurar",
-        "SAVE_FIRST": "Guarde o deshaga primero sus cambios",
         "UNSAVED": "Tiene cambios sin guardar. Guárdelos o descártelos para restaurar una versión anterior.",
         "MORE": "Mostrar versiones anteriores",
         "CONFIRM": "¿Convertir la versión {version} en su borrador? Publíquela después para ponerla en vivo.",

@@ -94,7 +94,7 @@ public class SharedComponentWriteTools(
         change.DryRun = true;
         change.AddChanges(check.Preview);
         change.Sections = SectionRow.From(editor.Sections);
-        ThemeFiles.AddNoCatalogWarning(change, editor, storeId);
+        ThemeFiles.AddSchemaWarnings(change, editor, storeId);
         if (dryRun)
         {
             return change;
@@ -356,7 +356,7 @@ public class SharedComponentWriteTools(
             return (null, []);
         }
 
-        ThemeFiles.AddNoCatalogWarning(change, editor, component.StoreId);
+        ThemeFiles.AddSchemaWarnings(change, editor, component.StoreId);
 
         var versions = new List<KeyValuePair<string, string>> { new(ComponentKeyPrefix + component.Id, VersionOf(current)) };
         versions.AddRange(sources.PageVersions.Select(x => new KeyValuePair<string, string>(PageKeyPrefix + x.Key, x.Value)));

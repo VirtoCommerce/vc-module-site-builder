@@ -377,7 +377,6 @@
         "YOUR_DRAFT": "Your draft",
         "PREVIEW": "Preview",
         "RESTORE": "Restore",
-        "SAVE_FIRST": "Save or undo your changes first",
         "UNSAVED": "You have unsaved changes. Save or discard them to restore an earlier version.",
         "MORE": "Show older versions",
         "CONFIRM": "Make version {version} your draft? Publish it afterwards to put it live.",

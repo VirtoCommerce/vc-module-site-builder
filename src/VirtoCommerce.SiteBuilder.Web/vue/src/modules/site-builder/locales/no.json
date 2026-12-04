@@ -377,7 +377,6 @@
         "YOUR_DRAFT": "Ditt utkast",
         "PREVIEW": "Forhåndsvisning",
         "RESTORE": "Gjenopprett",
-        "SAVE_FIRST": "Lagre eller angre endringene først",
         "UNSAVED": "Du har ulagrede endringer. Lagre eller forkast dem for å gjenopprette en tidligere versjon.",
         "MORE": "Vis eldre versjoner",
         "CONFIRM": "Gjøre versjon {version} til ditt utkast? Publiser den etterpå for å gjøre den live.",

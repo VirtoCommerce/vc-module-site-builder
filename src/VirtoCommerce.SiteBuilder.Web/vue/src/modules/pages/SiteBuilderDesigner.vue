@@ -184,7 +184,7 @@
               variant="secondary"
               icon="lucide-rotate-ccw"
               :disabled="unsaved || !!designer.busy.value"
-              :title="unsaved ? $t('SITE_BUILDER.DESIGNER.HISTORY.SAVE_FIRST') : undefined"
+              :title="unsaved ? $t('SITE_BUILDER.DESIGNER.HISTORY.UNSAVED') : undefined"
               @click="restoreVersion(previewing)"
             >
               {{ $t("SITE_BUILDER.DESIGNER.HISTORY.RESTORE") }}

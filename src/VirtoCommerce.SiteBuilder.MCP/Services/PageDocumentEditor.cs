@@ -71,6 +71,12 @@ public sealed class PageDocumentEditor
     // The edit added a section or block while the store has no schema catalog, so they start without the defaults of their types.
     public bool SchemasMissing { get; private set; }
 
+    // Section and block types the edit added that the store's schema catalog does not have, so they start without defaults. Custom section
+    // types are left out: on a page, one the theme lacks gets a warning of its own.
+    public IList<string> UnknownSectionTypes { get; private set; } = [];
+
+    public IList<string> UnknownBlockTypes { get; private set; } = [];
+
     public static PageDocumentEditor Read(string content) => Read(content, PageDocumentKind.Page);
 
     public static PageDocumentEditor Read(string content, PageDocumentKind kind)
@@ -139,6 +145,8 @@ public sealed class PageDocumentEditor
         {
             _schemas = await sources.GetSchemasAsync([.. added], cancellationToken);
             SchemasMissing = _schemas == null;
+            UnknownSectionTypes = SchemasMissing ? [] : GetUnknownTypes(operations, "add_section");
+            UnknownBlockTypes = SchemasMissing ? [] : GetUnknownTypes(operations, "add_block");
             _defaultLanguage = KeepsOneText ? await sources.GetDefaultLanguageAsync(cancellationToken) : null;
         }
 
@@ -247,6 +255,14 @@ public sealed class PageDocumentEditor
         }
     }
 
+    private List<string> GetUnknownTypes(IEnumerable<PageEditOperation> operations, string op) =>
+    [
+        .. operations.Where(x => OpName(x) == op)
+            .Select(x => x.Type?.Trim())
+            .Where(x => !string.IsNullOrEmpty(x) && !ThemeStorage.IsCustomSectionType(x) && !SchemaDefaults.HasSchema(_schemas, x, op == "add_block"))
+            .Distinct(StringComparer.Ordinal),
+    ];
+
     private static string OpName(PageEditOperation operation) => operation?.Op?.Trim().ToLowerInvariant();
 
     private JsonObject NewItem(PageEditOperation operation, bool block)
@@ -292,8 +308,7 @@ public sealed class PageDocumentEditor
             }
 
             var segments = path.Split('.');
-            var parent = segments[..^1].Aggregate<string, JsonNode>(item, GetChild) as JsonObject;
-            if (IsTranslations(parent?[segments[^1]]))
+            if (segments[..^1].Aggregate<string, JsonNode>(item, GetChild) is JsonObject parent && IsTranslations(parent[segments[^1]]))
             {
                 parent.Remove(segments[^1]);
             }
@@ -756,7 +771,7 @@ public sealed class PageDocumentEditor
         return value;
     }
 
-    private static JsonNode SetTranslatedText(JsonNode current, JsonNode value, string language, string path)
+    private static JsonObject SetTranslatedText(JsonNode current, JsonNode value, string language, string path)
     {
         var translations = (JsonObject)current;
         var key = translations.Select(x => x.Key).FirstOrDefault(x => x.Equals(language, StringComparison.OrdinalIgnoreCase)) ?? language;

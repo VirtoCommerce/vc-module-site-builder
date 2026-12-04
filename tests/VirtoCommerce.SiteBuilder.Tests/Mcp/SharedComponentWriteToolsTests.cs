@@ -271,6 +271,22 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnApprovedAdd_AfterACustomSectionTypeItAddsChanged_IsRefused_AndSavesNothing()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json", StatsSectionType);
+        var call = await ReviewAsync(Revise(new { op = "add_section", type = "custom-stats" }));
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json",
+            StatsSectionType.Replace("\"translatable\": true", "\"translatable\": true, \"default\": \"Our year\"", StringComparison.Ordinal));
+
+        var result = await _context.CallAsync(Reviser(), "change_shared_component", call, Approved);
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("changed since the dry run", result.Error, StringComparison.Ordinal);
+        Assert.Equal(Content, _contents["sc-a"]);
+    }
+
+    [Fact]
     public async Task AContentChangeThatAddsASection_OnAStoreWhoseStorefrontSentNoSchemaCatalog_WarnsThatItStartsWithoutItsDefaults()
     {
         var change = (await _context.CallAsync(Reviser(), "change_shared_component",
@@ -285,7 +301,7 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
         await _context.SeedThemeAsync(StoreA);
 
         var change = (await _context.CallAsync(Reviser(), "change_shared_component",
-            new { shared_component_id = "sc-a", operations = new[] { new { op = "add_section", type = "faq" } }, dryRun = true })).EnsureSucceeded().Read<SharedComponentChange>();
+            new { shared_component_id = "sc-a", operations = new[] { new { op = "add_section", type = "text" } }, dryRun = true })).EnsureSucceeded().Read<SharedComponentChange>();
 
         Assert.DoesNotContain(change.Warnings, x => x.Contains("schema catalog", StringComparison.Ordinal));
     }
@@ -369,6 +385,24 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
 
         Assert.Equal(McpToolCallOutcome.Forbidden, result.Outcome);
         Assert.Empty(_renamed);
+    }
+
+    [Fact]
+    public async Task AnAddToAComponent_NeedsBuilderReadInItsStore_WhileARenameDoesNot()
+    {
+        var reviser = McpTestUser.Create("store-b-reviser")
+            .WithScopedPermission(Permissions.Read, StoreScope, StoreA)
+            .WithScopedPermission(Permissions.SharedComponentsRead, StoreScope, StoreB)
+            .WithPermissions(Permissions.SharedComponentsUpdate);
+
+        var add = await _context.CallAsync(reviser, "change_shared_component",
+            new { shared_component_id = "sc-b", operations = new[] { new { op = "add_section", type = "text" } }, dryRun = true });
+        var rename = await _context.CallAsync(reviser, "change_shared_component", new { shared_component_id = "sc-b", name = "Top bar" });
+
+        Assert.Equal(McpToolCallOutcome.Forbidden, add.Outcome);
+        Assert.Contains($"Your {Permissions.Read} permission does not cover store '{StoreB}'", add.Error, StringComparison.Ordinal);
+        rename.EnsureSucceeded();
+        Assert.Equal(["Top bar"], _renamed);
     }
 
     [Fact]

@@ -38,10 +38,18 @@
         "blocks": ["column"],
         "settings": [],
         "default": { "blocks": [{ "type": "column" }, { "type": "column", "width": "third", "blocks": [{ "type": "item", "label": "inner" }] }] }
-      }
+      },
+      "stack": {
+        "excludeShared": true,
+        "blocks": ["card", "loose"],
+        "settings": [],
+        "default": { "blocks": [{ "id": "card1", "type": "card", "blocks": [{ "id": "card1-item", "type": "item", "label": "inner" }] }, { "type": "loose", "blocks": [{ "type": "item" }] }] }
+      },
+      "notes": { "excludeShared": true, "settings": [], "default": { "blocks": [{ "id": "note1", "type": "item", "blocks": [{ "id": "note1-item", "type": "item" }] }] } }
     },
     "blocks": {
       "item": { "settings": [{ "id": "label", "type": "string", "default": "x" }] },
+      "card": { "settings": [{ "id": "tone", "type": "string", "default": "light" }] },
       "column": { "blocks": ["column", "item"], "settings": [{ "id": "width", "type": "string", "default": "half" }], "default": { "blocks": [{ "type": "column", "width": "full" }] } }
     },
     "shared": {
@@ -83,6 +91,19 @@
         ]
       }
     },
+    {
+      "name": "a section's default block whose schema holds no blocks, or that has no schema, keeps the blocks the section's default gives it, copied",
+      "type": "stack",
+      "kind": "section",
+      "expected": {
+        "type": "stack",
+        "blocks": [
+          { "type": "card", "tone": "light", "name": "block", "blocks": [{ "type": "item", "label": "inner" }] },
+          { "type": "loose", "blocks": [{ "type": "item" }] }
+        ]
+      }
+    },
+    { "name": "a section that holds no blocks keeps the blocks its default gives it, copied", "type": "notes", "kind": "section", "expected": { "type": "notes", "blocks": [{ "type": "item", "blocks": [{ "type": "item" }] }] } },
     { "name": "a type without a schema gets only its type", "type": "missing", "kind": "section", "expected": { "type": "missing" } }
   ]
 }

@@ -288,6 +288,36 @@ describe("Version history while the page has unsaved changes", () => {
     expect(panel.props("dirty")).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps a previewed version's Restore disabled, saying why as the panel's banner does, after the panel closes", async () => {
+    fakePlatform()
+      .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
+      .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
+      .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
+      .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("GET", "/api/site-builder/history/status", { status: "enabled" })
+      .on("GET", "/api/site-builder/history/v7", PAGE)
+      .install();
+    blade.param.value = "g1";
+    const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [await routerAt("/")], stubs: { VcBlade: false } } });
+    await flushPromises();
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+    await wrapper.find('[role="toolbar"] [data-test-id="history"]').trigger("click");
+    await flushPromises();
+
+    wrapper.findComponent(VersionHistory).vm.$emit("preview", { id: "v7", label: "7", items: ["page:g1"] });
+    await flushPromises();
+    wrapper.findComponent(VersionHistory).vm.$emit("close");
+    await flushPromises();
+
+    expect(wrapper.findComponent(VersionHistory).exists()).toBe(false);
+    const restore = wrapper.find('vc-button-stub[icon="lucide-rotate-ccw"]');
+    expect(restore.attributes("disabled")).toBe("true");
+    expect(restore.attributes("title")).toBe("You have unsaved changes. Save or discard them to restore an earlier version.");
+  });
 });
 
 describe("a page the AI assistant saves", () => {

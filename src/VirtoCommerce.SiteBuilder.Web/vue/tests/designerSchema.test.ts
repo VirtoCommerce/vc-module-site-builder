@@ -92,6 +92,19 @@ test("new items match the shared cases, their keys in the same order", () => {
   }
 });
 
+// The theme's default blocks are shared by every item made from them, so a new item may not take their ids.
+const idsOf = (item: Item): unknown[] => [item.id, ...(item.blocks ?? []).flatMap(idsOf)];
+const themeIds = new Set(
+  [...Object.values(newItemCases.schemas.sections), ...Object.values(newItemCases.schemas.blocks)].flatMap((x) => ((x.default?.blocks ?? []) as Item[]).flatMap(idsOf)),
+);
+
+test("a new item and every block in it, at every level, get ids of their own", () => {
+  for (const { name, type, kind } of newItemCases.cases) {
+    const ids = idsOf(newItem(type, kind, newItemCases.schemas));
+    assert.ok(ids.every((id) => typeof id === "string" && !themeIds.has(id)) && new Set(ids).size === ids.length, name);
+  }
+});
+
 test("titles come from the display field, else the schema name", () => {
   assert.equal(itemTitle({ id: "x", type: "call-to-action", title: "Sale" }, schemas.sections["call-to-action"]), "Sale");
   assert.equal(itemTitle({ id: "x", type: "call-to-action", title: " " }, schemas.sections["call-to-action"]), "Call to Action");

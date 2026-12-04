@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using Moq;
+using Newtonsoft.Json.Linq;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
@@ -344,8 +346,9 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
     {
         var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "faq" }], dryRun: true);
 
-        Assert.Contains($"The storefront of store '{StoreA}' has not sent its schema catalog yet, so the new sections and blocks start without their defaults",
-            Assert.Single(edit.Warnings), StringComparison.Ordinal);
+        Assert.Equal($"The storefront of store '{StoreA}' has not sent its schema catalog yet, so the new sections and blocks start without their defaults " +
+            "and default blocks. Open the store once in the designer (its preview sends the catalog), then replace them: remove the sections and blocks " +
+            "this call added and add them again.", Assert.Single(edit.Warnings));
     }
 
     [Fact]
@@ -354,9 +357,48 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
         var token = await _context.DraftVersionAsync("a1");
         var edit = await EditAsync(Editor(), "a1", token, [SetTitle("Summer")], dryRun: true);
         await _context.SeedThemeAsync(StoreA);
-        var add = await EditAsync(Editor(), "a1", token, [new { op = "add_section", type = "faq" }], dryRun: true);
+        var add = await EditAsync(Editor(), "a1", token, [new { op = "add_section", type = "text" }], dryRun: true);
 
         Assert.DoesNotContain(edit.Warnings.Concat(add.Warnings), x => x.Contains("schema catalog", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnAdd_OfATypeTheSchemaCatalogLacks_WarnsThatItStartsWithoutDefaults_AndNamesNoOtherType()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"),
+            [new { op = "add_section", type = "faq" }, new { op = "add_section", type = "text" }, new { op = "add_section", type = "custom-stats" }], dryRun: true);
+
+        Assert.Equal($"The schema catalog of store '{StoreA}' has no section type 'faq', so the ones this call added start without defaults.",
+            Assert.Single(edit.Warnings, x => x.Contains("schema catalog", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task AnAddedSection_OfATypeTheCatalogHoldsOnlyAsABlock_IsNamedAsLackingASchema()
+    {
+        await _context.SaveCatalogAsync(StoreA, """{ "sections": { "text": {} }, "blocks": { "note": {} } }""");
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"),
+            [new { op = "add_section", type = "note" }, new { op = "add_section", type = "text" }], dryRun: true);
+
+        Assert.Equal($"The schema catalog of store '{StoreA}' has no section type 'note', so the ones this call added start without defaults.",
+            Assert.Single(edit.Warnings, x => x.Contains("schema catalog", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task AnAdd_ReadsTheThemesCustomSectionTypes_OnlyWhenItAddsOne()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json", StatsSectionType);
+        var token = await _context.DraftVersionAsync("a1");
+
+        await EditAsync(Editor(), "a1", token, [new { op = "add_section", type = "text" }], dryRun: true);
+        _context.CustomSections.Verify(x => x.GetTypesAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IDictionary<string, JToken>>(),
+            It.IsAny<ICollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+        await EditAsync(Editor(), "a1", token, [new { op = "add_section", type = "custom-stats" }], dryRun: true);
+
+        _context.CustomSections.Verify(x => x.GetTypesAsync(StoreA, null, null, new[] { "custom-stats" }, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

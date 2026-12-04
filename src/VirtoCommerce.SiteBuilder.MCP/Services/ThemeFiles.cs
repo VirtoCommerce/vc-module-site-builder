@@ -58,8 +58,12 @@ public static class ThemeFiles
             return null;
         }
 
-        var read = types == null ? null : WithDefaultBlockTypes(catalog, types);
-        return ThemeCustomSections.AddToCatalog(catalog, await customSectionService.GetTypesAsync(storeId, themeName: null, types: read, cancellationToken: cancellationToken));
+        var read = types == null ? null : WithDefaultBlockTypes(catalog, types).Where(ThemeStorage.IsCustomSectionType).ToList();
+        var custom = read?.Count == 0
+            ? new Dictionary<string, JToken>()
+            : await customSectionService.GetTypesAsync(storeId, themeName: null, types: read, cancellationToken: cancellationToken);
+
+        return ThemeCustomSections.AddToCatalog(catalog, custom);
     }
 
     // A custom type's schema has no default blocks, so the theme's own schemas name every type a new item's default blocks can hold.
@@ -102,13 +106,32 @@ public static class ThemeFiles
         new($"The storefront of store '{storeId}' has not sent its schema catalog yet, so theme files cannot be checked and nothing was " +
             "saved. Open the store once in the designer (its preview sends the catalog), then repeat the call.");
 
-    public static void AddNoCatalogWarning(McpChangePreview change, PageDocumentEditor editor, string storeId)
+    public static void AddSchemaWarnings(McpChangePreview change, PageDocumentEditor editor, string storeId)
     {
         if (editor.SchemasMissing)
         {
             change.AddWarning($"The storefront of store '{storeId}' has not sent its schema catalog yet, so the new sections and blocks start " +
-                "without their defaults and default blocks. Open the store once in the designer (its preview sends the catalog), then add them again.");
+                "without their defaults and default blocks. Open the store once in the designer (its preview sends the catalog), then replace them: " +
+                "remove the sections and blocks this call added and add them again.");
         }
+
+        var unknown = new List<string>();
+        if (editor.UnknownSectionTypes.Count > 0)
+        {
+            unknown.Add($"no section type {Quote(editor.UnknownSectionTypes)}");
+        }
+
+        if (editor.UnknownBlockTypes.Count > 0)
+        {
+            unknown.Add($"no block type {Quote(editor.UnknownBlockTypes)}");
+        }
+
+        if (unknown.Count > 0)
+        {
+            change.AddWarning($"The schema catalog of store '{storeId}' has {string.Join(" and ", unknown)}, so the ones this call added start without defaults.");
+        }
+
+        static string Quote(IEnumerable<string> types) => string.Join(", ", types.Select(x => $"'{x}'"));
     }
 
     public static ThemePaletteTokens GetPaletteTokens(JsonObject catalog)

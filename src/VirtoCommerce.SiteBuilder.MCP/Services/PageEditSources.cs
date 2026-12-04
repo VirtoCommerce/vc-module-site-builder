@@ -37,7 +37,8 @@ public sealed class PageEditSources(
 
     public IReadOnlyDictionary<string, string> PageVersions => _pageVersions;
 
-    // The versions of what new sections and blocks were made from, when an edit read them: the catalog's hash and the store's default language.
+    // The versions of what new sections and blocks were made from, when an edit read them: the schemas as the edit read them, custom section types
+    // included, and the store's default language.
     public IReadOnlyDictionary<string, string> InputVersions => _inputVersions;
 
     public async Task<JsonArray> GetPageSectionsAsync(string pageId, CancellationToken cancellationToken)

@@ -128,7 +128,7 @@ public class PageDraftTools(
         preview.Sections = SectionRow.From(saved.Sections);
         AddPublishedWarning(preview, group);
         AddWarnings(preview, templateWarnings);
-        ThemeFiles.AddNoCatalogWarning(preview, editor, group.StoreId);
+        ThemeFiles.AddSchemaWarnings(preview, editor, group.StoreId);
         AddWarnings(preview, await GetSectionTypeWarningsAsync(context.User, group.StoreId, group.Name, before, saved, group, cancellationToken));
 
         return preview;
@@ -191,7 +191,7 @@ public class PageDraftTools(
 
         preview.Sections = SectionRow.From(saved.Sections);
         AddWarnings(preview, templateWarnings);
-        ThemeFiles.AddNoCatalogWarning(preview, editor, page.StoreId);
+        ThemeFiles.AddSchemaWarnings(preview, editor, page.StoreId);
         AddWarnings(preview, await GetSectionTypeWarningsAsync(context.User, page.StoreId, page.PageId, before, saved, group: null, cancellationToken));
 
         if (dryRun)

@@ -377,7 +377,6 @@
         "YOUR_DRAFT": "Luonnoksesi",
         "PREVIEW": "Esikatselu",
         "RESTORE": "Palauta",
-        "SAVE_FIRST": "Tallenna tai kumoa muutokset ensin",
         "UNSAVED": "Sinulla on tallentamattomia muutoksia. Tallenna tai hylkää ne palauttaaksesi aiemman version.",
         "MORE": "Näytä vanhemmat versiot",
         "CONFIRM": "Tehdäänkö versiosta {version} luonnoksesi? Julkaise se sen jälkeen ottaaksesi sen käyttöön.",

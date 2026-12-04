@@ -13,9 +13,11 @@ public static class SchemaDefaults
 
     public static JsonObject CreateItem(JsonObject catalog, string type, bool block, ISet<string> used) => CreateItem(catalog, type, block, used, values: null);
 
+    public static bool HasSchema(JsonObject catalog, string type, bool block) => FindSchema(catalog, type, block) != null;
+
     private static JsonObject CreateItem(JsonObject catalog, string type, bool block, ISet<string> used, JsonObject values)
     {
-        var schema = (block ? GetSchema(catalog, SchemaKinds.Blocks, type) : null) ?? GetSchema(catalog, SchemaKinds.Sections, type);
+        var schema = FindSchema(catalog, type, block);
         var item = new JsonObject { [IdKey] = NewId(type, used), [TypeKey] = type };
         Merge(item, GetValues(GetFields(catalog, schema, block)));
         Merge(item, schema?[DefaultKey] as JsonObject);
@@ -26,6 +28,11 @@ public static class SchemaDefaults
             // A block's default blocks may name the block itself, so only a section's are built from their schemas.
             var blocks = GetBlocks(item)?.OfType<JsonObject>().Select(x => block ? Copy(x, used) : CreateItem(catalog, GetItemType(x), block: true, used, x)) ?? [];
             item[BlocksKey] = new JsonArray([.. blocks]);
+        }
+        else if (GetBlocks(item) is { } blocks)
+        {
+            // Blocks the schema does not declare are kept, but with ids of their own, as every item made from the defaults would share theirs.
+            item[BlocksKey] = new JsonArray([.. blocks.OfType<JsonObject>().Select(x => Copy(x, used))]);
         }
 
         return item;
@@ -119,6 +126,9 @@ public static class SchemaDefaults
 
         return value != null;
     }
+
+    private static JsonObject FindSchema(JsonObject catalog, string type, bool block) =>
+        (block ? GetSchema(catalog, SchemaKinds.Blocks, type) : null) ?? GetSchema(catalog, SchemaKinds.Sections, type);
 
     [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
         Justification = "null means the catalog has no such schema; an empty schema would be read as one without fields.")]

@@ -53,6 +53,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     private McpToolHarness _harness;
     private (DesignerContentService Designer, ThemeDraftService Themes) _designer;
     private ThemeStorageFactory _themeStorage;
+    private Mock<CustomSectionService> _customSections;
 
     // The platform sets these at startup; without them the handler and the bulk tools find no user id.
     static McpTestContext()
@@ -382,7 +383,7 @@ internal sealed class McpTestContext : IAsyncDisposable
             .AddSingleton<ISchemaCatalogService>(new SchemaCatalogService(ThemeStorage))
             .AddSingleton<IThemePaletteService>(new ThemePaletteService())
             .AddSingleton<ICustomSectionValidator>(TestServices.CustomSectionValidator())
-            .AddSingleton<ICustomSectionService>(new CustomSectionService(ThemeStorage, GetDesigner().Themes))
+            .AddSingleton<ICustomSectionService>(CustomSections.Object)
             .AddSingleton(Previews.Object)
             .AddSingleton<IThemeOperationService>(provider => new ThemeOperationService(provider.GetRequiredService<IAuthorizationService>(),
                 RequestValidators.Stores(StoreA, StoreB, StoreC), CreateThemePublisher(), SavedVersions))
@@ -455,6 +456,9 @@ internal sealed class McpTestContext : IAsyncDisposable
     private InProcessDistributedLock Lock { get; } = new();
 
     public ThemeStorageFactory ThemeStorage => _themeStorage ??= new ThemeStorageFactory(Stores, Blobs, Blobs, Blobs);
+
+    // The theme's custom section types as the tools read them, so a test can count the reads.
+    public Mock<CustomSectionService> CustomSections => _customSections ??= new(ThemeStorage, GetDesigner().Themes) { CallBase = true };
 
     private ThemePublisher CreateThemePublisher() =>
         new(ThemeStorage, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), Stores, new SchemaCatalogService(ThemeStorage), Lock, Blobs, new NoContentHistory(),

@@ -26,6 +26,8 @@ public sealed class PageDocumentEditorTests
         }
         """;
 
+    private const string Carousel = """{ "settings": {}, "content": [ { "id": "carousel", "type": "image-carousel", "images": [ "/assets/a.png", "/assets/b.png" ] } ] }""";
+
     private static readonly JsonObject Schemas = JsonNode.Parse("""
         {
           "sections": {
@@ -491,6 +493,32 @@ public sealed class PageDocumentEditorTests
             _sources, CancellationToken.None);
 
         Assert.Equal("Printemps", Text(Section(editor, 0)["title"]));
+    }
+
+    [Fact]
+    public async Task AListItemInThePagesLanguage_IsSetAsOneText()
+    {
+        var editor = PageDocumentEditor.Read(Carousel)!;
+        editor.PageLanguage = "fr-FR";
+
+        await editor.ApplyAsync([Op("set_section_settings", sectionId: "carousel", settings: new() { ["images.0"] = "/assets/c.png" }, language: "fr-FR")],
+            _sources, CancellationToken.None);
+
+        Assert.Equal(["/assets/c.png", "/assets/b.png"], Section(editor, 0)["images"]!.AsArray().Select(Text));
+    }
+
+    [Fact]
+    public async Task ATextPerLanguage_ForAListItemInThePagesLanguage_IsRefused()
+    {
+        var editor = PageDocumentEditor.Read(Carousel)!;
+        editor.PageLanguage = "fr-FR";
+        var image = JsonNode.Parse("""{ "en-US": "/assets/c.png", "fr-FR": "/assets/d.png" }""");
+
+        var error = await Assert.ThrowsAsync<McpException>(() => editor.ApplyAsync(
+            [Op("set_section_settings", sectionId: "carousel", settings: new() { ["images.0"] = image }, language: "fr-FR")], _sources, CancellationToken.None));
+
+        Assert.Contains("'images.0' takes one text", error.Message);
+        Assert.Equal("/assets/a.png", Text(Section(editor, 0)["images"]![0]));
     }
 
     [Fact]
