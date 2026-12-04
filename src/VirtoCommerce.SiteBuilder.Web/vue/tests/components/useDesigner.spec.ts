@@ -4,6 +4,7 @@ import { useDesigner, type Designer } from "../../src/modules/designer/useDesign
 import * as api from "../../src/modules/designer/api";
 import { ApiError, type FilePage } from "../../src/modules/designer/api";
 import { CatalogPendingError } from "../../src/modules/designer/designerSave";
+import { SaveConflictError, overwriteVersions } from "../../src/modules/designer/saveConflict";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
 import { themePublishButton } from "../../src/modules/designer/themePublication";
 import type { Handshake } from "../../src/modules/designer/previewMessages";
@@ -245,6 +246,77 @@ describe("useDesigner: editing and saving", () => {
     platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v9"' });
     expect(await designer.save()).toEqual({});
     expect((saves()[1].body as { page: { eTag: string } }).page.eTag).toBe('"v1"');
+  });
+
+  it("sends the page and the header with the content they were read at, which a merge compares both sides with", async () => {
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+
+    await designer.save();
+
+    const body = saves()[0].body as { page: { baseContent: string }; themeFiles: { path: string; baseContent: string }[]; merge?: boolean };
+    expect(JSON.parse(body.page.baseContent)).toEqual(PAGE);
+    expect(JSON.parse(body.themeFiles[0].baseContent)).toEqual(HEADER);
+    expect(body.merge).toBeUndefined();
+
+    // the next Save starts from what this one saved
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Again");
+    await designer.save();
+    expect(JSON.parse((saves()[1].body as { page: { baseContent: string } }).page.baseContent).content[0].title).toBe("Mine");
+  });
+
+  it("names header sections stored without an id by their place, as the server's merge does", async () => {
+    themeFiles["default/sections/header-group.json"] = { ...HEADER, content: [{ type: "site-header", announcement: "Free shipping" }] };
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "siteheader1" };
+    designer.setField("announcement", "Mine");
+
+    await designer.save();
+
+    const body = saves()[0].body as { themeFiles: { content: string; baseContent: string }[] };
+    expect(JSON.parse(body.themeFiles[0].baseContent).content[0].id).toBe("siteheader1");
+    expect(JSON.parse(body.themeFiles[0].content).content[0]).toMatchObject({ id: "siteheader1", announcement: "Mine" });
+  });
+
+  it("answers a 412 that tells what was saved meanwhile with a SaveConflictError; a merge sends the picks, a Save over it the versions stored now", async () => {
+    await openDatabasePage();
+    const conflict = {
+      error: "Someone else saved the page",
+      page: { id: "g1", eTag: '"v5"', content: "{}", changes: [{ key: "section:hero-1", kind: "section", id: "hero-1", type: "hero", mine: "changed", theirs: "changed", conflict: true }] },
+      themeFiles: [{ id: "default/sections/header-group.json", eTag: '"h5"', content: "{}", changes: [] }],
+    };
+    platform.on("POST", "/api/site-builder/designer/save", status(412, JSON.stringify(conflict)));
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+
+    const failed = await designer.save().catch((e: unknown) => e);
+
+    expect(failed).toBeInstanceOf(SaveConflictError);
+    const told = (failed as SaveConflictError).conflict;
+    expect(told.page).toMatchObject({ id: "g1", eTag: '"v5"' });
+    expect(designer.dirty.value).toBe(true);
+
+    platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v6"', merged: true });
+    await designer.save([], { merge: { "page\nsection:hero-1": "theirs" } });
+    const merge = saves()[1].body as { merge: boolean; page: { eTag: string; resolutions: Record<string, string> }; themeFiles: { resolutions?: unknown }[] };
+    expect(merge.merge).toBe(true);
+    expect(merge.page).toMatchObject({ eTag: '"v1"', resolutions: { "section:hero-1": "theirs" } });
+    expect(merge.themeFiles[0].resolutions).toBeUndefined();
+
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Over it");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Over it too");
+    await designer.save([], { overwrite: overwriteVersions(told) });
+    const overwrite = saves()[2].body as { merge?: boolean; page: { eTag: string }; themeFiles: { eTag: string }[] };
+    expect(overwrite.merge).toBeUndefined();
+    expect([overwrite.page.eTag, overwrite.themeFiles[0].eTag]).toEqual(['"v5"', '"h5"']);
   });
 
   it("sends each theme file with the version it was read at, and the next Save with the version returned", async () => {

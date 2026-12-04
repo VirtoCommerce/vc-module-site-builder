@@ -352,6 +352,89 @@ public class DesignerContentService(
         return result;
     }
 
+    public virtual Task<DesignerSaveMerge> ReconcileAsync(string storeId, GroupedSiteBuilderPage group, DesignerSaveRequest changes, bool merge,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+
+        return ReconcileInternalAsync(storeId, group, changes, merge, cancellationToken);
+    }
+
+    private async Task<DesignerSaveMerge> ReconcileInternalAsync(string storeId, GroupedSiteBuilderPage group, DesignerSaveRequest changes, bool merge,
+        CancellationToken cancellationToken)
+    {
+        var result = AbstractTypeFactory<DesignerSaveMerge>.TryCreateInstance();
+        result.Changes = changes.CloneTyped();
+        var conflict = AbstractTypeFactory<DesignerSaveConflict>.TryCreateInstance();
+        conflict.Error = SiteBuilderContentConflictException.SavedMeanwhileMessage;
+
+        if (group != null && result.Changes.Page != null)
+        {
+            conflict.Page = await ReconcilePageAsync(group, result.Changes.Page, merge, result, cancellationToken);
+        }
+
+        foreach (var file in result.Changes.ThemeFiles?.Where(x => x != null) ?? [])
+        {
+            var current = await themeDraftService.ReadAsync(storeId, file.Path, cancellationToken);
+            if (current.ETag == file.ETag)
+            {
+                continue;
+            }
+
+            var (content, stale) = Reconcile(file.Path, file.Content, file.BaseContent, file.Resolutions, current.Content, current.ETag, merge);
+            if (stale != null)
+            {
+                conflict.ThemeFiles.Add(stale);
+            }
+            else
+            {
+                (file.Content, file.ETag, result.Merged) = (content, current.ETag, true);
+            }
+        }
+
+        result.Conflict = HasStale(conflict) ? conflict : null;
+        return result;
+    }
+
+    private static bool HasStale(DesignerSaveConflict conflict) => conflict.Page != null || conflict.ThemeFiles.Count > 0;
+
+    /// <returns>The page as it is stored now when it stays stale; <c>null</c> when it is current or merged into <paramref name="page"/>.</returns>
+    private async Task<DesignerSaveConflictObject> ReconcilePageAsync(GroupedSiteBuilderPage group, DesignerSavePage page, bool merge, DesignerSaveMerge result,
+        CancellationToken cancellationToken)
+    {
+        var current = await groupedPageContentService.LoadGroupContentAsync(group, draft: true, cancellationToken);
+        if (current.ETag == page.ETag?.Trim())
+        {
+            return null;
+        }
+
+        var (content, stale) = Reconcile(group.Id, page.Content, page.BaseContent, page.Resolutions, current.Content, current.ETag, merge);
+        if (stale == null)
+        {
+            (page.Content, page.ETag, result.Merged) = (content, current.ETag, true);
+        }
+
+        return stale;
+    }
+
+    /// <returns>The merged content, or the object as it is stored now when it stays stale.</returns>
+    protected virtual (string Content, DesignerSaveConflictObject Stale) Reconcile(string id, string content, string baseContent,
+        IDictionary<string, string> resolutions, string currentContent, string currentETag, bool merge)
+    {
+        var merged = baseContent == null ? null : ContentMerge.Merge(baseContent, content, currentContent, resolutions);
+        if (merge && merged?.Content != null)
+        {
+            return (merged.Content, null);
+        }
+
+        var stale = AbstractTypeFactory<DesignerSaveConflictObject>.TryCreateInstance();
+        stale.Id = id;
+        stale.ETag = currentETag;
+        stale.Content = currentContent;
+        stale.Changes = merged?.Changes;
+        return (null, stale);
+    }
+
     public virtual Task<SiteBuilderChangePreview> PreviewSaveAsync(DesignerSaveCommand command, ClaimsPrincipal user, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);

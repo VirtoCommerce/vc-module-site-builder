@@ -25,6 +25,7 @@ import { moveItem } from "./rules";
 import type { Capability, Handshake } from "./previewMessages";
 import { hasThemeDraft, isNewThemeDraft, templateStatus, type ThemeStatus } from "./themePublication";
 import { CatalogPendingError, type DesignerDiscardPage, type DesignerSaveFile, type DesignerSavePage } from "./designerSave";
+import { resolutionsOf, type ConflictPicks } from "./saveConflict";
 import { customSectionGap, customSectionPath, draftedCustomSectionTypes, isCustomSectionPart } from "./customSections";
 import type { DiscardThemePart } from "./discard";
 
@@ -35,6 +36,12 @@ export interface PageRow {
   icon?: string;
   fields: Field[];
   position: "top" | "bottom";
+}
+
+/** How a Save answers a conflict the server told: merge with the picks of the dialog, or save over the versions stored now. */
+export interface SaveOptions {
+  merge?: ConflictPicks;
+  overwrite?: { page?: string; themeFiles: Record<string, string> };
 }
 
 /** Every edit replaces the parts it changes, so the undo history and the preview see it. */
@@ -467,13 +474,17 @@ export function useDesigner() {
 
   async function loadGroups(store: string, themeName?: string) {
     unseeded.clear();
+    missingGroupFiles.clear();
     try {
       theme.value = themeName ?? (await api.storeTheme(store));
       const [header, footer] = await Promise.all(GROUPS.map((g) => api.loadSectionGroup(store, theme.value!, g)));
       groupsLoaded.value = true;
       for (const [g, groupFile] of [["header", header], ["footer", footer]] as const) {
         themeETags.value[groupPath(theme.value!, g)] = groupFile.eTag;
-        if (!groupFile.items) unseeded.add(g);
+        if (!groupFile.items) {
+          unseeded.add(g);
+          missingGroupFiles.add(g);
+        }
       }
       return { header: header.items ?? [], footer: footer.items ?? [] };
     } catch {
@@ -486,6 +497,8 @@ export function useDesigner() {
   // Seeded only once the preview's schemas have it (an older storefront has none) and only while nothing is unsaved.
   const DEFAULT_SECTION: Record<SectionGroup, string> = { header: "site-header", footer: "site-footer" };
   const unseeded = new Set<SectionGroup>();
+  /** Groups whose file the theme did not have when read: a merge has no base for them. */
+  const missingGroupFiles = new Set<SectionGroup>();
   function seedGroups() {
     const seeds = [...unseeded].filter((g) => schemas.value.sections[DEFAULT_SECTION[g]] && !groupItems(doc.value, g).length);
     if (!seeds.length || dirty.value) return;
@@ -650,21 +663,50 @@ export function useDesigner() {
     }
   }
 
+  /** The page as last read or saved, as it is sent: what a merge compares both sides with. */
+  const savedPage = (): PageDocument => JSON.parse(savedJson.value) as PageDocument;
+
   /** An open theme file goes with the theme files, so it is added to `files` and no page is returned. */
   function pageToSave(sent: PageDocument, files: DesignerSaveFile[]): DesignerSavePage | undefined {
     if (shared.value) return undefined;
-    if (groupId.value) return { groupId: groupId.value, eTag: eTag.value!, content: fromDocument(sent) };
+    if (groupId.value) return { groupId: groupId.value, eTag: eTag.value!, content: fromDocument(sent), base: fromDocument(savedPage()) };
     if (themeFileOpen.value) {
       const path = file.value!.path;
-      files.unshift({ path, eTag: themeETags.value[path] ?? "", content: api.filePageContent(sent) });
+      // a template the theme does not have yet has no base
+      const base = templateIsNew.value ? undefined : api.filePageContent(savedPage());
+      files.unshift({ path, eTag: themeETags.value[path] ?? "", content: api.filePageContent(sent), ...(base === undefined ? {} : { base }) });
       return undefined;
     }
     return { path: file.value!.path, type: file.value!.type, content: api.filePageContent(sent) };
   }
 
-  async function saveFiles(page: DesignerSavePage | undefined, files: DesignerSaveFile[]): Promise<Record<string, string>> {
+  function groupFiles(groups: Partial<Record<SectionGroup, Item[]>>): DesignerSaveFile[] {
+    const at = theme.value;
+    if (!at) return [];
+    return (Object.entries(groups) as [SectionGroup, Item[]][]).map(([group, items]) => {
+      const [groupFile] = api.sectionGroupFiles(at, { [group]: items }, themeETags.value);
+      if (missingGroupFiles.has(group)) return groupFile;
+      const [base] = api.sectionGroupFiles(at, { [group]: JSON.parse(savedGroupsJson.value[group]) as Item[] }, {});
+      return { ...groupFile, base: base.content };
+    });
+  }
+
+  /** `merge` sends the picks of the conflict dialog; `overwrite` the versions stored now, so that the save writes over them. */
+  function applySaveOptions(page: DesignerSavePage | undefined, files: DesignerSaveFile[], options: SaveOptions) {
+    const { merge, overwrite } = options;
+    if (overwrite) {
+      if (page && "groupId" in page && overwrite.page) page.eTag = overwrite.page;
+      for (const x of files) x.eTag = overwrite.themeFiles[x.path] ?? x.eTag;
+    }
+    if (merge) {
+      if (page) page.resolutions = resolutionsOf(merge, "page");
+      for (const x of files) x.resolutions = resolutionsOf(merge, x.path);
+    }
+  }
+
+  async function saveFiles(page: DesignerSavePage | undefined, files: DesignerSaveFile[], merge: boolean): Promise<Record<string, string>> {
     const versions: Record<string, string> = {};
-    const saved = await api.saveDesigner(storeId.value!, { page, themeFiles: files }, handshake.value?.hash);
+    const saved = await api.saveDesigner(storeId.value!, { page, themeFiles: files, ...(merge ? { merge } : {}) }, handshake.value?.hash);
     if (groupId.value) eTag.value = saved.eTag ?? eTag.value;
     for (const x of saved.themeFiles ?? []) if (x.path && x.eTag) versions[x.path] = x.eTag;
     for (const path of Object.keys(themeETags.value)) if (versions[path]) themeETags.value[path] = versions[path];
@@ -674,23 +716,31 @@ export function useDesigner() {
   function markSaved(sent: PageDocument, groups: Partial<Record<SectionGroup, Item[]>>, pageChanged: boolean) {
     if (pageChanged && themeFileOpen.value) templateIsNew.value = false;
     savedJson.value = JSON.stringify(sent);
-    for (const [g, items] of Object.entries(groups)) savedGroupsJson.value[g as SectionGroup] = JSON.stringify(items);
+    for (const [g, items] of Object.entries(groups)) {
+      savedGroupsJson.value[g as SectionGroup] = JSON.stringify(items);
+      missingGroupFiles.delete(g as SectionGroup);
+    }
   }
 
-  async function save(themeFiles: DesignerSaveFile[] = []): Promise<Record<string, string> | false> {
+  /**
+   * A save refused because someone else saved meanwhile throws a SaveConflictError. A save with `merge` writes the merge of both sides,
+   * which is not what is open here: the caller opens the page again.
+   */
+  async function save(themeFiles: DesignerSaveFile[] = [], options: SaveOptions = {}): Promise<Record<string, string> | false> {
     if ((!groupId.value && !file.value && !shared.value) || busy.value || loadError.value) return false;
     const sent = pageOnly(doc.value);
     const pageChanged = JSON.stringify(sent) !== savedJson.value;
     const groups = changedGroups();
     if (pageChanged && groupId.value && !eTag.value) throw new api.ApiError(428, "");
-    const files = [...themeFiles, ...(theme.value ? api.sectionGroupFiles(theme.value, groups, themeETags.value) : [])];
+    const files = [...themeFiles.map((x) => ({ ...x })), ...groupFiles(groups)];
     const page = pageChanged ? pageToSave(sent, files) : undefined;
+    applySaveOptions(page, files, options);
     // Checked before a shared component's content goes, so that a Save sends all or nothing.
     if (files.length && !handshake.value?.hash) throw new CatalogPendingError();
     busy.value = "saving";
     try {
       if (pageChanged && shared.value) await api.saveSharedComponentContent(shared.value.id, sent);
-      const versions = page || files.length ? await saveFiles(page, files) : {};
+      const versions = page || files.length ? await saveFiles(page, files, !!options.merge) : {};
       markSaved(sent, groups, pageChanged);
       await Promise.all([refreshStatus(), loadComponents(true)]);
       return versions;
