@@ -352,6 +352,24 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AValueOfANewSection_ThatTheMissingSchemaCatalogLeftWithoutItsPlace_IsRefusedWithTheCatalogAsItsCause()
+    {
+        var token = await _context.DraftVersionAsync("a1");
+        object[] newBlockText = [new { op = "add_section", type = "announcement-bar", settings = new Dictionary<string, object> { ["blocks.0.text"] = "Sale" } }];
+        object[] oldBlockText = [new { op = "add_section", type = "faq" }, new { op = "set_section_settings", section_id = "hero", settings = new Dictionary<string, object> { ["blocks.0.text"] = "Sale" } }];
+
+        var refused = await _context.CallAsync(Editor(), Tool, new { page_id = "a1", version_token = token, operations = newBlockText, dryRun = true });
+        var refusedOnAnOldSection = await _context.CallAsync(Editor(), Tool, new { page_id = "a1", version_token = token, operations = oldBlockText, dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, refused.Outcome);
+        Assert.Equal("Operation 1 (add_section): There is no block '0' for 'blocks.0.text'. The storefront has not sent the store's schema catalog yet, " +
+            "so the new section has none of the defaults and default blocks of its type. Open the store once in the designer (its preview sends the " +
+            "catalog), then repeat the call. Nothing was changed.", refused.Error);
+        Assert.Equal(McpToolCallOutcome.Failed, refusedOnAnOldSection.Outcome);
+        Assert.DoesNotContain("schema catalog", refusedOnAnOldSection.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AnEditThatAddsNothing_OrAnAddOnAStoreWithASchemaCatalog_HasNoSchemaCatalogWarning()
     {
         var token = await _context.DraftVersionAsync("a1");

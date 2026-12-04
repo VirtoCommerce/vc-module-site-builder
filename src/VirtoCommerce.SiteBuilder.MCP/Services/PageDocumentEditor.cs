@@ -291,7 +291,16 @@ public sealed class PageDocumentEditor
                 RemoveTranslatedDefaults(item, operation.Settings);
             }
 
-            SetValues(item, operation.Settings, operation.Language, page: false);
+            try
+            {
+                SetValues(item, operation.Settings, operation.Language, page: false);
+            }
+            catch (EditException ex) when (SchemasMissing)
+            {
+                throw new EditException($"{ex.Message} The storefront has not sent the store's schema catalog yet, so the new {(block ? "block" : "section")} " +
+                    "has none of the defaults and default blocks of its type. Open the store once in the designer (its preview sends the catalog), " +
+                    "then repeat the call.");
+            }
         }
 
         return item;
