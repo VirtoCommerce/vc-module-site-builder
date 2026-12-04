@@ -193,8 +193,8 @@ interface Merge {
   The merge is three-way, from `baseContent`: a document of sections (`{ settings, content }`, the legacy array, a header
   or footer group) section by section matched by id, each page setting on its own, and the order of the sections (a
   section one side added goes after the one it follows there); another JSON object property by property; anything else
-  as a whole. A part only one side changed takes that side; a part both changed alike is kept. A section stored without
-  an id takes the id the base has at its place, as the designer named it when it opened the page.
+  as a whole. A part only one side changed takes that side; a part both changed alike is kept. A section or block stored
+  without an id is named by its place, `<type><n>` and `<section id>-<type><n>`, as the designer names it when it opens the page.
   A Save with `merge: true` reads what is stored, merges each stale object that sent `baseContent` and saves the merge
   at the version stored now, checked as any Save is; it answers `merged: true`, and the designer opens the page again.
   A part both changed without a resolution, or a stale object without `baseContent`, refuses the merge with the same 412.

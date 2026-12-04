@@ -93,8 +93,6 @@ public static class ContentMerge
 
     private static string MergeSections(SectionDocument baseDocument, SectionDocument mine, SectionDocument theirs, MergeContext context)
     {
-        theirs.AdoptIds(baseDocument);
-
         var properties = MergeMap(ContentMergeKinds.Property, baseDocument.Properties, mine.Properties, theirs.Properties, context);
         var settings = MergeMap(ContentMergeKinds.Setting, baseDocument.Settings, mine.Settings, theirs.Settings, context);
         var sections = MergeMap(ContentMergeKinds.Section, baseDocument.Sections, mine.Sections, theirs.Sections, context);
@@ -409,11 +407,6 @@ public static class ContentMerge
 
         public bool IsLegacyShape { get; private set; }
 
-        /// <summary>The raw sections, before the ids they lack are given, for <see cref="AdoptIds"/>.</summary>
-        private JsonArray _raw = [];
-
-        private HashSet<int> _missingIds = [];
-
         public static bool IsSections(JsonNode node) => IsContentObject(node) || IsLegacyArray(node);
 
         private static bool IsContentObject(JsonNode node) => node is JsonObject root && root[ContentKey] is JsonArray;
@@ -454,53 +447,16 @@ public static class ContentMerge
                 document.Settings[key] = value;
             }
 
-            document._raw = sections;
-            document._missingIds = sections.Select((x, i) => (x, i)).Where(x => x.x is JsonObject && string.IsNullOrWhiteSpace(GetId(x.x))).Select(x => x.i).ToHashSet();
-            document.Index();
+            document.Index(sections);
             return document;
         }
 
         /// <summary>
-        /// A section stored without an id is given one by the designer when it opens the page, so the base and the saved side name it by that id:
-        /// such a section takes the id the base has at its place, when the base section there is of its type and its id is not used here.
+        /// A section stored without an id is named by its place, on every side as the designer names it when it opens the page. A section sharing
+        /// its id with one before it is keyed by its occurrence, so that the merge keeps it.
         /// </summary>
-        public void AdoptIds(SectionDocument baseDocument)
+        private void Index(JsonArray sections)
         {
-            if (_missingIds.Count == 0)
-            {
-                return;
-            }
-
-            var used = _raw.Select(GetId).Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet(StringComparer.Ordinal);
-            foreach (var index in _missingIds.Order())
-            {
-                if (_raw[index] is JsonObject section && BaseIdAt(baseDocument, index, section) is { } id && used.Add(id))
-                {
-                    section[IdKey] = id;
-                }
-            }
-
-            Sections.Clear();
-            Order.Clear();
-            Index();
-        }
-
-        /// <summary>The id of the base section at <paramref name="index"/>, when that section is of the type of <paramref name="section"/>.</summary>
-        private static string BaseIdAt(SectionDocument baseDocument, int index, JsonObject section)
-        {
-            if (index >= baseDocument.Order.Count)
-            {
-                return null;
-            }
-
-            var key = baseDocument.Order[index];
-            return baseDocument.Sections.TryGetValue(key, out var baseSection) && GetItemType(baseSection) == GetItemType(section) ? GetId(baseSection) : null;
-        }
-
-        /// <summary>A section sharing its id with one before it is keyed by its occurrence, so that the merge keeps it.</summary>
-        private void Index()
-        {
-            var sections = (JsonArray)_raw.DeepClone();
             AssignMissingIds(sections);
             foreach (var section in sections.OfType<JsonObject>())
             {

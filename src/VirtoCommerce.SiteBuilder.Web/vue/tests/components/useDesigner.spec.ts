@@ -269,6 +269,19 @@ describe("useDesigner: editing and saving", () => {
     expect(JSON.parse((saves()[1].body as { page: { baseContent: string } }).page.baseContent).content[0].title).toBe("Mine");
   });
 
+  it("names header sections stored without an id by their place, as the server's merge does", async () => {
+    themeFiles["default/sections/header-group.json"] = { ...HEADER, content: [{ type: "site-header", announcement: "Free shipping" }] };
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "siteheader1" };
+    designer.setField("announcement", "Mine");
+
+    await designer.save();
+
+    const body = saves()[0].body as { themeFiles: { content: string; baseContent: string }[] };
+    expect(JSON.parse(body.themeFiles[0].baseContent).content[0].id).toBe("siteheader1");
+    expect(JSON.parse(body.themeFiles[0].content).content[0]).toMatchObject({ id: "siteheader1", announcement: "Mine" });
+  });
+
   it("answers a 412 that tells what was saved meanwhile with a SaveConflictError; a merge sends the picks, a Save over it the versions stored now", async () => {
     await openDatabasePage();
     const conflict = {

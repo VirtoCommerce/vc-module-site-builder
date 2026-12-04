@@ -22,10 +22,15 @@ test("an old page's settings come back as they were: its header and hideBreadcru
   assert.deepEqual(fromDocument(toDocument(legacy)), legacy);
 });
 
-test("items without an id get one, blocks too", () => {
-  const doc = toDocument({ settings: {}, content: [{ type: "slider", blocks: [{ type: "text" }] }] });
-  assert.match(doc.content[0].id, /^slider/);
-  assert.match(doc.content[0].blocks![0].id, /^text/);
+test("items without an id are named by their place", () => {
+  // the same case as SiteBuilderPageItemsTests on the server: both sides must name them alike
+  const doc = toDocument({
+    settings: {},
+    content: [{ type: "slider", blocks: [{ type: "text" }, { id: "keep", type: "image" }] }, { id: "slider1", type: "hero" }, { type: "my-hero" }, { blocks: [{}] }],
+  });
+  assert.deepEqual(doc.content.map((x) => x.id), ["slider1-2", "slider1", "myhero3", "item4"]);
+  assert.deepEqual(doc.content[0].blocks!.map((x) => x.id), ["slider1-2-text1", "keep"]);
+  assert.deepEqual(doc.content[3].blocks!.map((x) => x.id), ["item4-item1"]);
 });
 
 test("shared references are recognized strictly", () => {

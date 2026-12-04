@@ -1,6 +1,6 @@
 import type { DesignerSaveResult } from "../../api_client/virtocommerce.sitebuilder";
 import type { Item, PageDocument, SectionGroup } from "./types";
-import { fromDocument, toDocument } from "./document";
+import { fromDocument, toDocument, withPlaceIds } from "./document";
 import { templateKeyOf } from "./templates";
 import { byCodeUnit, isRecord } from "./json";
 import { customSectionPath, customSectionTypeOf, type CustomSectionType } from "./customSections";
@@ -272,7 +272,7 @@ export async function loadSectionGroup(storeId: string, theme: string, group: Se
   const file = await loadThemeFile(storeId, groupPath(theme, group));
   const content = file.content as { content?: unknown } | undefined;
   if (content === undefined) return { eTag: file.eTag };
-  return { items: Array.isArray(content?.content) ? (content.content as Item[]) : [], eTag: file.eTag };
+  return { items: Array.isArray(content?.content) ? withPlaceIds(content.content as Item[]) : [], eTag: file.eTag };
 }
 
 export const sectionGroupFiles = (

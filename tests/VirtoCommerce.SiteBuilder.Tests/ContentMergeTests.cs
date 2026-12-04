@@ -200,19 +200,22 @@ public class ContentMergeTests
     }
 
     [Fact]
-    public void Merge_StoredSectionsWithoutIds_TakeTheIdsTheDesignerGaveThem()
+    public void Merge_StoredSectionsWithoutIds_AreNamedByTheirPlaceOnEverySide()
     {
-        // the designer names sections the page stores without ids when it opens it, and saves them under those names
+        // the designer names them so when it opens the page, and another editor's save writes them so
         const string stored = """{"settings":{},"content":[{"type":"hero","title":"Hello"},{"type":"text","body":"Old"}]}""";
-        const string baseContent = """{"settings":{},"content":[{"id":"heroAbc","type":"hero","title":"Hello"},{"id":"textXyz","type":"text","body":"Old"}]}""";
+        const string baseContent = """{"settings":{},"content":[{"id":"hero1","type":"hero","title":"Hello"},{"id":"text2","type":"text","body":"Old"}]}""";
         var mine = baseContent.Replace("\"Hello\"", "\"Mine\"");
-        var theirs = stored.Replace("\"Old\"", "\"New\"");
 
-        var result = ContentMerge.Merge(baseContent, mine, theirs);
+        var theirsAsStored = ContentMerge.Merge(baseContent, mine, stored.Replace("\"Old\"", "\"New\""));
+        var theirsWithIds = ContentMerge.Merge(baseContent, mine, baseContent.Replace("\"Old\"", "\"New\""));
 
-        Assert.False(result.HasConflicts);
-        Assert.Equal(["heroAbc", "textXyz"], Ids(result));
-        Assert.Equal(("Mine", "New"), (Section(result, "heroAbc")["title"]!.GetValue<string>(), Section(result, "textXyz")["body"]!.GetValue<string>()));
+        foreach (var result in new[] { theirsAsStored, theirsWithIds })
+        {
+            Assert.False(result.HasConflicts);
+            Assert.Equal(["hero1", "text2"], Ids(result));
+            Assert.Equal(("Mine", "New"), (Section(result, "hero1")["title"]!.GetValue<string>(), Section(result, "text2")["body"]!.GetValue<string>()));
+        }
     }
 
     [Fact]
