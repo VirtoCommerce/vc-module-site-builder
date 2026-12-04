@@ -706,6 +706,7 @@
       "TITLE": "Déplacer les paramètres",
       "BANNER": "Les pages créées dans Page Builder conservent peut-être leur titre et leur fil d'Ariane dans les paramètres de la page. Vérifiez lesquelles et déplacez-les vers des sections.",
       "BANNER_FOUND": "La dernière vérification a trouvé des pages qui conservent leur titre ou leur fil d'Ariane dans les paramètres de la page. Déplacez-les vers des sections.",
+      "BANNER_UNFINISHED": "La dernière vérification ou le dernier déplacement ne s'est pas terminé : certaines pages conservent peut-être encore leur titre ou leur fil d'Ariane dans les paramètres de la page. Vérifiez à nouveau.",
       "INTRO": "Les pages créées dans Page Builder conservent leur titre et leur fil d'Ariane dans les paramètres de la page. Cet outil les déplace vers des sections que vous pouvez modifier dans le concepteur ; l'apparence des pages dans la boutique reste la même. Commencez par « Vérifier » : rien n'est modifié, et vous voyez ce que le déplacement changerait.",
       "CHECK": "Vérifier",
       "MOVE": "Déplacer les pages",

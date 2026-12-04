@@ -706,6 +706,7 @@
       "TITLE": "Siirrä sivuasetukset",
       "BANNER": "Page Builderilla tehtyjen sivujen otsikko ja murupolku voivat olla sivun asetuksissa. Tarkista, mitä sivuja tämä koskee, ja siirrä ne osioiksi.",
       "BANNER_FOUND": "Viimeisin tarkistus löysi sivuja, joiden otsikko tai murupolku on sivun asetuksissa. Siirrä ne osioiksi.",
+      "BANNER_UNFINISHED": "Viimeisin tarkistus tai siirto ei päättynyt, joten joidenkin sivujen otsikko tai murupolku voi yhä olla sivun asetuksissa. Tarkista uudelleen.",
       "INTRO": "Page Builderilla tehtyjen sivujen otsikko ja murupolku ovat sivun asetuksissa. Tämä työkalu siirtää ne osioiksi, joita voit muokata suunnittelijassa; sivut näyttävät verkkokaupassa samalta kuin ennen. Aloita tarkistuksesta: se ei muuta mitään ja näyttää, mitä siirto muuttaisi.",
       "CHECK": "Tarkista",
       "MOVE": "Siirrä sivut",

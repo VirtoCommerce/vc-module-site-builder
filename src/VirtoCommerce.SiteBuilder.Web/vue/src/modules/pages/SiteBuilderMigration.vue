@@ -45,24 +45,24 @@
 
       <template v-if="status">
         <VcBanner
-          :collapsed-height="BANNER_HEIGHT"
           v-if="notice"
+          :collapsed-height="BANNER_HEIGHT"
           :variant="notice.variant"
           :icon="notice.variant === 'info' ? 'lucide-info' : 'lucide-triangle-alert'"
         >
           {{ notice.text }}
         </VcBanner>
         <VcBanner
-          :collapsed-height="BANNER_HEIGHT"
           v-if="connectionLost"
+          :collapsed-height="BANNER_HEIGHT"
           variant="warning"
           icon="lucide-triangle-alert"
         >
           {{ $t("SITE_BUILDER.MIGRATION.CONNECTION_LOST") }}
         </VcBanner>
         <VcBanner
-          :collapsed-height="BANNER_HEIGHT"
           v-if="!status.canRun"
+          :collapsed-height="BANNER_HEIGHT"
           variant="warning"
           icon="lucide-triangle-alert"
         >
@@ -96,8 +96,8 @@
 
         <template v-else>
           <VcBanner
-            :collapsed-height="BANNER_HEIGHT"
             v-if="resultLook"
+            :collapsed-height="BANNER_HEIGHT"
             :variant="resultLook.variant"
             :icon="resultLook.icon"
           >
@@ -133,9 +133,8 @@
           </template>
 
           <VcBanner
-
-            :collapsed-height="BANNER_HEIGHT"
             v-if="run.hasProductTemplate"
+            :collapsed-height="BANNER_HEIGHT"
             variant="info"
             icon="lucide-info"
           >
@@ -220,8 +219,9 @@ const resultText = computed(() =>
     : "",
 );
 
-// In steps of ten percent, so that not every poll is read out. A warning or an error is an alert by itself.
+// In coarse steps, so that not every poll is read out. A warning or an error is an alert by itself; an info notice is not.
 const announcement = computed(() => {
+  if (notice.value?.variant === "info") return notice.value.text;
   if (resultLook.value) return [DONE, NOTE].some((x) => x === resultLook.value) ? resultText.value : "";
   if (!run.value) return "";
   const { action, state } = run.value;

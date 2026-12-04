@@ -19,6 +19,16 @@ interface Notice {
 
 /** Counts the runs seen to start or finish, so that what is shown elsewhere is read again. */
 export const migrationChanged = ref(0);
+let announced: string | undefined;
+
+/** Tells the rest of the module once that a run started or finished, whether its blade or a page list saw it first. */
+export function announceRun(run: MigrationRun) {
+  const key = `${run.id}/${run.state}`;
+  if (key === announced) return;
+  announced = key;
+  migrationChanged.value++;
+  if (run.action !== "Check" && !isActive(run)) notifyPagesChanged();
+}
 
 /** The state of a store's migration as the server keeps it, polled while a run is active, and the actions on it. */
 export function useMigration(storeId: MaybeRefOrGetter<string | undefined>) {
@@ -54,10 +64,7 @@ export function useMigration(storeId: MaybeRefOrGetter<string | undefined>) {
     const before = status.value;
     status.value = next;
     if (notice.value?.lastRun && next.run?.id !== notice.value.lastRun.id) notice.value = undefined;
-    if (before && next.run && (before.run?.id !== next.run.id || before.run.state !== next.run.state)) {
-      migrationChanged.value++;
-      if (next.run.action !== "Check" && !isActive(next.run)) notifyPagesChanged();
-    }
+    if (before && next.run && (before.run?.id !== next.run.id || before.run.state !== next.run.state)) announceRun(next.run);
     if (isActive(next.run)) poll();
   }
 
@@ -79,7 +86,9 @@ export function useMigration(storeId: MaybeRefOrGetter<string | undefined>) {
     } catch (e) {
       if (id !== latestRead) return;
       const forbidden = e instanceof ApiError && e.status === 403;
-      if (status.value && !forbidden) {
+      // A refusal, such as of a store deleted meanwhile, is not a lost connection: it will be the answer again.
+      const refused = e instanceof ApiError && e.status < 500;
+      if (status.value && !refused) {
         connectionLost.value = true;
         failures++;
         poll();

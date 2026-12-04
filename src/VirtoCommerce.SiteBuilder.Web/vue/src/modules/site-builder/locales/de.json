@@ -706,6 +706,7 @@
       "TITLE": "Seiteneinstellungen verschieben",
       "BANNER": "In Page Builder erstellte Seiten speichern ihre Überschrift und Breadcrumbs möglicherweise in den Seiteneinstellungen. Prüfen Sie, welche Seiten das betrifft, und verschieben Sie diese in Abschnitte.",
       "BANNER_FOUND": "Die letzte Prüfung hat Seiten gefunden, die ihre Überschrift oder Breadcrumbs in den Seiteneinstellungen speichern. Verschieben Sie diese in Abschnitte.",
+      "BANNER_UNFINISHED": "Die letzte Prüfung oder Verschiebung wurde nicht abgeschlossen, daher speichern manche Seiten ihre Überschrift oder Breadcrumbs möglicherweise noch in den Seiteneinstellungen. Prüfen Sie erneut.",
       "INTRO": "In Page Builder erstellte Seiten speichern ihre Überschrift und Breadcrumbs in den Seiteneinstellungen. Dieses Werkzeug verschiebt sie in Abschnitte, die Sie im Designer bearbeiten können; im Storefront sehen die Seiten gleich aus. Beginnen Sie mit „Prüfen“: Dabei wird nichts geändert, sondern nur aufgelistet, was das Verschieben ändern würde.",
       "CHECK": "Prüfen",
       "MOVE": "Seiten verschieben",

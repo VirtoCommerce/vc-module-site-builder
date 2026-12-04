@@ -706,6 +706,7 @@
       "TITLE": "Flytt sideinnstillinger",
       "BANNER": "Sider som er laget i Page Builder, kan ha overskriften og brødsmulene i sideinnstillingene. Kontroller hvilke sider det gjelder, og flytt dem til seksjoner.",
       "BANNER_FOUND": "Den siste kontrollen fant sider som har overskriften eller brødsmulene i sideinnstillingene. Flytt dem til seksjoner.",
+      "BANNER_UNFINISHED": "Den siste kontrollen eller flyttingen ble ikke fullført, så noen sider kan fortsatt ha overskriften eller brødsmulene i sideinnstillingene. Kontroller på nytt.",
       "INTRO": "Sider som er laget i Page Builder, har overskriften og brødsmulene i sideinnstillingene. Dette verktøyet flytter dem til seksjoner som du kan redigere i designeren; sidene ser like ut i nettbutikken. Begynn med «Kontroller»: Det endrer ingenting og viser hva en flytting ville endret.",
       "CHECK": "Kontroller",
       "MOVE": "Flytt sider",

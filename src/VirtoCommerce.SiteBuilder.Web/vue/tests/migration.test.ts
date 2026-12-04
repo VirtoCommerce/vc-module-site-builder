@@ -77,11 +77,17 @@ test("no action is allowed during a run or without the permissions; a storefront
 test("the page list points to the migration until it was checked to be clean or the pages were moved", () => {
   assert.equal(hasPagesToMove(status()), true);
   assert.equal(hasPagesToMove(status({ run: run("Check", "Completed", { changed: 1 }) })), true);
+  assert.equal(hasPagesToMove(status({ run: run("Check", "Failed") })), true);
+  assert.equal(hasPagesToMove(status({ run: run("Check", "Interrupted") })), true);
+  assert.equal(hasPagesToMove(status({ run: run("Move", "Failed", { changed: 1 }) })), true);
+  assert.equal(hasPagesToMove(status({ run: run("Move", "Interrupted", { changed: 1 }) })), true);
   assert.equal(hasPagesToMove(status({ run: run("Check", "Completed") })), false);
   assert.equal(hasPagesToMove(status({ run: run("Check", "Running", { changed: 1 }) })), false);
   assert.equal(hasPagesToMove(status({ run: run("Move", "Running") })), false);
   assert.equal(hasPagesToMove(status({ run: run("Move", "Completed", { changed: 1 }) })), false);
+  assert.equal(hasPagesToMove(status({ run: run("Move", "Completed", { changed: 1, skipped: 1 }) })), false);
   assert.equal(hasPagesToMove(status({ run: run("Rollback", "Completed", { changed: 1 }) })), false);
+  assert.equal(hasPagesToMove(status({ run: run("Rollback", "Interrupted", { changed: 1 }) })), false);
   assert.equal(hasPagesToMove(status({ canRun: false })), false);
   assert.equal(hasPagesToMove(status({ storefrontReady: false })), false);
 });
@@ -110,8 +116,9 @@ test("every reason code and outcome has its text in every language", () => {
 });
 
 test("the migration's sentences are translated, not copied from English", () => {
+  const strings = (group: object): string[] => Object.values(group).flatMap((x) => (typeof x === "string" ? [x] : strings(x)));
   const texts = (locale: object) =>
-    Object.values((("default" in locale ? locale.default : locale) as typeof locales.en).SITE_BUILDER.MIGRATION).filter((x): x is string => typeof x === "string" && x.includes(" "));
+    strings((("default" in locale ? locale.default : locale) as typeof locales.en).SITE_BUILDER.MIGRATION).filter((x) => x.includes(" "));
   const english = new Set(texts(locales.en));
 
   for (const [code, locale] of Object.entries(locales)) {

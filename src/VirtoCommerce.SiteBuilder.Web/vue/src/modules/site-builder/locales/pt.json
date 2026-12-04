@@ -706,6 +706,7 @@
       "TITLE": "Mover ajustes da página",
       "BANNER": "As páginas criadas no Page Builder podem manter o título e a trilha de navegação nas configurações da página. Verifique quais fazem isso e mova-os para seções.",
       "BANNER_FOUND": "A última verificação encontrou páginas que mantêm o título ou a trilha de navegação nas configurações da página. Mova-os para seções.",
+      "BANNER_UNFINISHED": "A última verificação ou movimentação não terminou, portanto algumas páginas ainda podem manter o título ou a trilha de navegação nas configurações da página. Verifique novamente.",
       "INTRO": "As páginas criadas no Page Builder mantêm o título e a trilha de navegação nas configurações da página. Esta ferramenta os move para seções que você pode editar no designer; as páginas continuam iguais na loja. Comece por \"Verificar\": nada é alterado, e você vê o que a movimentação mudaria.",
       "CHECK": "Verificar",
       "MOVE": "Mover páginas",

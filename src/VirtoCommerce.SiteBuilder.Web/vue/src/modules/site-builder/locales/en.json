@@ -706,6 +706,7 @@
       "TITLE": "Move page settings",
       "BANNER": "Pages made in Page Builder may keep their heading and breadcrumbs in the page settings. Check which pages do and move them to sections.",
       "BANNER_FOUND": "The last check found pages that keep their heading or breadcrumbs in the page settings. Move them to sections.",
+      "BANNER_UNFINISHED": "The last check or move did not finish, so some pages may still keep their heading or breadcrumbs in the page settings. Check again.",
       "INTRO": "Pages made in Page Builder keep their heading and breadcrumbs in the page settings. This tool moves them to sections, which you can edit in the designer; the pages look the same on the storefront. Start with Check: it changes nothing and lists what a move would change.",
       "CHECK": "Check",
       "MOVE": "Move pages",

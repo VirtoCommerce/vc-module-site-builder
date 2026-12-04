@@ -706,6 +706,7 @@
       "TITLE": "Sposta impostazioni pagina",
       "BANNER": "Le pagine create in Page Builder potrebbero conservare il titolo e le breadcrumb nelle impostazioni della pagina. Controlla quali lo fanno e spostali in sezioni.",
       "BANNER_FOUND": "L'ultimo controllo ha trovato pagine che conservano il titolo o le breadcrumb nelle impostazioni della pagina. Spostali in sezioni.",
+      "BANNER_UNFINISHED": "L'ultimo controllo o spostamento non è terminato, quindi alcune pagine potrebbero ancora conservare il titolo o le breadcrumb nelle impostazioni della pagina. Controlla di nuovo.",
       "INTRO": "Le pagine create in Page Builder conservano il titolo e le breadcrumb nelle impostazioni della pagina. Questo strumento li sposta in sezioni che puoi modificare nel designer; nello storefront le pagine restano uguali. Inizia con «Controlla»: non modifica nulla ed elenca ciò che lo spostamento cambierebbe.",
       "CHECK": "Controlla",
       "MOVE": "Sposta pagine",

@@ -706,6 +706,7 @@
       "TITLE": "Przenieś ustawienia stron",
       "BANNER": "Strony utworzone w Page Builder mogą przechowywać nagłówek i okruszki nawigacyjne w ustawieniach strony. Sprawdź, które to strony, i przenieś te elementy do sekcji.",
       "BANNER_FOUND": "Ostatnie sprawdzenie znalazło strony, które przechowują nagłówek lub okruszki nawigacyjne w ustawieniach strony. Przenieś je do sekcji.",
+      "BANNER_UNFINISHED": "Ostatnie sprawdzenie lub przeniesienie nie zostało ukończone, więc niektóre strony mogą nadal przechowywać nagłówek lub okruszki nawigacyjne w ustawieniach strony. Sprawdź ponownie.",
       "INTRO": "Strony utworzone w Page Builder przechowują nagłówek i okruszki nawigacyjne w ustawieniach strony. To narzędzie przenosi je do sekcji, które można edytować w projektancie; w sklepie strony wyglądają tak samo. Zacznij od „Sprawdź”: niczego nie zmienia i pokazuje, co zmieniłoby przeniesienie.",
       "CHECK": "Sprawdź",
       "MOVE": "Przenieś strony",

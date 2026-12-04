@@ -258,6 +258,20 @@ describe("a run in progress", () => {
     expect(reads()).toBe(before);
   });
 
+  it("shows the server's refusal instead of polling once the store is gone", async () => {
+    server.run = queued("Check");
+    const wrapper = await mountBlade();
+    platform.on("GET", MIGRATION, answer(400, { error: 'Store "s1" does not exist.' }));
+
+    await pass(2_000);
+
+    expect(alerts(wrapper)).toEqual(['Store "s1" does not exist.']);
+    expect(retry(wrapper)).toBeDefined();
+    const before = reads();
+    await pass(60_000);
+    expect(reads()).toBe(before);
+  });
+
   it("is not polled after the blade closes, not even by an answer that comes later", async () => {
     server.run = queued("Check");
     const wrapper = await mountBlade();
@@ -373,6 +387,7 @@ describe("starting an action", () => {
 
     expect(popup.showConfirmation).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain("There is nothing to roll back");
+    expect(announced(wrapper)).toContain("There is nothing to roll back");
     expect(platform.to(ROLLBACK)).toHaveLength(1);
   });
 

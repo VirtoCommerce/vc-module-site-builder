@@ -138,7 +138,7 @@ const VARIANTS: Record<MigrationOutcome, "success" | "info" | "warning" | "dange
   Failed: "danger",
 };
 
-/** Next to the page list the blade is as narrow as a phone, where five columns cannot be read. */
+/** Next to the page list the blade is as narrow as a phone, where the table's columns cannot be read. */
 const NARROW_WIDTH = 640;
 
 const { t } = useI18n({ useScope: "global" });
