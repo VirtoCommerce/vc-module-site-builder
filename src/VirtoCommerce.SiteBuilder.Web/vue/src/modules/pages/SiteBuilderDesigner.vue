@@ -932,10 +932,10 @@ const bridge = usePreviewBridge({
   },
 });
 
-function designerSchemas(catalog: Catalog): Schemas {
-  const sections = namedSections(keptCustomSections(catalog.sections), locale.value, designer.languages.value.default ?? "");
+function designerSchemas(storefrontCatalog: Catalog): Schemas {
+  const sections = namedSections(keptCustomSections(storefrontCatalog.sections), locale.value, designer.languages.value.default ?? "");
   return {
-    ...catalog,
+    ...storefrontCatalog,
     sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...sections },
   };
 }

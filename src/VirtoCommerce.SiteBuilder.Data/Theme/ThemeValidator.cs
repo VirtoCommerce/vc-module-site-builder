@@ -21,25 +21,7 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
         // a type the theme holds is one the storefront renders, whether or not its preview has seen it
         var themeCatalog = catalog == null ? null : ThemeCustomSections.AddToCatalog(catalog, source.CustomSections);
 
-        foreach (var (key, document) in source.Templates)
-        {
-            var file = ThemeStorage.GetTemplateFile(key);
-            if (!ThemeStorage.IsTemplateKey(key))
-            {
-                errors.Add($"{file}: not a template key");
-                continue;
-            }
-
-            if (GetPageDocument(document) is not { } pageDocument)
-            {
-                errors.Add($"{file}: not a page document");
-                continue;
-            }
-
-            var allowPageContent = key.StartsWith(ContentPageType, StringComparison.Ordinal);
-            var publishedTypes = GetPublishedTypes(source.Published?.Templates.TryGetValue(key, out var published) == true ? published : null);
-            ValidateItems((JArray)pageDocument["content"], ModuleConstants.SchemaKinds.Sections, file, themeCatalog, errors, allowPageContent, publishedTypes);
-        }
+        ValidateTemplates(source, themeCatalog, errors);
 
         foreach (var (file, sectionGroup, published) in new[]
         {
@@ -63,6 +45,29 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
         }
 
         return errors;
+    }
+
+    private void ValidateTemplates(ThemeSource source, JObject themeCatalog, List<string> errors)
+    {
+        foreach (var (key, document) in source.Templates)
+        {
+            var file = ThemeStorage.GetTemplateFile(key);
+            if (!ThemeStorage.IsTemplateKey(key))
+            {
+                errors.Add($"{file}: not a template key");
+                continue;
+            }
+
+            if (GetPageDocument(document) is not { } pageDocument)
+            {
+                errors.Add($"{file}: not a page document");
+                continue;
+            }
+
+            var allowPageContent = key.StartsWith(ContentPageType, StringComparison.Ordinal);
+            var publishedTypes = GetPublishedTypes(source.Published?.Templates.TryGetValue(key, out var published) == true ? published : null);
+            ValidateItems((JArray)pageDocument["content"], ModuleConstants.SchemaKinds.Sections, file, themeCatalog, errors, allowPageContent, publishedTypes);
+        }
     }
 
     /// <param name="publishedTypes">The types the file places as it is live, see <see cref="GetPublishedTypes"/>.</param>
