@@ -872,8 +872,8 @@ const colorScheme = ref<ColorScheme>("light");
 
 let versionView: { draft: DraftMessage; render: RenderMessage } | undefined;
 
-function showCatalog(catalog: Catalog) {
-  const localized = localizedSchemas({ ...catalog, sections: keptCustomSections(catalog.sections) }, locale.value, designer.languages.value.default ?? "");
+function showCatalog(schemaCatalog: Catalog) {
+  const localized = localizedSchemas({ ...schemaCatalog, sections: keptCustomSections(schemaCatalog.sections) }, locale.value, designer.languages.value.default ?? "");
   designer.schemas.value = {
     ...localized,
     sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...localized.sections },
