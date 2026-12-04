@@ -66,9 +66,10 @@ public class DesignerOperationService(
     private async Task<SiteBuilderOperationResult<DesignerSaveResult>> SaveInternalAsync(DesignerSaveOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
+        var (page, themeFiles) = PartsOf(request.Changes);
         var contentRequest = new SiteBuilderContentRequest { StoreId = request.StoreId, CatalogHash = request.CatalogHash };
-        var (group, refused) = await CheckDesignerRequestAsync(contentRequest, request.Changes?.ThemeFiles?.Select(x => x?.Path) ?? [],
-            request.Changes?.Page?.GroupId, designerSaveValidator, request.Changes, user, cancellationToken);
+        var (group, refused) = await CheckDesignerRequestAsync(contentRequest, themeFiles.Select(x => x?.Path), page?.GroupId, designerSaveValidator,
+            request.Changes, user, cancellationToken);
         if (refused != null)
         {
             return refused.As<DesignerSaveResult>();
@@ -81,8 +82,7 @@ public class DesignerOperationService(
             return unmerged;
         }
 
-        var page = toSave.Changes.Page;
-        var themeFiles = toSave.Changes.ThemeFiles ?? [];
+        (page, themeFiles) = PartsOf(toSave.Changes);
         if (!TryParseDesignerFiles(page, themeFiles, out var files, out var parseError))
         {
             return SiteBuilderOperationResult.Invalid(parseError).As<DesignerSaveResult>();
@@ -97,6 +97,8 @@ public class DesignerOperationService(
         var result = await CheckThemeFilesAndSaveAsync(toSave, group, files, themeFiles, user, cancellationToken);
         return await AnswerSaveAsync(request, group, result, merged: toSave != request, cancellationToken);
     }
+
+    private static (DesignerSavePage Page, IList<DesignerSaveFile> ThemeFiles) PartsOf(DesignerSaveRequest changes) => (changes?.Page, changes?.ThemeFiles ?? []);
 
     /// <summary>The save as it is answered: a stale version with what is stored now, a merged save marked so.</summary>
     private async Task<SiteBuilderOperationResult<DesignerSaveResult>> AnswerSaveAsync(DesignerSaveOperationRequest request, GroupedSiteBuilderPage group,

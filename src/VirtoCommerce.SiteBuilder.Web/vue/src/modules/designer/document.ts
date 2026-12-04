@@ -23,7 +23,8 @@ export function withPlaceIds(content: Item[]): Item[] {
   const used = new Set(content.flatMap((x) => [x, ...(x.blocks ?? [])]).filter(hasId).map((x) => x.id));
   const unique = (id: string) => {
     let candidate = id;
-    for (let n = 2; used.has(candidate); n++) candidate = `${id}-${n}`;
+    let n = 2;
+    while (used.has(candidate)) candidate = `${id}-${n++}`;
     used.add(candidate);
     return candidate;
   };
