@@ -38,7 +38,8 @@ public class ThemePublisher(
     ILogger<ThemePublisher> logger,
     ISiteBuilderContentGuard contentGuard,
     IThemePaletteService themePaletteService,
-    ICustomSectionValidator customSectionValidator) : IThemePublisher
+    ICustomSectionValidator customSectionValidator,
+    IThemeTemplatePageReferenceService templatePageReferenceService) : IThemePublisher
 {
     private const string PaletteTokensKey = "paletteTokens";
 
@@ -80,7 +81,10 @@ public class ThemePublisher(
         var source = await GetThemeSourceAsync(storage, includeDrafts: true);
         var result = AbstractTypeFactory<ThemePublicationPreview>.TryCreateInstance();
         result.Drafts = GetDraftVersions(storeId, storage, source);
-        var errors = ValidateThemeSource(source, catalog, includeDrafts: true).Concat(ValidateCustomSections(source, catalog)).ToList();
+        var errors = ValidateThemeSource(source, catalog, includeDrafts: true)
+            .Concat(ValidateCustomSections(source, catalog))
+            .Concat(await ValidateDeletedTemplatesAsync(storeId, source, cancellationToken))
+            .ToList();
         if (errors.Count > 0)
         {
             throw new ThemeValidationException([.. errors]);
@@ -127,6 +131,7 @@ public class ThemePublisher(
         result.Publication = await storage.GetCurrentPublicationAsync();
         result.Drafts = await GetDraftsAsync(storage);
         result.NewDrafts = await GetNewDraftsAsync(storage, result.Drafts);
+        result.DeletedDrafts = await GetDeletedDraftsAsync(storage, result.Drafts);
 
         return result;
     }
@@ -182,7 +187,10 @@ public class ThemePublisher(
         // a first publication has left out what fails, so a second pass, whose verdict could differ, would only fail it
         IList<string> customSectionErrors = catalogHash == null ? [] : ValidateCustomSections(source, catalog);
 
-        var errors = ValidateThemeSource(source, validationCatalog, includeDrafts).Concat(customSectionErrors).ToList();
+        var errors = ValidateThemeSource(source, validationCatalog, includeDrafts)
+            .Concat(customSectionErrors)
+            .Concat(await ValidateDeletedTemplatesAsync(storeId, source, requestToken))
+            .ToList();
         if (errors.Count > 0)
         {
             throw new ThemeValidationException([.. errors]);
@@ -247,6 +255,31 @@ public class ThemePublisher(
         return (includeDrafts && HasPaletteDraft(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
             .Concat(includeDrafts ? ValidateSectionColors(source) : [])
             .ToList();
+    }
+
+    /// <summary>
+    /// A template the publication deletes must be named by no rule it puts live and by no page of the store, as a page or a rule naming it would
+    /// get the default template without a word.
+    /// </summary>
+    protected virtual async Task<IList<string>> ValidateDeletedTemplatesAsync(string storeId, ThemeSource source, CancellationToken cancellationToken)
+    {
+        var errors = new List<string>();
+        foreach (var key in source.DeletedTemplates.Order(StringComparer.Ordinal))
+        {
+            var references = ThemeTemplateDeletion.FindRules(source.Rules, key)
+                .Concat(await templatePageReferenceService.FindAsync(storeId, key, cancellationToken))
+                .ToList();
+
+            var file = ThemeStorage.GetTemplateFile(key);
+            errors.AddRange(references.Take(ThemeTemplateDeletion.ListedReferences).Select(x =>
+                $"{file}: the draft deletes the template, but {ThemeTemplateDeletion.Describe(x)} still names it"));
+            if (references.Count > ThemeTemplateDeletion.ListedReferences)
+            {
+                errors.Add($"{file}: and {references.Count - ThemeTemplateDeletion.ListedReferences} more rules and pages still name it");
+            }
+        }
+
+        return errors;
     }
 
     /// <summary>Each type's own rules, and their size together.</summary>
@@ -604,12 +637,36 @@ public class ThemePublisher(
         return newDrafts;
     }
 
+    protected virtual async Task<IList<string>> GetDeletedDraftsAsync(IThemeStorage storage, IEnumerable<string> drafts)
+    {
+        var deleted = new List<string>();
+        foreach (var file in drafts.Where(x => GetTemplateKey(x) != null))
+        {
+            if (ThemeTemplateDeletion.IsTombstone(await storage.ReadAsync(storage.GetDraftPath(file))))
+            {
+                deleted.Add(file);
+            }
+        }
+
+        return deleted;
+    }
+
+    /// <summary>The draft of a template that deletes it: publishing it removes the live file.</summary>
+    protected virtual bool IsDeletion(string file, string content) => GetTemplateKey(file) != null && ThemeTemplateDeletion.IsTombstone(content);
+
     protected virtual async Task<JToken> ReadThemeFileAsync(IThemeStorage storage, ThemeSource source, string file, bool includeDrafts)
     {
         var draft = includeDrafts ? await storage.ReadAsync(storage.GetDraftPath(file)) : null;
         if (draft != null)
         {
             source.Drafts[file] = draft;
+        }
+
+        // a deleted template is left out of the source, and its draft goes live as the removal of the live file
+        if (ThemeTemplateDeletion.IsTombstone(draft) && GetTemplateKey(file) is { } deleted)
+        {
+            source.DeletedTemplates.Add(deleted);
+            return null;
         }
 
         var content = draft ?? await storage.ReadAsync(file);
@@ -649,7 +706,14 @@ public class ThemePublisher(
         {
             cancellationToken.ThrowIfCancellationRequested();
             replaced.Add(new LiveFile(file, await storage.ReadAsync(file)));
-            await storage.WriteAsync(file, content);
+            if (IsDeletion(file, content))
+            {
+                await storage.RemoveAsync([file]);
+            }
+            else
+            {
+                await storage.WriteAsync(file, content);
+            }
         }
     }
 
@@ -716,7 +780,8 @@ public class ThemePublisher(
             {
                 var file = AbstractTypeFactory<PublishedThemeFile>.TryCreateInstance();
                 file.Path = storage.GetPath(x.Key);
-                file.Content = x.Value;
+                // a removed file has no content for the history to keep
+                file.Content = IsDeletion(x.Key, x.Value) ? null : x.Value;
 
                 return file;
             })
@@ -730,7 +795,7 @@ public class ThemePublisher(
             return;
         }
 
-        var changedEntries = files.Select(x => CreateChangedEntry(x.Path, EntryState.Modified)).ToList();
+        var changedEntries = files.Select(x => CreateChangedEntry(x.Path, x.Content == null ? EntryState.Deleted : EntryState.Modified)).ToList();
         await eventPublisher.Publish(new SiteBuilderContentChangedEvent(ContentConstants.ContentTypes.Themes, changedEntries), cancellationToken);
 
         var record = ContentHistoryRecord.Create(ModuleConstants.GitHistory.PublishedSummary, Guid.NewGuid().ToString("N"), user);

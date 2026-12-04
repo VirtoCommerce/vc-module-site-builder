@@ -15,6 +15,14 @@ public interface IThemeOperationService
     Task<SiteBuilderOperationResult<ThemePublicationPointer>> PublishAsync(ThemePublishOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Deletes an alternate template in the theme's draft, with builder:update and builder:templates for the store. Refused as Invalid, with
+    /// <see cref="ThemeTemplateDeleteResult.References"/> filled in, while a template rule or a page names the template; product, category and
+    /// page cannot be deleted.
+    /// </summary>
+    Task<SiteBuilderOperationResult<ThemeTemplateDeleteResult>> DeleteTemplateAsync(ThemeTemplateDeleteRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken = default);
+
     /// <summary>The current publication and the files with drafts.</summary>
     Task<SiteBuilderOperationResult<ThemeStatus>> GetStatusAsync(SiteBuilderOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default);

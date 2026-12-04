@@ -605,6 +605,9 @@ export function useDesigner() {
         : [],
   }));
 
+  /** The version of a theme file as the editor read or last saved it. */
+  const themeFileVersion = (path: string): string | undefined => themeETags.value[path] || undefined;
+
   async function refreshThemeStatus() {
     if (!storeId.value) return;
     themeStatus.value = await api.themeStatus(storeId.value).catch(() => themeStatus.value);
@@ -819,6 +822,7 @@ export function useDesigner() {
     shared,
     themeFileOpen,
     themeStatus,
+    themeFileVersion,
     refreshThemeStatus,
     discardable,
     discardDrafts,

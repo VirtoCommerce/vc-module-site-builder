@@ -8,6 +8,10 @@ import type { ThemeStatus } from "./themePublication";
 export const draftedTemplateKeys = (status: ThemeStatus | undefined): string[] =>
   [...new Set((status?.drafts ?? []).map((x) => templateKeyOf(x)).filter((x): x is string => !!x))].sort(byCodeUnit);
 
+/** Templates whose draft deletes them: listed until the publication removes them, and a Discard brings them back. */
+export const deletedTemplateKeys = (status: ThemeStatus | undefined): string[] =>
+  [...new Set((status?.deletedDrafts ?? []).map((x) => templateKeyOf(x)).filter((x): x is string => !!x))].sort(byCodeUnit);
+
 export interface ThemeFileSource<T> {
   keys: () => Promise<string[]>;
   /** The draft, else the live file. */

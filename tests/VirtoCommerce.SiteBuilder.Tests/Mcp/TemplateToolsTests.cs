@@ -315,6 +315,118 @@ public sealed class TemplateToolsTests : IAsyncDisposable
         Assert.Contains("page templates only", result.Error, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheDelete_NeedsBuilderUpdateAndTemplates()
+    {
+        var tool = _context.Harness.GetTool("delete_template");
+
+        Assert.True(_context.Harness.IsVisible(tool, Designer()));
+        Assert.False(_context.Harness.IsVisible(tool, McpTestUser.Create("editor").WithPermissions(Permissions.Read, Permissions.Update)));
+        Assert.False(_context.Harness.IsVisible(tool, McpTestUser.Create("templates").WithPermissions(Permissions.Read, Permissions.Templates)));
+    }
+
+    [Fact]
+    public async Task TheDeleteDryRun_ListsTheRulesThatNameTheTemplate_WithoutAskingOrDeleting()
+    {
+        await SeedAsync();
+        var before = _context.ReadThemeFile(StoreA, "templates/product.bicycles.json", draft: true);
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.bicycles", dryRun = true });
+
+        var change = result.EnsureSucceeded().Read<ThemeFileChange>();
+        Assert.False(result.AskedForConfirmation);
+        Assert.True(change.DryRun);
+        Assert.Equal(["product rule 'bikes' (number 1)"], change.Errors);
+        Assert.Contains(change.Warnings, x => x.Contains("never published", StringComparison.Ordinal));
+        Assert.Equal(before, _context.ReadThemeFile(StoreA, "templates/product.bicycles.json", draft: true));
+    }
+
+    [Fact]
+    public async Task TheDeleteDryRun_WarnsThatThePublishedTemplatesUnpublishedChangesAreLost()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate, draft: true);
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video", dryRun = true });
+
+        var change = result.EnsureSucceeded().Read<ThemeFileChange>();
+        Assert.Contains(change.Warnings, x => x.Contains("changes that are not published", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ATemplateInUse_IsNotDeleted()
+    {
+        await SeedAsync();
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.bicycles" });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("is in use", result.Error, StringComparison.Ordinal);
+        Assert.Contains("product rule 'bikes'", result.Error, StringComparison.Ordinal);
+        Assert.Equal(ProductTemplate, _context.ReadThemeFile(StoreA, "templates/product.bicycles.json", draft: true));
+    }
+
+    [Fact]
+    public async Task AnUnusedPublishedTemplate_IsDeletedInTheDraftOnceConfirmed_AndTheLiveSiteKeepsIt()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video" });
+
+        var change = result.EnsureSucceeded().Read<ThemeFileChange>();
+        Assert.True(result.AskedForConfirmation);
+        Assert.Contains("publish_theme", change.NextStep, StringComparison.Ordinal);
+        Assert.Equal(ProductTemplate, _context.ReadThemeFile(StoreA, "templates/product.video.json"));
+        Assert.True(ThemeTemplateDeletion.IsTombstone(_context.ReadThemeFile(StoreA, "templates/product.video.json", draft: true)));
+
+        var search = (await _context.CallAsync(Reader(), "search_templates", new { store_id = StoreA, template_key = "product.video" })).EnsureSucceeded().Read<TemplateSearch>();
+        Assert.True(search.Items.Single().Deleted);
+        Assert.Contains("deletes template 'product.video'", search.Template.Note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADeclinedDelete_DeletesNothing()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video" },
+            new McpToolCallOptions { DeclineConfirmation = true });
+
+        Assert.Equal(McpToolCallOutcome.Declined, result.Outcome);
+        Assert.Null(_context.ReadThemeFile(StoreA, "templates/product.video.json", draft: true));
+    }
+
+    [Theory]
+    [InlineData("product")]
+    [InlineData("category")]
+    [InlineData("page")]
+    public async Task ADefaultTemplate_CannotBeDeleted(string key)
+    {
+        await SeedAsync();
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = key, dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("Only an alternate template", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADeletedTemplate_IsCreatedAgainByAnEditWithCopyOf()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ThemeTemplateDeletion.Tombstone, draft: true);
+
+        var edit = await _context.CallAsync(Designer(), "edit_template", new { store_id = StoreA, template_key = "product.video", copy_of = "product" });
+
+        Assert.Equal("create_template", edit.EnsureSucceeded().Read<ThemeFileChange>().Action);
+        var search = (await _context.CallAsync(Reader(), "search_templates", new { store_id = StoreA })).EnsureSucceeded().Read<TemplateSearch>();
+        Assert.Null(search.Items.Single(x => x.Key == "product.video").Deleted);
+    }
+
     private async Task<string> VersionOfAsync(string key) =>
         (await _context.CallAsync(Reader(), "search_templates", new { store_id = StoreA, template_key = key })).EnsureSucceeded().Read<TemplateSearch>().Template.VersionToken;
 }

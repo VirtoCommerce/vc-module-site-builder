@@ -1,0 +1,391 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Newtonsoft.Json.Linq;
+using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Services;
+using VirtoCommerce.SiteBuilder.Data.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
+using VirtoCommerce.SiteBuilder.Web.Controllers.Api;
+using VirtoCommerce.StoreModule.Core.Model;
+using Xunit;
+using Permissions = VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
+
+namespace VirtoCommerce.SiteBuilder.Tests;
+
+public class ThemeTemplateDeleteTests
+{
+    // The snapshot cache region is static and keyed by store id, and other classes publish in parallel.
+    private const string StoreId = "template-delete";
+    private const string Key = "product.with-video";
+    private const string File = "default/templates/product.with-video.json";
+    private const string Rules = "default/config/template_rules.json";
+    private const string Pointer = "default/snapshots/current.json";
+
+    private readonly FakeBlobStorage _storage = new();
+    private readonly InProcessDistributedLock _lock = new();
+    private readonly FakeStoreService _stores = new(new Store { Id = StoreId, DefaultLanguage = "en-US", Languages = ["en-US"], DynamicProperties = [] });
+    private readonly FakePageReferences _pages = new();
+    private readonly ThemeStorageFactory _themes;
+    private string _catalog;
+
+    public ThemeTemplateDeleteTests()
+    {
+        _themes = new ThemeStorageFactory(_stores, _storage, _storage, _storage);
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static ClaimsPrincipal User { get; } = new(new ClaimsIdentity([new Claim(ClaimTypes.Name, "alice")], "test"));
+
+    [Fact]
+    public async Task DeleteAsync_PublishedTemplate_WritesADraftThatDeletesItAndKeepsTheLiveFile()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+
+        var result = await Templates().DeleteAsync(StoreId, Key, eTag: null, Ct);
+
+        Assert.Equal((Key, File, true), (result.Key, result.Path, result.Published));
+        Assert.Empty(result.References);
+        Assert.Equal(ThemeTemplateDeletion.Tombstone, _storage.Files[Theme(File + "-draft")]);
+        Assert.Equal(Template("product-info"), _storage.Files[Theme(File)]);
+        Assert.Single(_storage.Events);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_TemplateNeverPublished_RemovesItsDraft()
+    {
+        _storage.Files[Theme(File + "-draft")] = Template("product-info");
+
+        var result = await Templates().DeleteAsync(StoreId, Key, eTag: null, Ct);
+
+        Assert.False(result.Published);
+        Assert.False(_storage.Files.ContainsKey(Theme(File + "-draft")));
+        Assert.False(_storage.Files.ContainsKey(Theme(File)));
+    }
+
+    [Theory]
+    [InlineData("product")]
+    [InlineData("category")]
+    [InlineData("page")]
+    [InlineData("not a key")]
+    [InlineData(null)]
+    public async Task DeleteAsync_DefaultTemplateOrNoKey_IsRefused(string key)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => Templates().DeleteAsync(StoreId, key, eTag: null, Ct));
+    }
+
+    [Theory]
+    [InlineData("product")]
+    [InlineData("category")]
+    [InlineData("page")]
+    public async Task DeleteTemplateAsync_DefaultTemplate_IsInvalidAndWritesNothing(string key)
+    {
+        _storage.Files[Theme($"default/templates/{key}.json")] = Template();
+
+        var result = await Service().DeleteTemplateAsync(Request(key), User, Ct);
+
+        Assert.Equal((SiteBuilderOperationStatus.Invalid, ThemeTemplateService.NotDeletableMessage), (result.Status, result.Error));
+        Assert.Empty(_storage.Written);
+    }
+
+    [Fact]
+    public async Task DeleteTemplateAsync_RuleOfTheDraftPicksIt_IsRefusedWithTheRuleAndWritesNothing()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+        _storage.Files[Theme(Rules)] = """{ "product": [] }""";
+        _storage.Files[Theme(Rules + "-draft")] =
+            $$"""{ "product": [ { "id": "video", "template": "product.other" }, { "id": "bikes", "template": "{{Key}}", "when": { "category": ["bikes"] } } ] }""";
+        _storage.Written.Clear();
+
+        var result = await Service().DeleteTemplateAsync(Request(Key), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+        var rule = Assert.Single(result.Value.References);
+        Assert.Equal((ThemeTemplateReference.RuleKind, "bikes", "product", 2), (rule.Kind, rule.Id, rule.Name, rule.Position));
+        Assert.Equal(["product rule 'bikes' (number 2)"], result.Errors);
+        Assert.Empty(_storage.Written);
+        Assert.Empty(_storage.Events);
+    }
+
+    [Fact]
+    public async Task DeleteTemplateAsync_TemplateTheStorefrontsDefaultRulesPick_IsRefused()
+    {
+        // without a rules file the storefront gives B2C stores product.b2c
+        _storage.Files[Theme("default/templates/product.b2c.json")] = Template("product-info");
+
+        var result = await Service().DeleteTemplateAsync(Request("product.b2c"), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+        Assert.Equal("default-b2c", Assert.Single(result.Value.References).Id);
+    }
+
+    [Fact]
+    public async Task DeleteTemplateAsync_PageNamesIt_IsRefusedWithThePage()
+    {
+        _storage.Files[Theme("default/templates/page.landing.json")] = Template("page-content");
+        _pages.References["page.landing"] =
+            [new ThemeTemplateReference { Kind = ThemeTemplateReference.PageKind, Id = "g1", Name = "Spring sale", Permalink = "/spring", CultureName = "en-US" }];
+
+        var result = await Service().DeleteTemplateAsync(Request("page.landing"), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+        Assert.Equal(["page 'Spring sale' (/spring, en-US, draft)"], result.Errors);
+        Assert.False(_storage.Files.ContainsKey(Theme("default/templates/page.landing.json-draft")));
+    }
+
+    [Fact]
+    public async Task DeleteTemplateAsync_ManyPagesNameIt_ListsTenAndCountsTheOthers()
+    {
+        _storage.Files[Theme("default/templates/page.landing.json")] = Template("page-content");
+        _pages.References["page.landing"] = Enumerable.Range(1, 100)
+            .Select(i => new ThemeTemplateReference { Kind = ThemeTemplateReference.PageKind, Id = $"g{i}", Name = $"P{i}", Permalink = $"/p{i}", Published = true })
+            .ToList();
+
+        var result = await Service().DeleteTemplateAsync(Request("page.landing"), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+        Assert.Equal(11, result.Errors.Count);
+        Assert.Equal("and 90 more", result.Errors[^1]);
+        Assert.Equal(100, result.Value.References.Count);
+    }
+
+    [Fact]
+    public async Task DeleteTemplateAsync_TemplateChangedSinceItWasRead_IsAConflict()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+        var eTag = await VersionOfAsync(File);
+        _storage.Files[Theme(File + "-draft")] = Template("product-info", "text");
+
+        var result = await Service().DeleteTemplateAsync(Request(Key, eTag), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Conflict, result.Status);
+        Assert.Equal(Template("product-info", "text"), _storage.Files[Theme(File + "-draft")]);
+    }
+
+    [Fact]
+    public async Task DeleteTemplateAsync_AtTheVersionRead_Succeeds()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+
+        var result = await Service().DeleteTemplateAsync(Request(Key, await VersionOfAsync(File)), User, Ct);
+
+        Assert.True(result.Succeeded);
+        Assert.True(result.Value.Published);
+    }
+
+    [Fact]
+    public async Task DeleteTemplateAsync_NoSuchTemplateOrDeletedAlready_IsNotFound()
+    {
+        Assert.Equal(SiteBuilderOperationStatus.NotFound, (await Service().DeleteTemplateAsync(Request(Key), User, Ct)).Status);
+
+        _storage.Files[Theme(File)] = Template("product-info");
+        _storage.Files[Theme(File + "-draft")] = ThemeTemplateDeletion.Tombstone;
+
+        Assert.Equal(SiteBuilderOperationStatus.NotFound, (await Service().DeleteTemplateAsync(Request(Key), User, Ct)).Status);
+    }
+
+    [Theory]
+    [InlineData(StoreId, Permissions.Update)]
+    [InlineData(StoreId, Permissions.Templates)]
+    [InlineData("other", Permissions.Update, Permissions.Templates)]
+    public async Task DeleteTemplateAsync_WithoutBothPermissionsForTheStore_IsForbidden(string storeId, params string[] permissions)
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+
+        var result = await Service(new FakeAuthorizationService(storeId, permissions)).DeleteTemplateAsync(Request(Key), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Forbidden, result.Status);
+        Assert.False(_storage.Files.ContainsKey(Theme(File + "-draft")));
+    }
+
+    [Fact]
+    public async Task DeleteTemplateAsync_WithBothPermissionsForTheStore_Succeeds()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+
+        var result = await Service(new FakeAuthorizationService(StoreId, Permissions.Update, Permissions.Templates)).DeleteTemplateAsync(Request(Key), User, Ct);
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task DeletedTemplate_ReadsAsNoFileAndIsListedAsDeleted()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+        await Templates().DeleteAsync(StoreId, Key, eTag: null, Ct);
+
+        var read = await Drafts().ReadAsync(StoreId, File, Ct);
+        var status = await Publisher().GetStatusAsync(StoreId, Ct);
+
+        Assert.Null(read.Content);
+        Assert.Equal(["templates/product.with-video.json"], status.DeletedDrafts);
+        Assert.Equal(["templates/product.with-video.json"], status.Drafts);
+        Assert.Empty(status.NewDrafts);
+    }
+
+    [Fact]
+    public async Task DiscardOfTheDraft_BringsTheTemplateBack()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+        await Templates().DeleteAsync(StoreId, Key, eTag: null, Ct);
+        var eTag = await VersionOfAsync(File);
+
+        var discarded = await Drafts().DiscardDraftsAsync(StoreId, [File], new Dictionary<string, string> { [File] = eTag }, _ => Task.CompletedTask, Ct);
+
+        Assert.Equal(DraftDiscardStatus.Discarded, Assert.Single(discarded).Status);
+        Assert.False(_storage.Files.ContainsKey(Theme(File + "-draft")));
+        Assert.Equal(Template("product-info"), (await Drafts().ReadAsync(StoreId, File, Ct)).Content);
+    }
+
+    [Fact]
+    public async Task SaveOverTheDeletion_WritesTheTemplateAgain()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+        await Templates().DeleteAsync(StoreId, Key, eTag: null, Ct);
+        var eTag = await VersionOfAsync(File);
+
+        await Drafts().SaveDraftsAsync(StoreId, new Dictionary<string, string> { [File] = Template("product-info", "text") },
+            new Dictionary<string, string> { [File] = eTag }, _ => Task.FromResult(0), Ct);
+
+        Assert.Equal(Template("product-info", "text"), (await Drafts().ReadAsync(StoreId, File, Ct)).Content);
+        Assert.Empty((await Publisher().GetStatusAsync(StoreId, Ct)).DeletedDrafts);
+    }
+
+    [Fact]
+    public async Task Publish_DeletedTemplate_RemovesTheLiveFileAndLeavesItOutOfTheSnapshot()
+    {
+        await SeedCatalogAsync();
+        _storage.Files[Theme(File)] = Template("product-info");
+        _storage.Files[Theme("default/templates/product.json")] = Template("product-info");
+        await Templates().DeleteAsync(StoreId, Key, eTag: null, Ct);
+
+        var publication = await Publisher().PublishAsync(StoreId, _catalog, User, Ct);
+
+        Assert.False(_storage.Files.ContainsKey(Theme(File)));
+        Assert.False(_storage.Files.ContainsKey(Theme(File + "-draft")));
+        var snapshot = JObject.Parse(_storage.Files[Theme($"default/snapshots/{publication}/en-US.json")]);
+        Assert.Equal(["product"], ((JObject)snapshot["templates"]).Properties().Select(x => x.Name));
+        Assert.Empty((await Publisher().GetStatusAsync(StoreId, Ct)).Drafts);
+    }
+
+    [Fact]
+    public async Task Publish_DeletedTemplateARuleStillPicks_IsRefusedAndKeepsTheTemplate()
+    {
+        await SeedCatalogAsync();
+        _storage.Files[Theme(File)] = Template("product-info");
+        await Templates().DeleteAsync(StoreId, Key, eTag: null, Ct);
+        // a rule added after the delete, as a rules save does not look at the templates
+        _storage.Files[Theme(Rules + "-draft")] = $$"""{ "product": [ { "id": "video", "template": "{{Key}}" } ] }""";
+
+        var error = await Assert.ThrowsAsync<ThemeValidationException>(() => Publisher().PublishAsync(StoreId, _catalog, User, Ct));
+
+        Assert.Contains("templates/product.with-video.json: the draft deletes the template, but product rule 'video' (number 1) still names it", error.Errors);
+        Assert.True(_storage.Files.ContainsKey(Theme(File)));
+        Assert.False(_storage.Files.ContainsKey(Theme(Pointer)));
+    }
+
+    [Fact]
+    public async Task PublishDryRun_DeletedTemplateAPageStillNames_IsRefused()
+    {
+        await SeedCatalogAsync();
+        _storage.Files[Theme("default/templates/page.landing.json")] = Template("page-content");
+        await Templates().DeleteAsync(StoreId, "page.landing", eTag: null, Ct);
+        _pages.References["page.landing"] =
+            [new ThemeTemplateReference { Kind = ThemeTemplateReference.PageKind, Id = "g1", Name = "Spring sale", Permalink = "/spring", Published = true }];
+
+        var error = await Assert.ThrowsAsync<ThemeValidationException>(() => Publisher().PreviewPublishAsync(StoreId, _catalog, Ct));
+
+        Assert.Contains("templates/page.landing.json: the draft deletes the template, but page 'Spring sale' (/spring, published) still names it", error.Errors);
+    }
+
+    [Fact]
+    public async Task DeleteTemplateEndpoint_TemplateInUse_AnswersConflictWithTheReferences()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+        _storage.Files[Theme(Rules)] = $$"""{ "product": [ { "id": "video", "template": "{{Key}}" } ] }""";
+
+        var response = await Controller().DeleteTemplate(StoreId, Key, eTag: null, Ct);
+
+        var conflict = Assert.IsType<ConflictObjectResult>(response.Result);
+        Assert.Contains("\"references\":[{\"kind\":\"rule\",\"id\":\"video\"", PlatformJson.Serialize(conflict.Value));
+    }
+
+    [Fact]
+    public async Task DeleteTemplateEndpoint_TemplateNotInUse_AnswersTheDeletion()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+
+        var response = await Controller().DeleteTemplate(StoreId, Key, eTag: null, Ct);
+
+        var ok = Assert.IsType<OkObjectResult>(response.Result);
+        Assert.True(((ThemeTemplateDeleteResult)ok.Value).Published);
+    }
+
+    [Theory]
+    [InlineData("""{"$deleted":true}""", true)]
+    [InlineData("""{ "$deleted": true }""", true)]
+    [InlineData("""{"$deleted":false}""", false)]
+    [InlineData("""{"$deleted":true,"content":[]}""", false)]
+    [InlineData("""{"settings":{},"content":[]}""", false)]
+    [InlineData("not json $deleted", false)]
+    [InlineData(null, false)]
+    public void IsTombstone_TellsTheDraftOfADeletedTemplate(string content, bool expected)
+    {
+        Assert.Equal(expected, ThemeTemplateDeletion.IsTombstone(content));
+    }
+
+    private ThemeTemplateService Templates() => new(_themes, _pages, _lock, _storage);
+
+    private ThemeDraftService Drafts() => new(_themes, _lock, _storage, NullLogger<ThemeDraftService>.Instance);
+
+    private ThemeOperationService Service(FakeAuthorizationService authorization = null) =>
+        TestServices.ThemeOperations(authorization ?? new FakeAuthorizationService(true), Publisher(), storeId: StoreId, themeTemplateService: Templates());
+
+    private ThemeController Controller() =>
+        new(Service(), new SchemaCatalogService(_themes), new ThemePaletteService(), new FakeAuthorizationService(true), RequestValidators.Stores(StoreId),
+            new ThemePaletteGenerationRequestValidator(new ThemePaletteTokensValidator()), new ThemePaletteCheckRequestValidator(new ThemePaletteTokensValidator()))
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = User } },
+        };
+
+    private ThemePublisher Publisher() =>
+        new(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_themes), _lock, _storage, new NoContentHistory(),
+            Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
+            TestServices.CustomSectionValidator(), _pages);
+
+    private static ThemeTemplateDeleteRequest Request(string key, string eTag = null) => new() { StoreId = StoreId, Key = key, ETag = eTag };
+
+    private async Task<string> VersionOfAsync(string path) => (await Drafts().ReadAsync(StoreId, path, Ct)).ETag;
+
+    private async Task SeedCatalogAsync()
+    {
+        var catalog = new JObject { ["hash"] = "catalog", ["sections"] = new JObject { ["product-info"] = new JObject(), ["text"] = new JObject() } };
+        _catalog = await new SchemaCatalogService(_themes).SaveAsync(StoreId, catalog.ToString(), Ct);
+    }
+
+    private static string Theme(string path) => $"themes/{StoreId}/{path}";
+
+    private static string Template(params string[] sections) =>
+        new JObject
+        {
+            ["settings"] = new JObject(),
+            ["content"] = new JArray(sections.Select((type, i) => new JObject { ["id"] = $"s{i}", ["type"] = type })),
+        }.ToString();
+
+    private sealed class FakePageReferences : IThemeTemplatePageReferenceService
+    {
+        public Dictionary<string, IList<ThemeTemplateReference>> References { get; } = [];
+
+        public Task<IList<ThemeTemplateReference>> FindAsync(string storeId, string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult(References.TryGetValue(key, out var references) ? references : (IList<ThemeTemplateReference>)[]);
+    }
+}

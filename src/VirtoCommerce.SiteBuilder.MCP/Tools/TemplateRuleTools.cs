@@ -76,6 +76,7 @@ public class TemplateRuleTools(
         }
 
         var templates = (await ThemeTemplates.ListAsync(contentQueryService, context.User, store_id, cancellationToken))
+            .Where(x => !x.Deleted)
             .Select(x => x.Key)
             .Concat(ThemeTemplates.BuiltIn)
             .ToHashSet(StringComparer.Ordinal);

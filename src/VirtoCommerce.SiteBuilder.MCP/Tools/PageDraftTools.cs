@@ -258,7 +258,7 @@ public class PageDraftTools(
         }
 
         var templates = (await ThemeTemplates.ListAsync(contentQueryService, user, storeId, cancellationToken))
-            .Where(x => TemplateRulesDocument.PageTypeOf(x.Key) == "page")
+            .Where(x => TemplateRulesDocument.PageTypeOf(x.Key) == "page" && !x.Deleted)
             .ToList();
         var known = templates.Select(x => x.Key).Concat(ThemeTemplates.BuiltIn.Where(x => TemplateRulesDocument.PageTypeOf(x) == "page"))
             .Distinct(StringComparer.Ordinal)

@@ -62,7 +62,7 @@ public sealed class CustomSectionPublishTests : IDisposable
         _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage);
         _publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory), _lock,
             _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), TestServices.CustomSectionValidator());
+            new ThemePaletteService(), TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
         _snapshots = new ThemeSnapshotService(_stores, _storageFactory, _publisher, _cache, Options.Create(new ThemeSnapshotOptions()));
     }
 
@@ -255,7 +255,7 @@ public sealed class CustomSectionPublishTests : IDisposable
         var validator = new CountingValidator(TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 1024 }));
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), validator);
+            new ThemePaletteService(), validator, new TestServices.NoTemplatePageReferences());
         _storage.Files[Theme(Hero)] = HeroFile;
         var large = JObject.Parse(HeroFile);
         large["css"] = $":scope {{ color: var(--color-neutral-900); }} /* {new string('x', 2000)} */";
@@ -275,7 +275,7 @@ public sealed class CustomSectionPublishTests : IDisposable
     {
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), new ReversingValidator(TestServices.CustomSectionValidator()));
+            new ThemePaletteService(), new ReversingValidator(TestServices.CustomSectionValidator()), new TestServices.NoTemplatePageReferences());
         var broken = JObject.Parse(HeroFile);
         broken["template"] = "<section onclick=\"go()\"></section>";
         _storage.Files[Theme(Hero)] = HeroFile;
@@ -313,7 +313,8 @@ public sealed class CustomSectionPublishTests : IDisposable
         var catalog = await SaveCatalogAsync();
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 3 * 1024 }));
+            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 3 * 1024 }),
+            new TestServices.NoTemplatePageReferences());
         var padded = JObject.Parse(HeroFile);
         padded["css"] = $":scope {{ color: var(--color-neutral-900); }} /* {new string('x', 2000)} */";
         // each under the limit on its own: the live type and the draft only together are over it
@@ -333,7 +334,8 @@ public sealed class CustomSectionPublishTests : IDisposable
     {
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 1024 }));
+            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 1024 }),
+            new TestServices.NoTemplatePageReferences());
         _storage.Files[Theme(Hero)] = HeroFile;
         var large = JObject.Parse(HeroFile);
         large["css"] = $":scope {{ color: var(--color-neutral-900); }} /* {new string('x', 2000)} */";
@@ -412,7 +414,8 @@ public sealed class CustomSectionPublishTests : IDisposable
     {
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 2048 }));
+            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 2048 }),
+            new TestServices.NoTemplatePageReferences());
         // more characters, but fewer bytes in UTF-8
         var latin = JObject.Parse(HeroFile);
         latin["css"] = $":scope {{ color: var(--color-neutral-900); }} /* {new string('x', 1000)} */";
@@ -432,7 +435,7 @@ public sealed class CustomSectionPublishTests : IDisposable
         var validator = new CountingValidator(TestServices.CustomSectionValidator());
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), validator);
+            new ThemePaletteService(), validator, new TestServices.NoTemplatePageReferences());
         _storage.Files[Theme(Hero)] = HeroFile;
         _storage.Files[Theme("default/custom-sections/custom-promo.json")] = HeroFile;
 
