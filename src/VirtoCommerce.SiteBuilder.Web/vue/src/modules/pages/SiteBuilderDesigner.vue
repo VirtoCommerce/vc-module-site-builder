@@ -679,7 +679,7 @@ import {
   type HistoryStatus,
   type HistoryVersion,
 } from "../designer/history";
-import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
+import { isNewThemeDraft, publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, SectionGroup, Selection } from "../designer/types";
 import { deletedTemplateKeys, draftTemplates, savedTemplatesReader } from "../designer/templateDrafts";
@@ -1134,8 +1134,13 @@ function notifyForbidden(changed: HistoryFile[]) {
 
 async function publishTheme() {
   try {
+    const deleting = deletedTemplates.value.length > 0;
     const publication = await designer.publishTheme();
-    if (publication !== undefined) notification.success(t("SITE_BUILDER.DESIGNER.THEME_PUBLISHED", { publication }));
+    if (publication !== undefined) {
+      notification.success(t("SITE_BUILDER.DESIGNER.THEME_PUBLISHED", { publication }));
+      // The publication removes the templates whose drafts delete them.
+      if (deleting) await loadTemplateKeys();
+    }
   } catch (e) {
     notifyFailure(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_FAILED"), e);
   }
@@ -1975,7 +1980,6 @@ async function openTemplate(source: FilePage): Promise<"template" | "page" | "fa
   return openHome();
 }
 
-// A deleted template stays published until the theme is, and a Discard of its draft brings it back.
 const mayDeleteTemplates = hasAccess(PERMISSIONS.update) && mayEditTemplates;
 const deletedTemplates = computed(() => deletedTemplateKeys(designer.themeStatus.value));
 /** What a rule or a page may pick: a deleted template is gone with the next publication. */
@@ -1988,7 +1992,9 @@ async function deleteTemplateKey(key: string) {
   if (!storeId || !theme || !type || designer.busy.value) return;
   const open = designer.templateKey.value === key;
   const name = templateName(key);
-  const confirm = open && unsaved.value ? "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_UNSAVED" : "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE";
+  let confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE";
+  if (isNewThemeDraft(designer.themeStatus.value, theme, templatePath(theme, key))) confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_NEW";
+  else if (open && unsaved.value) confirm = "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_UNSAVED";
   if (!(await showConfirmation(t(confirm, { name })))) return;
   let published: boolean;
   try {

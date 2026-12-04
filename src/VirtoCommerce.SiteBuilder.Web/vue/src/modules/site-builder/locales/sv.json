@@ -515,6 +515,7 @@
         "RESTORE": "Återställ {name}",
         "CONFIRM_DELETE": "Ta bort mallen {name}? Webbplatsen använder den tills du publicerar temat, och fram till dess kan du återställa den.",
         "CONFIRM_DELETE_UNSAVED": "Ta bort mallen {name}? Dina osparade ändringar går förlorade. Webbplatsen använder den tills du publicerar temat.",
+        "CONFIRM_DELETE_NEW": "Ta bort mallen {name}? Den har aldrig publicerats, så den kan inte återställas.",
         "DELETE_IN_USE": "Mallen {name} kan inte tas bort medan dessa använder den:",
         "DELETE_REF_RULE": "Mallregel {number}",
         "DELETE_REF_PAGE": "Sidan {name} ({permalink})",

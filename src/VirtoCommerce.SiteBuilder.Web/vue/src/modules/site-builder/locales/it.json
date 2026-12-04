@@ -515,6 +515,7 @@
         "RESTORE": "Ripristina {name}",
         "CONFIRM_DELETE": "Eliminare il modello {name}? Il sito continua a usarlo finché non pubblichi il tema e fino ad allora puoi ripristinarlo.",
         "CONFIRM_DELETE_UNSAVED": "Eliminare il modello {name}? Le modifiche non salvate andranno perse. Il sito continua a usarlo finché non pubblichi il tema.",
+        "CONFIRM_DELETE_NEW": "Eliminare il modello {name}? Non è mai stato pubblicato, quindi non potrà essere ripristinato.",
         "DELETE_IN_USE": "Il modello {name} non può essere eliminato finché questi lo usano:",
         "DELETE_REF_RULE": "Regola del modello {number}",
         "DELETE_REF_PAGE": "Pagina {name} ({permalink})",

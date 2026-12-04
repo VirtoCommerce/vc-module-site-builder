@@ -11,13 +11,17 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 /// </summary>
 public static class ThemeTemplateDeletion
 {
-    /// <summary>The draft of a deleted template. No page document has the key, so a tombstone is never read as a template.</summary>
+    /// <summary>No page document has the key, so a tombstone is never read as a template.</summary>
     public const string TombstoneKey = "$deleted";
 
+    /// <summary>The draft of a deleted template.</summary>
     public const string Tombstone = """{"$deleted":true}""";
 
     /// <summary>A tombstone is written as one short line, so a longer file is not read whole to tell.</summary>
     public const int MaxTombstoneLength = 64;
+
+    /// <summary>The references an error lists; the rest are counted in one more line.</summary>
+    public const int ListedReferences = 10;
 
     /// <summary>The templates the storefront has whatever the theme holds; a theme cannot delete them.</summary>
     public static readonly IReadOnlyList<string> PageTypes = ["product", "category", "page"];
@@ -81,9 +85,6 @@ public static class ThemeTemplateDeletion
 
         return result;
     }
-
-    /// <summary>The references an error lists; the rest are counted in one more line.</summary>
-    public const int ListedReferences = 10;
 
     /// <summary>One line per reference, at most <see cref="ListedReferences"/>, and a line that counts the others.</summary>
     public static IReadOnlyList<string> DescribeListed(IList<ThemeTemplateReference> references)

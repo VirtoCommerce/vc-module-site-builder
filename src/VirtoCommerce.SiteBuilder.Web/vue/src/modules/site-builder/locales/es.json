@@ -515,6 +515,7 @@
         "RESTORE": "Recuperar {name}",
         "CONFIRM_DELETE": "¿Eliminar la plantilla {name}? El sitio la sigue usando hasta que publique el tema y, hasta entonces, puede recuperarla.",
         "CONFIRM_DELETE_UNSAVED": "¿Eliminar la plantilla {name}? Se perderán los cambios no guardados. El sitio la sigue usando hasta que publique el tema.",
+        "CONFIRM_DELETE_NEW": "¿Eliminar la plantilla {name}? Nunca se publicó, así que no se podrá recuperar.",
         "DELETE_IN_USE": "La plantilla {name} no se puede eliminar mientras la usen:",
         "DELETE_REF_RULE": "Regla de plantilla {number}",
         "DELETE_REF_PAGE": "Página {name} ({permalink})",

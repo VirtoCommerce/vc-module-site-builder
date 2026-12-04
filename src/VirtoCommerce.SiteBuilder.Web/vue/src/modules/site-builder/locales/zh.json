@@ -515,6 +515,7 @@
         "RESTORE": "恢复 {name}",
         "CONFIRM_DELETE": "删除模板 {name}？在您发布主题之前，网站仍会使用它，在此之前您可以恢复它。",
         "CONFIRM_DELETE_UNSAVED": "删除模板 {name}？未保存的更改将丢失。在您发布主题之前，网站仍会使用它。",
+        "CONFIRM_DELETE_NEW": "删除模板 {name}？它从未发布过，删除后无法恢复。",
         "DELETE_IN_USE": "以下内容正在使用模板 {name}，因此无法删除：",
         "DELETE_REF_RULE": "模板规则 {number}",
         "DELETE_REF_PAGE": "页面 {name}（{permalink}）",

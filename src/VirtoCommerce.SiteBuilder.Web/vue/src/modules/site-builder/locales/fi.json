@@ -515,6 +515,7 @@
         "RESTORE": "Palauta {name}",
         "CONFIRM_DELETE": "Poistetaanko malli {name}? Sivusto käyttää sitä, kunnes julkaiset teeman, ja siihen asti voit palauttaa sen.",
         "CONFIRM_DELETE_UNSAVED": "Poistetaanko malli {name}? Tallentamattomat muutokset menetetään. Sivusto käyttää sitä, kunnes julkaiset teeman.",
+        "CONFIRM_DELETE_NEW": "Poistetaanko malli {name}? Sitä ei ole koskaan julkaistu, joten sitä ei voi palauttaa.",
         "DELETE_IN_USE": "Mallia {name} ei voi poistaa, kun nämä käyttävät sitä:",
         "DELETE_REF_RULE": "Mallisääntö {number}",
         "DELETE_REF_PAGE": "Sivu {name} ({permalink})",

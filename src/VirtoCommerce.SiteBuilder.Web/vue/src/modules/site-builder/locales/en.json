@@ -515,6 +515,7 @@
         "RESTORE": "Bring back {name}",
         "CONFIRM_DELETE": "Delete the {name} template? The site keeps using it until you publish the theme, and you can bring it back until then.",
         "CONFIRM_DELETE_UNSAVED": "Delete the {name} template? Your unsaved changes to it will be lost. The site keeps using it until you publish the theme.",
+        "CONFIRM_DELETE_NEW": "Delete the {name} template? It was never published, so it can't be brought back.",
         "DELETE_IN_USE": "The {name} template can't be deleted while these use it:",
         "DELETE_REF_RULE": "Template rule {number}",
         "DELETE_REF_PAGE": "Page {name} ({permalink})",

@@ -515,6 +515,7 @@
         "RESTORE": "Przywróć {name}",
         "CONFIRM_DELETE": "Usunąć szablon {name}? Witryna korzysta z niego do czasu opublikowania motywu, a do tego czasu możesz go przywrócić.",
         "CONFIRM_DELETE_UNSAVED": "Usunąć szablon {name}? Niezapisane zmiany zostaną utracone. Witryna korzysta z niego do czasu opublikowania motywu.",
+        "CONFIRM_DELETE_NEW": "Usunąć szablon {name}? Nigdy nie został opublikowany, więc nie będzie można go przywrócić.",
         "DELETE_IN_USE": "Szablonu {name} nie można usunąć, dopóki korzystają z niego:",
         "DELETE_REF_RULE": "Reguła szablonu {number}",
         "DELETE_REF_PAGE": "Strona {name} ({permalink})",

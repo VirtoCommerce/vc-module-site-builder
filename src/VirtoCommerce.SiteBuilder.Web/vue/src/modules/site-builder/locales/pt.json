@@ -515,6 +515,7 @@
         "RESTORE": "Recuperar {name}",
         "CONFIRM_DELETE": "Excluir o modelo {name}? O site continua a usá-lo até que você publique o tema e, até lá, você pode recuperá-lo.",
         "CONFIRM_DELETE_UNSAVED": "Excluir o modelo {name}? As alterações não salvas serão perdidas. O site continua a usá-lo até que você publique o tema.",
+        "CONFIRM_DELETE_NEW": "Excluir o modelo {name}? Ele nunca foi publicado, então não poderá ser recuperado.",
         "DELETE_IN_USE": "O modelo {name} não pode ser excluído enquanto estes o usarem:",
         "DELETE_REF_RULE": "Regra de modelo {number}",
         "DELETE_REF_PAGE": "Página {name} ({permalink})",

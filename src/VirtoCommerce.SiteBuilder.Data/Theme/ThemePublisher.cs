@@ -39,7 +39,7 @@ public class ThemePublisher(
     ISiteBuilderContentGuard contentGuard,
     IThemePaletteService themePaletteService,
     ICustomSectionValidator customSectionValidator,
-    IThemeTemplatePageReferenceService templatePageReferenceService = null) : IThemePublisher
+    IThemeTemplatePageReferenceService templatePageReferenceService) : IThemePublisher
 {
     private const string PaletteTokensKey = "paletteTokens";
 
@@ -266,11 +266,9 @@ public class ThemePublisher(
         var errors = new List<string>();
         foreach (var key in source.DeletedTemplates.Order(StringComparer.Ordinal))
         {
-            var references = ThemeTemplateDeletion.FindRules(source.Rules, key);
-            if (templatePageReferenceService != null)
-            {
-                references = references.Concat(await templatePageReferenceService.FindAsync(storeId, key, cancellationToken)).ToList();
-            }
+            var references = ThemeTemplateDeletion.FindRules(source.Rules, key)
+                .Concat(await templatePageReferenceService.FindAsync(storeId, key, cancellationToken))
+                .ToList();
 
             var file = ThemeStorage.GetTemplateFile(key);
             errors.AddRange(references.Take(ThemeTemplateDeletion.ListedReferences).Select(x =>

@@ -243,6 +243,12 @@ public class SiteBuilderSectionScanner(
 
             var file = ThemeStorage.GetTemplateFile(key);
             var draft = criteria.Published ? null : await storage.ReadAsync(storage.GetDraftPath(file));
+            if (ThemeTemplateDeletion.IsTombstone(draft))
+            {
+                // Deleted in the draft: the drafted theme has no such template.
+                continue;
+            }
+
             var content = draft ?? await storage.ReadAsync(file);
             if (content == null)
             {

@@ -1,4 +1,5 @@
 import { isRecord } from "./json";
+import { isTemplateKey } from "./templates";
 
 // Deleting an alternate template: the server puts a deletion marker in the template's draft, which the theme's next publication puts
 // live and a Discard takes back. A rule or a page that names the template keeps it.
@@ -24,8 +25,8 @@ export interface TemplateDeletion {
   published: boolean;
 }
 
-/** The storefront has these whatever the theme holds. */
-export const isDeletableTemplate = (key: string) => /^(product|category|page)\.[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key);
+/** Only an alternate template: the storefront has product, category and page whatever the theme holds. */
+export const isDeletableTemplate = (key: string) => isTemplateKey(key) && key.includes(".");
 
 export function deleteTemplateUrl(storeId: string, key: string, eTag?: string) {
   const query = new URLSearchParams({ storeId, key });

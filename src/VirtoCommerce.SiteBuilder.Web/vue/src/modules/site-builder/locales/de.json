@@ -515,6 +515,7 @@
         "RESTORE": "{name} wiederherstellen",
         "CONFIRM_DELETE": "Vorlage {name} löschen? Die Website verwendet sie, bis Sie das Theme veröffentlichen, und bis dahin können Sie sie wiederherstellen.",
         "CONFIRM_DELETE_UNSAVED": "Vorlage {name} löschen? Ihre nicht gespeicherten Änderungen daran gehen verloren. Die Website verwendet sie, bis Sie das Theme veröffentlichen.",
+        "CONFIRM_DELETE_NEW": "Vorlage {name} löschen? Sie wurde nie veröffentlicht und kann daher nicht wiederhergestellt werden.",
         "DELETE_IN_USE": "Die Vorlage {name} kann nicht gelöscht werden, solange diese sie verwenden:",
         "DELETE_REF_RULE": "Vorlagenregel {number}",
         "DELETE_REF_PAGE": "Seite {name} ({permalink})",

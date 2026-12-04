@@ -515,6 +515,7 @@
         "RESTORE": "Gjenopprett {name}",
         "CONFIRM_DELETE": "Slette malen {name}? Nettstedet bruker den til du publiserer temaet, og frem til da kan du gjenopprette den.",
         "CONFIRM_DELETE_UNSAVED": "Slette malen {name}? Endringer som ikke er lagret, går tapt. Nettstedet bruker den til du publiserer temaet.",
+        "CONFIRM_DELETE_NEW": "Slette malen {name}? Den har aldri blitt publisert, så den kan ikke hentes tilbake.",
         "DELETE_IN_USE": "Malen {name} kan ikke slettes mens disse bruker den:",
         "DELETE_REF_RULE": "Malregel {number}",
         "DELETE_REF_PAGE": "Siden {name} ({permalink})",

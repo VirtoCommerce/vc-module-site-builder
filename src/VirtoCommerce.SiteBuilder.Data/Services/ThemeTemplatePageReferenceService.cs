@@ -8,8 +8,8 @@ using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
 /// <summary>
-/// The pages whose settings name a template, read from the database: only a page whose content holds the key as a JSON string is read, and
-/// it names the template when its settings' "template" is that key. A page kept as a file names no template the storefront reads.
+/// The database pages whose settings name a template: only a page whose content holds the key as a JSON string is read, and it names the
+/// template when its settings' "template" is that key. Pages kept as files are not searched.
 /// </summary>
 public class ThemeTemplatePageReferenceService(Func<ISiteBuilderRepository> repositoryFactory) : IThemeTemplatePageReferenceService
 {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -215,6 +216,12 @@ internal static class TestServices
         public Task<string> GetAsync(string storeId, string hash, CancellationToken cancellationToken = default) => Task.FromResult<string>(null);
 
         public Task<string> GetCurrentHashAsync(string storeId, CancellationToken cancellationToken = default) => Task.FromResult<string>(null);
+    }
+
+    internal sealed class NoTemplatePageReferences : IThemeTemplatePageReferenceService
+    {
+        public Task<IList<ThemeTemplateReference>> FindAsync(string storeId, string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IList<ThemeTemplateReference>>([]);
     }
 
     private sealed class AssetUrls(string publicUrl) : IBlobUrlResolver

@@ -515,6 +515,7 @@
         "RESTORE": "{name} を元に戻す",
         "CONFIRM_DELETE": "テンプレート {name} を削除しますか？テーマを公開するまでサイトでは引き続き使用され、それまでは元に戻せます。",
         "CONFIRM_DELETE_UNSAVED": "テンプレート {name} を削除しますか？保存されていない変更は失われます。テーマを公開するまでサイトでは引き続き使用されます。",
+        "CONFIRM_DELETE_NEW": "テンプレート {name} を削除しますか？一度も公開されていないため、元に戻せません。",
         "DELETE_IN_USE": "次の項目が使用しているため、テンプレート {name} は削除できません:",
         "DELETE_REF_RULE": "テンプレートルール {number}",
         "DELETE_REF_PAGE": "ページ {name} ({permalink})",

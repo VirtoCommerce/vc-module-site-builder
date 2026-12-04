@@ -224,15 +224,7 @@ public class TemplateTools(
     {
         await EnsureStoreAsync(context.User, store_id);
         var key = template_key?.Trim();
-        if (string.IsNullOrEmpty(key))
-        {
-            throw new McpException("Pass template_key, the template to delete, for example 'product.bicycles'.");
-        }
-
-        if (!ThemeTemplateDeletion.IsDeletable(key))
-        {
-            throw new McpException(ThemeTemplateService.NotDeletableMessage);
-        }
+        ValidateDeletion(key);
 
         var templates = await ThemeTemplates.ListAsync(contentQueryService, context.User, store_id, cancellationToken);
         var template = templates.FirstOrDefault(x => x.Key == key && !x.Deleted)
@@ -256,37 +248,59 @@ public class TemplateTools(
 
         if (dryRun)
         {
-            var errors = (await themeTemplateService.FindReferencesAsync(store_id, key, cancellationToken)).Select(ThemeTemplateDeletion.Describe).ToList();
-            var current = await ThemeFiles.ReadAsync(designerOperationService, context.User, store_id, path, cancellationToken);
-            change.VersionTokens[path] = current.ETag;
-            if (!string.IsNullOrWhiteSpace(version_token) && version_token.Trim() != current.ETag)
-            {
-                errors.Insert(0, $"Template '{key}' changed since you read it: read it again with search_templates (template_key '{key}').");
-            }
-
-            change.Errors = errors.Count > 0 ? errors : null;
+            await CheckDeletionAsync(change, context.User, key, version_token, cancellationToken);
         }
         else
         {
-            var result = await themeOperationService.DeleteTemplateAsync(
-                new ThemeTemplateDeleteRequest { StoreId = store_id, Key = key, ETag = version_token }, context.User, cancellationToken);
-            if (result.Status == SiteBuilderOperationStatus.Invalid && result.Errors?.Count > 0)
-            {
-                throw new McpException($"{result.Error} Named by: {string.Join("; ", result.Errors)}.");
-            }
-
-            ThemeFiles.EnsureSaved(result, change.ObjectName, Templates, store_id,
-                $"Read it again with search_templates (template_key '{key}') and delete that version.");
+            await DeleteAsync(change, context.User, key, version_token, cancellationToken);
         }
 
-        if (change.Errors == null)
+        if (change.Errors == null && template.Published)
         {
-            change.NextStep = template.Published
-                ? $"Customers see template '{key}' until the theme is published (publish_theme), which a second person approves; discard_draft (theme_file '{path}') brings it back until then."
-                : null;
+            change.NextStep = $"Customers see template '{key}' until the theme is published (publish_theme), which a second person approves; discard_draft (theme_file '{path}') brings it back until then.";
         }
 
         return change;
+    }
+
+    private static void ValidateDeletion(string key)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            throw new McpException("Pass template_key, the template to delete, for example 'product.bicycles'.");
+        }
+
+        if (!ThemeTemplateDeletion.IsDeletable(key))
+        {
+            throw new McpException(ThemeTemplateService.NotDeletableMessage);
+        }
+    }
+
+    private async Task CheckDeletionAsync(ThemeFileChange change, ClaimsPrincipal user, string key, string versionToken, CancellationToken cancellationToken)
+    {
+        var path = change.ObjectId;
+        var errors = (await themeTemplateService.FindReferencesAsync(change.StoreId, key, cancellationToken)).Select(ThemeTemplateDeletion.Describe).ToList();
+        var current = await ThemeFiles.ReadAsync(designerOperationService, user, change.StoreId, path, cancellationToken);
+        change.VersionTokens[path] = current.ETag;
+        if (!string.IsNullOrWhiteSpace(versionToken) && versionToken.Trim() != current.ETag)
+        {
+            errors.Insert(0, $"Template '{key}' changed since you read it: read it again with search_templates (template_key '{key}').");
+        }
+
+        change.Errors = errors.Count > 0 ? errors : null;
+    }
+
+    private async Task DeleteAsync(ThemeFileChange change, ClaimsPrincipal user, string key, string versionToken, CancellationToken cancellationToken)
+    {
+        var result = await themeOperationService.DeleteTemplateAsync(
+            new ThemeTemplateDeleteRequest { StoreId = change.StoreId, Key = key, ETag = versionToken }, user, cancellationToken);
+        if (result.Status == SiteBuilderOperationStatus.Invalid && result.Errors?.Count > 0)
+        {
+            throw new McpException($"{result.Error} Named by: {string.Join("; ", result.Errors)}.");
+        }
+
+        ThemeFiles.EnsureSaved(result, change.ObjectName, Templates, change.StoreId,
+            $"Read it again with search_templates (template_key '{key}') and delete that version.");
     }
 
     private static void ValidateEdit(string key, string type, PageEditOperation[] operations, string layout)
