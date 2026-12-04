@@ -4,8 +4,10 @@ import { usePopup } from "@vc-shell/framework";
 import { ApiError } from "../../../designer/api";
 import { reasonOf } from "../../../widgets/siteGit";
 import { allowedActions, isActive, type MigrationAction, type MigrationRun, type MigrationStatus } from "../../migration";
-import { notifyPagesChanged } from "../useSiteBuilderList";
 import { checkRollback, readMigration, startMigration, startRollback } from "./api";
+import { followMigration } from "./follower";
+
+export { migrationChanged } from "./follower";
 
 const POLL_INTERVAL = 2_000;
 const MAX_POLL_INTERVAL = 30_000;
@@ -15,19 +17,6 @@ interface Notice {
   text: string;
   /** Set when the action may have started although its answer was lost: a run other than this one withdraws the notice. */
   lastRun?: { id?: string };
-}
-
-/** Counts the runs seen to start or finish, so that what is shown elsewhere is read again. */
-export const migrationChanged = ref(0);
-let announced: string | undefined;
-
-/** Tells the rest of the module once that a run started or finished, whether its blade or a page list saw it first. */
-export function announceRun(run: MigrationRun) {
-  const key = `${run.id}/${run.state}`;
-  if (key === announced) return;
-  announced = key;
-  migrationChanged.value++;
-  if (run.action !== "Check" && !isActive(run)) notifyPagesChanged();
 }
 
 /** The state of a store's migration as the server keeps it, polled while a run is active, and the actions on it. */
@@ -47,6 +36,7 @@ export function useMigration(storeId: MaybeRefOrGetter<string | undefined>) {
   // An answer that is not to the latest read, or that belongs to a store left meanwhile, is dropped.
   let latestRead = 0;
   let session = 0;
+  let followed: ReturnType<typeof followMigration> | undefined;
 
   const run = computed(() => status.value?.run ?? undefined);
   const actions = computed(() => {
@@ -61,10 +51,9 @@ export function useMigration(storeId: MaybeRefOrGetter<string | undefined>) {
   }
 
   function show(next: MigrationStatus) {
-    const before = status.value;
     status.value = next;
     if (notice.value?.lastRun && next.run?.id !== notice.value.lastRun.id) notice.value = undefined;
-    if (before && next.run && (before.run?.id !== next.run.id || before.run.state !== next.run.state)) announceRun(next.run);
+    followed?.observe(next.run);
     if (isActive(next.run)) poll();
   }
 
@@ -178,12 +167,15 @@ export function useMigration(storeId: MaybeRefOrGetter<string | undefined>) {
     session++;
     latestRead++;
     clearTimeout(timer);
+    followed?.leave();
+    followed = undefined;
   }
 
   watch(
     () => toValue(storeId),
-    () => {
+    (store) => {
       leave();
+      followed = store ? followMigration(store, "blade") : undefined;
       failures = 0;
       status.value = undefined;
       loadError.value = undefined;
@@ -202,6 +194,7 @@ export function useMigration(storeId: MaybeRefOrGetter<string | undefined>) {
     loading: readonly(loading),
     loadError: readonly(loadError),
     connectionLost: readonly(connectionLost),
+    acting: readonly(acting),
     notice: readonly(notice),
     actions,
     load,

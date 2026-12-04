@@ -391,6 +391,21 @@ describe("starting an action", () => {
     expect(platform.to(ROLLBACK)).toHaveLength(1);
   });
 
+  it("keeps quiet while the dry run is asked, so that a second press does not read the last result out again", async () => {
+    server = { ...server, run: run({ action: "Move" }, { changed: 1 }), canRollback: true };
+    let answerDryRun = (_: unknown) => {};
+    platform.on("POST", ROLLBACK, () => new Promise((resolve) => (answerDryRun = resolve)));
+    const wrapper = await mountBlade();
+    expect(announced(wrapper)).toBe("The pages are moved.");
+
+    await click(wrapper, "rollback");
+    expect(announced(wrapper)).toBe("");
+
+    answerDryRun({ totals: { changed: 0, changedPublished: 0, unchanged: 0, skipped: 1, failed: 0 } });
+    await flushPromises();
+    expect(announced(wrapper)).toContain("There is nothing to roll back");
+  });
+
   it("shows the run somebody else started in between", async () => {
     const wrapper = await mountBlade();
     platform.on("POST", MIGRATION, () => {

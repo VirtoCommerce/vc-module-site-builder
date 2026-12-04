@@ -194,7 +194,7 @@ const STATES: Record<MigrationRun["state"], "success" | "info" | "danger"> = {
 
 const { t, locale } = useI18n({ useScope: "global" });
 const { param } = useBlade();
-const { status, run, loading, loadError, connectionLost, notice, actions, load, check, move, rollback } = useMigration(param);
+const { status, run, loading, loadError, connectionLost, acting, notice, actions, load, check, move, rollback } = useMigration(param);
 const content = useTemplateRef<HTMLElement>("content");
 
 const active = computed(() => isActive(run.value));
@@ -220,7 +220,9 @@ const resultText = computed(() =>
 );
 
 // In coarse steps, so that not every poll is read out. A warning or an error is an alert by itself; an info notice is not.
+// Quiet while an action waits for its answer, so that the last result is not read out again.
 const announcement = computed(() => {
+  if (acting.value) return "";
   if (notice.value?.variant === "info") return notice.value.text;
   if (resultLook.value) return [DONE, NOTE].some((x) => x === resultLook.value) ? resultText.value : "";
   if (!run.value) return "";

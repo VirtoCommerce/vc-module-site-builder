@@ -2,12 +2,9 @@ import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { useI18n } from "vue-i18n";
 import { useBlade, usePermissions } from "@vc-shell/framework";
 import { PERMISSIONS } from "../../../designer/permissions";
-import { hasPagesToMove, isActive, migrationResult } from "../../migration";
-import { announceRun, migrationChanged } from "../useMigration";
+import { hasPagesToMove, migrationResult } from "../../migration";
 import { readMigration } from "../useMigration/api";
-
-/** Slower than the blade: it only waits for the end of a run that no open blade may be following. */
-const FOLLOW_INTERVAL = 10_000;
+import { followMigration, migrationChanged } from "../useMigration/follower";
 
 /** The server checks both, and asking for several at once would accept any of them. */
 export function useMigrationAccess() {
@@ -22,8 +19,7 @@ export function useMigrationBanner(storeId: MaybeRefOrGetter<string | null | und
   const mayRun = useMigrationAccess();
   let banner: string | undefined;
   let latest = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let followed: { store: string; run: string } | undefined;
+  let followed: ReturnType<typeof followMigration> | undefined;
 
   function remove() {
     if (banner) removeBanner(banner);
@@ -31,18 +27,16 @@ export function useMigrationBanner(storeId: MaybeRefOrGetter<string | null | und
   }
 
   async function refresh() {
-    clearTimeout(timer);
     const request = ++latest;
     const store = toValue(storeId);
-    const status = store && mayRun() ? await readMigration(store).catch(() => undefined) : undefined;
-    if (request !== latest) return;
+    if (!store || !followed) return;
+    const status = await readMigration(store).catch(() => undefined);
+    // A failed read tells nothing new: the banner stays as it was.
+    if (request !== latest || !status) return;
+    const { run } = status;
+    followed.observe(run);
     remove();
-    const run = status?.run;
-    const changed = !!run && !!followed && followed.store === store && (followed.run !== run.id || !isActive(run));
-    followed = store && run && isActive(run) ? { store, run: run.id } : undefined;
-    if (followed) timer = setTimeout(refresh, FOLLOW_INTERVAL);
-    if (changed) announceRun(run);
-    if (!store || !status || !hasPagesToMove(status)) return;
+    if (!hasPagesToMove(status)) return;
     const message = !run ? "BANNER" : migrationResult(run) === "checked" ? "BANNER_FOUND" : "BANNER_UNFINISHED";
     banner = addBanner({
       variant: "info",
@@ -54,10 +48,19 @@ export function useMigrationBanner(storeId: MaybeRefOrGetter<string | null | und
     });
   }
 
+  watch(
+    () => toValue(storeId),
+    (store) => {
+      remove();
+      followed?.leave();
+      followed = store && mayRun() ? followMigration(store, "banner") : undefined;
+    },
+    { immediate: true },
+  );
   watch([() => toValue(storeId), migrationChanged], refresh, { immediate: true });
   onScopeDispose(() => {
     latest++;
-    clearTimeout(timer);
+    followed?.leave();
     remove();
   });
 }
