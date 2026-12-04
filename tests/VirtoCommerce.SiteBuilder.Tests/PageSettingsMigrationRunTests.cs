@@ -182,6 +182,28 @@ public class PageSettingsMigrationRunTests
     }
 
     [Fact]
+    public async Task Shutdown_RecordsTheHistoryOfThePagesWrittenBeforeIt()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        await store.AddGroupAsync("g1", (Published, Original));
+        await store.AddGroupAsync("g2", (Published, Original));
+        using var shutdown = new CancellationTokenSource();
+        store.BeforeReplace = async id =>
+        {
+            if (id == "g2")
+            {
+                await shutdown.CancelAsync();
+                shutdown.Token.ThrowIfCancellationRequested();
+            }
+        };
+        await store.StartAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.ExecuteJobAsync(shutdown.Token));
+
+        Assert.Equal("g1", Assert.Single(Assert.Single(store.History.Records).Record.Entries).Item.Key);
+    }
+
+    [Fact]
     public async Task Shutdown_MarksTheRunInterruptedAtOnce_AndTheJobRunAgainDoesNothing()
     {
         await using var store = await PageSettingsMigrationFixture.CreateAsync();

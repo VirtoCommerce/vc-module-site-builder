@@ -64,8 +64,15 @@ public class PageSettingsMigrationRunner(
     public virtual async Task<PageSettingsMigrationTotals> PreviewRollbackAsync(string storeId, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var context = new PageSettingsMigrationContext(storeId, RunId: null, DryRun: true, user, History: null);
+        var backups = await runStore.GetBackupsAsync(storeId, cancellationToken);
         var totals = new PageSettingsMigrationTotals();
-        foreach (var page in await ListBackedUpPagesAsync(context, new PageSettingsMigrationRun(), cancellationToken))
+        // the database pages in batches: this answers a request
+        foreach (var document in await databasePages.PreviewRestoreAsync(await databasePages.ListBackedUpAsync(backups, cancellationToken), cancellationToken))
+        {
+            totals.Add(document);
+        }
+
+        foreach (var page in await ListBackedUpFilePagesAsync(context, new PageSettingsMigrationRun(), backups, cancellationToken))
         {
             foreach (var document in await ProcessPageAsync(context, page, cancellationToken))
             {
@@ -115,14 +122,21 @@ public class PageSettingsMigrationRunner(
     {
         var backups = await runStore.GetBackupsAsync(context.StoreId, cancellationToken);
         var databaseList = await databasePages.ListBackedUpAsync(backups, cancellationToken);
-        var fileList = filePages.ListBackedUp(backups);
-        var git = await GetGitAsync(context, run, fileList.Count, cancellationToken);
 
         return
         [
             .. databaseList.Select(x => new PageToProcess(x.Page, () => databasePages.RestoreAsync(context, x.Page, x.Backups, cancellationToken))),
-            .. fileList.Select(x => new PageToProcess(x.Page, () => filePages.RestoreAsync(context, git, x.Page, x.Backups, cancellationToken))),
+            .. await ListBackedUpFilePagesAsync(context, run, backups, cancellationToken),
         ];
+    }
+
+    private async Task<IList<PageToProcess>> ListBackedUpFilePagesAsync(PageSettingsMigrationContext context, PageSettingsMigrationRun run,
+        IList<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
+    {
+        var fileList = filePages.ListBackedUp(backups);
+        var git = await GetGitAsync(context, run, fileList.Count, cancellationToken);
+
+        return fileList.Select(x => new PageToProcess(x.Page, () => filePages.RestoreAsync(context, git, x.Page, x.Backups, cancellationToken))).ToList();
     }
 
     private async Task<PageSettingsMigrationGit> GetGitAsync(PageSettingsMigrationContext context, PageSettingsMigrationRun run, int filePageCount,
@@ -178,10 +192,8 @@ public class PageSettingsMigrationRunner(
         }
         finally
         {
-            if (!cancellationToken.IsCancellationRequested)
-            {
-                await context.History.FlushAsync(cancellationToken);
-            }
+            // the pages written before a shutdown get their versions too
+            await context.History.FlushAsync(CancellationToken.None);
         }
 
         return alive;

@@ -201,6 +201,117 @@ public class PageSettingsMigrationFileTests
         Assert.Equal(2, store.Git.Commits.Count);
     }
 
+    // both providers empty a file when they open it for a write
+    [Fact]
+    public async Task MoveAndRollback_PageInGit_LiveCopyEmptiedByAFailedWrite_IsFinishedByTheNextRun()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        store.Git.Files[(RepoPath, "dev")] = Original;
+        store.Blobs.Files[Live] = Original;
+        store.Blobs.BeforeWrite = EmptyAndFail(store);
+
+        await store.MoveAsync();
+        Assert.Equal(string.Empty, store.Blobs.Files[Live]);
+
+        store.Blobs.BeforeWrite = null;
+        var (finished, _) = await store.MoveAsync();
+        Assert.Equal((1, 0), (finished.Totals.Changed, finished.Totals.Failed));
+        Assert.Equal(Converted, store.Blobs.Files[Live]);
+
+        store.Blobs.BeforeWrite = EmptyAndFail(store);
+        await store.RollbackAsync();
+        Assert.Equal(string.Empty, store.Blobs.Files[Live]);
+
+        store.Blobs.BeforeWrite = null;
+        var (rolledBack, _) = await store.RollbackAsync();
+        Assert.Equal((PageSettingsMigrationState.Completed, 1), (rolledBack.State, rolledBack.Totals.Changed));
+        Assert.Equal((Original, Original), (store.Git.Files[(RepoPath, "dev")], store.Blobs.Files[Live]));
+    }
+
+    // a date written outside the platform, which the live copy holds as Newtonsoft writes it
+    [Fact]
+    public async Task Move_PageInGit_LiveCopyFailed_LiveCopyNotByteForByteTheRepository_IsFinishedByTheNextMove()
+    {
+        const string dated = "{\n  \"settings\": {\n    \"header\": \"Sale\",\n    \"startDate\": \"2026-01-01T00:00:00.000Z\"\n  },\n  \"content\": []\n}";
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        store.Git.Files[(RepoPath, "dev")] = dated;
+        store.Blobs.Files[Live] = dated.Replace(".000Z", "Z", StringComparison.Ordinal);
+        store.Blobs.BeforeWrite = _ => throw new HttpRequestException("The storage does not answer.");
+        await store.MoveAsync();
+
+        store.Blobs.BeforeWrite = null;
+        var (finished, _) = await store.MoveAsync();
+
+        Assert.Equal(1, finished.Totals.Changed);
+        Assert.True(PageJson.AreSameDocuments(store.Git.Files[(RepoPath, "dev")].Replace(".000Z", "Z", StringComparison.Ordinal), store.Blobs.Files[Live]));
+    }
+
+    // Newtonsoft escapes a line separator in the live copy, while the converter writes it as it is
+    [Fact]
+    public async Task Rollback_PageInGit_LiveCopyFailed_LiveCopyNotByteForByteTheRepository_IsFinishedByTheNextRollback()
+    {
+        const string original = "{\n  \"settings\": {\n    \"header\": \"Line\\u2028break\"\n  },\n  \"content\": []\n}";
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        store.Git.Files[(RepoPath, "dev")] = original;
+        store.Blobs.Files[Live] = original;
+        await store.MoveAsync();
+        Assert.NotEqual(store.Git.Files[(RepoPath, "dev")].TrimEnd('\n'), store.Blobs.Files[Live]);
+        store.Blobs.BeforeWrite = _ => throw new HttpRequestException("The storage does not answer.");
+        await store.RollbackAsync();
+
+        store.Blobs.BeforeWrite = null;
+        var (rolledBack, _) = await store.RollbackAsync();
+
+        Assert.Equal((PageSettingsMigrationState.Completed, 1), (rolledBack.State, rolledBack.Totals.Changed));
+        Assert.True(PageJson.AreSameDocuments(original, store.Blobs.Files[Live]));
+        Assert.False((await store.GetStatusAsync()).CanRollback);
+    }
+
+    [Fact]
+    public async Task MoveAndRollback_NoGit_FileEmptiedByAFailedWrite_IsFinishedByTheNextRun_FromTheBackup()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Blobs.Files[Live] = Original;
+        store.Blobs.BeforeWrite = EmptyAndFail(store);
+
+        await store.MoveAsync();
+        Assert.Equal(string.Empty, store.Blobs.Files[Live]);
+
+        store.Blobs.BeforeWrite = null;
+        var (finished, _) = await store.MoveAsync();
+        Assert.Equal((1, 0), (finished.Totals.Changed, finished.Totals.Skipped));
+        Assert.Equal(Converted, store.Blobs.Files[Live]);
+
+        store.Blobs.BeforeWrite = EmptyAndFail(store);
+        await store.RollbackAsync();
+        Assert.Equal(string.Empty, store.Blobs.Files[Live]);
+
+        store.Blobs.BeforeWrite = null;
+        var (rolledBack, _) = await store.RollbackAsync();
+        Assert.Equal((PageSettingsMigrationState.Completed, 1), (rolledBack.State, rolledBack.Totals.Changed));
+        Assert.Equal(Original, store.Blobs.Files[Live]);
+    }
+
+    [Fact]
+    public async Task Rollback_TwoMovesWithAnEditBetween_RestoresTheEdit()
+    {
+        const string edited = "{\n  \"settings\": {\n    \"name\": \"Über\",\n    \"hideBreadcrumbs\": true,\n    \"header\": \"Neu\"\n  },\n  \"content\": []\n}";
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Blobs.Files[Live] = Original;
+        await store.MoveAsync();
+        store.Blobs.Files[Live] = edited;
+        await store.MoveAsync();
+        Assert.NotEqual(edited, store.Blobs.Files[Live]);
+
+        var (rolledBack, _) = await store.RollbackAsync();
+
+        Assert.Equal(1, rolledBack.Totals.Changed);
+        Assert.Equal(edited, store.Blobs.Files[Live]);
+    }
+
     [Fact]
     public async Task Move_PageWithADraftOnAnEditorsBranch_ConvertsThePublishedPage_AndListsTheDraft()
     {
@@ -353,6 +464,12 @@ public class PageSettingsMigrationFileTests
         Assert.Equal(Original, store.Blobs.Files[Live]);
         Assert.Single(store.Git.Commits);
     }
+
+    private static Action<string> EmptyAndFail(PageSettingsMigrationFixture store) => path =>
+    {
+        store.Blobs.Files[path] = string.Empty;
+        throw new HttpRequestException("The storage does not answer.");
+    };
 
     private static GitPageVersion Version(string branch) => new() { Sha = branch, Published = false, Branches = new List<string> { branch } };
 

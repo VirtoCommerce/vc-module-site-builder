@@ -6,7 +6,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Services;
 /// <summary>What the move and the rollback have in common for every document, wherever it is kept.</summary>
 public static class PageSettingsMigrationContent
 {
-    private const char Bom = '﻿';
+    private const char Bom = '\uFEFF';
 
     /// <summary>
     /// The version of what a run wrote, as the rollback compares it. Line ends and a trailing one do not count: the live copy of a page kept in git
@@ -74,7 +74,10 @@ public static class PageSettingsMigrationContent
         document.AddedHeading = false;
     }
 
-    /// <summary>Goes back through the backups of one document, newest first, as long as it is at what the backup's run wrote.</summary>
+    /// <summary>
+    /// Walks the backups of one document newest first and takes each one whose run wrote what the document holds by then; a backup that does not
+    /// match is passed over. An empty document is taken for what the newest backup's run wrote: storage empties a file when it opens it for a write.
+    /// </summary>
     /// <param name="original">What to restore; <c>null</c> for a document that stays as it is.</param>
     public static PageSettingsMigrationOutcome FindOriginal(string current, IEnumerable<PageSettingsMigrationBackup> backups,
         IDictionary<string, string> originals, out string original)
@@ -88,7 +91,7 @@ public static class PageSettingsMigrationContent
         foreach (var backup in backups)
         {
             var backedUp = originals[backup.Id];
-            if (GetVersion(original ?? current) == backup.WrittenVersion)
+            if (GetVersion(original ?? current) == backup.WrittenVersion || (original == null && current is { Length: 0 }))
             {
                 original = backedUp;
             }
