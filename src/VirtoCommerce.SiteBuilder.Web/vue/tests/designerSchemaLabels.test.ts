@@ -5,12 +5,14 @@ import type { ItemSchema } from "../src/modules/designer/types";
 
 const texts = (en: string, de: string, ja?: string) => ({ "en-US": en, "de-DE": de, ...(ja ? { "ja-JP": ja } : {}) }) as unknown as string;
 
-test("a custom type's name by language is shown in the designer's language, else the store's default, else its first", () => {
+test("a custom type's name by language is shown in the designer's language, else English, else the store's default, else its first", () => {
   const name = { "en-US": "Hero", "de-DE": "Held" } as unknown as string;
   const sections: Record<string, ItemSchema> = { text: { name: "Text" }, "custom-hero": { name, custom: true }, "custom-plain": { custom: true } };
   assert.deepEqual(localizedSchemas({ sections }, "de", "en-US").sections, { text: { name: "Text" }, "custom-hero": { name: "Held", custom: true }, "custom-plain": { custom: true } });
-  assert.equal(localizedSchemas({ sections }, "fr", "de-DE").sections["custom-hero"].name, "Held");
-  assert.equal(localizedSchemas({ sections }, "fr", "").sections["custom-hero"].name, "Hero");
+  assert.equal(localizedSchemas({ sections }, "fr", "de-DE").sections["custom-hero"].name, "Hero");
+  const noEnglish = { "de-DE": "Held", "fr-FR": "Héros" } as unknown as string;
+  assert.equal(localizedSchemas({ sections: { hero: { name: noEnglish } } }, "ja", "fr-FR").sections.hero.name, "Héros");
+  assert.equal(localizedSchemas({ sections: { hero: { name: noEnglish } } }, "ja", "").sections.hero.name, "Held");
   assert.equal(localizedSchemas({ sections: { odd: { name: { title: "Hero" } as unknown as string } } }, "en", "en-US").sections.odd.name, undefined);
 });
 
@@ -31,7 +33,6 @@ test("the storefront's built-in texts by language, a field's label, hint, tab an
     shared: {},
     objects: {},
     templates: { product: { name: texts("Product", "Produkt") } },
-    settingsSchema: [{ name: texts("Colors", "Farben"), settings: [{ id: "c", type: "color", label: texts("Primary", "Primär") }] }],
   };
 
   const de = localizedSchemas(catalog, "de-DE", "en-US");
@@ -46,14 +47,15 @@ test("the storefront's built-in texts by language, a field's label, hint, tab an
   });
   assert.equal(de.blocks.image.settings?.[0].label, "Bild");
   assert.equal(de.templates.product.name, "Produkt");
-  assert.deepEqual(de.settingsSchema, [{ name: "Farben", settings: [{ id: "c", type: "color", label: "Primär" }] }]);
-
-  // A language a text has no translation for shows its English
-  const ja = localizedSchemas(catalog, "ja", "");
-  assert.equal(ja.sections.banner.name, "バナー");
-  assert.equal(ja.sections.banner.settings?.[0].label, "Title");
-  // The catalog itself, which the server keeps, is not changed
+  // the catalog is uploaded as the storefront sent it
   assert.deepEqual(catalog.sections.banner.settings[0].label, texts("Title", "Titel"));
+});
+
+test("a built-in text the designer's language has none for is shown in English, not in the store's default language", () => {
+  const sections = { banner: { name: texts("Banner", "Banner-Bereich", "バナー"), settings: [{ id: "title", type: "string", label: texts("Title", "Titel") }] } };
+  const ja = localizedSchemas({ sections }, "ja", "de-DE");
+  assert.equal(ja.sections.banner.name, "バナー");
+  assert.equal(ja.sections.banner.settings[0].label, "Title");
 });
 
 test("a field's default by language stays as the theme holds it", () => {

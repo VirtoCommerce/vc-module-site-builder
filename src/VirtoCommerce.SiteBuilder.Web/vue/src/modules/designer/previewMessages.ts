@@ -126,7 +126,7 @@ export type PreviewEvent =
   | { type: "resolved"; resolved: Resolved }
   | { type: "authRenew"; userId: string };
 
-const SCHEMA_KINDS = ["sections", "blocks", "shared", "objects"] as const;
+export const SCHEMA_KINDS = ["sections", "blocks", "shared", "objects"] as const;
 
 const isCondition = (value: unknown): value is ConditionDescriptor =>
   isRecord(value) && isText(value.name) && isTextList(value.pageTypes) && (value.label === undefined || typeof value.label === "string") && isRecord(value.value);

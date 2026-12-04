@@ -1316,18 +1316,33 @@ public class CustomSectionValidatorTests
     }
 
     [Theory]
-    [InlineData("""{ "id": "title", "type": "string", "label": { "en-US": "Title" } }""", "setting 'title' has a label that is not a text")]
-    [InlineData("""{ "id": "title", "type": "string", "info": 5 }""", "setting 'title' has an info that is not a text")]
-    [InlineData("""{ "id": "title", "type": "string", "placeholder": [ "x" ] }""", "setting 'title' has a placeholder that is not a text")]
-    [InlineData("""{ "type": "header", "label": { "text": "Content" } }""", "setting 1 has a label that is not a text")]
-    [InlineData("""{ "id": "view", "type": "select", "options": [ { "value": "grid", "label": { "en-US": "Grid", "de-DE": "Raster" } } ] }""",
-        "setting 'view' has an option with a label that is not a text")]
-    [InlineData("""{ "id": "items", "type": "list", "element": [ { "id": "title", "type": "string", "label": 1 } ] }""", "setting 'items.title' has a label that is not a text")]
+    [InlineData("""{ "id": "title", "type": "string", "label": { "en": "Title" } }""", "setting 'title' has a label that is not a text, or a text per language")]
+    [InlineData("""{ "id": "title", "type": "string", "info": 5 }""", "setting 'title' has an info that is not a text, or a text per language")]
+    [InlineData("""{ "id": "title", "type": "string", "placeholder": [ "x" ] }""", "setting 'title' has a placeholder that is not a text, or a text per language")]
+    [InlineData("""{ "type": "header", "label": { "text": "Content" } }""", "setting 1 has a label that is not a text, or a text per language")]
+    [InlineData("""{ "id": "view", "type": "select", "options": [ { "value": "grid", "label": { "en-US": "Grid", "de-DE": 5 } } ] }""",
+        "setting 'view' has an option with a label that is not a text, or a text per language")]
+    [InlineData("""{ "id": "items", "type": "list", "element": [ { "id": "title", "type": "string", "label": 1 } ] }""",
+        "setting 'items.title' has a label that is not a text, or a text per language")]
     public void Validate_SettingTextThatIsNotAText_IsRefused(string field, string error)
     {
         var result = _validator.Validate(Type, Section("<section></section>", settings: $"[ {field} ]"), Catalog);
 
         Assert.Equal([error], result.Errors);
+    }
+
+    [Fact]
+    public void Validate_SettingTextsPerLanguage_AreTaken()
+    {
+        const string settings = """
+            [
+              { "type": "header", "label": { "en-US": "Content", "de-DE": "Inhalt" } },
+              { "id": "title", "type": "string", "label": { "en-US": "Title", "de-DE": "Titel" }, "info": { "en-US": "Shown on top" }, "placeholder": { "de-DE": "Titel" } },
+              { "id": "view", "type": "select", "options": [ { "value": "grid", "label": { "en-US": "Grid", "de-DE": "Raster" } } ] }
+            ]
+            """;
+
+        Assert.Empty(_validator.Validate(Type, Section("<section></section>", settings: settings), Catalog).Errors);
     }
 
     [Theory]

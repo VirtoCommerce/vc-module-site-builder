@@ -618,6 +618,7 @@ import {
   renderMessage,
   rulesPick,
   selectionFrom,
+  type Catalog,
   type ColorScheme,
   type DraftMessage,
   type PageSubject,
@@ -871,6 +872,14 @@ const colorScheme = ref<ColorScheme>("light");
 
 let versionView: { draft: DraftMessage; render: RenderMessage } | undefined;
 
+function showCatalog(catalog: Catalog) {
+  const localized = localizedSchemas({ ...catalog, sections: keptCustomSections(catalog.sections) }, locale.value, designer.languages.value.default ?? "");
+  designer.schemas.value = {
+    ...localized,
+    sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...localized.sections },
+  };
+}
+
 const previewAs = usePreviewUser({
   send: (message) => bridge.send(message),
   onFailed: (user) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: user?.name ?? "" })),
@@ -888,11 +897,7 @@ const bridge = usePreviewBridge({
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
     };
-    const localized = localizedSchemas({ ...loaded.catalog, sections: keptCustomSections(loaded.catalog.sections) }, locale.value, designer.languages.value.default ?? "");
-    designer.schemas.value = {
-      ...localized,
-      sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...localized.sections },
-    };
+    showCatalog(loaded.catalog);
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.
   prepare: async (loaded) => {
@@ -986,6 +991,7 @@ function toggleInspector() {
 }
 
 watch(colorScheme, (scheme) => bridge.send({ type: "colorScheme", scheme }));
+watch(locale, () => bridge.loaded.value && showCatalog(bridge.loaded.value.catalog));
 
 // Inline and !important on the blade's element: the shells pin a maximized blade with !important rules, and VcBlade passes no style through.
 const designerRoot = ref<HTMLElement>();
