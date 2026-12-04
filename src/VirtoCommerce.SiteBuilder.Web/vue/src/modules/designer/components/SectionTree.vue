@@ -241,7 +241,6 @@ function select(sel: Selection) {
 <!-- Not scoped: a child component renders the rows. -->
 <style lang="scss">
 .pd-tree {
-  container: pd-tree / inline-size;
   display: flex;
   flex-direction: column;
   padding: 8px;
@@ -417,6 +416,21 @@ function select(sel: Selection) {
     text-overflow: ellipsis;
   }
 
+  &__label {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    padding: 4px 0;
+
+    .pd-tree__name {
+      flex: none;
+      max-width: 100%;
+    }
+  }
+
   &__eye {
     display: flex;
     padding: 2px;
@@ -479,14 +493,12 @@ function select(sel: Selection) {
       color: var(--warning-800);
     }
 
-    // The label gives way before the section's name does; the title and the hidden hint keep the whole text.
     &--with-icon {
       display: inline-flex;
-      flex: 0 1 auto;
       align-items: center;
       gap: 3px;
       min-width: 0;
-      max-width: 45%;
+      max-width: 100%;
     }
   }
 
@@ -495,18 +507,6 @@ function select(sel: Selection) {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  // The narrowest tree leaves a section's name too little room beside the label, so the badge keeps only its icon.
-  // The query takes the content box: the designer's 260 px panel leaves about 228 px, its 300 px one about 268 px.
-  @container pd-tree (max-width: 250px) {
-    &__badge--with-icon {
-      flex: none;
-    }
-
-    &__badge-label {
-      display: none;
-    }
   }
 
   &__row--bottom {

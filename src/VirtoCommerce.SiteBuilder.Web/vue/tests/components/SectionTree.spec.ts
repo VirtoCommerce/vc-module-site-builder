@@ -134,4 +134,24 @@ describe("SectionTree: custom section types the storefront will not show", () =>
 
     expect(wrapper.findAll(".pd-tree__item .pd-tree__name").map((x) => x.attributes("title"))).toEqual(["Roastery in numbers", "Custom gone"]);
   });
+
+  it("puts a section's badge under its name, so the badge takes none of the name's width", async () => {
+    designer.themeStatus.value = { publication: 3, drafts: [], newDrafts: [] };
+    const wrapper = mountTree([{ id: "gone-1", type: "custom-gone" }]);
+    await nextTick();
+
+    const label = wrapper.find(".pd-tree__row .pd-tree__label");
+    expect(label.findAll(":scope > *").map((x) => x.classes()[0])).toEqual(["pd-tree__name", "pd-tree__badge"]);
+  });
+
+  it("marks a section whose type is named custom- but breaks the naming rule as not found", async () => {
+    designer.themeStatus.value = { publication: 3, drafts: [], newDrafts: [] };
+    const wrapper = mountTree([
+      { id: "bad-1", type: "custom-Agent-Test" },
+      { id: "bad-2", type: "custom-agent-test-" },
+    ]);
+    await nextTick();
+
+    expect(wrapper.findAll(".pd-tree__item .pd-tree__badge-label").map((x) => x.text())).toEqual(["Not found", "Not found"]);
+  });
 });

@@ -139,6 +139,8 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
       clearable: Boolean,
       maxlength: { type: [String, Number], default: maxlength },
       debounce: [String, Number],
+      error: Boolean,
+      errorMessage: String,
     },
     emits: ["update:modelValue", "blur"],
     setup: (props, { emit, attrs }) => {
@@ -167,6 +169,7 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
             ? h("button", { type: "button", class: "vc-input__clear", "aria-label": "Clear", onClick: () => emit("update:modelValue", null) })
             : null,
           props.hint ? h("small", props.hint) : null,
+          props.error && props.errorMessage ? h("small", { role: "alert" }, props.errorMessage) : null,
         ]);
     },
     inheritAttrs: false,

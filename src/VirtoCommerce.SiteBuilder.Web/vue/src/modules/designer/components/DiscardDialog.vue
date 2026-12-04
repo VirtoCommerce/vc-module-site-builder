@@ -40,8 +40,14 @@
             class="pd-discard__removal-icon"
           />
           <div>
-            <strong>{{ $t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_REMOVE_TYPE_TITLE", { name: removal.name }) }}</strong>
-            <p>{{ $t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_REMOVE_TYPE") }}</p>
+            <template v-if="isCustomSectionPart(removal.part)">
+              <strong>{{ $t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_REMOVE_TYPE_TITLE", { name: removal.name }) }}</strong>
+              <p>{{ $t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_REMOVE_TYPE") }}</p>
+            </template>
+            <template v-else>
+              <strong>{{ $t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_REMOVE_PART_TITLE", { name: partName(removal) }) }}</strong>
+              <p>{{ $t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_REMOVE_PART") }}</p>
+            </template>
           </div>
         </div>
         <p v-if="unsaved">{{ $t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_UNSAVED") }}</p>
@@ -72,7 +78,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcButton, VcIcon, VcPopup } from "@vc-shell/framework/ui";
-import { discardChoice, removedSectionTypes, type DiscardOption, type DiscardPart, type DiscardThemePart } from "../discard";
+import { discardChoice, removedParts, type DiscardOption, type DiscardPart, type DiscardThemePart } from "../discard";
 import { isCustomSectionPart } from "../customSections";
 import { partLabel } from "../history";
 
@@ -87,12 +93,11 @@ const { t } = useI18n({ useScope: "global" });
 const ticked = ref<DiscardPart[]>(props.options.filter((x) => x.checked).map((x) => x.part));
 const toggle = (part: DiscardPart) => (ticked.value = ticked.value.includes(part) ? ticked.value.filter((x) => x !== part) : [...ticked.value, part]);
 const choice = computed(() => discardChoice(props.options, ticked.value));
-const removals = computed(() => removedSectionTypes(props.options, ticked.value));
+const removals = computed(() => removedParts(props.options, ticked.value));
 
-function optionLabel(option: DiscardOption) {
-  if (!isCustomSectionPart(option.part)) return t(partLabel(option.part, props.template));
-  return t(option.removes ? "SITE_BUILDER.DESIGNER.HISTORY.DISCARD_NEW_TYPE" : "SITE_BUILDER.DESIGNER.HISTORY.DISCARD_TYPE", { name: option.name });
-}
+const partName = (option: DiscardOption) =>
+  isCustomSectionPart(option.part) ? t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_TYPE", { name: option.name }) : t(partLabel(option.part, props.template));
+const optionLabel = (option: DiscardOption) => (option.removes ? t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_NEW", { name: partName(option) }) : partName(option));
 </script>
 
 <style lang="scss" scoped>

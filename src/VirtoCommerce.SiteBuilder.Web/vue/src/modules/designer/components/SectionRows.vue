@@ -60,23 +60,25 @@
           size="s"
           class="pd-tree__icon"
         />
-        <span
-          class="pd-tree__name"
-          :title="sectionName(section)"
-          >{{ sectionName(section) }}</span
-        >
-        <span
-          v-if="gapOf(section)"
-          class="pd-tree__badge pd-tree__badge--with-icon"
-          :class="gapOf(section) === 'missing' ? 'pd-tree__badge--missing' : 'pd-tree__badge--warning'"
-          :title="gapHint(section)"
-        >
-          <VcIcon
-            :icon="GAP_BADGES[gapOf(section)!].icon"
-            size="xs"
-          />
-          <span class="pd-tree__badge-label">{{ $t(GAP_BADGES[gapOf(section)!].label) }}</span>
-          <span class="tw-sr-only">{{ gapHint(section) }}</span>
+        <span class="pd-tree__label">
+          <span
+            class="pd-tree__name"
+            :title="sectionName(section)"
+            >{{ sectionName(section) }}</span
+          >
+          <span
+            v-if="gapOf(section)"
+            class="pd-tree__badge pd-tree__badge--with-icon"
+            :class="gapOf(section) === 'missing' ? 'pd-tree__badge--missing' : 'pd-tree__badge--warning'"
+            :title="gapHint(section)"
+          >
+            <VcIcon
+              :icon="GAP_BADGES[gapOf(section)!].icon"
+              size="xs"
+            />
+            <span class="pd-tree__badge-label">{{ $t(GAP_BADGES[gapOf(section)!].label) }}</span>
+            <span class="tw-sr-only">{{ gapHint(section) }}</span>
+          </span>
         </span>
         <span
           v-if="isComponentRef(section)"
@@ -203,7 +205,6 @@ const sectionName = (section: Item) =>
   isComponentRef(section)
     ? (props.designer.components.get(section.componentRef)?.name ?? t("SITE_BUILDER.DESIGNER.SHARED_COMPONENT"))
     : itemTitle(section, props.designer.sectionSchema(section.type), props.designer.languages.value.default);
-// A narrow tree shows only the icon, so each gap has its own.
 const GAP_BADGES: Record<CustomSectionGap, { icon: string; label: string }> = {
   missing: { icon: "lucide-circle-x", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING" },
   unpublished: { icon: "lucide-clock", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED" },

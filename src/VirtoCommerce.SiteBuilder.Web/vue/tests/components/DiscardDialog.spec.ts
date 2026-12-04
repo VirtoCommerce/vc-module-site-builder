@@ -136,4 +136,51 @@ describe("DiscardDialog", () => {
       expect(confirmVariant()).toBe("primary");
     });
   });
+
+  describe("a theme file or template never published", () => {
+    const mountNew = () =>
+      mount(DiscardDialog, {
+        props: {
+          options: discardOptions({
+            page: true,
+            theme: ["header", "brand"],
+            template: true,
+            hasAccess: only(PERMISSIONS.update, PERMISSIONS.theme, PERMISSIONS.templates),
+            neverPublished: ["page", "header"],
+          }),
+          template: true,
+          unsaved: false,
+        },
+      });
+    const warnings = (wrapper: VueWrapper) => wrapper.findAll(".pd-discard__removal").map((x) => x.text());
+
+    it("is offered unticked, saying it was never published", () => {
+      const wrapper = mountNew();
+
+      expect(wrapper.findAll("label.pd-discard__option").map((x) => x.text())).toEqual(["Template (never published)", "Header (never published)", "Brand"]);
+      expect(box(wrapper, "Template (never published)").checked).toBe(false);
+      expect(warnings(wrapper)).toEqual([]);
+    });
+
+    it("warns, once ticked, that discarding deletes the file for good, and confirms with the danger button", async () => {
+      const wrapper = mountNew();
+      const confirm = () => wrapper.findAllComponents(VcButton).at(-1)!;
+
+      await option(wrapper, "Brand").find("input").trigger("change");
+      expect(warnings(wrapper)).toEqual([]);
+      expect(confirm().props("variant")).toBe("primary");
+
+      await option(wrapper, "Template (never published)").find("input").trigger("change");
+      await option(wrapper, "Header (never published)").find("input").trigger("change");
+      expect(warnings(wrapper)).toHaveLength(2);
+      expect(warnings(wrapper)[0]).toContain('Delete "Template"?');
+      expect(warnings(wrapper)[1]).toContain('Delete "Header"?');
+      expect(warnings(wrapper)[1]).toContain("The file was never published and there is no other copy, so it cannot be restored.");
+      expect(confirm().props("variant")).toBe("danger");
+      expect(confirm().text()).toBe("Discard and delete");
+
+      await confirm().trigger("click");
+      expect(wrapper.emitted("discard")).toEqual([[{ page: true, theme: ["header", "brand"] }]]);
+    });
+  });
 });

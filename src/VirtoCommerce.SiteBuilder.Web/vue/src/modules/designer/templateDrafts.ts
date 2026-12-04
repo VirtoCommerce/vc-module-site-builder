@@ -26,11 +26,14 @@ export function savedThemeFilesReader<T>(
   { withoutDraft = false, skipUnreadable = false } = {},
 ) {
   let live: { scope: string; keys?: string[]; docs: Map<string, T | undefined> } | undefined;
+  const at = (scope: string, status: ThemeStatus) => `${scope}#${status.publication ?? ""}`;
+  /** The files a read covers, whether or not each could be read: those listed, and those drafted. */
+  const keysOf = (scope: string, status: ThemeStatus): string[] | undefined =>
+    live?.scope === at(scope, status) && live.keys ? [...new Set([...live.keys, ...draftedKeys(status)])] : undefined;
   async function read(scope: string, status: ThemeStatus, source: ThemeFileSource<T>): Promise<Record<string, T> | undefined> {
     const drafted = draftedKeys(status);
     if (!drafted.length && !withoutDraft) return undefined;
-    const at = `${scope}#${status.publication ?? ""}`;
-    if (live?.scope !== at) live = { scope: at, docs: new Map() };
+    if (live?.scope !== at(scope, status)) live = { scope: at(scope, status), docs: new Map() };
     const cache = live;
     cache.keys ??= await source.keys();
     const keys = [...new Set([...cache.keys, ...drafted])];
@@ -53,11 +56,12 @@ export function savedThemeFilesReader<T>(
   const forget = (keys: string[]) => {
     if (live?.keys) live.keys = live.keys.filter((key) => !keys.includes(key));
   };
-  return Object.assign(read, { forget });
+  return Object.assign(read, { forget, keysOf });
 }
 
+/** Every template, drafted or not: the switcher names each by its file's name. */
 export const savedTemplatesReader = () =>
-  savedThemeFilesReader<PageDocument>(draftedTemplateKeys, (doc) => ({ settings: doc.settings, content: doc.content }));
+  savedThemeFilesReader<PageDocument>(draftedTemplateKeys, (doc) => ({ settings: doc.settings, content: doc.content }), { withoutDraft: true });
 
 export function draftTemplates(
   saved: Record<string, PageDocument> | undefined,

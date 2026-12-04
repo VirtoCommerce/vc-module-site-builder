@@ -26,7 +26,7 @@ import type { Capability, Handshake } from "./previewMessages";
 import { hasThemeDraft, isNewThemeDraft, templateStatus, type ThemeStatus } from "./themePublication";
 import { CatalogPendingError, type DesignerDiscardPage, type DesignerSaveFile, type DesignerSavePage } from "./designerSave";
 import { customSectionGap, customSectionPath, draftedCustomSectionTypes, isCustomSectionPart } from "./customSections";
-import type { DiscardThemePart } from "./discard";
+import type { DiscardPart, DiscardThemePart } from "./discard";
 
 const EMPTY_SCHEMAS: Schemas = { sections: {}, blocks: {}, shared: {}, objects: {} };
 export interface PageRow {
@@ -611,23 +611,32 @@ export function useDesigner() {
   }
 
   const themeStatus = ref<ThemeStatus>();
+  /** The theme's custom section types, known before the preview names its catalog. */
+  const customSectionTypes = shallowRef<readonly string[]>();
   const sectionGap = (type: string) =>
-    customSectionGap(type, { sections: schemas.value === EMPTY_SCHEMAS ? undefined : schemas.value.sections, status: themeStatus.value });
+    customSectionGap(type, {
+      sections: schemas.value === EMPTY_SCHEMAS ? undefined : schemas.value.sections,
+      status: themeStatus.value,
+      types: customSectionTypes.value,
+    });
   const themeFileOpen = computed(() => file.value?.type === "themes");
-  // A custom section type never published goes too: discarding it is how a type an agent made is deleted.
+  const themePartPath = (themeName: string, part: DiscardThemePart) => (isCustomSectionPart(part) ? customSectionPath(themeName, part) : THEME_FILES[part](themeName));
   const discardable = computed<{ page: boolean; theme: DiscardThemePart[] }>(() => ({
-    page: !!status.value.hasChanges && (themeFileOpen.value ? !isNewThemeDraft(themeStatus.value, file.value!.theme, file.value!.path) : !!status.value.published),
+    page: !!status.value.hasChanges && (themeFileOpen.value || !!status.value.published),
     theme:
       theme.value && !shared.value
-        ? [
-            ...THEME_PARTS.filter((part) => {
-              const path = THEME_FILES[part](theme.value!);
-              return hasThemeDraft(themeStatus.value, theme.value!, path) && !isNewThemeDraft(themeStatus.value, theme.value!, path);
-            }),
-            ...draftedCustomSectionTypes(themeStatus.value),
-          ]
+        ? [...THEME_PARTS.filter((part) => hasThemeDraft(themeStatus.value, theme.value!, THEME_FILES[part](theme.value!))), ...draftedCustomSectionTypes(themeStatus.value)]
         : [],
   }));
+  const neverPublished = computed<DiscardPart[]>(() => {
+    const page = file.value;
+    const themeName = theme.value;
+    const isNew = (owner: string, path: string) => isNewThemeDraft(themeStatus.value, owner, path);
+    return [
+      ...(discardable.value.page && themeFileOpen.value && isNew(page!.theme, page!.path) ? (["page"] as const) : []),
+      ...(themeName ? discardable.value.theme.filter((part) => isNew(themeName, themePartPath(themeName, part))) : []),
+    ];
+  });
 
   async function refreshThemeStatus() {
     if (!storeId.value) return;
@@ -656,7 +665,7 @@ export function useDesigner() {
     const files = themeName
       ? discardable.value.theme
           .filter((part) => choice.theme.includes(part))
-          .map((part) => (isCustomSectionPart(part) ? customSectionPath(themeName, part) : THEME_FILES[part](themeName)))
+          .map((part) => themePartPath(themeName, part))
       : [];
     let pagePart: DesignerDiscardPage | undefined;
     if (choice.page && discardable.value.page) {
@@ -846,8 +855,10 @@ export function useDesigner() {
     shared,
     themeFileOpen,
     themeStatus,
+    customSectionTypes,
     refreshThemeStatus,
     discardable,
+    neverPublished,
     discardDrafts,
     preview,
     setField,

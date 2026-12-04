@@ -562,7 +562,7 @@ describe("the template switcher", () => {
     setup: (_, { slots }) => () => h("div", [slots.trigger?.({ isActive: true, toggle: () => undefined }), slots["items-container"]?.({ close: () => undefined })]),
   });
 
-  async function openWithTemplates(answer: unknown) {
+  async function openWithTemplates(answer: unknown, stubs: Record<string, boolean> = {}, templates: Record<string, unknown> = {}) {
     fakePlatform()
       .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
       .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
@@ -571,10 +571,11 @@ describe("the template switcher", () => {
       .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
       .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
       .on("GET", SEARCH, answer)
+      .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) => templates[request.query.path] ?? status(404))
       .install();
     blade.param.value = "g1";
     const wrapper = shallowMount(SiteBuilderDesigner, {
-      global: { plugins: [await routerAt("/")], stubs: { VcBlade: false, TemplateSwitcher: false, VcDropdown } },
+      global: { plugins: [await routerAt("/")], stubs: { VcBlade: false, TemplateSwitcher: false, VcDropdown, ...stubs } },
     });
     await flushPromises();
     return wrapper;
@@ -589,6 +590,17 @@ describe("the template switcher", () => {
     expect(wrapper.find(".pd-switch__notice").exists()).toBe(false);
   });
 
+  it("names an alternate template as its file names it, and by its key when the file names none", async () => {
+    const wrapper = await openWithTemplates([{ name: "product.printers.json" }, { name: "product.big-scanners.json" }], {}, {
+      "default/templates/product.printers.json": { ...PAGE, settings: { type: "settings", name: "Принтеры и МФУ" } },
+      "default/templates/product.big-scanners.json": PAGE,
+    });
+
+    expect(items(wrapper)).toContain("Принтеры и МФУ");
+    expect(items(wrapper)).toContain("Big scanners");
+    expect(items(wrapper)).not.toContain("Printers");
+  });
+
   it.each([
     [403, "Only the default templates are shown: listing the theme's templates needs permission to read the site content."],
     [500, "The theme's templates couldn't be listed."],
@@ -597,6 +609,22 @@ describe("the template switcher", () => {
 
     expect(wrapper.find(".pd-switch__notice").text()).toBe(message);
     expect(items(wrapper).filter((x) => x === "Default")).toHaveLength(3);
+  });
+
+  it("says why a new template's name gives it no file name, and names the file of a long one between words", async () => {
+    const wrapper = await openWithTemplates([], { VcPopup: false, VcInput: false });
+    wrapper.findComponent({ name: "TemplateSwitcher" }).vm.$emit("create", "page");
+    await flushPromises();
+    const dialog = wrapper.find('[role="dialog"][aria-label="New template"]');
+    const name = dialog.find("input");
+
+    await name.setValue("Принтеры");
+    expect(dialog.find('[role="alert"]').text()).toBe("Use Latin letters or digits in the name: the template's file is named after them.");
+
+    await name.setValue("Printers scanners and every other office machine a small business might need to buy");
+    expect(dialog.find('[role="alert"]').exists()).toBe(false);
+    expect(dialog.find("small").text()).toBe("Saved as default/templates/page.printers-scanners-and-every-other-office-machine-a-small.json");
+    expect(Number(name.attributes("maxlength"))).toBeGreaterThan(64);
   });
 });
 
@@ -733,8 +761,11 @@ describe("the theme's custom section types", () => {
       listed = () => LISTED,
       publication = 3,
       shared = false,
-    }: { agent?: ReturnType<typeof fakeAgent>; listed?: () => unknown; publication?: number | null; shared?: boolean } = {},
+      files = {},
+    }: { agent?: ReturnType<typeof fakeAgent>; listed?: () => unknown; publication?: number | null; shared?: boolean; files?: Record<string, unknown> } = {},
   ) {
+    const live: Record<string, unknown> = { ...FILES, ...files };
+    const templates = Object.keys(files).filter((path) => path.startsWith("default/templates/"));
     platform = fakePlatform()
       .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
       .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
@@ -743,11 +774,14 @@ describe("the theme's custom section types", () => {
       .on("GET", "/api/site-builder-shared-components/c1/content", "[]")
       .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
       .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer(FILES))
-      .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) => (request.query.path in FILES ? FILES[request.query.path] : status(404)))
+      .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) => (request.query.path in live ? live[request.query.path] : status(404)))
       .on("GET", "/api/site-builder/theme/status", { publication, drafts })
       .on("GET", "/api/site-builder/designer/storefront", { url: "https://shop.test", previewPath: "/designer-preview", assetsBaseUrl: "https://cdn.test/assets/" })
       .on("GET", "/api/site-builder/catalog", {})
-      .on("GET", SEARCH, (request: { query: Record<string, string> }) => (request.query.folderUrl === "default/custom-sections" ? listed() : []))
+      .on("GET", SEARCH, (request: { query: Record<string, string> }) => {
+        if (request.query.folderUrl === "default/custom-sections") return listed();
+        return request.query.folderUrl === "default/templates" ? templates.map((path) => ({ name: path.split("/").at(-1) })) : [];
+      })
       .install();
     if (!shared) blade.param.value = "g1";
     const router = await routerAt(shared ? `/site-builder-draft/site-builder-designer?storeId=${STORE}&sharedComponentId=c1` : "/");
@@ -932,6 +966,20 @@ describe("the theme's custom section types", () => {
     expect(page.notice()).toBeUndefined();
   });
 
+  it("mark a section of a type the theme lacks as soon as they are read, before the preview names its catalog", async () => {
+    const page = await openPage([]);
+
+    expect(page.designer.sectionGap("custom-gone")).toBe("missing");
+    expect(page.designer.sectionGap("custom-hero")).toBeUndefined();
+  });
+
+  it("do not mark a listed type as missing when its file could not be read", async () => {
+    const page = await openPage([], { listed: () => [...LISTED, { name: "custom-broken.json" }], files: { "default/custom-sections/custom-broken.json": status(500) } });
+
+    expect(page.designer.sectionGap("custom-broken")).toBeUndefined();
+    expect(page.designer.sectionGap("custom-gone")).toBe("missing");
+  });
+
   it("say in the picker why they show as published while the theme's types may not be listed, until a listing succeeds", async () => {
     const page = await openPage([], { listed: () => status(403) });
     await page.load("0badc0de");
@@ -1026,6 +1074,41 @@ describe("the theme's custom section types", () => {
     expect(platform.to("/api/site-builder/designer/discard", "POST")[0].body).toEqual({ themeFiles: [NEW_PATH] });
     expect(page.lastDraft()?.theme?.customSections).toEqual({ "custom-hero": HERO, "custom-promo": PROMO });
     expect(platform.to("/api/site-builder/template").filter((x) => x.query.path === NEW_PATH)).toEqual([]);
+  });
+
+  it("go to the preview without the templates while none has a draft, though each is read for its name", async () => {
+    const PRINTERS = "default/templates/product.printers.json";
+    const page = await openPage(["custom-sections/custom-hero.json"], { files: { [PRINTERS]: { ...PAGE, settings: { type: "settings", name: "Printers" } } } });
+
+    await page.load("0badc0de", {}, { capabilities: ["templates"] });
+
+    expect(platform.to("/api/site-builder/template").filter((x) => x.query.path === PRINTERS)).toHaveLength(1);
+    expect(page.lastDraft()?.theme?.customSections).toBeDefined();
+    expect(page.lastDraft()?.theme).not.toHaveProperty("templates");
+  });
+
+  it("list the templates again once Discard deletes a template never published, which stays open as a new one", async () => {
+    const PATH = "default/templates/page.printers.json";
+    const page = await openPage([]);
+    platform
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: ["templates/page.printers.json"], newDrafts: ["templates/page.printers.json"] })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({ ...FILES, [PATH]: PAGE }))
+      .on("POST", "/api/site-builder/designer/discard", {});
+    await page.designer.open({ storeId: STORE, theme: "default", type: "themes", path: PATH });
+    await flushPromises();
+    const listings = () => platform.to(SEARCH).filter((x) => x.query.folderUrl === "default/templates").length;
+    const listed = listings();
+
+    platform.on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] }).on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer(FILES));
+    await page.wrapper.find('[role="toolbar"] [data-test-id="discard"]').trigger("click");
+    await flushPromises();
+    page.wrapper.findComponent(DiscardDialog).vm.$emit("discard", { page: true, theme: [] });
+    await flushPromises();
+
+    expect(platform.to("/api/site-builder/designer/discard", "POST")[0].body).toEqual({ themeFiles: [PATH] });
+    expect(listings()).toBe(listed + 1);
+    expect(page.designer.file.value?.path).toBe(PATH);
+    expect(page.designer.templateIsNew.value).toBe(true);
   });
 
   it("are left to the published snapshot while the theme has none", async () => {
