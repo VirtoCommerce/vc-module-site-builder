@@ -326,9 +326,7 @@ public sealed class PageDocumentEditor
     private void DuplicateBlock(PageEditOperation operation)
     {
         var (blocks, block) = FindBlock(operation);
-        var copy = (JsonObject)block.DeepClone();
-        copy[IdKey] = NewId(GetItemType(block), _ids);
-        blocks.Insert(blocks.IndexOf(block) + 1, copy);
+        blocks.Insert(blocks.IndexOf(block) + 1, Copy(block, _ids));
     }
 
     private void RemoveBlock(PageEditOperation operation)

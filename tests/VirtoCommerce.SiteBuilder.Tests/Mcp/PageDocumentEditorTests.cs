@@ -259,6 +259,19 @@ public sealed class PageDocumentEditorTests
     }
 
     [Fact]
+    public async Task DuplicateBlock_GivesItsOwnBlocksNewIdsToo()
+    {
+        var editor = PageDocumentEditor.Read("""
+            { "settings": {}, "content": [ { "id": "row", "type": "row", "blocks": [ { "id": "c1", "type": "column", "blocks": [ { "id": "c2", "type": "column" } ] } ] } ] }
+            """);
+
+        await editor.ApplyAsync([Op("duplicate_block", sectionId: "row", blockId: "c1")], _sources, CancellationToken.None);
+
+        var inner = Section(editor, 0)["blocks"][1]["blocks"][0];
+        Assert.NotEqual("c2", Text(inner["id"]));
+    }
+
+    [Fact]
     public async Task DuplicateSection_OfAPlacement_PlacesTheSameComponentAgain()
     {
         var editor = await EditAsync(Op("duplicate_section", sectionId: "promo"));
