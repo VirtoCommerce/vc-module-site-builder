@@ -59,7 +59,7 @@ Settings forced in configuration under `VirtoCommerce:Settings:Override` need a 
 
 ### Moving page settings to sections
 
-Pages made in Page Builder keep their H1 and breadcrumbs in the page settings (`header`, `hideBreadcrumbs`). A move turns them into a `page-heading` and a `breadcrumbs` section at the top of the page, so that the page looks the same and the designer can edit them. It runs once per store, in a background job, and needs `builder:update` and `builder:publish` in the store. Open it with **Move page settings** above the store's page list.
+Pages made in Page Builder keep their H1 and breadcrumbs in the page settings (`header`, `hideBreadcrumbs`). A storefront with Site Builder draws the H1 and breadcrumbs only as sections, so these pages show neither until they are moved. A move turns the settings into a `page-heading` and a `breadcrumbs` section at the top of the page, so that the page looks as it did and the designer can edit them. It runs once per store, in a background job, and needs `builder:update` and `builder:publish` in the store. Open it with **Move page settings** above the store's page list.
 
 * **Before it.** The storefront needs the `page-heading` and `breadcrumbs` sections: update it, then open the designer once, which uploads the storefront's section catalog. Until then the move is refused.
 * **Check.** A dry run that writes nothing and reports, page by page, what the move would change or skip and why.
