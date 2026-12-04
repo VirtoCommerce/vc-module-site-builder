@@ -424,10 +424,6 @@ public class DesignerContentService(
                 var eTag = SiteBuilderContentVersion.CreateForThemeFile(command.StoreId, path, draft.DraftContent);
                 preview.Objects.Add(CreateContentChange(ModuleConstants.ChangePreview.ThemeFile, path, eTag, draft.DraftContent, draft.PublishedContent));
             }
-            else if (draft.Status == DraftDiscardStatus.OnlyCopy)
-            {
-                preview.Warnings.Add($"{path} has never been published: it keeps its draft.");
-            }
         }
 
         return preview;

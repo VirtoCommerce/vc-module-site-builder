@@ -926,7 +926,7 @@ public class FilePageOperationService(
         return DiscardDraftInternalAsync(request, user, cancellationToken);
     }
 
-    /// <summary>Refused when nothing is published, as the draft is then the only copy.</summary>
+    /// <summary>Refused when nothing of a page is published, as its draft is then the only copy; a theme file never published is deleted with its draft.</summary>
     private async Task<SiteBuilderOperationResult<FileDraftDiscard>> DiscardDraftInternalAsync(FileDraftDiscardOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
@@ -1033,11 +1033,6 @@ public class FilePageOperationService(
     {
         var eTags = eTag == null ? null : new Dictionary<string, string> { [path] = eTag };
         var draft = (await themeDraftService.DiscardDraftsAsync(storeId, [path], eTags, _ => Task.CompletedTask, cancellationToken)).Single();
-        if (draft.Status == DraftDiscardStatus.OnlyCopy)
-        {
-            return RefuseOnlyCopy();
-        }
-
         if (draft.Status == DraftDiscardStatus.Discarded)
         {
             var record = ContentHistoryRecord.Create(ModuleConstants.GitHistory.DiscardedSummary, saveId, user);

@@ -736,7 +736,7 @@ public class DesignerSaveTests
     }
 
     [Fact]
-    public async Task DiscardDesignerChanges_ThemeFileNeverPublished_KeepsItsDraft()
+    public async Task DiscardDesignerChanges_ThemeFileNeverPublished_DeletesItsDraftAndRecordsItGone()
     {
         _live.Files[Theme(Header)] = "live header";
         _live.Files[Theme($"{Header}-draft")] = HeaderFile;
@@ -745,9 +745,10 @@ public class DesignerSaveTests
         var result = await Builder().DiscardDesignerChanges("s1", Discard(null, Header, Rules));
 
         Assert.IsType<OkObjectResult>(result.Result);
-        Assert.False(_live.Files.ContainsKey(Theme($"{Header}-draft")));
-        Assert.Equal(RulesFile, _live.Files[Theme($"{Rules}-draft")]);
-        Assert.Equal([$"theme:{Header}"], Assert.Single(_history.Records).Record.Entries.Select(x => x.Item.ToString()));
+        Assert.DoesNotContain(_live.Files.Keys, x => x.EndsWith("-draft"));
+        Assert.False(_live.Files.ContainsKey(Theme(Rules)));
+        Assert.Equal([($"theme:{Header}", "live header"), ($"theme:{Rules}", null)],
+            Assert.Single(_history.Records).Record.Entries.Select(x => (x.Item.ToString(), x.Content)));
     }
 
     [Fact]

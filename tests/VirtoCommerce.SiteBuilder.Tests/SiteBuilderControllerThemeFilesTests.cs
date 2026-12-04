@@ -380,26 +380,16 @@ public class SiteBuilderControllerThemeFilesTests
     }
 
     [Fact]
-    public async Task DiscardDraft_ThemeFileNeverPublished_ReturnsConflictAndKeepsTheDraft()
+    public async Task DiscardDraft_ThemeFileNeverPublished_DeletesTheDraftAndRecordsTheFileGone()
     {
         var history = new RecordingContentHistory();
         _live.Files[Theme($"{Path}-draft")] = "{}";
 
         var result = await Builder(history: history).DiscardDraft("s1", Path, "themes", "default");
 
-        Assert.IsType<ConflictObjectResult>(result);
-        Assert.True(_live.Files.ContainsKey(Theme($"{Path}-draft")));
-        Assert.Empty(history.Records);
-    }
-
-    [Fact]
-    public async Task DiscardDraft_ThemeFileNeverPublished_AnswersWhyAsText()
-    {
-        _live.Files[Theme($"{Path}-draft")] = "{}";
-
-        var result = await Builder().DiscardDraft("s1", Path, "themes", "default");
-
-        Assert.Equal("Nothing is published: the draft is the only copy.", Assert.IsType<ConflictObjectResult>(result).Value);
+        Assert.IsType<NoContentResult>(result);
+        Assert.DoesNotContain(_live.Files.Keys, x => x.StartsWith(Theme(Path), System.StringComparison.Ordinal));
+        Assert.Equal([($"theme:{Path}", null)], Assert.Single(history.Records).Record.Entries.Select(x => (x.Item.ToString(), x.Content)));
     }
 
     [Fact]
