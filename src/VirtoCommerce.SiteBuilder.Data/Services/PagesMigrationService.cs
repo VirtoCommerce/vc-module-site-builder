@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
@@ -13,7 +14,8 @@ public class PagesMigrationService(
     IGroupedPageSearchService groupedPageSearchService,
     IGroupedPageService groupedPageService,
     ISettingsManager settingsManager,
-    IBackgroundJob backgroundJob
+    IBackgroundJob backgroundJob,
+    ILogger<PagesMigrationService> logger
     ) : IPagesMigrationService
 {
     private static readonly object LockObject = new();
@@ -35,28 +37,24 @@ public class PagesMigrationService(
 
     public async Task MigratePages()
     {
-        try
+        const int step = 20;
+        var criteria = new SiteBuilderPageSearchCriteria
         {
-            const int step = 20;
-            var criteria = new SiteBuilderPageSearchCriteria
-            {
-                Statuses = $"{PageStatuses.Draft},{PageStatuses.Published}",
-                Skip = 0,
-                Take = step,
-            };
-            var groups = await groupedPageSearchService.SearchAsync(criteria);
-            while (groups.Results.Count > 0)
-            {
-                await MigrateBatch(groups.Results);
-                await groupedPageService.SaveChangesAsync(groups.Results);
-                criteria.Skip += step;
-                groups = await groupedPageSearchService.SearchAsync(criteria);
-            }
-        }
-        finally
+            Statuses = $"{PageStatuses.Draft},{PageStatuses.Published}",
+            Skip = 0,
+            Take = step,
+        };
+        var groups = await groupedPageSearchService.SearchAsync(criteria);
+        while (groups.Results.Count > 0)
         {
-            await settingsManager.SetValueAsync(Settings.Migration.MetadataFromContentMigrated.Name, true);
+            await MigrateBatch(groups.Results);
+            await groupedPageService.SaveChangesAsync(groups.Results);
+            criteria.Skip += step;
+            groups = await groupedPageSearchService.SearchAsync(criteria);
         }
+
+        // Only after everything is saved: a failure before this point retries on the next start.
+        await settingsManager.SetValueAsync(Settings.Migration.MetadataFromContentMigrated.Name, true);
     }
 
     private async Task MigrateBatch(IList<GroupedSiteBuilderPage> groups)
@@ -76,7 +74,7 @@ public class PagesMigrationService(
         }
     }
 
-    private static void MigrateGroup(GroupedSiteBuilderPage model, string contentAsString)
+    private void MigrateGroup(GroupedSiteBuilderPage model, string contentAsString)
     {
         try
         {
@@ -87,9 +85,11 @@ public class PagesMigrationService(
             SetValue(settings, "startDate", (DateTime v) => model.StartDate = v);
             SetValue(settings, "endDate", (DateTime v) => model.EndDate = v);
         }
-        catch (Exception)
+        // The content will not read any better on the next start, so the page must not keep the migration from completing.
+        catch (Exception ex)
         {
-            // ignore errors
+            logger.LogWarning(ex, "The visibility, user groups and dates of page group {GroupId} ({GroupName}) were not migrated: its content could not be read.",
+                model.Id, model.Name);
         }
     }
 
