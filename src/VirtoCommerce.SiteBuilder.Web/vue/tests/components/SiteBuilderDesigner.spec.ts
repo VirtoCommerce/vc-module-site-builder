@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h, ref, toValue } from "vue";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { IBladeToolbar } from "@vc-shell/framework";
@@ -1109,6 +1109,28 @@ describe("the theme's custom section types", () => {
     expect(listings()).toBe(listed + 1);
     expect(page.designer.file.value?.path).toBe(PATH);
     expect(page.designer.templateIsNew.value).toBe(true);
+  });
+
+  it("count the theme's drafts again on the item the toolbar was first given once Discard deletes one", async () => {
+    const PATH = "default/templates/page.printers.json";
+    const page = await openPage([]);
+    platform
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: ["templates/page.printers.json"], newDrafts: ["templates/page.printers.json"] })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({ ...FILES, [PATH]: PAGE }))
+      .on("POST", "/api/site-builder/designer/discard", {});
+    await page.designer.open({ storeId: STORE, theme: "default", type: "themes", path: PATH });
+    await flushPromises();
+    const first = toolbarItem(page.wrapper, "publish-theme");
+    const counted = toValue(first.title);
+
+    platform.on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] }).on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer(FILES));
+    await page.wrapper.find('[role="toolbar"] [data-test-id="discard"]').trigger("click");
+    await flushPromises();
+    page.wrapper.findComponent(DiscardDialog).vm.$emit("discard", { page: true, theme: [] });
+    await flushPromises();
+
+    expect(toValue(first.title)).not.toBe(counted);
+    expect(toValue(first.title)).toBe(toValue(toolbarItem(page.wrapper, "publish-theme").title));
   });
 
   it("are left to the published snapshot while the theme has none", async () => {
