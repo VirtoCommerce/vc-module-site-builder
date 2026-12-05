@@ -1703,8 +1703,8 @@ const barActions = computed(() =>
       let variant: "primary" | "secondary" | "ghost" = "ghost";
       if (item.id === "save") variant = "primary";
       else if (item.id === "publish" || item.id === "publish-theme") variant = "secondary";
-      const title = toValue(item.title);
-      return { ...item, title, icon: toValue(item.icon), variant, label: named ? title : undefined };
+      const text = toValue(item.title);
+      return { ...item, title: text, icon: toValue(item.icon), variant, label: named ? text : undefined };
     }),
 );
 
