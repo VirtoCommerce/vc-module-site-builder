@@ -17,9 +17,6 @@ public interface ISiteBuilderPreviewAccessService
     Task<SiteBuilderOperationResult<PreviewPageLink>> CreatePageLinkAsync(PreviewPageLinkOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default);
 
-    /// <summary>The page id a preview link carries; the caller checks the user may read the store's pages.</summary>
-    PreviewPageLink CreatePageLink(string storeId, string pageId);
-
     /// <summary>
     /// The page id the preview link <paramref name="linkPageId"/> was made for, when it was made for <paramref name="storeId"/> and has not
     /// expired; <c>null</c> for any other id, a page's own id too.
@@ -34,4 +31,10 @@ public interface ISiteBuilderPreviewAccessService
     /// audience (visibility, user groups, organization), as the storefront picks a page for a permalink.
     /// </summary>
     Task<bool> IsShownToVisitorAsync(GroupedSiteBuilderPage group, ClaimsPrincipal user, DateTime now);
+
+    /// <summary>
+    /// The content file the document id names may be read for the store: a page or a blog of the store inside its folder, and a draft only
+    /// for <paramref name="canPreview"/>.
+    /// </summary>
+    bool IsReadableFile(string storeId, string documentId, bool canPreview);
 }

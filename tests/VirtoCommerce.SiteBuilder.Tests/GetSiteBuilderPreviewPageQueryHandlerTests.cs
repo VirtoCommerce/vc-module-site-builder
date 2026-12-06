@@ -171,7 +171,7 @@ public class GetSiteBuilderPreviewPageQueryHandlerTests
     public async Task Handle_ForAPreviewLink_ShowsTheDraftToAnyone()
     {
         AddGroup("group-1", "/spring", PagesOf([Published, Draft]));
-        var link = TestServices.PreviewAccess().CreatePageLink(StoreId, "group-1").PageId;
+        var link = await TestServices.PageLinkAsync(StoreId, "group-1");
         var query = new GetBuilderPageQuery { StoreId = StoreId, PageId = link };
 
         var result = await CreateHandler(pagesEnabled: true).Handle(query, CancellationToken.None);
@@ -184,10 +184,10 @@ public class GetSiteBuilderPreviewPageQueryHandlerTests
     public async Task Handle_ForAPreviewLinkOfAnotherStoreOrAlteredOne_ReturnsAnEmptyItem()
     {
         AddGroup("group-1", "/spring", PagesOf([Draft]));
-        var link = TestServices.PreviewAccess().CreatePageLink("other-store", "group-1").PageId;
+        var link = await TestServices.PageLinkAsync("other-store", "group-1");
 
         Assert.Null((await Handle(link)).PageId);
-        Assert.Null((await Handle(TestServices.PreviewAccess().CreatePageLink(StoreId, "group-1").PageId + "x")).PageId);
+        Assert.Null((await Handle(await TestServices.PageLinkAsync(StoreId, "group-1") + "x")).PageId);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public class GetSiteBuilderPreviewPageQueryHandlerTests
 
         Assert.Null((await HandleFile(id)).Content);
 
-        Assert.Equal("draft", (await HandleFile(TestServices.PreviewAccess().CreatePageLink(StoreId, id).PageId)).Content);
+        Assert.Equal("draft", (await HandleFile(await TestServices.PageLinkAsync(StoreId, id))).Content);
 
         _user = Editor();
         Assert.Equal("draft", (await HandleFile(id)).Content);
@@ -235,6 +235,14 @@ public class GetSiteBuilderPreviewPageQueryHandlerTests
         DocumentId(StoreId, "themes", "default/config/settings_data.json"),
         DocumentId(StoreId, "pages", "../../other-store/pages/spring.page"),
         DocumentId(StoreId, "pages", "spring.page::extra"),
+        DocumentId(StoreId, "pages", "spring.page%2Ddraft"),
+        DocumentId(StoreId, "pages", "spring.page-draf%74"),
+        DocumentId(StoreId, "pages", "%2e%2e/%2e%2e/other-store/pages/spring.page"),
+        DocumentId(StoreId, "pages", "news\\..\\..\\other-store\\pages\\spring.page"),
+        DocumentId(StoreId, "pages", "https://blob.example/pages/B2B-store/spring.page-draft?x=1"),
+        DocumentId(StoreId, "pages", "spring.page-draft."),
+        DocumentId(StoreId, "pages", "spring.page-draft "),
+        DocumentId(StoreId, "pages", "spring.page-draft:$DATA"),
         "/spring.page",
         "not base64!",
     };

@@ -1,5 +1,7 @@
+using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -13,6 +15,7 @@ using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
+using VirtoCommerce.SiteBuilder.Data.Validation;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security;
 
@@ -53,7 +56,7 @@ public class SiteBuilderPreviewAccessService(
         return SiteBuilderOperationResult.Success(CreatePageLink(request.StoreId, request.PageId.Trim()));
     }
 
-    public virtual PreviewPageLink CreatePageLink(string storeId, string pageId)
+    protected virtual PreviewPageLink CreatePageLink(string storeId, string pageId)
     {
         ArgumentException.ThrowIfNullOrEmpty(storeId);
         ArgumentException.ThrowIfNullOrEmpty(pageId);
@@ -141,6 +144,50 @@ public class SiteBuilderPreviewAccessService(
     protected static bool IsInCurrentOrganization(ClaimsPrincipal user, string organizationId)
     {
         return string.IsNullOrEmpty(organizationId) || organizationId.EqualsIgnoreCase(user.GetCurrentOrganizationId());
+    }
+
+    public virtual bool IsReadableFile(string storeId, string documentId, bool canPreview)
+    {
+        var (fileStoreId, contentType, relativeUrl) = ParseDocumentId(documentId);
+
+        return fileStoreId != null &&
+            fileStoreId.EqualsIgnoreCase(storeId) &&
+            SiteBuilderContentPaths.IsPageContentType(contentType) &&
+            IsReadablePath(relativeUrl, canPreview);
+    }
+
+    /// <summary>
+    /// The content module and its storage decode the path before they read it, so a path decoding changes is refused: the path checked is the
+    /// path read.
+    /// </summary>
+    protected static bool IsReadablePath(string relativeUrl, bool canPreview)
+    {
+        return WebUtility.UrlDecode(relativeUrl) == relativeUrl &&
+            SiteBuilderContentPaths.IsRelativePath(relativeUrl) &&
+            (canPreview || !SiteBuilderContentPaths.IsLegacyDraft(relativeUrl));
+    }
+
+    /// <summary>As the content module parses its document id, base64("storeId::contentType::relativeUrl"); all <c>null</c> for an id it would not read.</summary>
+    protected static (string StoreId, string ContentType, string RelativeUrl) ParseDocumentId(string documentId)
+    {
+        if (string.IsNullOrEmpty(documentId))
+        {
+            return (null, null, null);
+        }
+
+        string decoded;
+        try
+        {
+            decoded = Encoding.ASCII.GetString(Convert.FromBase64String(documentId.Replace('-', '=')));
+        }
+        catch (FormatException)
+        {
+            return (null, null, null);
+        }
+
+        var parts = decoded.Split(["::"], StringSplitOptions.RemoveEmptyEntries);
+
+        return parts is [var fileStoreId, var contentType, var relativeUrl] ? (fileStoreId, contentType, relativeUrl) : (null, null, null);
     }
 
     protected virtual async Task<Member> GetMemberAsync(ClaimsPrincipal user)

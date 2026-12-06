@@ -481,7 +481,7 @@ public class SiteBuilderQueryServicesTests
     private SiteBuilderPreviewQueryService Previews(FakeAuthorizationService authorization = null) =>
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _stores, new FakeSettingsManager(), _pages,
             ContentQueries(authorization), new FakeGitContentPolicy(enabled: false), null, null, Options.Create(new GitContentOptions()), TestServices.CustomSectionUrlPolicy(),
-            TestServices.PreviewAccess(authorization));
+            TestServices.PreviewAccess(authorization, storeRequestValidator: RequestValidators.Stores("s1", "s2")));
 
     private SiteBuilderPublishStatusQueryService PublishStatuses(FakeAuthorizationService authorization = null) =>
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _pages, _live, new FakeGitContentPolicy(enabled: false),

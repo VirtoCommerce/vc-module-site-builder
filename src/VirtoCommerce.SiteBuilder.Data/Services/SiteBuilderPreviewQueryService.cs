@@ -126,11 +126,11 @@ public class SiteBuilderPreviewQueryService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return GetGroupedPagePreviewInternalAsync(request, user);
+        return GetGroupedPagePreviewInternalAsync(request, user, cancellationToken);
     }
 
     private async Task<SiteBuilderOperationResult<SiteBuilderPreviewLink>> GetGroupedPagePreviewInternalAsync(GroupedPageQueryRequest request,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var group = string.IsNullOrEmpty(request.GroupId) ? null : await groupedPageService.GetNoCloneAsync(request.GroupId);
         if (group == null)
@@ -150,9 +150,15 @@ public class SiteBuilderPreviewQueryService(
         }
 
         // the storefront's preview page reads a page of the database by its group id; the draft only for a preview link
-        var pageId = previewAccessService.CreatePageLink(group.StoreId, group.Id).PageId;
+        var pageLink = await previewAccessService.CreatePageLinkAsync(new PreviewPageLinkOperationRequest { StoreId = group.StoreId, PageId = group.Id }, user,
+            cancellationToken);
+        if (!pageLink.Succeeded)
+        {
+            return pageLink.As<SiteBuilderPreviewLink>();
+        }
+
         var link = AbstractTypeFactory<SiteBuilderPreviewLink>.TryCreateInstance();
-        link.Url = $"{storeUrl.TrimEnd('/')}{await GetPreviewPathAsync()}?pageId={Uri.EscapeDataString(pageId)}";
+        link.Url = $"{storeUrl.TrimEnd('/')}{await GetPreviewPathAsync()}?pageId={Uri.EscapeDataString(pageLink.Value.PageId)}";
 
         return SiteBuilderOperationResult.Success(link);
     }

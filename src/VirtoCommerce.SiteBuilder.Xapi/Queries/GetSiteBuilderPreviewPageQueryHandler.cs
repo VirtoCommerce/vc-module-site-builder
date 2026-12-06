@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Security.Claims;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
@@ -14,7 +13,6 @@ using VirtoCommerce.StoreModule.Core.Services;
 using VirtoCommerce.Xapi.Core.Infrastructure;
 using VirtoCommerce.XCMS.Core.Models;
 using VirtoCommerce.XCMS.Core.Queries;
-using static VirtoCommerce.ContentModule.Core.ContentConstants;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
 
 namespace VirtoCommerce.SiteBuilder.Xapi.Queries;
@@ -35,8 +33,6 @@ public class GetSiteBuilderPreviewPageQueryHandler(
     IHttpContextAccessor httpContextAccessor
 ) : IQueryHandler<GetBuilderPageQuery, BuilderPageItem>
 {
-    private const string DraftSuffix = "-draft";
-
     public virtual async Task<BuilderPageItem> Handle(GetBuilderPageQuery request, CancellationToken cancellationToken)
     {
         var store = await storeService.GetByIdAsync(request.StoreId);
@@ -94,7 +90,7 @@ public class GetSiteBuilderPreviewPageQueryHandler(
     {
         var result = AbstractTypeFactory<BuilderPageItem>.TryCreateInstance();
 
-        if (!IsReadableFile(request.StoreId, request.PageId, canPreview))
+        if (!previewAccessService.IsReadableFile(request.StoreId, request.PageId, canPreview))
         {
             return result;
         }
@@ -106,54 +102,6 @@ public class GetSiteBuilderPreviewPageQueryHandler(
         result.Content = file?.Content;
 
         return result;
-    }
-
-    /// <summary>
-    /// The content module reads any file of any store by its document id, base64("storeId::contentType::relativeUrl"), so the id is
-    /// checked first: the request's store, a page or a blog, no step out of the folder, and a draft only for <paramref name="canPreview"/>.
-    /// </summary>
-    protected virtual bool IsReadableFile(string storeId, string documentId, bool canPreview)
-    {
-        var (fileStoreId, contentType, relativeUrl) = ParseDocumentId(documentId);
-
-        return fileStoreId != null &&
-            fileStoreId.EqualsIgnoreCase(storeId) &&
-            IsPageOrBlog(contentType) &&
-            IsReadablePath(relativeUrl, canPreview);
-    }
-
-    protected static bool IsPageOrBlog(string contentType)
-    {
-        return contentType == ContentTypes.Pages || contentType == ContentTypes.Blogs;
-    }
-
-    protected static bool IsReadablePath(string relativeUrl, bool canPreview)
-    {
-        return !relativeUrl.Replace('\\', '/').Split('/').Contains("..") &&
-            (canPreview || !relativeUrl.EndsWith(DraftSuffix, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>As the content module parses its document id; all <c>null</c> for an id it would not read.</summary>
-    protected static (string StoreId, string ContentType, string RelativeUrl) ParseDocumentId(string documentId)
-    {
-        if (string.IsNullOrEmpty(documentId))
-        {
-            return (null, null, null);
-        }
-
-        string decoded;
-        try
-        {
-            decoded = Encoding.ASCII.GetString(Convert.FromBase64String(documentId.Replace('-', '=')));
-        }
-        catch (FormatException)
-        {
-            return (null, null, null);
-        }
-
-        var parts = decoded.Split(["::"], StringSplitOptions.RemoveEmptyEntries);
-
-        return parts is [var fileStoreId, var contentType, var relativeUrl] ? (fileStoreId, contentType, relativeUrl) : (null, null, null);
     }
 
     /// <summary>
