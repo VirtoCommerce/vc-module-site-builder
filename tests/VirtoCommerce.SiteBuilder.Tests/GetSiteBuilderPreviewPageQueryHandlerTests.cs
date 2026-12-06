@@ -237,6 +237,7 @@ public class GetSiteBuilderPreviewPageQueryHandlerTests
         DocumentId(StoreId, "pages", "spring.page::extra"),
         DocumentId(StoreId, "pages", "spring.page%2Ddraft"),
         DocumentId(StoreId, "pages", "spring.page-draf%74"),
+        DocumentId(StoreId, "pages", "spring.page%u002Ddraft"),
         DocumentId(StoreId, "pages", "%2e%2e/%2e%2e/other-store/pages/spring.page"),
         DocumentId(StoreId, "pages", "news\\..\\..\\other-store\\pages\\spring.page"),
         DocumentId(StoreId, "pages", "https://blob.example/pages/B2B-store/spring.page-draft?x=1"),

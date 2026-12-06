@@ -1203,7 +1203,7 @@ function openPreview() {
     if (templateUrl) window.open(templateUrl, "_blank", "noopener");
   } else if (file) {
     const href = filePreviewUrl(file, designer.gitFlow.value, storefront.value, !!designer.status.value.hasChanges);
-    // the git preview is the platform's own page, which checks the editor itself
+    // the git preview is the platform's page, which makes the storefront's link itself
     if (href && designer.gitFlow.value) window.open(href, "_blank", "noopener");
     else if (href) openStorefrontPreview(file.storeId, href);
   } else if (storefront.value && designer.groupId.value && designer.storeId.value) {

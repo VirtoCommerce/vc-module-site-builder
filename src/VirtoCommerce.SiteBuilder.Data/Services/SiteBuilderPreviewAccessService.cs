@@ -1,7 +1,7 @@
-using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Web;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -163,7 +163,7 @@ public class SiteBuilderPreviewAccessService(
     /// </summary>
     protected static bool IsReadablePath(string relativeUrl, bool canPreview)
     {
-        return WebUtility.UrlDecode(relativeUrl) == relativeUrl &&
+        return HttpUtility.UrlDecode(relativeUrl) == relativeUrl &&
             SiteBuilderContentPaths.IsRelativePath(relativeUrl) &&
             (canPreview || !SiteBuilderContentPaths.IsLegacyDraft(relativeUrl));
     }
