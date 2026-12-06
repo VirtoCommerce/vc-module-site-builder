@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol;
 using VirtoCommerce.SiteBuilder.Data.Services;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
 using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
 
@@ -16,6 +17,13 @@ public interface IPageEditSources
     Task EnsureSharedComponentAsync(string sharedComponentId, CancellationToken cancellationToken);
 
     Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken);
+
+    // New sections and blocks start from it; null until the storefront sends one. Of the custom section types, only those among types are in it,
+    // and the ones the default blocks of those types name, in turn.
+    Task<JsonObject> GetSchemasAsync(IList<string> types, CancellationToken cancellationToken);
+
+    // The store's default language: the text a new item keeps where the page has no language of its own, as in the designer.
+    Task<string> GetDefaultLanguageAsync(CancellationToken cancellationToken);
 }
 
 public enum PageDocumentKind
@@ -39,6 +47,8 @@ public sealed class PageDocumentEditor
     private readonly JsonObject _root;
     private readonly HashSet<string> _ids;
     private readonly PageDocumentKind _kind;
+    private JsonObject _schemas;
+    private string _defaultLanguage;
 
     private PageDocumentEditor(JsonObject root, SiteBuilderPageDocument content, PageDocumentKind kind)
     {
@@ -57,6 +67,15 @@ public sealed class PageDocumentEditor
     public bool IsLegacyShape { get; }
 
     public string PageLanguage { get; set; }
+
+    // The edit added a section or block while the store has no schema catalog, so they start without the defaults of their types.
+    public bool SchemasMissing { get; private set; }
+
+    // Section and block types the edit added that the store's schema catalog does not have, so they start without defaults. On a page, section
+    // types that start with custom- are left out: each gets a warning of its own, valid name or not.
+    public IList<string> UnknownSectionTypes { get; private set; } = [];
+
+    public IList<string> UnknownBlockTypes { get; private set; } = [];
 
     public static PageDocumentEditor Read(string content) => Read(content, PageDocumentKind.Page);
 
@@ -97,6 +116,11 @@ public sealed class PageDocumentEditor
     // Kinds whose page-owned settings are refused, as they follow the page (or the component) itself.
     private bool HasPageSettings => _kind is PageDocumentKind.Page or PageDocumentKind.FilePage or PageDocumentKind.SharedComponent;
 
+    // the storefront picks the language in templates, section groups and pages stored as files only; elsewhere it shows the dictionary
+    private bool KeepsOneText => _kind is PageDocumentKind.Page or PageDocumentKind.SharedComponent;
+
+    private bool WarnsOfCustomSectionTypes => _kind is PageDocumentKind.Page or PageDocumentKind.FilePage;
+
     public string Write()
     {
         if (IsLegacyShape)
@@ -117,6 +141,17 @@ public sealed class PageDocumentEditor
 
     public async Task ApplyAsync(IReadOnlyList<PageEditOperation> operations, IPageEditSources sources, CancellationToken cancellationToken)
     {
+        var added = operations.Where(x => OpName(x) is "add_section" or "add_block").Select(x => x.Type?.Trim()).Where(x => !string.IsNullOrEmpty(x))
+            .ToHashSet(StringComparer.Ordinal);
+        if (added.Count > 0)
+        {
+            _schemas = await sources.GetSchemasAsync([.. added], cancellationToken);
+            SchemasMissing = _schemas == null;
+            UnknownSectionTypes = SchemasMissing ? [] : GetUnknownTypes(operations, "add_section");
+            UnknownBlockTypes = SchemasMissing ? [] : GetUnknownTypes(operations, "add_block");
+            _defaultLanguage = KeepsOneText ? await sources.GetDefaultLanguageAsync(cancellationToken) : null;
+        }
+
         for (var i = 0; i < operations.Count; i++)
         {
             var operation = operations[i] ?? throw new McpException($"Operation {i + 1} is empty.");
@@ -133,7 +168,7 @@ public sealed class PageDocumentEditor
 
     private async Task ApplyAsync(PageEditOperation operation, IPageEditSources sources, CancellationToken cancellationToken)
     {
-        var name = operation.Op?.Trim().ToLowerInvariant();
+        var name = OpName(operation);
         if (ApplySectionOperation(name, operation) || ApplyBlockOperation(name, operation))
         {
             return;
@@ -222,6 +257,22 @@ public sealed class PageDocumentEditor
         }
     }
 
+    private List<string> GetUnknownTypes(IEnumerable<PageEditOperation> operations, string op)
+    {
+        var block = op == "add_block";
+        var skipCustom = !block && WarnsOfCustomSectionTypes;
+        return
+        [
+            .. operations.Where(x => OpName(x) == op)
+                .Select(x => x.Type?.Trim())
+                .Where(x => !string.IsNullOrEmpty(x) && !(skipCustom && ThemeStorage.HasCustomSectionTypePrefix(x))
+                    && !SchemaDefaults.HasSchema(_schemas, x, block))
+                .Distinct(StringComparer.Ordinal),
+        ];
+    }
+
+    private static string OpName(PageEditOperation operation) => operation?.Op?.Trim().ToLowerInvariant();
+
     private JsonObject NewItem(PageEditOperation operation, bool block)
     {
         if (string.IsNullOrWhiteSpace(operation.Type))
@@ -235,13 +286,50 @@ public sealed class PageDocumentEditor
             throw new EditException("A Shared Component is placed with place_shared_component.");
         }
 
-        var item = new JsonObject { [IdKey] = NewId(type, _ids), [TypeKey] = type };
+        var item = SchemaDefaults.CreateItem(_schemas, type, block, _ids);
+        if (KeepsOneText)
+        {
+            item = (JsonObject)InOneText(item);
+        }
+
         if (operation.Settings?.Count > 0)
         {
-            SetValues(item, operation.Settings, operation.Language, page: false);
+            if (operation.Language == null)
+            {
+                RemoveTranslatedDefaults(item, operation.Settings);
+            }
+
+            try
+            {
+                SetValues(item, operation.Settings, operation.Language, page: false);
+            }
+            catch (EditException ex) when (SchemasMissing)
+            {
+                throw new EditException($"{ex.Message} The storefront has not sent the store's schema catalog yet, so the new {(block ? "block" : "section")} " +
+                    "has none of the defaults and default blocks of its type. Open the store once in the designer (its preview sends the catalog), " +
+                    "then repeat the call.");
+            }
         }
 
         return item;
+    }
+
+    // The item is new, so a text passed without language replaces a default that holds a text per language instead of being refused by it.
+    private static void RemoveTranslatedDefaults(JsonObject item, Dictionary<string, JsonNode> values)
+    {
+        foreach (var (path, value) in values)
+        {
+            if (value is not JsonValue || string.IsNullOrEmpty(path))
+            {
+                continue;
+            }
+
+            var segments = path.Split('.');
+            if (segments[..^1].Aggregate<string, JsonNode>(item, GetChild) is JsonObject parent && IsTranslations(parent[segments[^1]]))
+            {
+                parent.Remove(segments[^1]);
+            }
+        }
     }
 
     private void DuplicateSection(PageEditOperation operation)
@@ -274,9 +362,7 @@ public sealed class PageDocumentEditor
     private void DuplicateBlock(PageEditOperation operation)
     {
         var (blocks, block) = FindBlock(operation);
-        var copy = (JsonObject)block.DeepClone();
-        copy[IdKey] = NewId(GetItemType(block), _ids);
-        blocks.Insert(blocks.IndexOf(block) + 1, copy);
+        blocks.Insert(blocks.IndexOf(block) + 1, Copy(block, _ids));
     }
 
     private void RemoveBlock(PageEditOperation operation)
@@ -599,6 +685,7 @@ public sealed class PageDocumentEditor
         }
 
         var parentObjectNode = (JsonObject)parent;
+        language = GetTextLanguage(parentObjectNode[last], language, path);
         if (value == null && language == null)
         {
             parentObjectNode.Remove(last);
@@ -654,7 +741,30 @@ public sealed class PageDocumentEditor
             throw new EditException($"'{path}' is an item of a list; to remove it, set the whole list.");
         }
 
+        language = GetTextLanguage(list[index], language, path);
         list[index] = SetText(list[index]?.DeepClone(), value, language, path);
+    }
+
+    // On a page, a setting that holds one text takes the page's own language: the value is then set as a text without one.
+    private string GetTextLanguage(JsonNode current, string language, string path)
+    {
+        if (language == null || IsTranslations(current))
+        {
+            return language;
+        }
+
+        if (string.IsNullOrEmpty(PageLanguage))
+        {
+            throw new EditException($"'{path}' holds one text for every language, so language does not apply; set it without language.");
+        }
+
+        if (!language.Equals(PageLanguage, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new EditException($"'{path}' holds one text, in the page's language {PageLanguage}, so the text's language must be " +
+                $"{PageLanguage}; a {language} text goes into the page's {language} language version.");
+        }
+
+        return null;
     }
 
     private JsonNode SetText(JsonNode current, JsonNode value, string language, string path) =>
@@ -668,8 +778,7 @@ public sealed class PageDocumentEditor
                 "pass language to set one of them.");
         }
 
-        // the storefront picks the language in templates, section groups and pages stored as files only; elsewhere it shows the dictionary
-        if ((_kind is PageDocumentKind.Page or PageDocumentKind.SharedComponent) && ContainsTranslations(value))
+        if (KeepsOneText && ContainsTranslations(value))
         {
             throw new EditException(_kind == PageDocumentKind.SharedComponent
                 ? $"'{path}' takes one text, not a text per language: a Shared Component shows the same text in every language version it stands on."
@@ -679,24 +788,8 @@ public sealed class PageDocumentEditor
         return value;
     }
 
-    private JsonNode SetTranslatedText(JsonNode current, JsonNode value, string language, string path)
+    private static JsonObject SetTranslatedText(JsonNode current, JsonNode value, string language, string path)
     {
-        if (!IsTranslations(current))
-        {
-            if (string.IsNullOrEmpty(PageLanguage))
-            {
-                throw new EditException($"'{path}' holds one text for every language, so language does not apply; set it without language.");
-            }
-
-            if (!language.Equals(PageLanguage, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new EditException($"'{path}' holds one text, in the page's language {PageLanguage}, so the text's language must be " +
-                    $"{PageLanguage}; a {language} text goes into the page's {language} language version.");
-            }
-
-            return value;
-        }
-
         var translations = (JsonObject)current;
         var key = translations.Select(x => x.Key).FirstOrDefault(x => x.Equals(language, StringComparison.OrdinalIgnoreCase)) ?? language;
         if (value == null)
@@ -714,6 +807,16 @@ public sealed class PageDocumentEditor
 
         return translations;
     }
+
+    // A default's text per language would show as is where one text is kept, so it becomes the text of the page's language, else of the store's,
+    // as in the designer.
+    private JsonNode InOneText(JsonNode node) => node switch
+    {
+        _ when IsTranslations(node) => ThemeTranslations.Translate(ThemeJson.ParseObject(node.ToJsonString()), PageLanguage ?? _defaultLanguage, _defaultLanguage),
+        JsonObject value => new JsonObject(value.Select(x => KeyValuePair.Create(x.Key, InOneText(x.Value)))),
+        JsonArray list => new JsonArray([.. list.Select(InOneText)]),
+        _ => node?.DeepClone(),
+    };
 
     private static bool ContainsTranslations(JsonNode node) => node switch
     {

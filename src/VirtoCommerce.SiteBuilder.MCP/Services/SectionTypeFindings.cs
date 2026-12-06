@@ -19,12 +19,13 @@ public class SectionTypeFindings(
     ISiteBuilderContentQueryService contentQueryService,
     ILogger<SectionTypeFindings> logger)
 {
+    private const string SectionTypeInvalid = "section-type-invalid";
     private const string SectionTypeMissing = "section-type-missing";
     private const string SectionTypeUnpublished = "section-type-unpublished";
 
     /// <summary>
-    /// The findings of the custom section types an edit adds to a page that the theme does not hold, or holds only as a draft: told as the
-    /// section is added, since the page is published all the same.
+    /// The findings of the custom section types an edit adds to a page that are not valid names, that the theme does not hold, or that it holds
+    /// only as a draft: told as the section is added, since the page is published all the same.
     /// </summary>
     public async Task<IList<McpFinding>> GetAddedAsync(ClaimsPrincipal user, string storeId, string pageName, PageDocumentEditor before,
         PageDocumentEditor after, GroupedSiteBuilderPage group, CancellationToken cancellationToken)
@@ -33,7 +34,7 @@ public class SectionTypeFindings(
         added.ExceptWith(GetPlacedTypes(before));
 
         return (await GetAsync(user, storeId, pageName, added, group, cancellationToken))
-            .Where(x => x.Id is SectionTypeMissing or SectionTypeUnpublished)
+            .Where(x => x.Id is SectionTypeInvalid or SectionTypeMissing or SectionTypeUnpublished)
             .ToList();
     }
 
@@ -74,8 +75,25 @@ public class SectionTypeFindings(
             return findings;
         }
 
+        var invalid = placed.Where(x => !ThemeStorage.IsCustomSectionType(x)).Order(StringComparer.Ordinal).ToList();
+        if (invalid.Count > 0)
+        {
+            findings.Add(Warning(SectionTypeInvalid, $"Page '{CustomSectionText.Quote(pageName)}' places sections whose types are not valid custom section " +
+                $"type names ({string.Join(", ", invalid.Select(x => $"'{CustomSectionText.Quote(x)}'"))}): it can still be published, but the storefront " +
+                "shows nothing in their place.",
+                $"A custom section type's name {ThemeCustomSections.DescribeType()}.",
+                "Remove those sections from the page and place a custom section type the theme holds instead, or create one under a valid name with " +
+                "create_section_type.", "theme", group));
+        }
+
+        var valid = placed.Where(ThemeStorage.IsCustomSectionType).ToList();
+        if (valid.Count == 0)
+        {
+            return findings;
+        }
+
         var types = (await customSectionService.ListTypesAsync(storeId, themeName: null, cancellationToken)).ToHashSet(StringComparer.Ordinal);
-        var missing = placed.Where(x => !types.Contains(x)).Order(StringComparer.Ordinal).ToList();
+        var missing = valid.Where(x => !types.Contains(x)).Order(StringComparer.Ordinal).ToList();
         if (missing.Count > 0)
         {
             findings.Add(Warning(SectionTypeMissing, $"Page '{CustomSectionText.Quote(pageName)}' places custom section types the theme does not hold " +
@@ -86,7 +104,7 @@ public class SectionTypeFindings(
 
         var status = await themeOperationService.GetStatusAsync(new SiteBuilderOperationRequest { StoreId = storeId }, user, cancellationToken);
         SiteBuilderChanges.EnsureSucceeded(status, $"The theme of store '{storeId}'", $"Your builder:read permission does not cover store '{storeId}'.");
-        var drafts = placed
+        var drafts = valid
             .Where(x => types.Contains(x) && status.Value.NewDrafts.Contains(ThemeStorage.GetCustomSectionFile(x), StringComparer.OrdinalIgnoreCase))
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -99,7 +117,7 @@ public class SectionTypeFindings(
         }
 
         // a published type with a draft: the page shows its published version, which may not read settings the page now sets
-        var changed = placed
+        var changed = valid
             .Where(x => types.Contains(x) && !drafts.Contains(x) && status.Value.Drafts.Contains(ThemeStorage.GetCustomSectionFile(x), StringComparer.OrdinalIgnoreCase))
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -118,6 +136,6 @@ public class SectionTypeFindings(
     private static HashSet<string> GetPlacedTypes(PageDocumentEditor document) =>
         (document?.Sections ?? [])
             .Select(SiteBuilderPageItems.GetItemType)
-            .Where(x => x != null && ThemeStorage.IsCustomSectionType(x))
+            .Where(x => x != null && ThemeStorage.HasCustomSectionTypePrefix(x))
             .ToHashSet(StringComparer.Ordinal);
 }

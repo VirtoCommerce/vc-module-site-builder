@@ -3,14 +3,14 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent, effectScope, h, type PropType } from "vue";
 import SettingsPanel from "../../src/modules/designer/components/SettingsPanel.vue";
 import { useDesigner, type Designer } from "../../src/modules/designer/useDesigner";
-import type { Schemas } from "../../src/modules/designer/types";
+import type { Item, Schemas } from "../../src/modules/designer/types";
 import { fakePlatform, status } from "./support/fakePlatform";
 import { notification } from "./support/vcShell";
 
 // As VcDropdown does: a pick runs the item, and closes the menu only when asked to with closeOnSelect.
 const VcDropdown = defineComponent({
   name: "VcDropdown",
-  props: { modelValue: Boolean, items: { type: Array as PropType<{ title: string }[]>, default: () => [] }, closeOnSelect: Boolean },
+  props: { modelValue: Boolean, items: { type: Array as PropType<{ title?: string }[]>, default: () => [] }, closeOnSelect: Boolean },
   emits: ["update:modelValue", "item-click"],
   setup(props, { emit, slots }) {
     const pick = (item: unknown) => {
@@ -19,8 +19,10 @@ const VcDropdown = defineComponent({
     };
     return () =>
       h("div", [
-        slots.trigger?.({ isActive: props.modelValue, toggle: () => emit("update:modelValue", !props.modelValue) }),
-        props.modelValue ? h("ul", { role: "menu" }, props.items.map((item) => h("li", { role: "menuitem", onClick: () => pick(item) }, item.title))) : null,
+        slots.trigger?.({ isActive: props.modelValue, toggle: () => emit("update:modelValue", !props.modelValue), panelId: "menu-1" }),
+        props.modelValue
+          ? h("ul", { id: "menu-1", role: "menu" }, props.items.map((item) => h("li", { role: "menuitem", onClick: () => pick(item) }, slots.item?.({ item }) ?? item.title)))
+          : null,
       ]);
   },
 });
@@ -115,6 +117,120 @@ describe("SettingsPanel", () => {
       await addRow(wrapper);
 
       expect(items()).toEqual([{ title: { "en-US": "Feature", "de-DE": "Funktion" } }]);
+    });
+  });
+
+  describe("a section's blocks", () => {
+    beforeEach(() => {
+      designer.schemas.value = {
+        ...SCHEMAS,
+        sections: { ...SCHEMAS.sections, bar: { name: "Announcement bar", blocks: ["announcement"] } },
+        blocks: {
+          announcement: {
+            name: "Announcement",
+            displayField: "text",
+            settings: [{ id: "text", type: "string", translatable: true, default: { "en-US": "Free shipping", "de-DE": "Kostenloser Versand" } }],
+          },
+        },
+      };
+    });
+
+    const select = (content: Item[]) => {
+      designer.doc.value = { ...designer.doc.value, content };
+      designer.selection.value = { kind: "section", id: content[0].id };
+    };
+
+    it("are listed for a section that can hold them, and the one picked is opened", async () => {
+      select([{ id: "bar-1", type: "bar", blocks: [{ id: "announcement-1", type: "announcement", text: "Free shipping" }] }]);
+      const wrapper = mountPanel();
+
+      expect(wrapper.findAll(".pd-settings__block").map((x) => x.text())).toEqual(["Free shipping"]);
+      await wrapper.find(".pd-settings__block").trigger("click");
+
+      expect(designer.selection.value).toEqual({ kind: "block", sectionId: "bar-1", id: "announcement-1" });
+    });
+
+    it("mark a hidden block, which stays in the list", () => {
+      select([{ id: "bar-1", type: "bar", blocks: [{ id: "announcement-1", type: "announcement", text: "Free shipping", hidden: true }] }]);
+      const wrapper = mountPanel();
+
+      expect(wrapper.find('.pd-settings__block [data-icon="lucide-eye-off"]').attributes("aria-label")).toBe("Hidden");
+    });
+
+    it("name the menu Add block opens", async () => {
+      select([{ id: "bar-1", type: "bar", blocks: [] }]);
+      const wrapper = mountPanel();
+      const add = wrapper.findAll("button").find((x) => x.text() === "Add block")!;
+
+      expect(add.attributes()).toMatchObject({ "aria-haspopup": "menu", "aria-controls": "menu-1" });
+      await add.trigger("click");
+      expect(wrapper.find("#menu-1").exists()).toBe(true);
+    });
+
+    it("are said to be none yet, in place of nothing to set, and the type picked is added in the edited language and opened", async () => {
+      select([{ id: "bar-1", type: "bar", blocks: [] }]);
+      const wrapper = mountPanel();
+      expect(wrapper.find(".pd-settings__blocks").text()).toContain("No blocks yet.");
+      expect(wrapper.text()).not.toContain("Nothing to set here.");
+
+      await wrapper.findAll("button").find((x) => x.text() === "Add block")!.trigger("click");
+      await menuItem(wrapper, "Announcement").trigger("click");
+
+      const [block] = designer.doc.value.content[0].blocks!;
+      expect(block).toMatchObject({ type: "announcement", text: "Kostenloser Versand" });
+      expect(designer.selection.value).toEqual({ kind: "block", sectionId: "bar-1", id: block.id });
+      expect(wrapper.find('[role="menu"]').exists()).toBe(false);
+    });
+
+    it("are not shown for a section whose type holds none, nor for a shared component's placement", () => {
+      expect(mountPanel().find(".pd-settings__blocks").exists()).toBe(false);
+
+      designer.components.set("footer", { name: "Footer", usageCount: 2, content: [] });
+      select([{ id: "placed-1", type: "componentRef", componentRef: "footer" }]);
+
+      expect(mountPanel().find(".pd-settings__blocks").exists()).toBe(false);
+    });
+
+    it("offer no Add block when every type the section may hold is hidden", () => {
+      designer.schemas.value = { ...designer.schemas.value, sections: { bar: { blocks: ["legacy"] } }, blocks: { legacy: { hidden: true } } };
+      select([{ id: "bar-1", type: "bar", blocks: [{ id: "legacy-1", type: "legacy" }] }]);
+      const wrapper = mountPanel();
+
+      expect(wrapper.findAll(".pd-settings__block")).toHaveLength(1);
+      expect(wrapper.findAll("button").some((x) => x.text() === "Add block")).toBe(false);
+    });
+
+    it("are not offered for a section that holds none and may get only hidden types", () => {
+      designer.schemas.value = { ...designer.schemas.value, sections: { bar: { blocks: ["legacy"] } }, blocks: { legacy: { hidden: true } } };
+      select([{ id: "bar-1", type: "bar", blocks: [] }]);
+      const wrapper = mountPanel();
+
+      expect(wrapper.find(".pd-settings__blocks").exists()).toBe(false);
+      expect(wrapper.text()).toContain("Nothing to set here.");
+    });
+
+    it("keep their texts by language when added in the header, which keeps every language", async () => {
+      select([{ id: "bar-1", type: "bar", blocks: [], __group: "header" }]);
+      const wrapper = mountPanel();
+
+      await wrapper.findAll("button").find((x) => x.text() === "Add block")!.trigger("click");
+      await menuItem(wrapper, "Announcement").trigger("click");
+
+      expect(designer.doc.value.content[0].blocks![0].text).toEqual({ "en-US": "Free shipping", "de-DE": "Kostenloser Versand" });
+    });
+
+    it("are shown on the first settings tab only", async () => {
+      designer.schemas.value = {
+        ...designer.schemas.value,
+        sections: { bar: { blocks: ["announcement"], settings: [{ id: "title", type: "string" }, { id: "color", type: "string", tab: "Style" }] } },
+      };
+      select([{ id: "bar-1", type: "bar", blocks: [] }]);
+      const wrapper = mountPanel();
+      expect(wrapper.find(".pd-settings__blocks").exists()).toBe(true);
+
+      await wrapper.findAll(".pd-settings__tab").find((x) => x.text() === "Style")!.trigger("click");
+
+      expect(wrapper.find(".pd-settings__blocks").exists()).toBe(false);
     });
   });
 });

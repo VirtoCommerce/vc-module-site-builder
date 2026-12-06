@@ -85,6 +85,13 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     public static bool IsCustomSectionType(string type) =>
         type.Length <= CustomSectionTypeMaxLength && CustomSectionTypeRegex.IsMatch(type);
 
+    /// <summary>
+    /// A type meant as a custom section type, valid or not (<see cref="IsCustomSectionType"/> tells which): the catalog leaves the prefix to the
+    /// theme's types, so no other section has it.
+    /// </summary>
+    public static bool HasCustomSectionTypePrefix(string type) =>
+        type.StartsWith(CustomSectionTypePrefix, StringComparison.Ordinal);
+
     public static string GetCustomSectionFile(string type) => $"{CustomSectionsFolder}/{type}{JsonExtension}";
 
     /// <summary>The file name without .json, valid type or not; null for a file that is not JSON.</summary>

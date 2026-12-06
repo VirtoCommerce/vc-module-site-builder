@@ -14,7 +14,8 @@ public sealed class PageEditOperation
         "block_id), move_block (section_id, block_id, place among the blocks), set_page_settings (settings, optional " +
         "language), copy_sections_from (source_page_id, optional section_ids, place), place_shared_component " +
         "(shared_component_id, place), detach_shared_component (section_id of the placement). A place is position, " +
-        "after or before; without one a new section goes to the end of the page and a new block to the end of its section.")]
+        "after or before; without one a new section goes to the end of the page and a new block to the end of its section. add_section " +
+        "and add_block start from the type's schema, its defaults and default blocks; the settings go on top.")]
     public string Op { get; set; }
 
     [JsonPropertyName("section_id")]
@@ -38,7 +39,7 @@ public sealed class PageEditOperation
 
     [JsonPropertyName("language")]
     [Description("For a setting that holds a text per language (an object such as { \"en-US\": \"...\", \"fr-FR\": \"...\" }): " +
-        "the language whose text the value sets; the other languages stay.")]
+        "the language whose text the value sets; the other languages stay. On a page, a setting that holds one text takes the page's language.")]
     public string Language { get; set; }
 
     [JsonPropertyName("position")]

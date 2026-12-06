@@ -19,6 +19,7 @@
         :keys="knownKeys.filter((key) => pageTypeOf(key) === type)"
         :catalog="catalog"
         :names="names"
+        :template-names="templateNames"
         :conditions="conditions ?? []"
         :properties="facts?.properties ?? []"
         @save="saveRule"
@@ -325,6 +326,7 @@ const props = defineProps<{
   conditions?: ConditionDescriptor[];
   builtInTemplates?: string[];
   readonly?: boolean;
+  templateNames?: Readonly<Record<string, string>>;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -349,7 +351,7 @@ const isAlternate = computed(() => props.templateKey.includes("."));
 const mine = computed(() => rulesFor(props.rules.rules.value, props.templateKey));
 const pickedHere = computed(() => !!props.picked && props.picked.pageType === props.type);
 
-const templateName = (key: string) => (key.includes(".") ? alternateName(key) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
+const templateName = (key: string) => (key.includes(".") ? alternateName(key, props.templateNames) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
 const knownKeys = computed(() => [...new Set([...props.keys, ...(props.builtInTemplates ?? [])])]);
 const templateExists = (key?: string) => !!key && (!key.trim().includes(".") || knownKeys.value.includes(key.trim()));
 
