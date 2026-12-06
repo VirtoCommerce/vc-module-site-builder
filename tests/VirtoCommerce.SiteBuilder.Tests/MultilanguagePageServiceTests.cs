@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
+using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.ExportImport;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.Models;
@@ -539,6 +540,24 @@ public class MultilanguagePageServiceTests
         Assert.Contains("\"cultureName\":\"nl-NL\"", content);
         var entity = await fixture.LoadGroupAsync(nl.Id);
         Assert.Equal((root.Id, root.Permalink, string.Empty), (entity.MultilanguagePageId, entity.Permalink, entity.OverriddenFields));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateLanguageAsync_Blank_HasNothingToMoveWhenTheStorefrontDrawsBreadcrumbsAsASection(bool storefrontReady)
+    {
+        await using var fixture = await Fixture.CreateAsync(catalog: storefrontReady ? PageSettingsMigrationFixture.ReadyCatalog : null);
+        var root = await fixture.CreateRootAsync();
+        await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content("hero-en"));
+
+        var created = await fixture.Roots.CreateLanguageAsync(root.Id, "nl-NL", copyContent: false, TestContext.Current.CancellationToken);
+
+        var nl = await fixture.Groups.GetByIdAsync(created.Id);
+        var content = (await fixture.Groups.LoadGroupContentAsync(nl, draft: true, TestContext.Current.CancellationToken)).Content;
+        Assert.Contains("\"cultureName\":\"nl-NL\"", content);
+        Assert.Equal(storefrontReady ? PageSettingsConversionStatus.Unchanged : PageSettingsConversionStatus.Converted,
+            PageSettingsConverter.Convert(content).Status);
     }
 
     [Fact]
@@ -1140,7 +1159,7 @@ public class MultilanguagePageServiceTests
         private readonly string _connectionString;
         private readonly TestPlatformMemoryCache _cache = new();
 
-        private Fixture(string connectionString, SqliteConnection anchorConnection, string failPublishingCultureName)
+        private Fixture(string connectionString, SqliteConnection anchorConnection, string failPublishingCultureName, string catalog)
         {
             _connectionString = connectionString;
             _anchorConnection = anchorConnection;
@@ -1170,12 +1189,15 @@ public class MultilanguagePageServiceTests
                 new SiteBuilderPageService(repositoryFactory, _cache, events),
                 Lock,
                 new SiteBuilderPublishConflictService(Groups, groupSearch, storeService, new InProcessDistributedLock()),
+                Catalogs = catalog == null ? new TestServices.NoSchemaCatalogs() : new TestServices.CurrentSchemaCatalog(catalog),
                 NullLogger<MultilanguagePageService>.Instance);
             RootSearch = new MultilanguagePageSearchService(repositoryFactory, _cache, Roots, Options.Create(new CrudOptions()));
             List = new SiteBuilderPageListService(repositoryFactory, groupSearch, Groups, Roots, storeService);
         }
 
         public FakeStoreService StoreService { get; }
+
+        public ISchemaCatalogService Catalogs { get; }
 
         /// <summary>Another root service over the same data, whose writes of language versions go through <paramref name="groupedPageContentService"/>.</summary>
         public MultilanguagePageService CreateRoots(IGroupedPageContentService groupedPageContentService)
@@ -1185,7 +1207,8 @@ public class MultilanguagePageServiceTests
 
             return new MultilanguagePageService(repositoryFactory, _cache, events, Groups, groupedPageContentService, GroupSearch, StoreService,
                 new SiteBuilderPageService(repositoryFactory, _cache, events), Lock,
-                new SiteBuilderPublishConflictService(Groups, GroupSearch, StoreService, new InProcessDistributedLock()), NullLogger<MultilanguagePageService>.Instance);
+                new SiteBuilderPublishConflictService(Groups, GroupSearch, StoreService, new InProcessDistributedLock()), Catalogs,
+                NullLogger<MultilanguagePageService>.Instance);
         }
 
         public InProcessDistributedLock Lock { get; } = new();
@@ -1226,7 +1249,8 @@ public class MultilanguagePageServiceTests
         }
 
         /// <param name="failPublishingCultureName">Saving a published version of this language fails, like a storage error would.</param>
-        public static async Task<Fixture> CreateAsync(string failPublishingCultureName = null)
+        /// <param name="catalog">The store's current catalog; none when null.</param>
+        public static async Task<Fixture> CreateAsync(string failPublishingCultureName = null, string catalog = null)
         {
             var connectionString = new SqliteConnectionStringBuilder
             {
@@ -1237,7 +1261,7 @@ public class MultilanguagePageServiceTests
             }.ToString();
             var anchorConnection = new SqliteConnection(connectionString);
             await anchorConnection.OpenAsync(TestContext.Current.CancellationToken);
-            var fixture = new Fixture(connectionString, anchorConnection, failPublishingCultureName);
+            var fixture = new Fixture(connectionString, anchorConnection, failPublishingCultureName, catalog);
 
             await using var context = fixture.CreateContext();
             await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);

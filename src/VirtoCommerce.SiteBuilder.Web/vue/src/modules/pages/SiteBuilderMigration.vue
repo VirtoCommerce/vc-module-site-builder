@@ -175,6 +175,7 @@ const NOTE = { variant: "info", icon: "lucide-info" } as const;
 const RESULTS: Record<MigrationResult, typeof DONE | typeof ATTENTION | typeof BROKEN | typeof NOTE> = {
   nothing: DONE,
   checked: NOTE,
+  checked_partly: ATTENTION,
   moved: DONE,
   moved_partly: ATTENTION,
   rolled_back: DONE,
@@ -182,7 +183,7 @@ const RESULTS: Record<MigrationResult, typeof DONE | typeof ATTENTION | typeof B
   failed: BROKEN,
   interrupted: BROKEN,
 };
-/** The shell folds a longer banner; here it tells what to do next, and the blade can be narrow. */
+/** Tall enough that the shell does not fold the next step on a narrow blade. */
 const BANNER_HEIGHT = 400;
 const STATES: Record<MigrationRun["state"], "success" | "info" | "danger"> = {
   Queued: "info",
@@ -202,7 +203,7 @@ const result = computed(() => run.value && migrationResult(run.value));
 const resultLook = computed(() => {
   if (!result.value) return undefined;
   const look = RESULTS[result.value];
-  // A completed run tells there what it could not reach.
+  // A completed run with an error left pages out.
   return run.value?.error && look !== BROKEN ? ATTENTION : look;
 });
 

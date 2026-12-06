@@ -154,6 +154,21 @@ public class GroupedPageOperationServiceTests
         Assert.Empty(model.Pages);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateAsync_HasNothingToMoveWhenTheStorefrontDrawsBreadcrumbsAsASection(bool storefrontReady)
+    {
+        var model = new GroupedSiteBuilderPage { StoreId = "s1", Name = "New", Permalink = "/new" };
+
+        var result = await Operations(catalog: storefrontReady ? PageSettingsMigrationFixture.ReadyCatalog : null).CreateAsync(new GroupedPageSaveOperationRequest { Page = model }, _user, Ct);
+
+        var content = (await _pages.LoadGroupContentAsync(result.Value, draft: true, Ct)).Content;
+        Assert.Contains("\"name\":\"New\"", content);
+        Assert.Equal(storefrontReady ? PageSettingsConversionStatus.Unchanged : PageSettingsConversionStatus.Converted,
+            PageSettingsConverter.Convert(content).Status);
+    }
+
     [Fact]
     public async Task CreateWithContentAsync_MalformedContentInAStoreOfAnotherUser_IsInvalidAsTheBodyIsCheckedFirst()
     {

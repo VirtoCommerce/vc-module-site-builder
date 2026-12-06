@@ -9,7 +9,6 @@ using VirtoCommerce.Platform.Core.DistributedLock;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
-/// <summary>Keeps the runs of the page settings move, one active run per store at a time, and the originals of what they wrote.</summary>
 public class PageSettingsMigrationRunService(Func<IPageSettingsMigrationRepository> repositoryFactory, IDistributedLock distributedLock)
 {
     /// <summary>For how long a run may tell nothing before it counts as interrupted.</summary>
@@ -30,7 +29,7 @@ public class PageSettingsMigrationRunService(Func<IPageSettingsMigrationReposito
 
     public static bool IsActive(PageSettingsMigrationRun run) => run?.State is PageSettingsMigrationState.Queued or PageSettingsMigrationState.Running;
 
-    /// <summary>Whoever decides by the runs of the store what to start or to claim does it in here.</summary>
+    /// <summary>Any decision made from the store's runs, such as starting or claiming one, runs in here, so that two cannot interleave.</summary>
     public virtual Task<T> ExecuteExclusiveAsync<T>(string storeId, Func<Task<T>> operation, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(storeId);
@@ -111,10 +110,7 @@ public class PageSettingsMigrationRunService(Func<IPageSettingsMigrationReposito
         await repository.PageSettingsMigrationRuns.Where(x => x.Id == runId).ExecuteDeleteAsync(cancellationToken);
     }
 
-    /// <returns>
-    /// <c>false</c> when the run is not to be executed: it was executed already, or waited for so long that it counts as interrupted and another one
-    /// may have started.
-    /// </returns>
+    /// <returns><c>false</c> when the run already ran, or waited so long that it counts as interrupted and another may have started.</returns>
     public virtual Task<bool> TryClaimAsync(string storeId, string runId, CancellationToken cancellationToken)
     {
         return ExecuteExclusiveAsync(storeId, async () =>

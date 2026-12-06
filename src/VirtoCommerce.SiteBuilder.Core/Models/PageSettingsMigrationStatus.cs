@@ -1,6 +1,5 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-/// <summary>What the user can do with the page settings of a store, and the store's latest run.</summary>
 public class PageSettingsMigrationStatus
 {
     public bool CanRun { get; set; }
@@ -14,6 +13,5 @@ public class PageSettingsMigrationStatus
 
     public bool CanRollback { get; set; }
 
-    /// <summary><c>null</c> for a store that had none.</summary>
     public PageSettingsMigrationRun Run { get; set; }
 }

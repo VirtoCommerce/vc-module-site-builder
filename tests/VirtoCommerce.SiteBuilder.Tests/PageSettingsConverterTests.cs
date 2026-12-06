@@ -43,6 +43,20 @@ public class PageSettingsConverterTests
     }
 
     [Theory]
+    [InlineData("1", false)]
+    [InlineData("\"false\"", false)]
+    [InlineData("0", true)]
+    [InlineData("\"\"", true)]
+    [InlineData("null", true)]
+    [InlineData("false", true)]
+    public void Breadcrumbs_are_hidden_as_the_storefront_reads_the_setting(string hidden, bool added)
+    {
+        var result = PageSettingsConverter.Convert(Page($$"""{ "hideBreadcrumbs": {{hidden}} }""", Text));
+
+        Assert.Equal(added, result.AddedBreadcrumbs);
+    }
+
+    [Theory]
     [InlineData("""{ "hideBreadcrumbs": true }""")]
     [InlineData("""{ "hideBreadcrumbs": true, "header": "" }""")]
     [InlineData("""{ "hideBreadcrumbs": true, "header": null }""")]

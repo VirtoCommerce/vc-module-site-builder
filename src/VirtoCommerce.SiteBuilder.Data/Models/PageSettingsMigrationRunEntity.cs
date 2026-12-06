@@ -5,7 +5,6 @@ using static VirtoCommerce.Platform.Data.Infrastructure.DbContextBase;
 
 namespace VirtoCommerce.SiteBuilder.Data.Models;
 
-/// <summary>A check, a move or a rollback of a store's page settings, with its progress and its report.</summary>
 public class PageSettingsMigrationRunEntity : AuditableEntity
 {
     [StringLength(IdLength)]
@@ -34,7 +33,6 @@ public class PageSettingsMigrationRunEntity : AuditableEntity
     /// <summary>The totals and the findings about the store as JSON, apart from the report, which a poll of the progress does not need.</summary>
     public string Summary { get; set; }
 
-    /// <summary>The documents of the run as JSON.</summary>
     public string Report { get; set; }
 
     /// <summary>Without the summary and the report, which are JSON.</summary>

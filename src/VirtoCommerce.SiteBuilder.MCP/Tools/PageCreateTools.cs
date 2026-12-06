@@ -9,6 +9,8 @@ using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
+using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
@@ -28,6 +30,7 @@ public class PageCreateTools(
     ISiteBuilderPageListService pageListService,
     IGroupedPageOperationService groupedPageOperationService,
     IMultilanguagePageOperationService multilanguagePageOperationService,
+    ISchemaCatalogService schemaCatalogService,
     SectionTypeFindings sectionTypeFindings,
     PageEditSourcesFactory editSourcesFactory)
 {
@@ -94,7 +97,7 @@ public class PageCreateTools(
             CultureName = arguments.Language,
             Visibility = true,
         };
-        var content = DefaultPageContent;
+        string content = null;
 
         if (!string.IsNullOrEmpty(arguments.CopyOfPageId))
         {
@@ -112,6 +115,8 @@ public class PageCreateTools(
         {
             throw new McpException("Pass name: the name of the new page.");
         }
+
+        content ??= await schemaCatalogService.GetNewPageContentAsync(page.StoreId, cancellationToken);
 
         var editor = PageDocumentEditor.Read(content);
         if (editor == null || editor.IsLegacyShape)

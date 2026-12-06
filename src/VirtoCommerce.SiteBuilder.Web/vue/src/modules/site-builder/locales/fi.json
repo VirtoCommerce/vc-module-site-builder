@@ -746,6 +746,7 @@
       "RESULT": {
         "NOTHING": "Siirrettävää ei ole.",
         "CHECKED": "Tarkistus ({date}) löysi siirrettäviä sivuja. Siirto lukee jokaisen sivun uudelleen, joten sen tulos voi poiketa tästä luettelosta.",
+        "CHECKED_PARTLY": "Tarkistus ei löytänyt siirrettävää, mutta se ei voinut lukea kaikkia sivuja. Tarkista uudelleen.",
         "MOVED": "Sivut on siirretty.",
         "MOVED_PARTLY": "Sivut on siirretty lukuun ottamatta luettelon alussa olevia asiakirjoja. Tarkista uudelleen, niin näet, mitä on jäljellä.",
         "ROLLED_BACK": "Siirto on palautettu.",

@@ -47,6 +47,9 @@ test("the result of a run follows from its action, state and totals", () => {
   assert.equal(migrationResult(run("Check", "Completed")), "nothing");
   assert.equal(migrationResult(run("Check", "Completed", { skipped: 2 })), "nothing");
   assert.equal(migrationResult(run("Check", "Completed", { changed: 1 })), "checked");
+  assert.equal(migrationResult(run("Check", "Completed", { changed: 1, failed: 1 })), "checked");
+  assert.equal(migrationResult(run("Check", "Completed", { failed: 1 })), "checked_partly");
+  assert.equal(migrationResult({ ...run("Check", "Completed", { skipped: 2 }), error: "GitHub stopped answering" }), "checked_partly");
   assert.equal(migrationResult(run("Move", "Completed", { changed: 1 })), "moved");
   assert.equal(migrationResult(run("Move", "Completed", { changed: 1, skipped: 1 })), "moved_partly");
   assert.equal(migrationResult(run("Move", "Completed", { failed: 1 })), "moved_partly");
@@ -61,6 +64,7 @@ test("a move follows only a check that found changes, and a rollback only what t
   assert.deepEqual(allowed({}), ["Check"]);
   assert.deepEqual(allowed({ run: run("Check", "Completed") }), ["Check"]);
   assert.deepEqual(allowed({ run: run("Check", "Completed", { changed: 1 }) }), ["Check", "Move"]);
+  assert.deepEqual(allowed({ run: run("Check", "Completed", { failed: 1 }) }), ["Check"]);
   assert.deepEqual(allowed({ run: run("Move", "Completed", { changed: 1 }), canRollback: true }), ["Check", "Rollback"]);
   assert.deepEqual(allowed({ run: run("Move", "Interrupted", { changed: 1 }), canRollback: true }), ["Check", "Rollback"]);
 });
@@ -82,6 +86,7 @@ test("the page list points to the migration until it was checked to be clean or 
   assert.equal(hasPagesToMove(status({ run: run("Move", "Failed", { changed: 1 }) })), true);
   assert.equal(hasPagesToMove(status({ run: run("Move", "Interrupted", { changed: 1 }) })), true);
   assert.equal(hasPagesToMove(status({ run: run("Check", "Completed") })), false);
+  assert.equal(hasPagesToMove(status({ run: run("Check", "Completed", { failed: 1 }) })), true);
   assert.equal(hasPagesToMove(status({ run: run("Check", "Running", { changed: 1 }) })), false);
   assert.equal(hasPagesToMove(status({ run: run("Move", "Running") })), false);
   assert.equal(hasPagesToMove(status({ run: run("Move", "Completed", { changed: 1 }) })), false);

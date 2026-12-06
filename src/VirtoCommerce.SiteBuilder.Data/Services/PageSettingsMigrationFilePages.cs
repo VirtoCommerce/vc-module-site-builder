@@ -43,10 +43,6 @@ public sealed class PageSettingsMigrationGit(StoreRepository repository, string 
     }
 }
 
-/// <summary>
-/// Moves and restores the settings of the pages and the blog articles kept as files: the draft and the live file in blob storage, or the base branch of
-/// the store's repository and then its live copy.
-/// </summary>
 [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
     Justification = "The services come from dependency injection; a parameter object would only hide them and change the constructor that subclasses call.")]
 public class PageSettingsMigrationFilePages(
@@ -96,7 +92,7 @@ public class PageSettingsMigrationFilePages(
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "The file pages of store {StoreId} are left as they are: its repository cannot be used.", storeId);
-            // whoever reads the store reads the run's error: only the git failures the module's endpoints tell them anyway
+            // store users read the run's error, so only git failures the endpoints already show are passed through
             var error = ex is GitContentException or GitRepositoryOwnershipException ? ex.Message : UnexpectedGitError;
             return new PageSettingsMigrationGit(repository, baseBranch: null, error);
         }
@@ -302,7 +298,6 @@ public class PageSettingsMigrationFilePages(
     }
 
     /// <param name="InGit">The published page in the repository; <c>null</c> for a page kept in blob storage only.</param>
-    /// <param name="Original">What the version is restored to.</param>
     private sealed record RestoredVersion(GitPageFileLocation Location, string Current, string InGit, string Original, bool LiveIsBehind);
 
     private async Task<IList<PageSettingsMigrationDocument>> MoveInBlobStorageAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
@@ -330,10 +325,6 @@ public class PageSettingsMigrationFilePages(
         return documents;
     }
 
-    /// <summary>
-    /// The original of an empty file from the newest backup since the last completed rollback, when a move or a rollback was running as the file was
-    /// emptied; <c>null</c> otherwise.
-    /// </summary>
     private async Task<string> FindEmptiedOriginalAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page,
         PageSettingsMigrationVersion version, CancellationToken cancellationToken)
     {
@@ -373,8 +364,8 @@ public class PageSettingsMigrationFilePages(
     {
         const PageSettingsMigrationVersion version = PageSettingsMigrationVersion.Published;
         var conversion = PageSettingsMigrationContent.ConvertFile(published);
-        // an earlier move that failed between the repository and the live copy, which still has settings to move or was emptied; only while the
-        // repository holds what the move wrote, as a merge waiting to be published must not be published by a move
+        // finishes an earlier move that failed between the commit and the live copy, only while the repository holds what that move wrote:
+        // a merge waiting for publication is not a move's to publish
         if (conversion.Status == PageSettingsConversionStatus.Unchanged &&
             await ReadBlobAsync(context.StoreId, page, version) is { } live &&
             PageSettingsMigrationContent.ConvertFile(live).Status != PageSettingsConversionStatus.Unchanged &&
@@ -407,9 +398,6 @@ public class PageSettingsMigrationFilePages(
         return document;
     }
 
-    /// <summary>
-    /// The original of a published page whose repository copy is what a move wrote; <c>null</c> when no move since the last completed rollback wrote it.
-    /// </summary>
     private async Task<string> FindMovedOriginalAsync(string storeId, PageSettingsMigrationDocument page, string published, CancellationToken cancellationToken)
     {
         var publishedVersion = PageSettingsMigrationContent.GetContentVersion(published);
@@ -480,7 +468,6 @@ public class PageSettingsMigrationFilePages(
         return [document];
     }
 
-    /// <summary>Whether an editor's branch holds a version of the page that is not published and has something to move.</summary>
     private async Task<bool> HasUnpublishedDraftAsync(PageSettingsMigrationGit git, GitPageFileLocation location, CancellationToken cancellationToken)
     {
         var template = gitContentOptions.Value.BranchTemplate;

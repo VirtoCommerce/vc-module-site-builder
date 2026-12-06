@@ -3,7 +3,7 @@ using VirtoCommerce.SiteBuilder.Core.Models;
 
 namespace VirtoCommerce.SiteBuilder.Core.Services;
 
-/// <summary>The move of a store's page settings to sections, checking the user and the request itself: store access first, then the request.</summary>
+/// <summary>Each method checks store access before the request, so that a refusal does not tell which stores exist.</summary>
 public interface IPageSettingsMigrationOperationService
 {
     Task<SiteBuilderOperationResult<PageSettingsMigrationStatus>> GetStatusAsync(SiteBuilderOperationRequest request, ClaimsPrincipal user,
@@ -21,7 +21,6 @@ public interface IPageSettingsMigrationOperationService
     Task<SiteBuilderOperationResult<PageSettingsMigrationRun>> RollbackAsync(SiteBuilderOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default);
 
-    /// <summary>What a rollback would do now; nothing is queued or stored.</summary>
     Task<SiteBuilderOperationResult<PageSettingsMigrationRollbackPreview>> PreviewRollbackAsync(SiteBuilderOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default);
 }

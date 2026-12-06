@@ -746,6 +746,7 @@
       "RESULT": {
         "NOTHING": "There is nothing to move.",
         "CHECKED": "The check of {date} found pages to move. The move reads every page again, so its result can differ from this list.",
+        "CHECKED_PARTLY": "The check found nothing to move, but it could not read every page. Check again.",
         "MOVED": "The pages are moved.",
         "MOVED_PARTLY": "The pages are moved, except for the documents listed first. Check again to see what is left.",
         "ROLLED_BACK": "The move is rolled back.",

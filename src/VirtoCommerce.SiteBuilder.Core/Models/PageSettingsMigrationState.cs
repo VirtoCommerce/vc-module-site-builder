@@ -7,6 +7,6 @@ public enum PageSettingsMigrationState
     Completed,
     Failed,
 
-    /// <summary>It stopped before its end: it told nothing for too long, no worker took it in time, or the platform stopped its job.</summary>
+    /// <summary>Silent for too long, never picked up by a worker, or stopped with the platform.</summary>
     Interrupted,
 }

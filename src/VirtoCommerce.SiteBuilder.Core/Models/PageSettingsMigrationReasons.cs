@@ -1,6 +1,5 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-/// <summary>Why a run skipped a document, or failed to write it.</summary>
 public static class PageSettingsMigrationReasons
 {
     public const string Empty = "empty";
@@ -8,7 +7,6 @@ public static class PageSettingsMigrationReasons
     public const string UnknownFormat = "unknown-format";
     public const string HeaderIsNotText = "header-is-not-text";
 
-    /// <summary>Saved by someone else between the read and the write of the run.</summary>
     public const string ChangedMeanwhile = "changed-meanwhile";
 
     /// <summary>Edited after the move, so a rollback would lose the edit.</summary>
@@ -23,7 +21,6 @@ public static class PageSettingsMigrationReasons
     /// <summary>On an editor's branch of the store's repository: an editor's work the run does not touch.</summary>
     public const string UnpublishedDraft = "unpublished-draft";
 
-    /// <summary>The store keeps its pages in git, and the repository cannot be used now.</summary>
     public const string GitUnavailable = "git-unavailable";
 
     public const string WriteFailed = "write-failed";

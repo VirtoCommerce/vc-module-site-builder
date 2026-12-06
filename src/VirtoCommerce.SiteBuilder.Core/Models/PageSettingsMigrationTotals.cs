@@ -1,6 +1,5 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-/// <summary>The documents of a run by outcome.</summary>
 public class PageSettingsMigrationTotals
 {
     public int Changed { get; set; }

@@ -178,7 +178,7 @@ describe("what the migration shows", () => {
   it("a warning for a completed run that could not reach everything", async () => {
     server.run = run({ error: "The repository could not be read." });
 
-    expect(alerts(await mountBlade())).toEqual(["There is nothing to move. The repository could not be read."]);
+    expect(alerts(await mountBlade())).toEqual(["The check found nothing to move, but it could not read every page. Check again. The repository could not be read."]);
     expect(announced(await mountBlade())).toBe("");
   });
 

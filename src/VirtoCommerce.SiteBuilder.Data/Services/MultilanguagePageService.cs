@@ -5,6 +5,7 @@ using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Events;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
+using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.Models;
 using VirtoCommerce.SiteBuilder.Data.Repositories;
@@ -32,6 +33,7 @@ public class MultilanguagePageService(
     ISiteBuilderPageService pageService,
     IDistributedLock distributedLock,
     ISiteBuilderPublishConflictService publishConflictService,
+    ISchemaCatalogService schemaCatalogService,
     ILogger<MultilanguagePageService> logger)
     : CrudService<MultilanguagePage, MultilanguagePageEntity, MultilanguagePageChangingEvent, MultilanguagePageChangedEvent>(
         repositoryFactory, platformMemoryCache, eventPublisher),
@@ -833,7 +835,8 @@ public class MultilanguagePageService(
         draft.Status = ModuleConstants.PageStatuses.Draft;
         draft.StoreId = root.StoreId;
         // The copied document still carries the source language settings (permalink, culture).
-        draft.Content = SiteBuilderContentSettings.Synchronize(sourceContent, group);
+        draft.Content = SiteBuilderContentSettings.Synchronize(
+            sourceContent ?? await schemaCatalogService.GetNewPageContentAsync(root.StoreId, cancellationToken), group);
         group.Pages.Add(draft);
 
         await groupedPageService.SaveChangesAsync([group]);

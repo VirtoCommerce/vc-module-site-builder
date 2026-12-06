@@ -397,7 +397,6 @@ public class PageSettingsMigrationFileTests
         store.Blobs.BeforeWrite = _ => store.Blobs.Modified[other] = DateTime.UtcNow;
         var (moved, _) = await store.MoveAsync();
         store.Blobs.BeforeWrite = null;
-        // emptied after the move
         store.Blobs.Files[Live] = string.Empty;
         store.Blobs.Modified[Live] = moved.FinishedDate!.Value.AddTicks(1);
 
@@ -498,6 +497,28 @@ public class PageSettingsMigrationFileTests
         Assert.Equal(Original, store.Blobs.Files["pages/s1/contact.page"]);
     }
 
+    [Fact]
+    public async Task Rollback_RepositoryNotUsable_FailsAndKeepsTheBackups_SoThatALaterRollbackRestoresTheFilePages()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        store.Git.Files[(RepoPath, "dev")] = Original;
+        store.Blobs.Files[Live] = Original;
+        await store.MoveAsync();
+        store.Policy = Unusable();
+
+        var (failed, _) = await store.RollbackAsync();
+
+        Assert.Equal((PageSettingsMigrationState.Failed, 1), (failed.State, failed.Totals.Failed));
+        Assert.True((await store.GetStatusAsync()).CanRollback);
+
+        store.Policy = new FakeGitContentPolicy();
+        var (completed, _) = await store.RollbackAsync();
+
+        Assert.Equal(PageSettingsMigrationState.Completed, completed.State);
+        Assert.Equal((Original, Original), (store.Git.Files[(RepoPath, "dev")], store.Blobs.Files[Live]));
+    }
+
     [Theory]
     [InlineData(GitRepositorySource.StoreSetting)]
     [InlineData(GitRepositorySource.Shared)]
@@ -537,7 +558,7 @@ public class PageSettingsMigrationFileTests
         Assert.Equal(Converted, await store.ReadPageAsync("g1-Published"));
     }
 
-    // it would answer as one without the page, and the live copy would be changed behind its back
+    // an unreadable repository answers like one without the page, so the blob copy would be taken for the page
     [Fact]
     public async Task Move_RepositoryThatCannotBeRead_LeavesTheFilePages()
     {

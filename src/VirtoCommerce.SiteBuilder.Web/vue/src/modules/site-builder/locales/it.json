@@ -746,6 +746,7 @@
       "RESULT": {
         "NOTHING": "Non c'è nulla da spostare.",
         "CHECKED": "Il controllo del {date} ha trovato pagine da spostare. Lo spostamento rilegge ogni pagina, quindi il risultato può differire da questo elenco.",
+        "CHECKED_PARTLY": "Il controllo non ha trovato nulla da spostare, ma non è riuscito a leggere tutte le pagine. Controlla di nuovo.",
         "MOVED": "Le pagine sono state spostate.",
         "MOVED_PARTLY": "Le pagine sono state spostate, tranne i documenti elencati per primi. Controlla di nuovo per vedere cosa resta.",
         "ROLLED_BACK": "Lo spostamento è stato annullato.",

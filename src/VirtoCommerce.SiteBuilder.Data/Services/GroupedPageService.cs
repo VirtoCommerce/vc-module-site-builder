@@ -630,7 +630,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Services
                 foreach (var replacement in replacements)
                 {
                     var page = current?.Pages.FirstOrDefault(x => x.Id == replacement.PageId);
-                    if (page == null || page.Status != replacement.Status ||
+                    if (page == null || page.Status != replacement.ExpectedStatus ||
                         !string.Equals(await ReadPageContentAsync(repository, page.Id, ct), replacement.ExpectedContent, StringComparison.Ordinal))
                     {
                         throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.PageChangedMessage);

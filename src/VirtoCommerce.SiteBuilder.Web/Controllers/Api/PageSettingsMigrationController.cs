@@ -60,7 +60,10 @@ public class PageSettingsMigrationController(IPageSettingsMigrationOperationServ
         return (await migrationService.StartAsync(request, User, cancellationToken)).ToActionResult();
     }
 
-    /// <summary>A dry run answers the totals of the rollback, a <see cref="PageSettingsMigrationRollbackPreview"/>, and starts none.</summary>
+    /// <summary>
+    /// With <c>dryRun</c>, starts nothing and answers a <see cref="PageSettingsMigrationRollbackPreview"/>. Swagger lists <see cref="PageSettingsMigrationRun"/>,
+    /// whose <c>totals</c> have the same shape: ApiExplorer keeps one type per status code.
+    /// </summary>
     [HttpPost("rollback")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
     [Authorize(ModuleConstants.Security.Permissions.Publish)]

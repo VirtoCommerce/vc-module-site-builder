@@ -746,6 +746,7 @@
       "RESULT": {
         "NOTHING": "Det er ingenting å flytte.",
         "CHECKED": "Kontrollen {date} fant sider å flytte. Flyttingen leser hver side på nytt, så resultatet kan avvike fra denne listen.",
+        "CHECKED_PARTLY": "Kontrollen fant ingenting å flytte, men kunne ikke lese alle sidene. Kontroller på nytt.",
         "MOVED": "Sidene er flyttet.",
         "MOVED_PARTLY": "Sidene er flyttet, bortsett fra dokumentene som står først. Kontroller på nytt for å se hva som gjenstår.",
         "ROLLED_BACK": "Flyttingen er tilbakestilt.",

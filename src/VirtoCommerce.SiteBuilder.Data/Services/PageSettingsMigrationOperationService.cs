@@ -2,8 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
-using Newtonsoft.Json.Linq;
-using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
@@ -32,7 +30,6 @@ public class PageSettingsMigrationOperationService(
     private const string NothingToRollBackError = "There is nothing to roll back.";
 
     private static readonly string[] _requiredPermissions = [Permissions.Update, Permissions.Publish];
-    private static readonly string[] _requiredSections = [PageSettingsConverter.BreadcrumbsType, PageSettingsConverter.HeadingType];
 
     public virtual Task<SiteBuilderOperationResult<PageSettingsMigrationStatus>> GetStatusAsync(SiteBuilderOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default)
@@ -53,7 +50,7 @@ public class PageSettingsMigrationOperationService(
         var status = AbstractTypeFactory<PageSettingsMigrationStatus>.TryCreateInstance();
         status.MissingPermissions = await GetMissingPermissionsAsync(request.StoreId, user);
         status.CanRun = status.MissingPermissions.Count == 0;
-        status.MissingSections = await GetMissingSectionsAsync(request.StoreId, cancellationToken);
+        status.MissingSections = await schemaCatalogService.GetMissingPageSettingsSectionsAsync(request.StoreId, cancellationToken);
         status.StorefrontReady = status.MissingSections.Count == 0;
         status.CanRollback = await runService.HasBackupsAsync(request.StoreId, cancellationToken);
         status.Run = await runService.GetLatestAsync(request.StoreId, cancellationToken);
@@ -122,7 +119,7 @@ public class PageSettingsMigrationOperationService(
 
         return await EnqueueAsync(request.StoreId, action, user, async () =>
         {
-            var missingSections = await GetMissingSectionsAsync(request.StoreId, cancellationToken);
+            var missingSections = await schemaCatalogService.GetMissingPageSettingsSectionsAsync(request.StoreId, cancellationToken);
 
             return missingSections.Count == 0 ? null : SiteBuilderOperationResult.Invalid(
                 $"The store's storefront has no {string.Join(" and ", missingSections.Select(x => $"\"{x}\""))} section, so its pages would lose what moves there. " +
@@ -171,7 +168,7 @@ public class PageSettingsMigrationOperationService(
         return SiteBuilderOperationResult.Success(preview);
     }
 
-    /// <summary>One run per store: what is checked and the run it allows are not parted by another start.</summary>
+    /// <summary>Under the store lock, so that no other start slips between the check and the enqueue.</summary>
     private Task<SiteBuilderOperationResult<PageSettingsMigrationRun>> EnqueueAsync(string storeId, PageSettingsMigrationAction action, ClaimsPrincipal user,
         Func<Task<SiteBuilderOperationResult>> check, CancellationToken cancellationToken)
     {
@@ -236,7 +233,6 @@ public class PageSettingsMigrationOperationService(
             ?? await storeRequestValidator.CheckOperationRequestAsync(storeRequest, request.BindingErrors, cancellationToken);
     }
 
-    /// <summary>Store access first, as for the other requests.</summary>
     protected virtual async Task<SiteBuilderOperationResult> CheckDocumentsRequestAsync(PageSettingsMigrationDocumentSearchRequest request,
         IList<string> bindingErrors, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
@@ -257,13 +253,5 @@ public class PageSettingsMigrationOperationService(
         }
 
         return missing;
-    }
-
-    private async Task<IList<string>> GetMissingSectionsAsync(string storeId, CancellationToken cancellationToken)
-    {
-        var catalog = await schemaCatalogService.GetCatalogObjectAsync(storeId, hash: null, cancellationToken);
-        var sections = catalog?[ModuleConstants.SchemaKinds.Sections] as JObject;
-
-        return _requiredSections.Where(x => sections?.ContainsKey(x) != true).ToList();
     }
 }

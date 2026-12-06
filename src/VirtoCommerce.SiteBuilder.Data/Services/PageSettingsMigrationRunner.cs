@@ -8,7 +8,7 @@ using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
-/// <summary>Executes a queued run page by page: a page that fails is reported and never stops it.</summary>
+/// <summary>A page that fails is reported and never stops the run.</summary>
 public class PageSettingsMigrationRunner(
     PageSettingsMigrationRunService runService,
     PageSettingsMigrationDatabasePages databasePages,
@@ -64,7 +64,6 @@ public class PageSettingsMigrationRunner(
         }
     }
 
-    /// <summary>What a rollback would do now, without a run.</summary>
     public virtual async Task<PageSettingsMigrationTotals> PreviewRollbackAsync(string storeId, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var context = new PageSettingsMigrationContext(storeId, RunId: null, DryRun: true, user, History: null);

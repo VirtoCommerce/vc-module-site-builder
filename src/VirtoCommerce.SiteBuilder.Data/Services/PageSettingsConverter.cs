@@ -19,14 +19,14 @@ internal enum PageSettingsConversionStatus
 internal sealed record PageSettingsConversion(PageSettingsConversionStatus Status, string Content, bool AddedBreadcrumbs = false, bool AddedHeading = false,
     string Problem = null);
 
-/// <summary>
-/// Moves a page's H1 and breadcrumbs from its settings, where Page Builder kept them, into sections at its top, where the storefront draws them.
-/// The rest of the page stays as it is written: it is not sanitized, which would rewrite the HTML of every page.
-/// </summary>
+/// <summary>Not sanitized: the sanitizer would rewrite the HTML of every page.</summary>
 internal static class PageSettingsConverter
 {
     public const string BreadcrumbsType = "breadcrumbs";
     public const string HeadingType = "page-heading";
+    public const string MovedPageContent = """{ "settings": { "hideBreadcrumbs": true }, "content": [] }""";
+
+    public static readonly IReadOnlyList<string> SectionTypes = [BreadcrumbsType, HeadingType];
 
     private const int EscapedCodeLength = 4;
     /// <summary>A backslash and the character it escapes, such as <c>\u</c>.</summary>

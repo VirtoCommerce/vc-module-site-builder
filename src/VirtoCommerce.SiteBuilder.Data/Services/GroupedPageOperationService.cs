@@ -47,10 +47,11 @@ public class GroupedPageOperationService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return CreateInternalAsync(request, user);
+        return CreateInternalAsync(request, user, cancellationToken);
     }
 
-    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CreateInternalAsync(GroupedPageSaveOperationRequest request, ClaimsPrincipal user)
+    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CreateInternalAsync(GroupedPageSaveOperationRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken)
     {
         var model = request.Page;
         if (model == null)
@@ -80,7 +81,8 @@ public class GroupedPageOperationService(
         draftPage.Id = null;
         draftPage.Status = Draft; // always create a new page in draft status
         draftPage.StoreId = model.StoreId;
-        draftPage.Content = SiteBuilderContentSettings.Synchronize(null, model);
+        draftPage.Content = SiteBuilderContentSettings.Synchronize(await schemaCatalogService.GetNewPageContentAsync(model.StoreId, cancellationToken),
+            model);
 
         // Pages sent by the client are ignored: a page is published only through PublishAsync, which checks permalink conflicts
         model.Pages = [draftPage];

@@ -1,17 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.SiteBuilder.Core.Models;
-using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Data.Repositories;
 using VirtoCommerce.Platform.Core.Common;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
-/// <summary>
-/// Moves and restores the settings of database pages: the drafts and the published contents, each on its own. An archived page is neither read
-/// nor written.
-/// </summary>
+/// <summary>Archived pages are neither read nor written.</summary>
 public class PageSettingsMigrationDatabasePages(
     Func<ISiteBuilderRepository> repositoryFactory,
     IGroupedPageContentReplacementService contentReplacementService,
@@ -23,7 +19,6 @@ public class PageSettingsMigrationDatabasePages(
     private const int ContentBatchSize = 100;
     private const char DocumentIdSeparator = '/';
 
-    /// <summary>The page groups of the store with a draft or a published page.</summary>
     public virtual async Task<IList<PageSettingsMigrationDocument>> ListAsync(string storeId, CancellationToken cancellationToken)
     {
         using var repository = repositoryFactory();
@@ -80,7 +75,6 @@ public class PageSettingsMigrationDatabasePages(
         return documents;
     }
 
-    /// <summary>The backups by page group, and the groups of the store as they are named now.</summary>
     public virtual async Task<IList<PageSettingsMigrationBackedUpPage>> ListBackedUpAsync(string storeId,
         IEnumerable<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
     {
@@ -133,7 +127,6 @@ public class PageSettingsMigrationDatabasePages(
         return documents;
     }
 
-    /// <summary>What a rollback would do to the page groups, read a batch of groups at a time.</summary>
     public virtual Task<IList<PageSettingsMigrationDocument>> PreviewRestoreAsync(string storeId,
         IList<PageSettingsMigrationBackedUpPage> groups, CancellationToken cancellationToken)
     {
@@ -221,10 +214,7 @@ public class PageSettingsMigrationDatabasePages(
     private async Task<IList<DatabaseContent>> ReadContentsAsync(string storeId, string groupId, CancellationToken cancellationToken) =>
         (await ReadContentsAsync(storeId, [groupId], cancellationToken))[groupId].ToList();
 
-    /// <summary>
-    /// Past the cache, by page group, the authoritative draft and published page first. A group moved to another store since its backup reads
-    /// as gone.
-    /// </summary>
+    /// <summary>Read past the cache. A group moved to another store since its backup reads as gone.</summary>
     private async Task<ILookup<string, DatabaseContent>> ReadContentsAsync(string storeId, string[] groupIds, CancellationToken cancellationToken)
     {
         using var repository = repositoryFactory();

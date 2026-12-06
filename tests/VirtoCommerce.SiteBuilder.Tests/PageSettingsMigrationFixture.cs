@@ -28,7 +28,6 @@ using Xunit;
 
 namespace VirtoCommerce.SiteBuilder.Tests;
 
-/// <summary>A store with database pages in SQLite, files in fake blob storage and a fake repository, and the whole server side of the move over them.</summary>
 internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
 {
     public const string StoreId = "s1";
@@ -141,7 +140,6 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
         return result.Value;
     }
 
-    /// <summary>Executes the job queued last.</summary>
     public Task ExecuteJobAsync(CancellationToken cancellationToken = default) =>
         new PageSettingsMigrationJob(CreateRunner(), Mock.Of<IUserNameResolver>()).Execute(Payloads[^1], context: null, cancellationToken);
 

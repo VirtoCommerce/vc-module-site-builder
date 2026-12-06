@@ -1,6 +1,6 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-/// <summary>What a run did, or a check would do, with the draft or the published version of one page.</summary>
+/// <summary>One row of a run's report: the draft or the published version of one page.</summary>
 public class PageSettingsMigrationDocument
 {
     public PageSettingsMigrationKind Kind { get; set; }

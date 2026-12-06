@@ -48,6 +48,7 @@ export interface MigrationDocument {
 export type MigrationResult =
   | "nothing"
   | "checked"
+  | "checked_partly"
   | "moved"
   | "moved_partly"
   | "rolled_back"
@@ -55,7 +56,7 @@ export type MigrationResult =
   | "failed"
   | "interrupted";
 
-/** The server's reason codes; each has its text in MIGRATION.REASON. */
+/** Mirrors PageSettingsMigrationReasons on the server. */
 export const MIGRATION_REASONS = [
   "empty",
   "invalid-json",
@@ -83,7 +84,10 @@ export function migrationResult(run: MigrationRun): MigrationResult | undefined 
   if (isActive(run)) return undefined;
   if (run.state === "Failed") return "failed";
   if (run.state === "Interrupted") return "interrupted";
-  if (run.action === "Check") return run.totals.changed ? "checked" : "nothing";
+  if (run.action === "Check") {
+    if (run.totals.changed) return "checked";
+    return run.totals.failed || run.error ? "checked_partly" : "nothing";
+  }
   const partly = run.totals.skipped + run.totals.failed > 0;
   if (run.action === "Move") return partly ? "moved_partly" : "moved";
   return partly ? "rolled_back_partly" : "rolled_back";
@@ -99,7 +103,6 @@ export function allowedActions(status?: MigrationStatus): Record<MigrationAction
   };
 }
 
-/** Whether the page list should point to the migration, as far as the last run tells. */
 export function hasPagesToMove({ canRun, storefrontReady, run }: MigrationStatus): boolean {
   if (!canRun || !storefrontReady) return false;
   if (!run) return true;
@@ -107,6 +110,7 @@ export function hasPagesToMove({ canRun, storefrontReady, run }: MigrationStatus
   // A rollback that broke off was still a choice not to move the pages.
   return (
     result === "checked" ||
+    result === "checked_partly" ||
     result === "moved_partly" ||
     (run.action !== "Rollback" && (result === "failed" || result === "interrupted"))
   );

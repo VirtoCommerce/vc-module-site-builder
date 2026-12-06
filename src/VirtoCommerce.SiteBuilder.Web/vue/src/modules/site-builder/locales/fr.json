@@ -746,6 +746,7 @@
       "RESULT": {
         "NOTHING": "Il n'y a rien à déplacer.",
         "CHECKED": "La vérification du {date} a trouvé des pages à déplacer. Le déplacement relit chaque page, son résultat peut donc différer de cette liste.",
+        "CHECKED_PARTLY": "La vérification n'a rien trouvé à déplacer, mais elle n'a pas pu lire toutes les pages. Vérifiez à nouveau.",
         "MOVED": "Les pages ont été déplacées.",
         "MOVED_PARTLY": "Les pages ont été déplacées, sauf les documents affichés en premier. Vérifiez à nouveau pour voir ce qu'il reste.",
         "ROLLED_BACK": "Le déplacement a été annulé.",

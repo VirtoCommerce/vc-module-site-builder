@@ -4,13 +4,9 @@ using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
-/// <summary>What the move and the rollback have in common for every document, wherever it is kept.</summary>
 internal static class PageSettingsMigrationContent
 {
-    /// <summary>
-    /// The version of what a run wrote, as the rollback compares it. Line ends and a trailing one do not count: the live copy of a page kept in git
-    /// is written again from the repository with its own.
-    /// </summary>
+    /// <summary>Line ends and a final newline do not count: the live copy of a git page is written again from the repository with its own.</summary>
     public static string GetContentVersion(string content) =>
         SiteBuilderContentVersion.CreateForFileContent(PageJson.Canonicalize(content)?.TrimEnd('\n'));
 
@@ -74,8 +70,8 @@ internal static class PageSettingsMigrationContent
     }
 
     /// <summary>
-    /// Walks the backups of one document newest first and takes each one whose run wrote what the document holds by then; a backup that does not
-    /// match is passed over.
+    /// Several moves may have written the document in turn, so the backups are followed back, newest first, while each one's run wrote what the
+    /// document held then.
     /// </summary>
     /// <param name="original">What to restore; <c>null</c> for a document that stays as it is.</param>
     public static PageSettingsMigrationOutcome FindOriginal(string current, IEnumerable<PageSettingsMigrationBackup> backups,
@@ -108,7 +104,6 @@ internal static class PageSettingsMigrationContent
     }
 
     /// <summary>What to restore of a document a run emptied: the original of the newest backup, and further back as <see cref="FindOriginal"/> goes.</summary>
-    /// <returns><c>null</c> without a backup.</returns>
     public static string FindEmptiedOriginal(IList<PageSettingsMigrationBackup> backups, IDictionary<string, string> originals)
     {
         ArgumentNullException.ThrowIfNull(backups);

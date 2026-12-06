@@ -4,7 +4,6 @@ using static VirtoCommerce.Platform.Data.Infrastructure.DbContextBase;
 
 namespace VirtoCommerce.SiteBuilder.Data.Models;
 
-/// <summary>A document as it was before a run wrote it.</summary>
 public class PageSettingsMigrationBackupEntity : Entity
 {
     [StringLength(IdLength)]

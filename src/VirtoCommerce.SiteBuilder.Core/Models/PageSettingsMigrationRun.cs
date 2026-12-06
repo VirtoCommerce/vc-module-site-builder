@@ -1,6 +1,5 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-/// <summary>A check, a move or a rollback of a store's page settings.</summary>
 public class PageSettingsMigrationRun
 {
     public string Id { get; set; }

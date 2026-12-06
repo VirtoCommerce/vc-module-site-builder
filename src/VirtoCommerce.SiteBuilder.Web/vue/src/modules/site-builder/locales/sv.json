@@ -746,6 +746,7 @@
       "RESULT": {
         "NOTHING": "Det finns inget att flytta.",
         "CHECKED": "Kontrollen {date} hittade sidor att flytta. Flytten läser varje sida på nytt, så resultatet kan skilja sig från den här listan.",
+        "CHECKED_PARTLY": "Kontrollen hittade inget att flytta, men kunde inte läsa alla sidor. Kontrollera igen.",
         "MOVED": "Sidorna har flyttats.",
         "MOVED_PARTLY": "Sidorna har flyttats, utom dokumenten som visas först. Kontrollera igen för att se vad som återstår.",
         "ROLLED_BACK": "Flytten har återställts.",

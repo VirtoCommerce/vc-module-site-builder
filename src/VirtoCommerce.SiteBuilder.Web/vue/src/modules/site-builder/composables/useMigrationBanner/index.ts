@@ -17,7 +17,6 @@ function bannerMessage(run?: MigrationRun | null) {
   return migrationResult(run) === "checked" ? "BANNER_FOUND" : "BANNER_UNFINISHED";
 }
 
-/** Points from a page list to the store's migration while the store has pages to move. */
 export function useMigrationBanner(storeId: MaybeRefOrGetter<string | null | undefined>) {
   const { t } = useI18n({ useScope: "global" });
   const { addBanner, removeBanner, openBlade } = useBlade();

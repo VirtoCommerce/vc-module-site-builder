@@ -19,7 +19,6 @@ interface Notice {
   lastRun?: { id?: string };
 }
 
-/** The state of a store's migration as the server keeps it, polled while a run is active, and the actions on it. */
 export function useMigration(storeId: MaybeRefOrGetter<string | undefined>) {
   const { t } = useI18n({ useScope: "global" });
   const { showConfirmation } = usePopup();
