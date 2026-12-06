@@ -336,8 +336,8 @@ Schemas are data, never code.
   field's included, may be a text per language, keyed by culture names as a
   [translatable field](theme-snapshot.md#translatable-fields) is. The designer shows the one of its own language (any
   culture of it, such as `de-DE` for `de`), else of English, else of the store's default language, else the first, and
-  leaves out a `name` of any other shape.
-  `default`, `preview`, `request`, `requests` and `value` hold values, which it never resolves.
+  leaves out a `name` of any other shape. `default`, `preview`, `request`, `requests` and `value` hold values, which it
+  never resolves.
 - A `string` field holding a link is `"format": "url"`.
 - A section may have a `limit`: the designer adds, duplicates or pastes no more sections of its type than that on a
   page, its header and footer counted in. `site-header`, `announcement-bar` and `site-footer` have `"limit": 1`, since

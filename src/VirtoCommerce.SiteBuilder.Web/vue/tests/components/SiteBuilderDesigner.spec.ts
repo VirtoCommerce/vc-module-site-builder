@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref, toValue } from "vue";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -16,7 +16,7 @@ import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, popup } from "./support/vcShell";
 import { fakePlatform, status, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
-import { i18n } from "./support/setup";
+import { i18n } from "./support/i18n";
 
 const STORE = "B2B-store";
 const GROUP = "/api/site-builder-pages/grouped/g1";
@@ -875,7 +875,7 @@ describe("the theme's custom section types", () => {
     expect(templateNote()).not.toBe(reported);
   });
 
-  it("upload the storefront's catalog with its kit but without the custom types, which the server reads from the theme", async () => {
+  it("upload the storefront's catalog as it sent it, its built-in texts per language and its kit included, but without the custom types, which the server reads from the theme", async () => {
     const page = await openPage([]);
     platform.on("GET", "/api/site-builder/catalog", status(404)).on("PUT", "/api/site-builder/catalog", "");
     const sections = {
@@ -902,9 +902,6 @@ describe("the theme's custom section types", () => {
     expect(page.designer.schemas.value.sections.banner.name).toBe("Banner");
 
     i18n.global.locale.value = "de";
-    onTestFinished(() => {
-      i18n.global.locale.value = "en";
-    });
     await flushPromises();
 
     expect(page.designer.schemas.value.sections.banner.name).toBe("Banner-Bereich");

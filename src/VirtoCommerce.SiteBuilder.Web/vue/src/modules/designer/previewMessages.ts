@@ -1,4 +1,4 @@
-import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "./types";
+import { SCHEMA_KINDS, type Field, type Item, type PageDocument, type Schemas, type SectionGroup, type Selection } from "./types";
 import type { SharedBoundary } from "./document";
 import { isRecord, isText, isTextList } from "./json";
 import { rulesOf, type TemplateRules } from "./rules";
@@ -125,8 +125,6 @@ export type PreviewEvent =
   | ({ type: "edit" } & TextEdit)
   | { type: "resolved"; resolved: Resolved }
   | { type: "authRenew"; userId: string };
-
-export const SCHEMA_KINDS = ["sections", "blocks", "shared", "objects"] as const;
 
 const isCondition = (value: unknown): value is ConditionDescriptor =>
   isRecord(value) && isText(value.name) && isTextList(value.pageTypes) && (value.label === undefined || typeof value.label === "string") && isRecord(value.value);

@@ -1,17 +1,19 @@
 import { isRecord } from "./json";
-import { SCHEMA_KINDS } from "./previewMessages";
 import { hasLanguage, isTranslations, resolveTranslations } from "./translatable";
-import type { Schemas } from "./types";
+import { SCHEMA_KINDS, type Schemas } from "./types";
 
 const TEXT_KEYS = new Set(["name", "label", "info", "placeholder", "title", "tab"]);
 
-/** Values, whose rows may have a field named label or title that the document keeps per language. */
+/** Data, not texts: a row of a default, a preview or a value may hold its own label or title per language. */
 const DATA_KEYS = new Set(["default", "preview", "request", "requests", "value"]);
 
 /** The storefront writes its schemas in English, which the designer's own texts fall back to as well. */
 const FALLBACK_LANGUAGE = "en";
 
-/** A name that is neither a text nor a text per language is left out, so that the designer shows the type rather than an object. */
+/**
+ * The catalog with each text given per language in `language`, else in English, else in `defaultLanguage`. A name of any
+ * other shape is left out, so that the designer shows the type rather than an object.
+ */
 export function localizedSchemas<T extends Partial<Schemas>>(catalog: T, language: string, defaultLanguage: string): T {
   const localizedTexts = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(localizedTexts);

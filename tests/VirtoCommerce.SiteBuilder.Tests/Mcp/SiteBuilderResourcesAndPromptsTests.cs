@@ -227,6 +227,23 @@ public sealed partial class SiteBuilderResourcesAndPromptsTests : IAsyncDisposab
     }
 
     [Fact]
+    public async Task OneSchema_HoldsACustomTypesTextsInTheStoresLanguage()
+    {
+        (await _context.Stores.GetAsync([StoreA], clone: false))[0].DefaultLanguage = "de-DE";
+        await _context.SeedCatalogAsync(StoreA, ["hero-banner"]);
+        var type = System.Text.Json.Nodes.JsonNode.Parse(StatsSectionType)!;
+        type["name"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "en-US": "Stats", "de-DE": "Zahlen" }""");
+        type["schema"]!["settings"]![0]!["label"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "en-US": "Title", "de-DE": "Titel" }""");
+        type["schema"]!["settings"]![0]!["tab"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "en-US": "Design", "de-DE": "Gestaltung" }""");
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json", type.ToJsonString(), draft: true);
+
+        var schema = (await ReadAsync(Reader(), "site-builder://stores/store-a/schemas/sections/custom-stats")).GetProperty("schema");
+
+        var setting = schema.GetProperty("settings")[0];
+        Assert.Equal(("Zahlen", "Titel", "Gestaltung"), (schema.GetProperty("name").GetString(), setting.GetProperty("label").GetString(), setting.GetProperty("tab").GetString()));
+    }
+
+    [Fact]
     public async Task ACustomSectionType_IsReadAsItsDraft_WithItsVersion()
     {
         await _context.SeedCatalogAsync(StoreA, ["hero-banner"]);

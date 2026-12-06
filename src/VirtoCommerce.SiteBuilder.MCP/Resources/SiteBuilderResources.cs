@@ -61,7 +61,7 @@ public class SiteBuilderResources(
 
     private static readonly string[] SchemaTextKeys = [NameKey, "label", "info", "placeholder", "title", "tab"];
 
-    // values, whose rows may have a field named label or title that the document keeps per language
+    // data, not texts: a row of a default, a preview or a value may hold its own label or title per language
     private static readonly string[] SchemaDataKeys = ["default", "preview", "request", "requests", "value"];
 
     [McpServerResource(UriTemplate = SchemasUri, Name = "section_schemas", MimeType = JsonMimeType)]
@@ -91,8 +91,7 @@ public class SiteBuilderResources(
             Note = $"Read one schema with its settings at site-builder://stores/{store_id}/schemas/{{kind}}/{{key}}, for example .../schemas/sections/hero-banner. " +
                 $"A custom section type is the theme's own: read it whole at site-builder://stores/{store_id}/custom-sections/{{type}} and change it with change_section_type; " +
                 $"create one with create_section_type after reading site-builder://stores/{store_id}/section-kit.",
-            StorefrontDataNote = "The names are the storefront's own, as its catalog sends them, and a custom section type's as its author wrote it: " +
-                $"{SectionKitGuide.StorefrontData}.",
+            StorefrontDataNote = $"The names are the storefront's own, or a custom section type's, in the store's default language: {SectionKitGuide.StorefrontData}.",
         });
     }
 
@@ -127,8 +126,8 @@ public class SiteBuilderResources(
             Kind = kind,
             Key = key,
             Schema = JsonNode.Parse(TranslateTexts(schema, language).ToString(Formatting.None)),
-            StorefrontDataNote = "The schema's name, labels and other texts are the storefront's own, as its catalog sends them, or a custom section " +
-                $"type's as its author wrote it: {SectionKitGuide.StorefrontData}.",
+            StorefrontDataNote = "The schema's name, labels and other texts are the storefront's own, or a custom section type's, in the store's " +
+                $"default language: {SectionKitGuide.StorefrontData}.",
         });
     }
 
