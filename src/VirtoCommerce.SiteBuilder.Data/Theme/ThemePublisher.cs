@@ -203,6 +203,8 @@ public class ThemePublisher(
                 await RemovePublicationAsync(storeId, storage, publication);
             }
 
+            // a store with no publication yet is answered from its live files, which a read may have caught half written
+            ThemeSnapshotCacheRegion.ExpireTokenForKey(storeId, propagate: true);
             throw;
         }
 

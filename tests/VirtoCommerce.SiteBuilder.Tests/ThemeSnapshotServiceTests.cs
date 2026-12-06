@@ -114,6 +114,27 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetPublishedAsync_FirstPublicationFailsAfterAReadOfItsLiveFiles_AnswersTheRestoredLiveFiles()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme(Product + "-draft")] = Template("product-info", "related-products");
+        var catalog = await SaveCatalogAsync("product-info", "related-products");
+        _storage.BeforeWrite = x =>
+        {
+            if (string.Equals(x, Theme(Pointer), StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.Equal(["product-info", "related-products"], Sections(_snapshots.GetPublishedAsync(StoreId, "en-US", Ct).GetAwaiter().GetResult(), "product"));
+            }
+
+            ThrowOn(x, Pointer);
+        };
+
+        await Assert.ThrowsAsync<IOException>(() => _publisher.PublishAsync(StoreId, catalog, null, Ct));
+
+        Assert.Equal(["product-info"], Sections(await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct), "product"));
+    }
+
+    [Fact]
     public async Task PublishAsync_Drafts_WritesLanguagesLiveFilesRecordPointerThenRemovesDrafts()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
