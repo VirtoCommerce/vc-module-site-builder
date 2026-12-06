@@ -135,7 +135,7 @@ has it, saved or not, and is in `render` too. The designer leaves `templates` ou
 (the snapshot then holds them as they are live, and `render` carries the open one) and for a storefront without the
 `templates` capability. It sends `customSections` whenever the theme has a custom section type, with a saved draft or
 not, since the snapshot holds the types in one language and the designer takes a type's name and defaults from the
-catalog; a type whose file it cannot read, or that is not JSON, is left out, as the first publication leaves out a type
+catalog; a type whose file it cannot read, or that is not JSON, is left out, as the snapshot of the live files leaves out a type
 that is not JSON. It leaves `customSections` out for a theme with none, and until it has listed the theme's types: the
 preview then shows the published ones.
 

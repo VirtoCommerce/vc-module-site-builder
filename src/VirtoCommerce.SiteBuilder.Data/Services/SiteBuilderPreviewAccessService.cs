@@ -140,7 +140,8 @@ public class SiteBuilderPreviewAccessService(
         return userGroups.Length == 0 || userGroups.Any(x => member.Groups?.Contains(x, StringComparer.OrdinalIgnoreCase) == true);
     }
 
-    // The storefront shows an organization's pages only while the visitor acts for it, not for every organization of the contact.
+    // An organization's page goes only to a visitor acting for it now, as Pages filters by the current organization, not to every
+    // organization of the contact.
     protected static bool IsInCurrentOrganization(ClaimsPrincipal user, string organizationId)
     {
         return string.IsNullOrEmpty(organizationId) || organizationId.EqualsIgnoreCase(user.GetCurrentOrganizationId());

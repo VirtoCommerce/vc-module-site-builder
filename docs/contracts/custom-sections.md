@@ -324,8 +324,8 @@ form of a type; a block, at any depth, only when its type is one the theme holds
 and is no block of the catalog, since the prefix is reserved for sections only.
 
 Kit tags and behaviors are checked against the `kit` of the catalog the save names, or the publication publishes with;
-with no catalog, or a catalog without `kit`, a type that uses one is refused. The first publication, from the live
-files, checks each type against the store's current catalog and leaves out one that is not JSON, fails, or uses the kit
+with no catalog, or a catalog without `kit`, a type that uses one is refused. The snapshot of the live files, answered before the
+theme's first publication, checks each type against the store's current catalog and leaves out one that is not JSON, fails, or uses the kit
 when there is no catalog, as it leaves out a shared component; it then leaves out the largest types until the rest fit
 the size and count limits.
 

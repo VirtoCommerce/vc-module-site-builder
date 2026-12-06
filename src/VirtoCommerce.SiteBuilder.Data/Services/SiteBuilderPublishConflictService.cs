@@ -61,8 +61,8 @@ public class SiteBuilderPublishConflictService(
 
     public virtual Task<T> ExecuteExclusiveAsync<T>(IList<GroupedSiteBuilderPage> pages, Func<Task<T>> publish, CancellationToken cancellationToken = default)
     {
-        // The locks are taken in one order, so two saves of pages with the same permalinks never wait for each other. The last page wrapped
-        // is locked first, hence the descending order.
+        // The locks are taken in one order, so two saves of pages with the same permalinks never deadlock. The last page wrapped is locked
+        // first, hence the descending order.
         return pages
             .DistinctBy(GetLockResource)
             .OrderByDescending(GetLockResource, StringComparer.Ordinal)

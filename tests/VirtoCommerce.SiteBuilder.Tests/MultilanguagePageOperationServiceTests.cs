@@ -192,7 +192,7 @@ public class MultilanguagePageOperationServiceTests
         var root = await fixture.CreateRootAsync();
         root.Visibility = false;
         await fixture.Roots.SaveChangesAsync([root]);
-        var landing = await PublishedLandingAsync(fixture, "/about-us");
+        await PublishedLandingAsync(fixture, "/about-us");
         var version = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content);
         await fixture.PublishNewDraftAsync(version.Id, content: null);
 
@@ -209,7 +209,7 @@ public class MultilanguagePageOperationServiceTests
     public async Task UpdateAsync_PublishedVersionThatKeepsItsOwnPermalink_IsSavedBesideTheOtherPage()
     {
         await using var fixture = await Fixture.CreateAsync();
-        var landing = await PublishedLandingAsync(fixture, "/about");
+        await PublishedLandingAsync(fixture, "/about");
         var root = await fixture.CreateRootAsync();
         var version = await fixture.CreateLanguageAsync(root, "en-US", permalink: "/about-en", overriddenFields: "Permalink", draftContent: Content);
         await fixture.PublishNewDraftAsync(version.Id, content: null);

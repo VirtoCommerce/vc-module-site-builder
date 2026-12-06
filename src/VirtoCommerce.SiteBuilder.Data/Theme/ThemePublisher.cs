@@ -245,8 +245,8 @@ public class ThemePublisher(
         var errors = GuardThemeSource(source, themeCatalog)
             .Concat(themeValidator.Validate(source, catalog));
 
-        // A palette is refused when it is published: a live palette that fails stays live whatever else is published, and a first
-        // publication puts the live files out as they are.
+        // A palette is refused when it is published: a live palette that fails stays live whatever else is published, as it is in the
+        // snapshot of the live files.
         return (includeDrafts && HasPaletteDraft(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
             .Concat(includeDrafts ? ValidateSectionColors(source) : [])
             .ToList();
@@ -257,9 +257,9 @@ public class ThemePublisher(
         ThemeCustomSections.GetErrors(customSectionValidator.ValidateTypes(source.CustomSections, source.CustomSections.Keys, catalog)).ToList();
 
     /// <summary>
-    /// A first publication puts the live files out as they are, and a failure keeps the store's storefront from any theme: a custom section
-    /// type that is not JSON, fails against the current catalog or the content guard, or uses the kit when there is none, is left out, as a
-    /// shared component is, and so are the largest types until the rest fit the size and the count the snapshot carries.
+    /// The snapshot of the live files answers the storefront before a first publication, and a failure keeps the storefront from any theme:
+    /// a custom section type that is not JSON, fails against the current catalog or the content guard, or uses the kit when there is none, is
+    /// left out, as a shared component is, and so are the largest types until the rest fit the size and the count the snapshot carries.
     /// </summary>
     protected virtual void LeaveOutFailingCustomSections(string storeId, ThemeSource source, JObject catalog)
     {
