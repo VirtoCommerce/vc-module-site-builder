@@ -630,6 +630,29 @@ public class SiteBuilderPermalinkConflictTests
     }
 
     [Fact]
+    public async Task UpdateGroup_DraftPagePublishedWhileItsMoveWaits_ReturnsConflictAndChangesNothing()
+    {
+        var service = CreateService(
+            Group(x =>
+            {
+                x.Id = "self";
+                x.Permalink = "/contacts";
+            }),
+            PublishedGroup(x => x.Id = "old"));
+        var settings = Settings(await service.GetByIdAsync("self"), x => x.Permalink = "/about");
+        var ct = TestContext.Current.CancellationToken;
+
+        // the page's publication holds where it is
+        var publication = await PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/contacts", cancellationToken: ct);
+        var saving = CreateController(service).UpdateGroup(settings, ct);
+        service.ChangeGroup("self", x => x.Pages = [new SiteBuilderPage { Id = "self-published", StoreId = StoreId, GroupId = "self", Status = Published }]);
+        publication.Dispose();
+
+        Assert.IsType<ConflictObjectResult>((await saving).Result);
+        Assert.Equal("/contacts", (await service.GetByIdAsync("self")).Permalink);
+    }
+
+    [Fact]
     public async Task UpdateGroup_PublishedPageWithAnOldConflict_SavesSettingsThatDoNotMoveIt()
     {
         // two pages published at one permalink before the check: renaming one must not be blocked by it

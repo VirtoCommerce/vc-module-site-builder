@@ -242,21 +242,24 @@ public class GroupedPageOperationService(
     {
         var preview = CreatePreview();
         var change = preview.AddPage(stored, groupedPage);
-        if (!ChangesWherePublishedPageIsShown(stored, groupedPage))
+        if (stored == null || !SiteBuilderPermalinkConflicts.ChangesWhereShown(stored, groupedPage))
         {
             return request.DryRun
                 ? PreviewGroupUpdate(preview, change, stored)
                 : await SaveRequestedGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken);
         }
 
-        // The published page moves to the new permalink or audience at once, so it gets the check its publication got.
+        // A published page moves to the new permalink or audience at once, so it gets the check its publication got.
         if (request.DryRun)
         {
-            return await CheckPublishedSettingsConflictsAsync(groupedPage) ?? PreviewGroupUpdate(preview, change, stored);
+            return (stored.Status == Published ? await CheckPublishedSettingsConflictsAsync(groupedPage) : null) ?? PreviewGroupUpdate(preview, change, stored);
         }
 
-        return await publishConflictService.ExecuteExclusiveAsync(groupedPage, async () =>
-            await CheckPublishedSettingsConflictsAsync(groupedPage) ?? await SaveRequestedGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken),
+        // Where the page is and where it goes are locked, as its publication locks where it is, and its status is read again under them, so a
+        // page published meanwhile is checked too.
+        return await publishConflictService.ExecuteExclusiveAsync([stored, groupedPage], async () =>
+            await CheckSettingsConflictsWhenPublishedAsync(groupedPage) ??
+            await SaveRequestedGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken),
             cancellationToken);
     }
 
@@ -269,8 +272,12 @@ public class GroupedPageOperationService(
             : await SaveGroupUpdateAsync(groupedPage, sourcePageId, affectsPublished, cancellationToken);
     }
 
-    private static bool ChangesWherePublishedPageIsShown(GroupedSiteBuilderPage stored, GroupedSiteBuilderPage groupedPage) =>
-        stored?.Status == Published && SiteBuilderPermalinkConflicts.ChangesWhereShown(stored, groupedPage);
+    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CheckSettingsConflictsWhenPublishedAsync(GroupedSiteBuilderPage groupedPage)
+    {
+        var current = await groupedPageService.GetByIdAsync(groupedPage.Id);
+
+        return current?.Status == Published ? await CheckPublishedSettingsConflictsAsync(groupedPage) : null;
+    }
 
     /// <returns>The refusal when the published page would replace other published pages with its new settings; <c>null</c> to go on.</returns>
     private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CheckPublishedSettingsConflictsAsync(GroupedSiteBuilderPage groupedPage)

@@ -186,6 +186,27 @@ public class MultilanguagePageOperationServiceTests
     }
 
     [Fact]
+    public async Task UpdateAsync_VersionPublishedWhileTheMoveWaits_IsAPermalinkConflictAndChangesNothing()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await PublishedLandingAsync(fixture, "/about");
+        var root = await fixture.CreateRootAsync();
+        var version = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content);
+
+        // the version's publication holds where it is
+        var publication = await fixture.PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/about-us", cancellationToken: Ct);
+        var model = root.CloneTyped();
+        model.Permalink = "/about";
+        var saving = Operations(fixture).UpdateAsync(new MultilanguagePageSaveOperationRequest { Page = model }, _user, Ct);
+        await Task.WhenAny(fixture.PublishLock.Blocked.Task, saving);
+        await fixture.PublishNewDraftAsync(version.Id, content: null);
+        publication.Dispose();
+
+        Assert.Equal(SiteBuilderOperationStatus.PermalinkConflict, (await saving).Status);
+        Assert.Equal("/about-us", (await fixture.LoadGroupAsync(version.Id)).Permalink);
+    }
+
+    [Fact]
     public async Task UpdateAsync_PublishedVersionWidenedOntoAPublishedPage_IsAPermalinkConflict()
     {
         await using var fixture = await Fixture.CreateAsync();

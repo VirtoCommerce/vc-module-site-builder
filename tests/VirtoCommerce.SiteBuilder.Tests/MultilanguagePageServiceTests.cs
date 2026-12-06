@@ -1169,7 +1169,7 @@ public class MultilanguagePageServiceTests
                 storeService,
                 new SiteBuilderPageService(repositoryFactory, _cache, events),
                 Lock,
-                new SiteBuilderPublishConflictService(Groups, groupSearch, storeService, new InProcessDistributedLock()),
+                new SiteBuilderPublishConflictService(Groups, groupSearch, storeService, PublishLock),
                 NullLogger<MultilanguagePageService>.Instance);
             RootSearch = new MultilanguagePageSearchService(repositoryFactory, _cache, Roots, Options.Create(new CrudOptions()));
             List = new SiteBuilderPageListService(repositoryFactory, groupSearch, Groups, Roots, storeService);
@@ -1185,10 +1185,12 @@ public class MultilanguagePageServiceTests
 
             return new MultilanguagePageService(repositoryFactory, _cache, events, Groups, groupedPageContentService, GroupSearch, StoreService,
                 new SiteBuilderPageService(repositoryFactory, _cache, events), Lock,
-                new SiteBuilderPublishConflictService(Groups, GroupSearch, StoreService, new InProcessDistributedLock()), NullLogger<MultilanguagePageService>.Instance);
+                new SiteBuilderPublishConflictService(Groups, GroupSearch, StoreService, PublishLock), NullLogger<MultilanguagePageService>.Instance);
         }
 
         public InProcessDistributedLock Lock { get; } = new();
+
+        public InProcessDistributedLock PublishLock { get; } = new();
 
         public GroupedPageService Groups { get; }
 
