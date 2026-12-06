@@ -216,25 +216,35 @@ public class MultilanguagePageService(
     /// <summary>
     /// A published language version takes the root's settings at once, unless it overrides them, so a change that moves it to another permalink,
     /// language, audience or dates gets the check its publication got. Where each moved version is and goes is locked, as a publication locks
-    /// where its page is, and the versions are read again under the locks, so a version published meanwhile is checked too.
+    /// where its page is, and the versions are read again under the locks: a version published meanwhile is checked too, and a change that now
+    /// moves a version from or to where no lock is held is refused.
     /// </summary>
     /// <param name="change">Changes a copy of a version as the save will; <c>false</c> when it leaves the version as it is.</param>
     /// <param name="save">Saves the change, given the versions as read under the locks.</param>
     /// <exception cref="SiteBuilderPermalinkConflictException">A moved version would replace other published pages; nothing is saved.</exception>
+    /// <exception cref="SiteBuilderContentConflictException">A version changed meanwhile so that the change moves it from or to where no lock is held.</exception>
     private async Task<T> SaveMovingPublishedVersionsAsync<T>(string multilanguagePageId, Func<GroupedSiteBuilderPage, bool> change,
         Func<IList<GroupedSiteBuilderPage>, Task<T>> save, CancellationToken cancellationToken)
     {
-        var locked = GetMovedVersions(await GetLanguageVersionsAsync(multilanguagePageId), change)
-            .SelectMany(x => new[] { x.Version, x.Moved })
-            .ToList();
+        var locked = GetMovedPlaces(await GetLanguageVersionsAsync(multilanguagePageId), change).ToList();
+        var lockedPlaces = locked.Select(SiteBuilderPermalinkConflicts.GetPlace).ToHashSet(StringComparer.Ordinal);
 
         return await publishConflictService.ExecuteExclusiveAsync(locked, async () =>
         {
             var versions = await GetLanguageVersionsAsync(multilanguagePageId);
+            if (!GetMovedPlaces(versions, change).All(x => lockedPlaces.Contains(SiteBuilderPermalinkConflicts.GetPlace(x))))
+            {
+                throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.SettingsChangedMessage);
+            }
+
             await CheckPublishedVersionsConflictsAsync(GetMovedPublishedVersions(versions, change));
             return await save(versions);
         }, cancellationToken);
     }
+
+    /// <returns>The versions <paramref name="change"/> moves, as they are and as it leaves them.</returns>
+    private static IEnumerable<GroupedSiteBuilderPage> GetMovedPlaces(IEnumerable<GroupedSiteBuilderPage> versions, Func<GroupedSiteBuilderPage, bool> change) =>
+        GetMovedVersions(versions, change).SelectMany(x => new[] { x.Version, x.Moved });
 
     /// <returns>Copies of the published versions that <paramref name="change"/> moves, as it leaves them.</returns>
     private static List<GroupedSiteBuilderPage> GetMovedPublishedVersions(IEnumerable<GroupedSiteBuilderPage> versions,
@@ -1011,7 +1021,7 @@ public class MultilanguagePageService(
         foreach (var group in groups)
         {
             var skipReason = await publishConflictService.ExecuteExclusiveAsync(group,
-                () => PublishVersionAsync(root, group.Id, expectedDraftVersions, expectedSettingsVersions, cancellationToken), cancellationToken);
+                () => PublishVersionAsync(root, group, expectedDraftVersions, expectedSettingsVersions, cancellationToken), cancellationToken);
             if (skipReason == null)
             {
                 result.ProcessedCultureNames.Add(group.CultureName);
@@ -1064,22 +1074,23 @@ public class MultilanguagePageService(
         string.Equals(version?.Trim(), SiteBuilderContentVersion.CreateForGroupSettings(group), StringComparison.Ordinal);
 
     /// <summary>
-    /// Runs under the lock on the permalink of the version, so the version is reloaded: a single-page publish may have changed it meanwhile.
-    /// A version that would replace another published page is skipped: unpublishing that page is a choice the author makes when publishing
-    /// the version alone.
+    /// Runs under the lock on the permalink of <paramref name="locked"/>, so the version is reloaded: a single-page publish may have changed it
+    /// meanwhile, or a settings save moved it to where no lock is held. A version that would replace another published page is skipped:
+    /// unpublishing that page is a choice the author makes when publishing the version alone.
     /// </summary>
     /// <returns>Why the version is skipped; <c>null</c> when it is published.</returns>
-    private async Task<string> PublishVersionAsync(MultilanguagePage root, string groupId, IDictionary<string, string> expectedDraftVersions,
+    private async Task<string> PublishVersionAsync(MultilanguagePage root, GroupedSiteBuilderPage locked, IDictionary<string, string> expectedDraftVersions,
         IDictionary<string, string> expectedSettingsVersions, CancellationToken cancellationToken)
     {
-        var group = await groupedPageService.GetByIdAsync(groupId);
+        var group = await groupedPageService.GetByIdAsync(locked.Id);
         if (group == null || GroupedPagePublishing.GetDraft(group) == null)
         {
             return MultilanguagePageBatchResult.NoDraftReason;
         }
 
         // changed after the check, or its draft appeared after it
-        if (expectedSettingsVersions != null && !IsAtSettingsVersion(group, expectedSettingsVersions))
+        if (SiteBuilderPermalinkConflicts.GetPlace(group) != SiteBuilderPermalinkConflicts.GetPlace(locked) ||
+            (expectedSettingsVersions != null && !IsAtSettingsVersion(group, expectedSettingsVersions)))
         {
             return MultilanguagePageBatchResult.ChangedReason;
         }

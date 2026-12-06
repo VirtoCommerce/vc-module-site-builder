@@ -114,7 +114,6 @@ public class SiteBuilderPreviewAccessService(
             return true;
         }
 
-        // A private page, a page for user groups or for an organization goes only to a signed-in member of them.
         var member = await GetMemberAsync(user);
 
         return member != null && IsInUserGroups(member, userGroups) && IsInCurrentOrganization(user, group.OrganizationId);

@@ -21,6 +21,12 @@ public static class SiteBuilderPermalinkConflicts
             : "/" + permalink.Trim().TrimStart('/').ToLowerInvariant();
     }
 
+    /// <summary>The store and permalink a page competes for: a publication is locked and checked by them.</summary>
+    public static string GetPlace(GroupedSiteBuilderPage page)
+    {
+        return $"{page.StoreId?.ToLowerInvariant()}:{Normalize(page.Permalink)}";
+    }
+
     public static bool HasSamePermalink(GroupedSiteBuilderPage page, GroupedSiteBuilderPage other)
     {
         var permalink = Normalize(page.Permalink);

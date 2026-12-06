@@ -1,9 +1,6 @@
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-/// <summary>
-/// A change of settings that a published page passes on would make it replace other published pages with its permalink for the same visitors
-/// (Certain conflicts): nothing was changed.
-/// </summary>
+/// <summary>New settings would make a published page replace other published pages for the same visitors; nothing is saved.</summary>
 public sealed class SiteBuilderPermalinkConflictException(IList<SiteBuilderPermalinkUsage> conflicts)
     : Exception(GetMessage(conflicts))
 {

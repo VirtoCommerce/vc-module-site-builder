@@ -439,10 +439,7 @@ export function filePreviewUrl(page: FilePage, git: boolean, storefront?: { url?
 
 export const previewPageLinkUrl = "/api/site-builder/preview-auth/page-link";
 
-/**
- * The storefront's preview page shows only what is published for a page's own id: the server swaps the id for a preview link's,
- * which shows the draft for an hour, to whoever opens it.
- */
+/** The storefront's preview page shows a draft only for a page id the server signed, so the page's own id is swapped for one. */
 export async function signPreviewUrl(storeId: string, href: string): Promise<string> {
   const url = new URL(href);
   const pageId = url.searchParams.get("pageId");

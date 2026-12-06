@@ -255,10 +255,10 @@ public class GroupedPageOperationService(
             return (stored.Status == Published ? await CheckPublishedSettingsConflictsAsync(groupedPage) : null) ?? PreviewGroupUpdate(preview, change, stored);
         }
 
-        // Where the page is and where it goes are locked, as its publication locks where it is, and its status is read again under them, so a
-        // page published meanwhile is checked too.
+        // Where the page is and where it goes are locked, as its publication locks where it is, and the page is read again under them: a page
+        // published meanwhile is checked too, and one moved meanwhile is refused, as no lock is held where it is now.
         return await publishConflictService.ExecuteExclusiveAsync([stored, groupedPage], async () =>
-            await CheckSettingsConflictsWhenPublishedAsync(groupedPage) ??
+            await CheckSettingsConflictsUnderLockAsync(stored, groupedPage) ??
             await SaveRequestedGroupUpdateAsync(request, groupedPage, sourcePageId, preview, cancellationToken),
             cancellationToken);
     }
@@ -272,9 +272,14 @@ public class GroupedPageOperationService(
             : await SaveGroupUpdateAsync(groupedPage, sourcePageId, affectsPublished, cancellationToken);
     }
 
-    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CheckSettingsConflictsWhenPublishedAsync(GroupedSiteBuilderPage groupedPage)
+    private async Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CheckSettingsConflictsUnderLockAsync(GroupedSiteBuilderPage stored,
+        GroupedSiteBuilderPage groupedPage)
     {
         var current = await groupedPageService.GetByIdAsync(groupedPage.Id);
+        if (current != null && SiteBuilderPermalinkConflicts.GetPlace(current) != SiteBuilderPermalinkConflicts.GetPlace(stored))
+        {
+            return SiteBuilderOperationResult.Conflict(SiteBuilderContentConflictException.SettingsChangedMessage).As<GroupedSiteBuilderPage>();
+        }
 
         return current?.Status == Published ? await CheckPublishedSettingsConflictsAsync(groupedPage) : null;
     }
@@ -377,7 +382,8 @@ public class GroupedPageOperationService(
     }
 
     /// <summary>
-    /// Reloads the page under the lock: another publish may have changed it while this one waited. A dry run writes nothing, so it takes no lock.
+    /// Reloads the page under the lock: another publish may have changed it while this one waited, or a settings save moved it to where no lock
+    /// is held. A dry run writes nothing, so it takes no lock.
     /// </summary>
     private Task<SiteBuilderOperationResult> PublishDraftLockedAsync(GroupedSiteBuilderPage groupedPage, GroupedPagePublishOperationRequest request,
         ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -390,10 +396,14 @@ public class GroupedPageOperationService(
         return publishConflictService.ExecuteExclusiveAsync(groupedPage, async () =>
         {
             var currentPage = await groupedPageService.GetByIdAsync(groupedPage.Id);
+            if (currentPage == null)
+            {
+                return SiteBuilderOperationResult.NotFound();
+            }
 
-            return currentPage == null
-                ? SiteBuilderOperationResult.NotFound()
-                : await PublishDraftAsync(currentPage, request, user, cancellationToken);
+            return SiteBuilderPermalinkConflicts.GetPlace(currentPage) == SiteBuilderPermalinkConflicts.GetPlace(groupedPage)
+                ? await PublishDraftAsync(currentPage, request, user, cancellationToken)
+                : SiteBuilderOperationResult.Conflict(SiteBuilderContentConflictException.SettingsChangedMessage);
         }, cancellationToken);
     }
 

@@ -69,8 +69,7 @@ public class SiteBuilderPublishConflictService(
             .Aggregate(publish, (locked, page) => () => ExecuteExclusiveAsync(page, locked, cancellationToken))();
     }
 
-    private static string GetLockResource(GroupedSiteBuilderPage page) =>
-        $"sitebuilder:publish:{page.StoreId?.ToLowerInvariant()}:{SiteBuilderPermalinkConflicts.Normalize(page.Permalink)}";
+    private static string GetLockResource(GroupedSiteBuilderPage page) => $"sitebuilder:publish:{SiteBuilderPermalinkConflicts.GetPlace(page)}";
 
     // A page for any language competes with a page in the store's default language. Unknown without a store service.
     protected virtual async Task<string> GetStoreDefaultLanguageAsync(string storeId)

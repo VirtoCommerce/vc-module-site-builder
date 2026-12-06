@@ -666,6 +666,28 @@ public class MultilanguagePageServiceTests
     }
 
     [Fact]
+    public async Task PublishAllAsync_VersionMovedWhileWaitingForItsPublishLock_IsSkippedAsChanged()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var root = await fixture.CreateRootAsync();
+        var en = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content("en"));
+
+        // another publication holds where the version was
+        var publication = await fixture.PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId}:/about-us", cancellationToken: TestContext.Current.CancellationToken);
+        var waiting = fixture.Roots.PublishAllAsync(root.Id, TestContext.Current.CancellationToken);
+        await Task.WhenAny(fixture.PublishLock.Blocked.Task, waiting);
+        var moved = await fixture.Groups.GetByIdAsync(en.Id);
+        moved.Permalink = "/faq";
+        await fixture.Groups.SaveChangesAsync([moved]);
+        publication.Dispose();
+        var result = await waiting;
+
+        Assert.Empty(result.ProcessedCultureNames);
+        Assert.Equal(MultilanguagePageBatchResult.ChangedReason, Assert.Single(result.Skipped).Reason);
+        Assert.NotEqual("Published", (await fixture.Groups.GetByIdAsync(en.Id)).Status);
+    }
+
+    [Fact]
     public async Task ArchiveAllAsync_ArchivesEveryVersion()
     {
         await using var fixture = await Fixture.CreateAsync();

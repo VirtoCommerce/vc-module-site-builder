@@ -207,6 +207,54 @@ public class MultilanguagePageOperationServiceTests
     }
 
     [Fact]
+    public async Task UpdateAsync_PageOfTheNewPermalinkPublishedWhileTheMoveWaits_IsAPermalinkConflictAndChangesNothing()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var landing = await fixture.CreateLanguageAsync(null, "en-US", permalink: "/about", name: "Landing", draftContent: Content);
+        landing = await fixture.Groups.GetByIdAsync(landing.Id);
+        landing.Visibility = true;
+        await fixture.Groups.SaveChangesAsync([landing]);
+        var root = await fixture.CreateRootAsync();
+        var version = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content);
+        await fixture.PublishNewDraftAsync(version.Id, content: null);
+
+        // the landing's publication holds where the version goes
+        var publication = await fixture.PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/about", cancellationToken: Ct);
+        var model = root.CloneTyped();
+        model.Permalink = "/about";
+        var saving = Operations(fixture).UpdateAsync(new MultilanguagePageSaveOperationRequest { Page = model }, _user, Ct);
+        await Task.WhenAny(fixture.PublishLock.Blocked.Task, saving);
+        await fixture.PublishNewDraftAsync(landing.Id, content: null);
+        publication.Dispose();
+
+        Assert.Equal(SiteBuilderOperationStatus.PermalinkConflict, (await saving).Status);
+        Assert.Equal("/about-us", (await fixture.LoadGroupAsync(version.Id)).Permalink);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_VersionMovedWhileTheMoveWaits_IsAConflictAndChangesNothing()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var root = await fixture.CreateRootAsync();
+        var version = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content);
+
+        // the version's publication holds where it was, and another save of the root moves it meanwhile
+        var publication = await fixture.PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/about-us", cancellationToken: Ct);
+        var model = root.CloneTyped();
+        model.Permalink = "/about";
+        var saving = Operations(fixture).UpdateAsync(new MultilanguagePageSaveOperationRequest { Page = model }, _user, Ct);
+        await Task.WhenAny(fixture.PublishLock.Blocked.Task, saving);
+        var moved = await fixture.Roots.GetByIdAsync(root.Id);
+        moved.Permalink = "/faq";
+        await fixture.Roots.SaveChangesAsync([moved]);
+        publication.Dispose();
+
+        Assert.Equal(SiteBuilderOperationStatus.Conflict, (await saving).Status);
+        Assert.Equal("/faq", (await fixture.LoadGroupAsync(version.Id)).Permalink);
+        Assert.Equal("/faq", (await fixture.Roots.GetByIdAsync(root.Id)).Permalink);
+    }
+
+    [Fact]
     public async Task UpdateAsync_PublishedVersionWidenedOntoAPublishedPage_IsAPermalinkConflict()
     {
         await using var fixture = await Fixture.CreateAsync();

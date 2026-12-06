@@ -653,6 +653,67 @@ public class SiteBuilderPermalinkConflictTests
     }
 
     [Fact]
+    public async Task UpdateGroup_PageOfItsNewPermalinkPublishedWhileItsMoveWaits_ReturnsConflictAndChangesNothing()
+    {
+        var service = CreateService(
+            PublishedGroup(x =>
+            {
+                x.Id = "self";
+                x.Permalink = "/contacts";
+            }),
+            Group(x => x.Id = "old"));
+        var settings = Settings(await service.GetByIdAsync("self"), x => x.Permalink = "/about");
+        var ct = TestContext.Current.CancellationToken;
+
+        var publication = await PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/about", cancellationToken: ct);
+        var saving = CreateController(service).UpdateGroup(settings, ct);
+        service.ChangeGroup("old", x => x.Pages = [new SiteBuilderPage { Id = "old-published", StoreId = StoreId, GroupId = "old", Status = Published }]);
+        publication.Dispose();
+
+        Assert.IsType<ConflictObjectResult>((await saving).Result);
+        Assert.Equal("/contacts", (await service.GetByIdAsync("self")).Permalink);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_PageMovedWhileItsMoveWaits_IsRefusedAsChangedAndChangesNothing()
+    {
+        var service = CreateService(Group(x =>
+        {
+            x.Id = "self";
+            x.Permalink = "/contacts";
+        }));
+        var settings = Settings(await service.GetByIdAsync("self"), x => x.Permalink = "/about");
+        var ct = TestContext.Current.CancellationToken;
+
+        var publication = await PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/contacts", cancellationToken: ct);
+        var saving = CreateController(service).UpdateGroup(settings, ct);
+        service.ChangeGroup("self", x => x.Permalink = "/faq");
+        publication.Dispose();
+
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, Assert.IsType<ObjectResult>((await saving).Result).StatusCode);
+        Assert.Equal("/faq", (await service.GetByIdAsync("self")).Permalink);
+    }
+
+    [Fact]
+    public async Task PublishGroup_PageMovedWhileThePublishWaits_IsRefusedAsChangedAndPublishesNothing()
+    {
+        var service = CreateService(Group(x =>
+        {
+            x.Id = "self";
+            x.Permalink = "/contacts";
+        }));
+        var ct = TestContext.Current.CancellationToken;
+
+        var publication = await PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/contacts", cancellationToken: ct);
+        var publishing = CreateController(service).PublishGroup("self", publish: true, cancellationToken: ct);
+        service.ChangeGroup("self", x => x.Permalink = "/about");
+        publication.Dispose();
+
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, Assert.IsType<ObjectResult>(await publishing).StatusCode);
+        Assert.NotEqual(Published, (await service.GetByIdAsync("self")).Status);
+    }
+
+    [Fact]
     public async Task UpdateGroup_PublishedPageWithAnOldConflict_SavesSettingsThatDoNotMoveIt()
     {
         // two pages published at one permalink before the check: renaming one must not be blocked by it

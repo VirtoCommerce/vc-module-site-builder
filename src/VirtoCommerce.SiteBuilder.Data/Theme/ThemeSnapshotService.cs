@@ -98,10 +98,7 @@ public class ThemeSnapshotService(
             $"The theme publication {publication.ToString(CultureInfo.InvariantCulture)} of store '{storeId}' has no snapshot in {language}.");
     }
 
-    /// <summary>
-    /// A store whose theme no one has published is answered from its live files, written nowhere: anyone may ask for the snapshot, and a read
-    /// must not write. The first publication is an editor's.
-    /// </summary>
+    /// <summary>Built from the live files and written nowhere: anyone may ask for the snapshot, and a read must not write.</summary>
     protected virtual async Task<ThemeSnapshot> GetUnpublishedAsync(string storeId, string language, string defaultLanguage, CancellationToken cancellationToken)
     {
         var snapshots = await GetUnpublishedSnapshotsAsync(storeId, cancellationToken);

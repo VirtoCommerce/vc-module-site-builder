@@ -22,9 +22,6 @@ public interface ISiteBuilderPublishConflictService
     /// </summary>
     Task<T> ExecuteExclusiveAsync<T>(GroupedSiteBuilderPage page, Func<Task<T>> publish, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Runs the conflict check and the save of several pages saved together one at a time with the publishing of any page with the store and
-    /// permalink of one of them.
-    /// </summary>
+    /// <summary>As the single-page overload, holding the locks of the store and permalink of every page at once.</summary>
     Task<T> ExecuteExclusiveAsync<T>(IList<GroupedSiteBuilderPage> pages, Func<Task<T>> publish, CancellationToken cancellationToken = default);
 }
