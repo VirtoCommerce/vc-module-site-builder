@@ -104,18 +104,7 @@ public class PageCreateTools(
             content = await CopyFromSourcePageAsync(user, page, arguments, cancellationToken);
         }
 
-        if (string.IsNullOrWhiteSpace(page.StoreId))
-        {
-            throw new McpException("Pass store_id: the store of the new page.");
-        }
-
-        await authorizationService.EnsureAllowedAsync(user, page, page.StoreId);
-
-        if (string.IsNullOrWhiteSpace(page.Name))
-        {
-            throw new McpException("Pass name: the name of the new page.");
-        }
-
+        await EnsureCanCreateAsync(user, page);
         content ??= await schemaCatalogService.GetNewPageContentAsync(page.StoreId, cancellationToken);
 
         var editor = PageDocumentEditor.Read(content);
@@ -139,6 +128,21 @@ public class PageCreateTools(
         ThemeFiles.AddSchemaWarnings(change, editor, page.StoreId);
 
         return change;
+    }
+
+    private async Task EnsureCanCreateAsync(ClaimsPrincipal user, CreateGroupedPageRequest page)
+    {
+        if (string.IsNullOrWhiteSpace(page.StoreId))
+        {
+            throw new McpException("Pass store_id: the store of the new page.");
+        }
+
+        await authorizationService.EnsureAllowedAsync(user, page, page.StoreId);
+
+        if (string.IsNullOrWhiteSpace(page.Name))
+        {
+            throw new McpException("Pass name: the name of the new page.");
+        }
     }
 
     private async Task<string> CopyFromSourcePageAsync(ClaimsPrincipal user, CreateGroupedPageRequest page, LandingPageArguments arguments, CancellationToken cancellationToken)
