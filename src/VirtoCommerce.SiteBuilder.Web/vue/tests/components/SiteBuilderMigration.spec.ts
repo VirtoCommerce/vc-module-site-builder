@@ -6,7 +6,7 @@ import type { MigrationDocument, MigrationRun, MigrationStatus } from "../../src
 import { blade, popup } from "./support/vcShell";
 import { fakePlatform, status as answer, type FakePlatform } from "./support/fakePlatform";
 
-const MIGRATION = "/api/site-builder/migration";
+const MIGRATION = "/api/site-builder/page-settings-migration";
 const ROLLBACK = `${MIGRATION}/rollback`;
 const DOCUMENTS = `${MIGRATION}/documents`;
 

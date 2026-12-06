@@ -10,7 +10,7 @@ using VirtoCommerce.SiteBuilder.Web.Extensions;
 
 namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api;
 
-[Route("api/site-builder/migration")]
+[Route("api/site-builder/page-settings-migration")]
 [Authorize]
 public class PageSettingsMigrationController(IPageSettingsMigrationOperationService migrationService) : Controller
 {

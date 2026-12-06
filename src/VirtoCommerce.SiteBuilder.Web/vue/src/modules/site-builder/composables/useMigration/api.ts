@@ -7,7 +7,7 @@ async function request<T>(path: string, query: Record<string, string | undefined
   const given = Object.entries(query).filter((x): x is [string, string] => !!x[1]);
   // A read that hangs would stop the polling for good; an action is never cut short, as the server may still do it.
   const signal = method === "GET" ? AbortSignal.timeout(REQUEST_TIMEOUT) : undefined;
-  const res = await call(`/api/site-builder/migration${path}?${new URLSearchParams(given)}`, { method, signal });
+  const res = await call(`/api/site-builder/page-settings-migration${path}?${new URLSearchParams(given)}`, { method, signal });
   return (await res.json()) as T;
 }
 
