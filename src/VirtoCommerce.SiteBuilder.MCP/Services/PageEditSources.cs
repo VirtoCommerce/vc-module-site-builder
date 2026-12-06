@@ -1,28 +1,45 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol;
+using Newtonsoft.Json;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
+using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
+using VirtoCommerce.StoreModule.Core.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
+[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
+    Justification = "Each service is one an edit reads from, and the user and store are the ones every read is checked for.")]
 public sealed class PageEditSources(
     IAuthorizationService authorizationService,
     IGroupedPageService groupedPageService,
     IGroupedPageContentService pageContentService,
     ISiteBuilderSharedComponentService sharedComponentService,
     ISiteBuilderSharedComponentContentService sharedComponentContentService,
+    ISchemaCatalogService schemaCatalogService,
+    ICustomSectionService customSectionService,
+    IStoreService storeService,
     ClaimsPrincipal user,
     string storeId) : IPageEditSources
 {
+    public const string SchemasKey = "schemas";
+    public const string StoreLanguageKey = "store_language";
+
     private readonly Dictionary<string, string> _pageVersions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _inputVersions = new(StringComparer.Ordinal);
 
     public IReadOnlyDictionary<string, string> PageVersions => _pageVersions;
+
+    // The versions of what new sections and blocks were made from, when an edit read them: the schemas as the edit read them, custom section types
+    // included, and the store's default language.
+    public IReadOnlyDictionary<string, string> InputVersions => _inputVersions;
 
     public async Task<JsonArray> GetPageSectionsAsync(string pageId, CancellationToken cancellationToken)
     {
@@ -47,6 +64,26 @@ public sealed class PageEditSources(
         var content = SiteBuilderPageDocument.Read(await sharedComponentContentService.TryLoadContentAsync(component, cancellationToken));
 
         return content?.Sections ?? throw new McpException($"Shared Component '{sharedComponentId}' has no content to detach.");
+    }
+
+    public async Task<JsonObject> GetSchemasAsync(IList<string> types, CancellationToken cancellationToken)
+    {
+        await authorizationService.EnsureStoreAllowedAsync(user, storeId);
+        var catalog = (await ThemeFiles.GetCatalogWithCustomSectionsAsync(schemaCatalogService, customSectionService, storeId, types, cancellationToken))
+            ?.ToString(Formatting.None);
+        _inputVersions[SchemasKey] = catalog == null ? null : SiteBuilderContentVersion.CreateForFileContent(catalog);
+
+        return catalog == null ? null : (JsonObject)JsonNode.Parse(catalog);
+    }
+
+    public async Task<string> GetDefaultLanguageAsync(CancellationToken cancellationToken)
+    {
+        await authorizationService.EnsureStoreAllowedAsync(user, storeId);
+
+        var language = (await storeService.GetNoCloneAsync(storeId))?.DefaultLanguage;
+        _inputVersions[StoreLanguageKey] = language;
+
+        return language;
     }
 
     // The draft, or the published version when the page has no draft.

@@ -15,6 +15,8 @@
   <ItemGroup>
     <!-- Shared with the site builder shell tests, so both implementations of the permalink rule check the same cases. -->
     <None Include="..\TestData\permalink-cases.json" Link="TestData\permalink-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Shared with the designer tests, so an agent and the designer create the same new item. -->
+    <None Include="..\TestData\new-item-cases.json" Link="TestData\new-item-cases.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="10.1.0">

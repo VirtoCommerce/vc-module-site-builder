@@ -26,11 +26,10 @@ public class PageCreateTools(
     IGroupedPageContentService pageContentService,
     IMultilanguagePageService multilanguagePageService,
     ISiteBuilderPageListService pageListService,
-    ISiteBuilderSharedComponentService sharedComponentService,
-    ISiteBuilderSharedComponentContentService sharedComponentContentService,
     IGroupedPageOperationService groupedPageOperationService,
     IMultilanguagePageOperationService multilanguagePageOperationService,
-    SectionTypeFindings sectionTypeFindings)
+    SectionTypeFindings sectionTypeFindings,
+    PageEditSourcesFactory editSourcesFactory)
 {
     public const string LandingPage = "landing_page";
     public const string LanguageVersion = "language_version";
@@ -52,7 +51,8 @@ public class PageCreateTools(
         "with search_site_pages (page_id) for its version_token before editing it with edit_page_draft. A page of any kind that " +
         "places a section of a custom section type the theme does not hold, or holds only as a draft, is created with a warning, " +
         "which names the language for a language version: it can still be published, but the section shows nothing until the type " +
-        "is published. Call it with dryRun first to show the user what will be created.")]
+        "is published. A page that places a section of a type that starts with custom- but is not a valid name is created with a warning " +
+        "too: it shows nothing in its place. Call it with dryRun first to show the user what will be created.")]
     public async Task<SiteBuilderChange> CreatePage(
         RequestContext<CallToolRequestParams> context,
         [Description("'landing_page' (default), 'language_version' or 'multilanguage_page_copy'.")] string kind = null,
@@ -121,9 +121,8 @@ public class PageCreateTools(
 
         if (sections?.Length > 0)
         {
-            var sources = new PageEditSources(authorizationService, groupedPageService, pageContentService, sharedComponentService,
-                sharedComponentContentService, user, page.StoreId);
-            await editor.ApplyAsync(sections, sources, cancellationToken);
+            editor.PageLanguage = page.CultureName;
+            await editor.ApplyAsync(sections, editSourcesFactory.Create(user, page.StoreId), cancellationToken);
         }
 
         // Content copied from another page still carries that page's name, address and language.
@@ -132,6 +131,7 @@ public class PageCreateTools(
 
         var change = await RunCreatePageAsync(user, page, dryRun, cancellationToken);
         await WarnOfSectionTypesAsync(user, change, page.StoreId, page.Name, editor, prefix: null, cancellationToken);
+        ThemeFiles.AddSchemaWarnings(change, editor, page.StoreId);
 
         return change;
     }
@@ -226,7 +226,6 @@ public class PageCreateTools(
         {
             Action = "create_page",
             ObjectType = ChangePreview.MultilanguagePage,
-            ObjectName = root.Name,
             DryRun = dryRun,
         };
         var (_, result) = await SiteBuilderChanges.RunAsync(change,
@@ -237,10 +236,10 @@ public class PageCreateTools(
 
         change.ObjectId = change.MultilanguagePageId = result.Value?.Id;
 
-        var name = result.Value?.Name ?? GetPreviewName(result.Preview) ?? root.Name;
+        change.ObjectName = result.Value?.Name ?? GetPreviewName(result.Preview) ?? root.Name;
         foreach (var version in await GetLanguageVersionsAsync(root, cancellationToken))
         {
-            await WarnOfCopiedSectionTypesAsync(user, change, name, version, version.CultureName, cancellationToken);
+            await WarnOfCopiedSectionTypesAsync(user, change, change.ObjectName, version, version.CultureName, cancellationToken);
         }
 
         return change;

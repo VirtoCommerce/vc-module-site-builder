@@ -78,7 +78,10 @@ namespace VirtoCommerce.SiteBuilder.Tests
 
         [Theory]
         [InlineData("../about-us.page", "must stay inside")]
-        [InlineData("/a//b.page", "must stay inside")]
+        [InlineData("/a//b.page", "has an empty or \".\" name")]
+        [InlineData("a/./b.page", "has an empty or \".\" name")]
+        [InlineData("default/templates/page.json/", "has an empty or \".\" name")]
+        [InlineData("a/../../b.page", "must stay inside")]
         [InlineData("/news./a.page", "Windows")]
         [InlineData("a\\b.page", "contains")]
         public async Task EachPathRule_SaysWhatIsWrong(string path, string reason)
