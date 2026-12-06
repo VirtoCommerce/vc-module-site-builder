@@ -16,6 +16,9 @@ export function templateKeyOf(path: string): string | undefined {
   return key && isTemplateKey(key) ? key : undefined;
 }
 
+// A name may be longer: its file name is cut between words.
+const ALTERNATE_MAX_LENGTH = 64;
+
 export function alternateKey(type: PageType, name: string): string | undefined {
   const slug = name
     .normalize("NFKD")
@@ -23,10 +26,22 @@ export function alternateKey(type: PageType, name: string): string | undefined {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return slug ? `${type}.${slug}` : undefined;
+  if (!slug) return undefined;
+  if (slug.length <= ALTERNATE_MAX_LENGTH) return `${type}.${slug}`;
+  const end = slug.lastIndexOf("-", ALTERNATE_MAX_LENGTH);
+  return `${type}.${end > 0 ? slug.slice(0, end) : slug.slice(0, ALTERNATE_MAX_LENGTH)}`;
 }
 
-export const alternateName = (key: string) => humanize(key.split(".").slice(1).join("."));
+export const alternateName = (key: string, names?: Readonly<Record<string, string>>) => names?.[key] ?? humanize(key.split(".").slice(1).join("."));
+
+export function templateNamesOf(templates: Readonly<Record<string, PageDocument>> | undefined): Record<string, string> {
+  const names: Record<string, string> = {};
+  for (const [key, doc] of Object.entries(templates ?? {})) {
+    const name = doc.settings?.name;
+    if (typeof name === "string" && name.trim()) names[key] = name.trim();
+  }
+  return names;
+}
 
 export function templateEntry(schemas: Schemas, type?: PageType): { key: string; entry: TemplateEntry } {
   const entries = Object.entries(schemas.templates ?? {});

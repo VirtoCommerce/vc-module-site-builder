@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
 import { copyItem, fieldsOf, fill, isTextEdit, isVisible, itemTitle, newItem, schemaRequest, withTextAt, withTextEdit, withValueAt } from "../src/modules/designer/schema";
-import type { Schemas } from "../src/modules/designer/types";
+import type { Item, Schemas } from "../src/modules/designer/types";
 
 const schemas: Schemas = {
   sections: {
@@ -40,6 +42,19 @@ test("new items get defaults, an id from the type, and a blocks list when they h
   assert.equal(newItem("text", "block", schemas).text, "Hi");
 });
 
+test("a default's blocks get their own type's defaults under the values the default gives them, and new ids", () => {
+  const announcement = { blocks: ["text"], default: { blocks: [{ type: "text" }, { id: "b2", type: "text", text: "Sale", name: "Promo" }] } };
+  const bar = newItem("announcement", "section", { ...schemas, sections: { announcement } });
+  assert.deepEqual(bar.blocks?.map((x) => [x.type, x.text, x.name]), [["text", "Hi", undefined], ["text", "Sale", "Promo"]]);
+  assert.equal(new Set(bar.blocks?.map((x) => x.id).concat("b2")).size, 3);
+});
+
+test("a block's own default blocks are copied, so a default that names the block itself ends", () => {
+  const column = { blocks: ["column"], default: { blocks: [{ type: "column" }] } };
+  const block = newItem("column", "block", { ...schemas, blocks: { column } });
+  assert.deepEqual(block.blocks?.map((x) => [x.type, x.blocks]), [["column", undefined]]);
+});
+
 test("a block with no block schema of its type is made from the section schema, as it is edited", () => {
   const block = newItem("slider", "block", schemas);
   assert.equal(block.height, "auto");
@@ -53,6 +68,41 @@ test("copies get new ids, also for their blocks, and don't share values", () => 
   assert.notEqual(copy.blocks![0].id, "text1234");
   (copy.slides as { title: string }[])[0].title = "b";
   assert.equal(item.slides[0].title, "a");
+});
+
+// Cases shared with the .NET tests, so the designer and an agent create the same item.
+const newItemCases = JSON.parse(readFileSync(resolve(__dirname, "../../../../tests/TestData/new-item-cases.json"), "utf8")) as {
+  schemas: Schemas;
+  cases: { name: string; type: string; kind: "section" | "block"; expected: Record<string, unknown> }[];
+};
+
+// The ids are random, so they are left out; the type goes first, as the two place it differently.
+const withoutIds = (item: Item): Record<string, unknown> => ({
+  type: item.type,
+  ...Object.fromEntries(
+    Object.entries(item)
+      .filter(([key]) => key !== "id" && key !== "type")
+      .map(([key, value]) => [key, key === "blocks" && Array.isArray(value) ? value.map(withoutIds) : value]),
+  ),
+});
+
+test("new items match the shared cases, their keys in the same order", () => {
+  for (const { name, type, kind, expected } of newItemCases.cases) {
+    assert.equal(JSON.stringify(withoutIds(newItem(type, kind, newItemCases.schemas))), JSON.stringify(expected), name);
+  }
+});
+
+// The theme's default blocks are shared by every item made from them, so a new item may not take their ids.
+const idsOf = (item: Item): unknown[] => [item.id, ...(item.blocks ?? []).flatMap(idsOf)];
+const themeIds = new Set(
+  [...Object.values(newItemCases.schemas.sections), ...Object.values(newItemCases.schemas.blocks)].flatMap((x) => ((x.default?.blocks ?? []) as Item[]).flatMap(idsOf)),
+);
+
+test("a new item and every block in it, at every level, get ids of their own", () => {
+  for (const { name, type, kind } of newItemCases.cases) {
+    const ids = idsOf(newItem(type, kind, newItemCases.schemas));
+    assert.ok(ids.every((id) => typeof id === "string" && !themeIds.has(id)) && new Set(ids).size === ids.length, name);
+  }
 });
 
 test("titles come from the display field, else the schema name", () => {

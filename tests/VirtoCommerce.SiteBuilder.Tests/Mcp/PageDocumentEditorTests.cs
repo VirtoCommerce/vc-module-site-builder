@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -25,6 +26,38 @@ public sealed class PageDocumentEditorTests
         }
         """;
 
+    private const string Carousel = """{ "settings": {}, "content": [ { "id": "carousel", "type": "image-carousel", "images": [ "/assets/a.png", "/assets/b.png" ] } ] }""";
+
+    private static readonly JsonObject Schemas = JsonNode.Parse("""
+        {
+          "sections": {
+            "announcement-bar": {
+              "blocks": ["announcement"],
+              "settings": [
+                { "id": "home_only", "type": "checkbox", "default": false },
+                { "id": "background", "type": "color-token", "default": "color_neutral_900" },
+                { "id": "button", "type": "object", "element": [ { "id": "label", "type": "string" }, { "id": "url", "type": "string", "default": "/" } ] },
+                { "id": "links", "type": "list", "element": [ { "id": "url", "type": "string" } ] },
+                { "type": "header", "label": "Look" }
+              ],
+              "default": { "blocks": [ { "type": "announcement" }, { "id": "fixed", "type": "announcement", "text": "Free shipping" } ] }
+            },
+            "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] },
+            "regional": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-AT": "Servus" } } ] },
+            "spaced": { "excludeShared": true, "includeShared": ["spacing"] },
+            "unanchored": { "excludeShared": ["anchor"], "includeShared": ["spacing"] }
+          },
+          "blocks": {
+            "announcement": { "settings": [ { "id": "text", "type": "string", "translatable": true, "default": "Announce something here" }, { "id": "link", "type": "string", "format": "url" } ] },
+            "column": { "blocks": ["column"], "default": { "blocks": [ { "type": "column" } ] } }
+          },
+          "shared": {
+            "_sections": { "settings": [ { "id": "anchor", "type": "string", "default": null, "sort": -1 } ] },
+            "spacing": { "settings": [ { "id": "gap", "type": "number", "default": 8 } ] }
+          }
+        }
+        """).AsObject();
+
     private readonly FakeSources _sources = new();
 
     [Fact]
@@ -37,6 +70,168 @@ public sealed class PageDocumentEditorTests
         Assert.StartsWith("richtext", Text(added["id"]));
         Assert.Equal("Hi", Text(added["title"]));
         Assert.Equal("/about", Text(added["link"]!["url"]));
+        Assert.Equal(["id", "type", "title", "link"], added.Select(x => x.Key));
+    }
+
+    [Fact]
+    public async Task AddSection_StartsFromTheDefaultsOfItsSchema_AndThePassedValuesOverrideThem()
+    {
+        _sources.Schemas = Schemas;
+
+        var editor = await EditAsync(
+            Op("add_section", type: "announcement-bar", settings: new() { ["background"] = "color_primary_500", ["button.label"] = "Go" }),
+            Op("add_section", type: "faq"));
+
+        var added = Section(editor, 4);
+        Assert.Equal(["id", "type", "anchor", "home_only", "background", "button", "links", "blocks"], added.Select(x => x.Key));
+        Assert.False(added["home_only"].GetValue<bool>());
+        Assert.Null(added["anchor"]);
+        Assert.Equal("color_primary_500", Text(added["background"]));
+        Assert.Equal("Go", Text(added["button"]["label"]));
+        Assert.Equal("/", Text(added["button"]["url"]));
+        Assert.Empty(added["links"].AsArray());
+        Assert.Equal(["id", "type"], Section(editor, 5).Select(x => x.Key));
+    }
+
+    [Fact]
+    public async Task AddSection_GetsTheDefaultBlocksOfItsSchema_EachWithItsOwnDefaults_UnderTheValuesTheDefaultGivesIt()
+    {
+        _sources.Schemas = Schemas;
+
+        var editor = await EditAsync(Op("add_section", type: "announcement-bar"));
+
+        var blocks = Section(editor, 4)["blocks"].AsArray();
+        Assert.Equal(["Announce something here", "Free shipping"], blocks.Select(x => Text(x["text"])));
+        Assert.All(blocks, x => Assert.Equal(["id", "type", "text"], x.AsObject().Select(y => y.Key)));
+        Assert.DoesNotContain(blocks, x => Text(x["id"]) == "fixed");
+        Assert.Equal(2, blocks.Select(x => Text(x["id"])).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task AddBlock_StartsFromTheDefaultsOfItsBlockSchema()
+    {
+        _sources.Schemas = Schemas;
+
+        var editor = await EditAsync(new PageEditOperation { Op = "add_block", SectionId = "list", Type = "announcement", Settings = new() { ["link"] = "/sale" } });
+
+        var block = Section(editor, 1)["blocks"][2];
+        Assert.Equal("Announce something here", Text(block["text"]));
+        Assert.Equal("/sale", Text(block["link"]));
+    }
+
+    [Fact]
+    public async Task AddBlock_WhoseDefaultBlocksNameItself_CopiesThemOnce()
+    {
+        _sources.Schemas = Schemas;
+
+        var editor = await EditAsync(new PageEditOperation { Op = "add_block", SectionId = "list", Type = "column" });
+
+        var inner = Section(editor, 1)["blocks"][2]["blocks"].AsArray().Single().AsObject();
+        Assert.Equal(["id", "type"], inner.Select(x => x.Key).Order());
+        Assert.StartsWith("column", Text(inner["id"]));
+    }
+
+    [Theory]
+    [InlineData("spaced", new[] { "id", "type", "gap" })]
+    [InlineData("unanchored", new[] { "id", "type", "gap" })]
+    [InlineData("greeting", new[] { "id", "type", "anchor", "title" })]
+    public async Task AddSection_TakesTheSharedSettingsItsSchemaIncludesAndKeeps(string type, string[] expected)
+    {
+        _sources.Schemas = Schemas;
+
+        var editor = await EditAsync(Op("add_section", type: type));
+
+        Assert.Equal(expected, Section(editor, 4).Select(x => x.Key));
+    }
+
+    [Fact]
+    public async Task AnEdit_ReadsTheSchemasOnce_NamingTheTypesItAdds_AndNotAtAllWhenItAddsNone()
+    {
+        await EditAsync(Op("hide_section", sectionId: "hero"));
+        Assert.Empty(_sources.SchemaRequests);
+
+        await EditAsync(
+            Op("add_section", type: " announcement-bar "),
+            new PageEditOperation { Op = "add_block", SectionId = "list", Type = "announcement" },
+            Op("add_section", type: "announcement-bar"),
+            Op("hide_section", sectionId: "hero"));
+
+        Assert.Equal(["announcement", "announcement-bar"], Assert.Single(_sources.SchemaRequests).Order());
+    }
+
+    [Theory]
+    [InlineData(PageDocumentKind.Page, "en-US", "greeting", "\"Hello\"")]
+    [InlineData(PageDocumentKind.SharedComponent, null, "greeting", "\"Hallo\"")]
+    [InlineData(PageDocumentKind.SharedComponent, null, "regional", "\"Servus\"")]
+    [InlineData(PageDocumentKind.Template, "en-US", "greeting", """{"en-US":"Hello","de-DE":"Hallo"}""")]
+    public async Task ATextPerLanguageDefault_IsTheTextOfThePagesLanguage_ElseOfTheStores_WhereTheStorefrontShowsOneText(PageDocumentKind kind,
+        string pageLanguage, string type, string expected)
+    {
+        _sources.Schemas = Schemas;
+        _sources.DefaultLanguage = "de-DE";
+        var editor = PageDocumentEditor.Read(Document, kind);
+        editor.PageLanguage = pageLanguage;
+
+        await editor.ApplyAsync([Op("add_section", type: type)], _sources, CancellationToken.None);
+
+        Assert.Equal(expected, Section(editor, 4)["title"].ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(PageDocumentKind.Template)]
+    [InlineData(PageDocumentKind.SectionGroup)]
+    [InlineData(PageDocumentKind.FilePage)]
+    public async Task AnAddedSectionsTextWithoutALanguage_ReplacesItsTextPerLanguageDefault(PageDocumentKind kind)
+    {
+        _sources.Schemas = Schemas;
+        var editor = PageDocumentEditor.Read(Document, kind);
+
+        await editor.ApplyAsync([Op("add_section", type: "greeting", settings: new() { ["title"] = "Hi" })], _sources, CancellationToken.None);
+
+        Assert.Equal("\"Hi\"", Section(editor, 4)["title"].ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(PageDocumentKind.Template, "cta", "button.label")]
+    [InlineData(PageDocumentKind.Template, "greetings", "blocks.0.text")]
+    [InlineData(PageDocumentKind.SectionGroup, "greetings", "blocks.0.text")]
+    public async Task AnAddedItemsNestedTextWithoutALanguage_ReplacesItsTextPerLanguageDefault(PageDocumentKind kind, string type, string path)
+    {
+        _sources.Schemas = JsonNode.Parse("""
+            {
+              "sections": {
+                "cta": { "settings": [ { "id": "button", "type": "object", "element": [ { "id": "label", "type": "string", "translatable": true, "default": { "en-US": "Go", "de-DE": "Los" } } ] } ] },
+                "greetings": { "blocks": ["greeting"], "default": { "blocks": [ { "type": "greeting" } ] } }
+              },
+              "blocks": {
+                "greeting": { "settings": [ { "id": "text", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] }
+              }
+            }
+            """).AsObject();
+        var editor = PageDocumentEditor.Read(Document, kind);
+
+        await editor.ApplyAsync([Op("add_section", type: type, settings: new() { [path] = "Hi" })], _sources, CancellationToken.None);
+
+        var value = path.Split('.').Aggregate<string, JsonNode>(Section(editor, 4), (node, key) => node is JsonArray list ? list[int.Parse(key, CultureInfo.InvariantCulture)] : node[key]);
+        Assert.Equal("\"Hi\"", value.ToJsonString());
+    }
+
+    [Fact]
+    public async Task OfTwoSharedFieldsWithOneId_TheLaterOne_GivesTheValue_AlsoWhenItHasNone()
+    {
+        _sources.Schemas = JsonNode.Parse("""
+            {
+              "sections": { "spaced": { "includeShared": ["spacing"] } },
+              "shared": {
+                "_sections": { "settings": [ { "id": "gap", "type": "number", "default": 4, "sort": -1 } ] },
+                "spacing": { "settings": [ { "id": "gap", "type": "number" } ] }
+              }
+            }
+            """).AsObject();
+
+        var editor = await EditAsync(Op("add_section", type: "spaced"));
+
+        Assert.False(Section(editor, 4).ContainsKey("gap"));
     }
 
     [Theory]
@@ -76,6 +271,32 @@ public sealed class PageDocumentEditorTests
         Assert.NotEqual("list", Text(copy["id"]));
         Assert.Equal(["One", "Two"], copy["blocks"]!.AsArray().Select(x => Text(x!["label"])));
         Assert.DoesNotContain(copy["blocks"]!.AsArray(), x => Text(x!["id"]) is "b1" or "b2");
+    }
+
+    [Fact]
+    public async Task DuplicateSection_GivesBlocksOfBlocksNewIdsToo()
+    {
+        var editor = PageDocumentEditor.Read("""
+            { "settings": {}, "content": [ { "id": "row", "type": "row", "blocks": [ { "id": "c1", "type": "column", "blocks": [ { "id": "c2", "type": "column" } ] } ] } ] }
+            """);
+
+        await editor.ApplyAsync([Op("duplicate_section", sectionId: "row")], _sources, CancellationToken.None);
+
+        var inner = Section(editor, 1)["blocks"][0]["blocks"][0];
+        Assert.NotEqual("c2", Text(inner["id"]));
+    }
+
+    [Fact]
+    public async Task DuplicateBlock_GivesItsOwnBlocksNewIdsToo()
+    {
+        var editor = PageDocumentEditor.Read("""
+            { "settings": {}, "content": [ { "id": "row", "type": "row", "blocks": [ { "id": "c1", "type": "column", "blocks": [ { "id": "c2", "type": "column" } ] } ] } ] }
+            """);
+
+        await editor.ApplyAsync([Op("duplicate_block", sectionId: "row", blockId: "c1")], _sources, CancellationToken.None);
+
+        var inner = Section(editor, 0)["blocks"][1]["blocks"][0];
+        Assert.NotEqual("c2", Text(inner["id"]));
     }
 
     [Fact]
@@ -272,6 +493,32 @@ public sealed class PageDocumentEditorTests
             _sources, CancellationToken.None);
 
         Assert.Equal("Printemps", Text(Section(editor, 0)["title"]));
+    }
+
+    [Fact]
+    public async Task AListItemInThePagesLanguage_IsSetAsOneText()
+    {
+        var editor = PageDocumentEditor.Read(Carousel)!;
+        editor.PageLanguage = "fr-FR";
+
+        await editor.ApplyAsync([Op("set_section_settings", sectionId: "carousel", settings: new() { ["images.0"] = "/assets/c.png" }, language: "fr-FR")],
+            _sources, CancellationToken.None);
+
+        Assert.Equal(["/assets/c.png", "/assets/b.png"], Section(editor, 0)["images"]!.AsArray().Select(Text));
+    }
+
+    [Fact]
+    public async Task ATextPerLanguage_ForAListItemInThePagesLanguage_IsRefused()
+    {
+        var editor = PageDocumentEditor.Read(Carousel)!;
+        editor.PageLanguage = "fr-FR";
+        var image = JsonNode.Parse("""{ "en-US": "/assets/c.png", "fr-FR": "/assets/d.png" }""");
+
+        var error = await Assert.ThrowsAsync<McpException>(() => editor.ApplyAsync(
+            [Op("set_section_settings", sectionId: "carousel", settings: new() { ["images.0"] = image }, language: "fr-FR")], _sources, CancellationToken.None));
+
+        Assert.Contains("'images.0' takes one text", error.Message);
+        Assert.Equal("/assets/a.png", Text(Section(editor, 0)["images"]![0]));
     }
 
     [Fact]
@@ -545,6 +792,12 @@ public sealed class PageDocumentEditorTests
 
         public List<string> CheckedComponents { get; } = [];
 
+        public JsonObject Schemas { get; set; }
+
+        public List<IList<string>> SchemaRequests { get; } = [];
+
+        public string DefaultLanguage { get; set; }
+
         public Task<JsonArray> GetPageSectionsAsync(string pageId, CancellationToken cancellationToken) =>
             Task.FromResult(Pages.TryGetValue(pageId, out var sections) ? sections : throw new McpException("not found"));
 
@@ -556,5 +809,13 @@ public sealed class PageDocumentEditorTests
 
         public Task<JsonArray> GetSharedComponentSectionsAsync(string sharedComponentId, CancellationToken cancellationToken) =>
             Task.FromResult(Components.TryGetValue(sharedComponentId, out var sections) ? sections : throw new McpForbiddenException("no"));
+
+        public Task<JsonObject> GetSchemasAsync(IList<string> types, CancellationToken cancellationToken)
+        {
+            SchemaRequests.Add(types);
+            return Task.FromResult(Schemas);
+        }
+
+        public Task<string> GetDefaultLanguageAsync(CancellationToken cancellationToken) => Task.FromResult(DefaultLanguage);
     }
 }

@@ -44,7 +44,8 @@ of `config/settings_data.json`: `logo_image`, `logo_inverted_image` and `favicon
 The storefront built for Site Builder never reads the store theme's `config/settings_data.json`: it reads its
 bundled `config/settings_data.json` only, and takes the brand and the palette from `config/brand.json` and
 `config/palette*.json` through the snapshot. The designer therefore does not edit `config/settings_data.json`: it
-neither shows, saves, discards nor restores it. A publication reads it only for the brand of a theme without
+neither saves nor restores it. A draft of it saved over the API is listed in the designer's Discard all with the
+other theme files, and a publication takes it live. A publication reads it only for the brand of a theme without
 `config/brand.json`.
 
 ## Publishing
@@ -582,7 +583,7 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 | Method and route | Permission | Returns |
 |---|---|---|
 | `POST api/site-builder/theme/publish?storeId&catalogHash` | `builder:publish` | `{ publication }`; 400 `{ error, errors }` when it names no catalog or the theme does not fit it |
-| `GET api/site-builder/theme/status?storeId` | `builder:read` | `{ publication, drafts, newDrafts }`: the current publication, left out before the first, the theme files with a draft by their path in the theme (`templates/product.json`, `config/template_rules.json`), and those of them with no live file, which a Discard keeps, but for a custom section type's, which it removes |
+| `GET api/site-builder/theme/status?storeId` | `builder:read` | `{ publication, drafts, newDrafts }`: the current publication, left out before the first, the theme files with a draft by their path in the theme (`templates/product.json`, `config/template_rules.json`), and those of them with no live file, whose Discard deletes the file, a custom section type's the type ([Discard](history-api.md#discard)) |
 | `POST api/site-builder/save?storeId&theme&draft&catalogHash`, the files as the body | `builder:update`; `builder:templates` or `builder:theme` by theme file | 200; 400 `{ error, errors }` when a theme file does not fit the catalog it names; 400 `{ error }` for a live theme write, for a theme file outside the store's theme folder, for a file under `snapshots/` or `catalogs/`, or for any other file the [table](#theme-files) does not list; a live write of a page needs `builder:publish` |
 | `GET api/site-builder/designer/theme-file?storeId&path` | `builder:read` | `{ path, content?, eTag }`: a theme file as the designer edits it and its version, see [Save](history-api.md#save) |
 | `POST api/site-builder/designer/save?storeId&catalogHash` | see [Save](history-api.md#save) | the designer's Save: the page and the theme files as drafts, all or nothing, one version; 400 when theme files go without `catalogHash`; 412 when one was saved by someone else since it was read |

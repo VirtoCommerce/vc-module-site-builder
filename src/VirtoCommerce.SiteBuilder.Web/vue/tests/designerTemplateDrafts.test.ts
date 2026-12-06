@@ -37,9 +37,14 @@ test("draftedTemplateKeys: the templates among the theme files with a draft", ()
   assert.deepEqual(draftedTemplateKeys(undefined), []);
 });
 
-test("no template with a draft: no templates, nothing read (the published snapshot has them all)", async () => {
-  const { src, requests } = source({ product: doc("product-info") });
-  assert.equal(await savedTemplatesReader()("s/default", status(["sections/header-group.json"], 3), src), undefined);
+test("no template with a draft: every template is still read, as published, for its name", async () => {
+  const { src, requests } = source({ product: doc("product-info"), "page.landing": doc("hero") });
+  const read = savedTemplatesReader();
+  assert.deepEqual(await read("s/default", status(["sections/header-group.json"], 3), src), { product: doc("product-info"), "page.landing": doc("hero") });
+  assert.deepEqual(requests.sort(), ["keys", "page.landing", "product"]);
+
+  requests.length = 0;
+  await read("s/default", status([], 3), src);
   assert.deepEqual(requests, []);
 });
 
