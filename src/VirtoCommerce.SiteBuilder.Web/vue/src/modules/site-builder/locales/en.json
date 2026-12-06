@@ -710,10 +710,10 @@
     },
     "MIGRATION": {
       "TITLE": "Move page settings",
-      "BANNER": "Pages made in Page Builder may keep their heading and breadcrumbs in the page settings. Check which pages do and move them to sections.",
+      "BANNER": "Pages may keep their heading and breadcrumbs in the page settings, pages made in Site Builder included. Check which pages do and move them to sections.",
       "BANNER_FOUND": "The last check found pages that keep their heading or breadcrumbs in the page settings. Move them to sections.",
-      "BANNER_UNFINISHED": "The last check or move did not finish, so some pages may still keep their heading or breadcrumbs in the page settings. Check again.",
-      "INTRO": "Pages made in Page Builder keep their heading and breadcrumbs in the page settings. This tool moves them to sections, which you can edit in the designer; the pages look the same on the storefront. Start with Check: it changes nothing and lists what a move would change.",
+      "BANNER_UNFINISHED": "The last check or move did not finish or left some pages out, so some pages may still keep their heading or breadcrumbs in the page settings. Check again.",
+      "INTRO": "Pages keep their heading and breadcrumbs in the page settings: a page shows breadcrumbs unless its settings hide them, pages made in Site Builder included. This tool moves them to sections, which you can edit in the designer; the pages look the same on the storefront. Update every storefront that shows this store first: one that is not updated shows no heading or breadcrumbs after the move. Start with Check: it changes nothing and lists what a move would change.",
       "CHECK": "Check",
       "MOVE": "Move pages",
       "ROLLBACK": "Roll back",

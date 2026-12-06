@@ -11,7 +11,7 @@ import type { IBladeToolbar } from "@vc-shell/framework";
 import { blade, permissions } from "./support/vcShell";
 import { fakePlatform, type FakePlatform } from "./support/fakePlatform";
 
-const MIGRATION = "/api/site-builder/migration";
+const MIGRATION = "/api/site-builder/page-settings-migration";
 const READY = { canRun: true, storefrontReady: true, run: null };
 const lastRun = (action: string, changed: number, state = "Completed", skipped = 0, id = "r1") => ({ ...READY, run: { id, action, state, totals: { changed, skipped, failed: 0 } } });
 
@@ -38,10 +38,11 @@ beforeEach(() => {
 
 describe("the banner about pages to move", () => {
   it.each([
-    ["nothing was ever run", READY, "Pages made in Page Builder may keep"],
+    ["nothing was ever run", READY, "Pages may keep their heading and breadcrumbs"],
     ["the last check found pages", lastRun("Check", 2), "The last check found pages"],
     ["the last check broke off", lastRun("Check", 0, "Interrupted"), "The last check or move did not finish"],
     ["the last move failed", lastRun("Move", 2, "Failed"), "The last check or move did not finish"],
+    ["the last move left pages out", lastRun("Move", 2, "Completed", 1), "left some pages out"],
   ])("shows when %s, for one request", async (_case, status, text) => {
     platform.on("GET", MIGRATION, status);
 
@@ -54,7 +55,6 @@ describe("the banner about pages to move", () => {
   it.each([
     ["the last check found nothing", lastRun("Check", 0)],
     ["the pages were moved", lastRun("Move", 2)],
-    ["the pages were moved except those that stay as they are", lastRun("Move", 2, "Completed", 1)],
     ["the move was rolled back", lastRun("Rollback", 2)],
     ["a rollback broke off", lastRun("Rollback", 2, "Interrupted")],
     ["the storefront is not ready", { ...READY, storefrontReady: false }],

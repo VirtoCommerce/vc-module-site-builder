@@ -85,7 +85,7 @@ test("the page list points to the migration until it was checked to be clean or 
   assert.equal(hasPagesToMove(status({ run: run("Check", "Running", { changed: 1 }) })), false);
   assert.equal(hasPagesToMove(status({ run: run("Move", "Running") })), false);
   assert.equal(hasPagesToMove(status({ run: run("Move", "Completed", { changed: 1 }) })), false);
-  assert.equal(hasPagesToMove(status({ run: run("Move", "Completed", { changed: 1, skipped: 1 }) })), false);
+  assert.equal(hasPagesToMove(status({ run: run("Move", "Completed", { changed: 1, skipped: 1 }) })), true);
   assert.equal(hasPagesToMove(status({ run: run("Rollback", "Completed", { changed: 1 }) })), false);
   assert.equal(hasPagesToMove(status({ run: run("Rollback", "Interrupted", { changed: 1 }) })), false);
   assert.equal(hasPagesToMove(status({ canRun: false })), false);

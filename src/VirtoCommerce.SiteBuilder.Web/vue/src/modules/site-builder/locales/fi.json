@@ -710,10 +710,10 @@
     },
     "MIGRATION": {
       "TITLE": "Siirrä sivuasetukset",
-      "BANNER": "Page Builderilla tehtyjen sivujen otsikko ja murupolku voivat olla sivun asetuksissa. Tarkista, mitä sivuja tämä koskee, ja siirrä ne osioiksi.",
+      "BANNER": "Sivujen otsikko ja murupolku voivat olla sivun asetuksissa, myös Site Builderilla tehtyjen sivujen. Tarkista, mitä sivuja tämä koskee, ja siirrä ne osioiksi.",
       "BANNER_FOUND": "Viimeisin tarkistus löysi sivuja, joiden otsikko tai murupolku on sivun asetuksissa. Siirrä ne osioiksi.",
-      "BANNER_UNFINISHED": "Viimeisin tarkistus tai siirto ei päättynyt, joten joidenkin sivujen otsikko tai murupolku voi yhä olla sivun asetuksissa. Tarkista uudelleen.",
-      "INTRO": "Page Builderilla tehtyjen sivujen otsikko ja murupolku ovat sivun asetuksissa. Tämä työkalu siirtää ne osioiksi, joita voit muokata suunnittelijassa; sivut näyttävät verkkokaupassa samalta kuin ennen. Aloita tarkistuksesta: se ei muuta mitään ja näyttää, mitä siirto muuttaisi.",
+      "BANNER_UNFINISHED": "Viimeisin tarkistus tai siirto ei päättynyt tai jätti sivuja väliin, joten joidenkin sivujen otsikko tai murupolku voi yhä olla sivun asetuksissa. Tarkista uudelleen.",
+      "INTRO": "Sivujen otsikko ja murupolku ovat sivun asetuksissa: sivu näyttää murupolun, ellei sen asetuksissa piiloteta sitä, myös Site Builderilla tehty sivu. Tämä työkalu siirtää ne osioiksi, joita voit muokata suunnittelijassa; sivut näyttävät verkkokaupassa samalta kuin ennen. Päivitä ensin jokainen verkkokauppa, joka näyttää tämän kaupan: päivittämätön verkkokauppa ei siirron jälkeen näytä otsikkoa eikä murupolkua. Aloita tarkistuksesta: se ei muuta mitään ja näyttää, mitä siirto muuttaisi.",
       "CHECK": "Tarkista",
       "MOVE": "Siirrä sivut",
       "ROLLBACK": "Palauta",

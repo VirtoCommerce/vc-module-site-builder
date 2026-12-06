@@ -2,7 +2,7 @@ import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { useI18n } from "vue-i18n";
 import { useBlade, usePermissions } from "@vc-shell/framework";
 import { PERMISSIONS } from "../../../designer/permissions";
-import { hasPagesToMove, migrationResult } from "../../migration";
+import { hasPagesToMove, migrationResult, type MigrationRun } from "../../migration";
 import { readMigration } from "../useMigration/api";
 import { followMigration, migrationChanged } from "../useMigration/follower";
 
@@ -10,6 +10,11 @@ import { followMigration, migrationChanged } from "../useMigration/follower";
 export function useMigrationAccess() {
   const { hasAccess } = usePermissions();
   return () => hasAccess(PERMISSIONS.update) && hasAccess(PERMISSIONS.publish);
+}
+
+function bannerMessage(run?: MigrationRun | null) {
+  if (!run) return "BANNER";
+  return migrationResult(run) === "checked" ? "BANNER_FOUND" : "BANNER_UNFINISHED";
 }
 
 /** Points from a page list to the store's migration while the store has pages to move. */
@@ -37,10 +42,9 @@ export function useMigrationBanner(storeId: MaybeRefOrGetter<string | null | und
     followed.observe(run);
     remove();
     if (!hasPagesToMove(status)) return;
-    const message = !run ? "BANNER" : migrationResult(run) === "checked" ? "BANNER_FOUND" : "BANNER_UNFINISHED";
     banner = addBanner({
       variant: "info",
-      message: t(`SITE_BUILDER.MIGRATION.${message}`),
+      message: t(`SITE_BUILDER.MIGRATION.${bannerMessage(run)}`),
       action: {
         label: t("SITE_BUILDER.MIGRATION.TITLE"),
         handler: () => openBlade({ name: "SiteBuilderMigration", param: store, onClose: refresh }),

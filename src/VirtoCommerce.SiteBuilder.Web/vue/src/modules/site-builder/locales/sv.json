@@ -710,10 +710,10 @@
     },
     "MIGRATION": {
       "TITLE": "Flytta sidinställningar",
-      "BANNER": "Sidor som skapats i Page Builder kan ha sin rubrik och sina brödsmulor i sidinställningarna. Kontrollera vilka sidor det gäller och flytta dem till sektioner.",
+      "BANNER": "Sidor kan ha sin rubrik och sina brödsmulor i sidinställningarna, även sidor som skapats i Site Builder. Kontrollera vilka sidor det gäller och flytta dem till sektioner.",
       "BANNER_FOUND": "Den senaste kontrollen hittade sidor som har sin rubrik eller sina brödsmulor i sidinställningarna. Flytta dem till sektioner.",
-      "BANNER_UNFINISHED": "Den senaste kontrollen eller flytten slutfördes inte, så vissa sidor kan fortfarande ha sin rubrik eller sina brödsmulor i sidinställningarna. Kontrollera igen.",
-      "INTRO": "Sidor som skapats i Page Builder har sin rubrik och sina brödsmulor i sidinställningarna. Det här verktyget flyttar dem till sektioner som du kan redigera i designern; sidorna ser likadana ut i butiken. Börja med ”Kontrollera”: det ändrar ingenting och visar vad en flytt skulle ändra.",
+      "BANNER_UNFINISHED": "Den senaste kontrollen eller flytten slutfördes inte eller hoppade över vissa sidor, så vissa sidor kan fortfarande ha sin rubrik eller sina brödsmulor i sidinställningarna. Kontrollera igen.",
+      "INTRO": "Sidor har sin rubrik och sina brödsmulor i sidinställningarna: en sida visar brödsmulor om inte inställningarna döljer dem, även sidor som skapats i Site Builder. Det här verktyget flyttar dem till sektioner som du kan redigera i designern; sidorna ser likadana ut i butiken. Uppdatera först varje butiksfront som visar den här butiken: en som inte är uppdaterad visar varken rubrik eller brödsmulor efter flytten. Börja med ”Kontrollera”: det ändrar ingenting och visar vad en flytt skulle ändra.",
       "CHECK": "Kontrollera",
       "MOVE": "Flytta sidor",
       "ROLLBACK": "Återställ",

@@ -105,7 +105,11 @@ export function hasPagesToMove({ canRun, storefrontReady, run }: MigrationStatus
   if (!run) return true;
   const result = migrationResult(run);
   // A rollback that broke off was still a choice not to move the pages.
-  return result === "checked" || (run.action !== "Rollback" && (result === "failed" || result === "interrupted"));
+  return (
+    result === "checked" ||
+    result === "moved_partly" ||
+    (run.action !== "Rollback" && (result === "failed" || result === "interrupted"))
+  );
 }
 
 export const progressPercent = ({ processedCount, totalCount }: MigrationRun) =>

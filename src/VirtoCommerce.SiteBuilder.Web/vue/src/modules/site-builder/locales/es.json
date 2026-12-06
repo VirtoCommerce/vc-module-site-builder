@@ -710,10 +710,10 @@
     },
     "MIGRATION": {
       "TITLE": "Mover ajustes de página",
-      "BANNER": "Es posible que las páginas creadas en Page Builder guarden su encabezado y sus migas de pan en la configuración de la página. Compruebe cuáles lo hacen y muévalos a secciones.",
+      "BANNER": "Es posible que las páginas guarden su encabezado y sus migas de pan en la configuración de la página, incluidas las creadas en Site Builder. Compruebe cuáles lo hacen y muévalos a secciones.",
       "BANNER_FOUND": "La última comprobación encontró páginas que guardan su encabezado o sus migas de pan en la configuración de la página. Muévalos a secciones.",
-      "BANNER_UNFINISHED": "La última comprobación o el último movimiento no terminó, así que es posible que algunas páginas aún guarden su encabezado o sus migas de pan en la configuración de la página. Compruebe de nuevo.",
-      "INTRO": "Las páginas creadas en Page Builder guardan su encabezado y sus migas de pan en la configuración de la página. Esta herramienta los mueve a secciones que puede editar en el diseñador; las páginas se ven igual en la tienda. Empiece por «Comprobar»: no cambia nada y muestra lo que cambiaría al mover.",
+      "BANNER_UNFINISHED": "La última comprobación o el último movimiento no terminó o dejó fuera algunas páginas, así que es posible que algunas páginas aún guarden su encabezado o sus migas de pan en la configuración de la página. Compruebe de nuevo.",
+      "INTRO": "Las páginas guardan su encabezado y sus migas de pan en la configuración de la página: una página muestra migas de pan salvo que su configuración las oculte, incluidas las creadas en Site Builder. Esta herramienta los mueve a secciones que puede editar en el diseñador; las páginas se ven igual en la tienda. Antes, actualice cada tienda que muestre esta tienda: una que no esté actualizada no muestra ni encabezado ni migas de pan después de mover. Empiece por «Comprobar»: no cambia nada y muestra lo que cambiaría al mover.",
       "CHECK": "Comprobar",
       "MOVE": "Mover páginas",
       "ROLLBACK": "Revertir",
