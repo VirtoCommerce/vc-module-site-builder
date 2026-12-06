@@ -784,6 +784,7 @@
         "DOCUMENT_GONE": "La page n'existe plus.",
         "CUSTOMER_REPOSITORY": "La page se trouve dans un dépôt connecté manuellement et déployé par sa propre CI ; l'outil ne la modifie donc pas.",
         "UNPUBLISHED_DRAFT": "Un éditeur a un brouillon non publié de cette page, qui n'est pas déplacé. Publiez le brouillon, puis vérifiez à nouveau.",
+        "LIVE_BEHIND": "La page a des modifications dans le dépôt qui ne sont pas encore en ligne, elle n'est donc pas déplacée. Publiez la page, puis vérifiez à nouveau.",
         "GIT_UNAVAILABLE": "La boutique conserve ses pages dans git et son dépôt est actuellement inutilisable. Contrôlez la connexion à GitHub, puis vérifiez à nouveau.",
         "WRITE_FAILED": "La page n'a pas pu être enregistrée. Vérifiez à nouveau.",
         "UNKNOWN": "Autre raison : {code}."

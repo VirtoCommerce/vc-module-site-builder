@@ -784,6 +784,7 @@
         "DOCUMENT_GONE": "A página não existe mais.",
         "CUSTOMER_REPOSITORY": "A página está em um repositório conectado manualmente e implantado por sua própria CI, por isso a ferramenta não a altera.",
         "UNPUBLISHED_DRAFT": "Um editor tem um rascunho não publicado desta página, que não é movido. Publique o rascunho e verifique novamente.",
+        "LIVE_BEHIND": "A página tem alterações no repositório que ainda não estão no ar, por isso não é movida. Publique a página e verifique novamente.",
         "GIT_UNAVAILABLE": "A loja mantém suas páginas no git e o repositório não pode ser usado no momento. Confira a conexão com o GitHub e verifique novamente.",
         "WRITE_FAILED": "Não foi possível salvar a página. Verifique novamente.",
         "UNKNOWN": "Outro motivo: {code}."

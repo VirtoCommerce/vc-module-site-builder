@@ -187,7 +187,7 @@ public class PageSettingsMigrationDatabasePages(
     {
         try
         {
-            await contentReplacementService.ReplaceContentAsync(groupId,
+            await contentReplacementService.ReplaceContentAsync(context.StoreId, groupId,
                 writes.Select(x => new GroupedPageContentReplacement(x.Stored.PageId, x.Stored.Status, x.Stored.Content, x.Content)).ToList(), cancellationToken);
         }
         catch (SiteBuilderContentConflictException)

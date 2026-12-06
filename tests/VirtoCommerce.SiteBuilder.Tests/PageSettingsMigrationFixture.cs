@@ -241,14 +241,15 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
 
     private sealed class HookedReplacement(IGroupedPageContentReplacementService inner, Func<string, Task> beforeReplace) : IGroupedPageContentReplacementService
     {
-        public async Task ReplaceContentAsync(string groupId, IList<GroupedPageContentReplacement> replacements, CancellationToken cancellationToken = default)
+        public async Task ReplaceContentAsync(string storeId, string groupId, IList<GroupedPageContentReplacement> replacements,
+            CancellationToken cancellationToken = default)
         {
             if (beforeReplace != null)
             {
                 await beforeReplace(groupId);
             }
 
-            await inner.ReplaceContentAsync(groupId, replacements, cancellationToken);
+            await inner.ReplaceContentAsync(storeId, groupId, replacements, cancellationToken);
         }
     }
 

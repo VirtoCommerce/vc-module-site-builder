@@ -207,7 +207,7 @@ public class PageSettingsMigrationDatabaseTests
     }
 
     [Fact]
-    public async Task ReplaceContent_PageAtAnotherContentOrStatus_IsAConflictAndWritesNothing()
+    public async Task ReplaceContent_PageInAnotherStoreOrAtAnotherContentOrStatus_IsAConflictAndWritesNothing()
     {
         await using var store = await PageSettingsMigrationFixture.CreateAsync();
         await store.AddGroupAsync("g1", (Published, PublishedContent), (Draft, DraftContent));
@@ -221,11 +221,13 @@ public class PageSettingsMigrationDatabaseTests
         })
         {
             await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() =>
-                store.CreatePages().ReplaceContentAsync("g1", [published, stale], TestContext.Current.CancellationToken));
+                store.CreatePages().ReplaceContentAsync(PageSettingsMigrationFixture.StoreId, "g1", [published, stale], TestContext.Current.CancellationToken));
         }
 
         await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() =>
-            store.CreatePages().ReplaceContentAsync("gone", [published], TestContext.Current.CancellationToken));
+            store.CreatePages().ReplaceContentAsync(PageSettingsMigrationFixture.StoreId, "gone", [published], TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() =>
+            store.CreatePages().ReplaceContentAsync("s2", "g1", [published], TestContext.Current.CancellationToken));
         Assert.Equal((PublishedContent, DraftContent), (await store.ReadPageAsync("g1-Published"), await store.ReadPageAsync("g1-Draft")));
         Assert.Empty(store.PageEvents.Events);
     }

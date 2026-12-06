@@ -784,6 +784,7 @@
         "DOCUMENT_GONE": "Die Seite existiert nicht mehr.",
         "CUSTOMER_REPOSITORY": "Die Seite liegt in einem manuell verbundenen Repository, das dessen eigene CI bereitstellt. Das Werkzeug ändert sie daher nicht.",
         "UNPUBLISHED_DRAFT": "Ein Redakteur hat einen unveröffentlichten Entwurf dieser Seite, der nicht verschoben wird. Veröffentlichen Sie den Entwurf und prüfen Sie dann erneut.",
+        "LIVE_BEHIND": "Die Seite hat Änderungen im Repository, die noch nicht live sind, daher wird sie nicht verschoben. Veröffentlichen Sie die Seite und prüfen Sie dann erneut.",
         "GIT_UNAVAILABLE": "Der Shop speichert seine Seiten in Git, und sein Repository ist derzeit nicht verfügbar. Prüfen Sie die GitHub-Verbindung und prüfen Sie dann erneut.",
         "WRITE_FAILED": "Die Seite konnte nicht gespeichert werden. Prüfen Sie erneut.",
         "UNKNOWN": "Anderer Grund: {code}."

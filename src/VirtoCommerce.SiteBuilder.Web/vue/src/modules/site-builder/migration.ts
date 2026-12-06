@@ -67,6 +67,7 @@ export const MIGRATION_REASONS = [
   "document-gone",
   "customer-repository",
   "unpublished-draft",
+  "live-behind",
   "git-unavailable",
   "write-failed",
 ];

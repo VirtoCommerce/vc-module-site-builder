@@ -784,6 +784,7 @@
         "DOCUMENT_GONE": "Sidan finns inte längre.",
         "CUSTOMER_REPOSITORY": "Sidan ligger i ett manuellt anslutet repository som driftsätts av sin egen CI, så verktyget ändrar den inte.",
         "UNPUBLISHED_DRAFT": "En redaktör har ett opublicerat utkast av sidan, och det flyttas inte. Publicera utkastet och kontrollera sedan igen.",
+        "LIVE_BEHIND": "Sidan har ändringar i repositoriet som inte är live än, så den flyttas inte. Publicera sidan och kontrollera sedan igen.",
         "GIT_UNAVAILABLE": "Butiken har sina sidor i git, och dess repository kan inte användas just nu. Se över anslutningen till GitHub och kontrollera sedan igen.",
         "WRITE_FAILED": "Det gick inte att spara sidan. Kontrollera igen.",
         "UNKNOWN": "Annan orsak: {code}."

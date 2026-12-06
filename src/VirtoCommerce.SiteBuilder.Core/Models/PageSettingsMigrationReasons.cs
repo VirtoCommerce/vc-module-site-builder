@@ -21,6 +21,9 @@ public static class PageSettingsMigrationReasons
     /// <summary>On an editor's branch of the store's repository: an editor's work the run does not touch.</summary>
     public const string UnpublishedDraft = "unpublished-draft";
 
+    /// <summary>On the base branch of the store's repository but not live yet, as a merge waiting for its publication.</summary>
+    public const string LiveBehind = "live-behind";
+
     public const string GitUnavailable = "git-unavailable";
 
     public const string WriteFailed = "write-failed";

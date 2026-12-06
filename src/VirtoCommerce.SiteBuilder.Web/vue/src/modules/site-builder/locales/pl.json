@@ -784,6 +784,7 @@
         "DOCUMENT_GONE": "Strona już nie istnieje.",
         "CUSTOMER_REPOSITORY": "Strona znajduje się w ręcznie podłączonym repozytorium, które wdraża jego własne CI, więc narzędzie jej nie zmienia.",
         "UNPUBLISHED_DRAFT": "Redaktor ma nieopublikowaną wersję roboczą tej strony, która nie jest przenoszona. Opublikuj ją, a następnie sprawdź ponownie.",
+        "LIVE_BEHIND": "Strona ma w repozytorium zmiany, które nie są jeszcze opublikowane, więc nie jest przenoszona. Opublikuj stronę, a następnie sprawdź ponownie.",
         "GIT_UNAVAILABLE": "Sklep przechowuje strony w git, a jego repozytorium jest teraz niedostępne. Skontroluj połączenie z GitHub, a następnie sprawdź ponownie.",
         "WRITE_FAILED": "Nie udało się zapisać strony. Sprawdź ponownie.",
         "UNKNOWN": "Inny powód: {code}."

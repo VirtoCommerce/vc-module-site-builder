@@ -784,6 +784,7 @@
         "DOCUMENT_GONE": "页面已不存在。",
         "CUSTOMER_REPOSITORY": "页面位于手动连接并由其自身 CI 部署的仓库中，因此此工具不会更改它。",
         "UNPUBLISHED_DRAFT": "某位编辑者有此页面的未发布草稿，该草稿不会被迁移。请发布草稿，然后重新检查。",
+        "LIVE_BEHIND": "此页面在存储库中有尚未上线的更改，因此不会被迁移。请发布页面，然后重新检查。",
         "GIT_UNAVAILABLE": "此商店将页面保存在 git 中，但其仓库目前无法使用。请先确认 GitHub 连接，然后重新检查。",
         "WRITE_FAILED": "无法保存页面。请重新检查。",
         "UNKNOWN": "其他原因：{code}。"

@@ -784,6 +784,7 @@
         "DOCUMENT_GONE": "Sivua ei enää ole.",
         "CUSTOMER_REPOSITORY": "Sivu on käsin yhdistetyssä tietovarastossa, jonka julkaisee sen oma CI, joten työkalu ei muuta sitä.",
         "UNPUBLISHED_DRAFT": "Jollakin muokkaajalla on tästä sivusta julkaisematon luonnos, jota ei siirretä. Julkaise luonnos ja tarkista sitten uudelleen.",
+        "LIVE_BEHIND": "Sivulla on repositoriossa muutoksia, jotka eivät ole vielä julki, joten sitä ei siirretä. Julkaise sivu ja tarkista sitten uudelleen.",
         "GIT_UNAVAILABLE": "Kauppa säilyttää sivunsa gitissä, eikä sen tietovarastoa voi nyt käyttää. Varmista GitHub-yhteys ja tarkista sitten uudelleen.",
         "WRITE_FAILED": "Sivua ei voitu tallentaa. Tarkista uudelleen.",
         "UNKNOWN": "Muu syy: {code}."

@@ -382,7 +382,18 @@ public class PageSettingsMigrationFilePages(
         }
 
         var document = PageSettingsMigrationContent.Report(page, version, conversion);
-        if (context.DryRun || conversion.Status != PageSettingsConversionStatus.Converted)
+        if (conversion.Status != PageSettingsConversionStatus.Converted)
+        {
+            return document;
+        }
+
+        // the move takes the page live, and so would publish a merge that is waiting for it
+        if (await gitLivePageService.IsLivePageBehindAsync(context.StoreId, ParseId(page.Id).ContentType, page.Path, location, published, cancellationToken))
+        {
+            return PageSettingsMigrationContent.Report(page, version, PageSettingsMigrationOutcome.Skipped, PageSettingsMigrationReasons.LiveBehind);
+        }
+
+        if (context.DryRun)
         {
             return document;
         }

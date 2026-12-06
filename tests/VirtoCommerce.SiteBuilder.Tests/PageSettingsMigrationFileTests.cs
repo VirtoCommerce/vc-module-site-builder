@@ -346,6 +346,26 @@ public class PageSettingsMigrationFileTests
         Assert.Empty(store.Blobs.Written);
     }
 
+    [Fact]
+    public async Task CheckAndMove_PageInGit_MergedButNotLiveYet_IsSkipped_AndNothingIsPublished()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        var merged = Original.Replace("Überschrift", "Merged", StringComparison.Ordinal);
+        store.Git.Files[(RepoPath, "dev")] = merged;
+        store.Blobs.Files[Live] = Original;
+
+        var (check, checkedDocuments) = await store.CheckAsync();
+        var (move, movedDocuments) = await store.MoveAsync();
+
+        Assert.Equal((0, 1), (check.Totals.Changed, check.Totals.Skipped));
+        Assert.Equal((0, 1), (move.Totals.Changed, move.Totals.Skipped));
+        Assert.All(checkedDocuments.Concat(movedDocuments), x => Assert.Equal(PageSettingsMigrationReasons.LiveBehind, x.Reason));
+        Assert.Equal((merged, Original), (store.Git.Files[(RepoPath, "dev")], store.Blobs.Files[Live]));
+        Assert.Empty(store.Git.Commits);
+        Assert.Empty(store.Blobs.Written);
+    }
+
     // the live copy writes a date otherwise than the repository, so it never reads as the same text
     [Fact]
     public async Task Move_PageInGit_WithADate_MovedTwice_IsUnchangedTheSecondTime()
