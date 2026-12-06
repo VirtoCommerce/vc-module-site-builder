@@ -146,6 +146,11 @@ public class PageSettingsMigrationFilePages(
             ? await MoveInBlobStorageAsync(context, page, cancellationToken)
             : new List<PageSettingsMigrationDocument> { await MoveInGitAsync(context, git, location, page, published, cancellationToken) };
 
+        if (git.Error != null)
+        {
+            return documents;
+        }
+
         try
         {
             if (await HasUnpublishedDraftAsync(git, location, cancellationToken))

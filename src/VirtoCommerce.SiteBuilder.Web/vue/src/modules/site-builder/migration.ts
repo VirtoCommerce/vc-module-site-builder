@@ -6,6 +6,7 @@ export interface MigrationTotals {
   changedPublished: number;
   unchanged: number;
   skipped: number;
+  deferred: number;
   failed: number;
 }
 
@@ -87,7 +88,7 @@ export function migrationResult(run: MigrationRun): MigrationResult | undefined 
   if (run.state === "Interrupted") return "interrupted";
   if (run.action === "Check") {
     if (run.totals.changed) return "checked";
-    return run.totals.failed || run.error ? "checked_partly" : "nothing";
+    return run.totals.failed || run.totals.deferred || run.error ? "checked_partly" : "nothing";
   }
   const partly = run.totals.skipped + run.totals.failed > 0;
   if (run.action === "Move") return partly ? "moved_partly" : "moved";

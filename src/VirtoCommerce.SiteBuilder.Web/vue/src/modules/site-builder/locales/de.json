@@ -746,7 +746,7 @@
       "RESULT": {
         "NOTHING": "Es gibt nichts zu verschieben.",
         "CHECKED": "Die Prüfung vom {date} hat Seiten zum Verschieben gefunden. Beim Verschieben wird jede Seite neu gelesen, das Ergebnis kann daher von dieser Liste abweichen.",
-        "CHECKED_PARTLY": "Die Prüfung hat nichts zum Verschieben gefunden, konnte aber nicht jede Seite lesen. Prüfen Sie erneut.",
+        "CHECKED_PARTLY": "Die Prüfung hat nichts gefunden, was sich jetzt verschieben lässt, aber einige Seiten konnten nicht gelesen werden oder warten auf ihre Veröffentlichung. Prüfen Sie später erneut.",
         "MOVED": "Die Seiten wurden verschoben.",
         "MOVED_PARTLY": "Die Seiten wurden verschoben, außer den zuerst aufgeführten Dokumenten. Prüfen Sie erneut, um zu sehen, was noch übrig ist.",
         "ROLLED_BACK": "Das Verschieben wurde zurückgesetzt.",

@@ -1,13 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.SiteBuilder.Core.Events;
 using VirtoCommerce.SiteBuilder.Core.History;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
+using VirtoCommerce.StoreModule.Core.Model;
+using VirtoCommerce.StoreModule.Core.Services;
 using Xunit;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
 
@@ -320,6 +324,27 @@ public class PageSettingsMigrationDatabaseTests
         Assert.Equal((PageSettingsMigrationState.Completed, 0, 1), (run.State, run.Totals.Changed, run.Totals.Skipped));
         Assert.Equal(PageSettingsMigrationReasons.DocumentGone, Assert.Single(documents).Reason);
         Assert.Equal(PublishedConverted, await store.ReadPageAsync("g1-Published"));
+    }
+
+    [Fact]
+    public async Task Rollback_StoreNamedInAnotherCase_RunsOnTheStoreAsItIsNamed()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        var stores = new Mock<IStoreService>();
+        stores.Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>()))
+            .ReturnsAsync((IList<string> ids, string _, bool _) =>
+                ids.Contains(PageSettingsMigrationFixture.StoreId, StringComparer.OrdinalIgnoreCase) ? [new Store { Id = PageSettingsMigrationFixture.StoreId }] : []);
+        store.Stores = stores.Object;
+        await store.AddGroupAsync("g1", (Published, PublishedContent));
+        await store.MoveAsync();
+
+        var started = await store.CreateOperations().RollbackAsync(new SiteBuilderOperationRequest { StoreId = "S1" }, store.User,
+            TestContext.Current.CancellationToken);
+        await store.ExecuteJobAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(started.Succeeded, started.Error);
+        Assert.Equal(PageSettingsMigrationFixture.StoreId, store.Payloads[^1].StoreId);
+        Assert.Equal(PublishedContent, await store.ReadPageAsync("g1-Published"));
     }
 
     [Fact]

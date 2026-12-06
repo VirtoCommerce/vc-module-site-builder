@@ -24,7 +24,7 @@ const run = (given: Partial<MigrationRun> = {}, totals: Partial<MigrationRun["to
   totalCount: 5,
   error: null,
   hasProductTemplate: false,
-  totals: { changed: 0, changedPublished: 0, unchanged: 0, skipped: 0, failed: 0, ...totals },
+  totals: { changed: 0, changedPublished: 0, unchanged: 0, skipped: 0, deferred: 0, failed: 0, ...totals },
   ...given,
 });
 const checked = () => run({}, { changed: 3, changedPublished: 2, unchanged: 1, skipped: 1 });
@@ -139,6 +139,7 @@ describe("what the migration shows", () => {
   it.each([
     ["nothing to move", run({}, { unchanged: 4 }), "There is nothing to move.", ["check"]],
     ["pages to move", checked(), "found pages to move. The move reads every page again", ["check", "move"]],
+    ["a check that left pages until they are published", run({}, { unchanged: 2, skipped: 1, deferred: 1 }), "The check found nothing it can move now", ["check"]],
     ["a move", run({ action: "Move" }, { changed: 3 }), "The pages are moved.", ["check", "rollback"]],
     ["a move with skips", run({ action: "Move" }, { changed: 3, skipped: 1 }), "The pages are moved, except for the documents listed first.", ["check", "rollback"]],
     ["a failed move", run({ action: "Move", state: "Failed", error: "Disk full", processedCount: 2 }), "The run failed. Processed: 2 of 5.", ["check", "rollback"]],
@@ -178,7 +179,7 @@ describe("what the migration shows", () => {
   it("a warning for a completed run that could not reach everything", async () => {
     server.run = run({ error: "The repository could not be read." });
 
-    expect(alerts(await mountBlade())).toEqual(["The check found nothing to move, but it could not read every page. Check again. The repository could not be read."]);
+    expect(alerts(await mountBlade())).toEqual(["The check found nothing it can move now, but some pages could not be read or are waiting to be published. Check again later. The repository could not be read."]);
     expect(announced(await mountBlade())).toBe("");
   });
 

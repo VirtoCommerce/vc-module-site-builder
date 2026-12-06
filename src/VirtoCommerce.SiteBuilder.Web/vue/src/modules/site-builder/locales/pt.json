@@ -746,7 +746,7 @@
       "RESULT": {
         "NOTHING": "Não há nada a mover.",
         "CHECKED": "A verificação de {date} encontrou páginas a mover. A movimentação lê cada página novamente, por isso o resultado pode ser diferente desta lista.",
-        "CHECKED_PARTLY": "A verificação não encontrou nada a mover, mas não conseguiu ler todas as páginas. Verifique novamente.",
+        "CHECKED_PARTLY": "A verificação não encontrou nada que possa mover agora, mas algumas páginas não puderam ser lidas ou aguardam publicação. Verifique novamente mais tarde.",
         "MOVED": "As páginas foram movidas.",
         "MOVED_PARTLY": "As páginas foram movidas, exceto os documentos listados primeiro. Verifique novamente para ver o que resta.",
         "ROLLED_BACK": "A movimentação foi revertida.",

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text.Json.Nodes;
+using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using Xunit;
@@ -77,6 +78,14 @@ public class PageSettingsConverterTests
         var first = PageSettingsConverter.Convert(Page("""{ "header": "About us" }""", Text));
 
         Assert.Equal(PageSettingsConversionStatus.Unchanged, PageSettingsConverter.Convert(first.Content).Status);
+    }
+
+    [Fact]
+    public void New_page_is_a_blank_page_as_a_move_leaves_it()
+    {
+        var moved = PageSettingsConverter.Convert(ModuleConstants.DefaultPageContent);
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(PageSettingsConverter.NewPageContent), JsonNode.Parse(moved.Content)));
     }
 
     [Theory]

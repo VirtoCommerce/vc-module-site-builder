@@ -10,6 +10,7 @@ using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.Jobs;
 using VirtoCommerce.Platform.Core.Security;
+using VirtoCommerce.StoreModule.Core.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
@@ -20,6 +21,7 @@ public class PageSettingsMigrationOperationService(
     IAuthorizationService authorizationService,
     IValidator<SiteBuilderStoreRequest> storeRequestValidator,
     IValidator<PageSettingsMigrationDocumentSearchRequest> documentSearchRequestValidator,
+    IStoreService storeService,
     ISchemaCatalogService schemaCatalogService,
     PageSettingsMigrationRunService runService,
     PageSettingsMigrationRunner runner,
@@ -115,11 +117,12 @@ public class PageSettingsMigrationOperationService(
             return refused.As<PageSettingsMigrationRun>();
         }
 
+        var storeId = await GetStoreIdAsync(request.StoreId);
         var action = request.DryRun ? PageSettingsMigrationAction.Check : PageSettingsMigrationAction.Move;
 
-        return await EnqueueAsync(request.StoreId, action, user, async () =>
+        return await EnqueueAsync(storeId, action, user, async () =>
         {
-            var missingSections = await schemaCatalogService.GetMissingPageSettingsSectionsAsync(request.StoreId, cancellationToken);
+            var missingSections = await schemaCatalogService.GetMissingPageSettingsSectionsAsync(storeId, cancellationToken);
 
             return missingSections.Count == 0 ? null : SiteBuilderOperationResult.Invalid(
                 $"The store's storefront has no {string.Join(" and ", missingSections.Select(x => $"\"{x}\""))} section, so its pages would lose what moves there. " +
@@ -138,10 +141,14 @@ public class PageSettingsMigrationOperationService(
     private async Task<SiteBuilderOperationResult<PageSettingsMigrationRun>> RollbackInternalAsync(SiteBuilderOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        return await CheckRunRequestAsync(request, user, cancellationToken) is { } refused
-            ? refused.As<PageSettingsMigrationRun>()
-            : await EnqueueAsync(request.StoreId, PageSettingsMigrationAction.Rollback, user, () => CheckRollbackAsync(request.StoreId, cancellationToken),
-                cancellationToken);
+        if (await CheckRunRequestAsync(request, user, cancellationToken) is { } refused)
+        {
+            return refused.As<PageSettingsMigrationRun>();
+        }
+
+        var storeId = await GetStoreIdAsync(request.StoreId);
+
+        return await EnqueueAsync(storeId, PageSettingsMigrationAction.Rollback, user, () => CheckRollbackAsync(storeId, cancellationToken), cancellationToken);
     }
 
     public virtual Task<SiteBuilderOperationResult<PageSettingsMigrationRollbackPreview>> PreviewRollbackAsync(SiteBuilderOperationRequest request,
@@ -155,18 +162,25 @@ public class PageSettingsMigrationOperationService(
     private async Task<SiteBuilderOperationResult<PageSettingsMigrationRollbackPreview>> PreviewRollbackInternalAsync(SiteBuilderOperationRequest request,
         ClaimsPrincipal user, CancellationToken cancellationToken)
     {
-        if ((await CheckRunRequestAsync(request, user, cancellationToken)
-            ?? await CheckActiveRunAsync(request.StoreId, cancellationToken)
-            ?? await CheckRollbackAsync(request.StoreId, cancellationToken)) is { } refused)
+        if (await CheckRunRequestAsync(request, user, cancellationToken) is { } refused)
         {
             return refused.As<PageSettingsMigrationRollbackPreview>();
         }
 
+        var storeId = await GetStoreIdAsync(request.StoreId);
+        if ((await CheckActiveRunAsync(storeId, cancellationToken) ?? await CheckRollbackAsync(storeId, cancellationToken)) is { } blocked)
+        {
+            return blocked.As<PageSettingsMigrationRollbackPreview>();
+        }
+
         var preview = AbstractTypeFactory<PageSettingsMigrationRollbackPreview>.TryCreateInstance();
-        preview.Totals = await runner.PreviewRollbackAsync(request.StoreId, user, cancellationToken);
+        preview.Totals = await runner.PreviewRollbackAsync(storeId, user, cancellationToken);
 
         return SiteBuilderOperationResult.Success(preview);
     }
+
+    /// <summary>A request may name the store in another case, which its lookup accepts but the pages it writes and its run's row would not match.</summary>
+    private async Task<string> GetStoreIdAsync(string storeId) => (await storeService.GetNoCloneAsync(storeId))?.Id ?? storeId;
 
     /// <summary>Under the store lock, so that no other start slips between the check and the enqueue.</summary>
     private Task<SiteBuilderOperationResult<PageSettingsMigrationRun>> EnqueueAsync(string storeId, PageSettingsMigrationAction action, ClaimsPrincipal user,

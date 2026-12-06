@@ -60,12 +60,15 @@ public class GitLivePageService(
         var live = await GetStorageProvider(storeId, contentType.ToLowerInvariant()).ReadTextAsync(GetLivePath(path));
 
         return publishedContent != null
-            ? !PageJson.AreSameDocuments(live, ToLivePage(publishedContent))
+            ? live == null || !PageJson.AreSameDocuments(ToLivePage(live), ToLivePage(publishedContent))
             : live != null && await IsRemovedFromBaseBranchAsync(location, cancellationToken);
     }
 
-    /// <summary>As <see cref="WriteLivePageAsync"/> writes it, which reads the dates as dates and so writes them otherwise.</summary>
-    /// <returns>The content as it is when it is not valid JSON, which no live page is the same as.</returns>
+    /// <summary>
+    /// As <see cref="WriteLivePageAsync"/> writes it: dates are read as dates and written in another format. Both sides are rewritten, since a live
+    /// copy may come from before the page was in git.
+    /// </summary>
+    /// <returns>The content as it is when it is not valid JSON.</returns>
     private static string ToLivePage(string content)
     {
         try

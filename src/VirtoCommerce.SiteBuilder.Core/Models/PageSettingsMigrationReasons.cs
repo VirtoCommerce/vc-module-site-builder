@@ -12,7 +12,7 @@ public static class PageSettingsMigrationReasons
     /// <summary>Edited after the move, so a rollback would lose the edit.</summary>
     public const string EditedSince = "edited-since";
 
-    /// <summary>Deleted or archived after the move.</summary>
+    /// <summary>Deleted, archived or moved to another store after the move.</summary>
     public const string DocumentGone = "document-gone";
 
     /// <summary>In a repository assigned by hand, whose own deployment takes the pages live.</summary>

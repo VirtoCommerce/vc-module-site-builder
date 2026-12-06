@@ -24,6 +24,9 @@ using VirtoCommerce.SiteBuilder.Data.Models;
 using VirtoCommerce.SiteBuilder.Data.Repositories;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
+using VirtoCommerce.StoreModule.Core.Model;
+using VirtoCommerce.StoreModule.Core.Services;
 using Xunit;
 
 namespace VirtoCommerce.SiteBuilder.Tests;
@@ -60,6 +63,7 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
     public IGitContentPolicy Policy { get; set; } = new FakeGitContentPolicy(enabled: false);
     public IAuthorizationService Authorization { get; set; } = new FakeAuthorizationService(allowed: true);
     public string Catalog { get; set; } = ReadyCatalog;
+    public IStoreService Stores { get; set; } = new FakeStoreService(new Store { Id = StoreId, Name = StoreId });
 
     /// <summary>The user the platform resolves for a request: under login on behalf, the operator rather than <see cref="User"/>.</summary>
     public string CurrentUserName { get; set; } = "anna";
@@ -122,8 +126,8 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
     {
         ISchemaCatalogService catalogs = Catalog == null ? new TestServices.NoSchemaCatalogs() : new TestServices.CurrentSchemaCatalog(Catalog);
 
-        return new PageSettingsMigrationOperationService(Authorization, RequestValidators.Stores(StoreId), RequestValidators.MigrationDocuments(StoreId), catalogs,
-            CreateRunService(), CreateRunner(), Jobs.Object, Mock.Of<IUserNameResolver>(x => x.GetCurrentUserName() == CurrentUserName));
+        return new PageSettingsMigrationOperationService(Authorization, new SiteBuilderStoreRequestValidator(Stores), RequestValidators.MigrationDocuments(StoreId),
+            Stores, catalogs, CreateRunService(), CreateRunner(), Jobs.Object, Mock.Of<IUserNameResolver>(x => x.GetCurrentUserName() == CurrentUserName));
     }
 
     public Task<SiteBuilderOperationResult<PageSettingsMigrationRun>> StartAsync(bool dryRun = false) =>

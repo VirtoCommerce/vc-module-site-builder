@@ -10,6 +10,9 @@ public class PageSettingsMigrationTotals
 
     public int Skipped { get; set; }
 
+    /// <summary>Skipped until an editor's work is published, after which they still have settings to move.</summary>
+    public int Deferred { get; set; }
+
     public int Failed { get; set; }
 
     public virtual void Add(PageSettingsMigrationDocument document)
@@ -27,6 +30,7 @@ public class PageSettingsMigrationTotals
                 break;
             case PageSettingsMigrationOutcome.Skipped:
                 Skipped++;
+                Deferred += document.Reason is PageSettingsMigrationReasons.LiveBehind or PageSettingsMigrationReasons.UnpublishedDraft ? 1 : 0;
                 break;
             case PageSettingsMigrationOutcome.Failed:
                 Failed++;

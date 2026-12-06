@@ -358,8 +358,8 @@ public class PageSettingsMigrationFileTests
         var (check, checkedDocuments) = await store.CheckAsync();
         var (move, movedDocuments) = await store.MoveAsync();
 
-        Assert.Equal((0, 1), (check.Totals.Changed, check.Totals.Skipped));
-        Assert.Equal((0, 1), (move.Totals.Changed, move.Totals.Skipped));
+        Assert.Equal((0, 1, 1), (check.Totals.Changed, check.Totals.Skipped, check.Totals.Deferred));
+        Assert.Equal((0, 1, 1), (move.Totals.Changed, move.Totals.Skipped, move.Totals.Deferred));
         Assert.All(checkedDocuments.Concat(movedDocuments), x => Assert.Equal(PageSettingsMigrationReasons.LiveBehind, x.Reason));
         Assert.Equal((merged, Original), (store.Git.Files[(RepoPath, "dev")], store.Blobs.Files[Live]));
         Assert.Empty(store.Git.Commits);
@@ -466,7 +466,7 @@ public class PageSettingsMigrationFileTests
 
         var (run, documents) = await store.MoveAsync();
 
-        Assert.Equal((1, 1), (run.Totals.Changed, run.Totals.Skipped));
+        Assert.Equal((1, 1, 1), (run.Totals.Changed, run.Totals.Skipped, run.Totals.Deferred));
         Assert.Equal((PageSettingsMigrationVersion.Draft, PageSettingsMigrationReasons.UnpublishedDraft),
             (documents.Single(x => x.Outcome == PageSettingsMigrationOutcome.Skipped).Version, documents.Single(x => x.Outcome == PageSettingsMigrationOutcome.Skipped).Reason));
         Assert.Equal(Original, store.Git.Files[(RepoPath, Branch)]);

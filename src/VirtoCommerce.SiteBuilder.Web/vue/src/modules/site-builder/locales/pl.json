@@ -746,7 +746,7 @@
       "RESULT": {
         "NOTHING": "Nie ma nic do przeniesienia.",
         "CHECKED": "Sprawdzenie z {date} znalazło strony do przeniesienia. Przeniesienie ponownie odczytuje każdą stronę, więc wynik może różnić się od tej listy.",
-        "CHECKED_PARTLY": "Sprawdzenie nie znalazło nic do przeniesienia, ale nie mogło odczytać wszystkich stron. Sprawdź ponownie.",
+        "CHECKED_PARTLY": "Sprawdzenie nie znalazło nic, co można teraz przenieść, ale niektórych stron nie udało się odczytać lub czekają na publikację. Sprawdź ponownie później.",
         "MOVED": "Strony zostały przeniesione.",
         "MOVED_PARTLY": "Strony zostały przeniesione, z wyjątkiem dokumentów na początku listy. Sprawdź ponownie, aby zobaczyć, co pozostało.",
         "ROLLED_BACK": "Przeniesienie zostało wycofane.",

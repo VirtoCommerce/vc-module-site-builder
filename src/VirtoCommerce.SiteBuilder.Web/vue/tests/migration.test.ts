@@ -15,7 +15,7 @@ import {
   type MigrationStatus,
 } from "../src/modules/site-builder/migration";
 
-const NO_TOTALS = { changed: 0, changedPublished: 0, unchanged: 0, skipped: 0, failed: 0 };
+const NO_TOTALS = { changed: 0, changedPublished: 0, unchanged: 0, skipped: 0, deferred: 0, failed: 0 };
 
 const run = (action: MigrationRun["action"], state: MigrationRun["state"], totals: Partial<MigrationRun["totals"]> = {}): MigrationRun => ({
   id: "r1",
@@ -49,6 +49,7 @@ test("the result of a run follows from its action, state and totals", () => {
   assert.equal(migrationResult(run("Check", "Completed", { changed: 1 })), "checked");
   assert.equal(migrationResult(run("Check", "Completed", { changed: 1, failed: 1 })), "checked");
   assert.equal(migrationResult(run("Check", "Completed", { failed: 1 })), "checked_partly");
+  assert.equal(migrationResult(run("Check", "Completed", { skipped: 2, deferred: 1 })), "checked_partly");
   assert.equal(migrationResult({ ...run("Check", "Completed", { skipped: 2 }), error: "The repository cannot be used" }), "checked_partly");
   assert.equal(migrationResult(run("Move", "Completed", { changed: 1 })), "moved");
   assert.equal(migrationResult(run("Move", "Completed", { changed: 1, skipped: 1 })), "moved_partly");
@@ -87,6 +88,7 @@ test("the page list points to the migration until it was checked to be clean or 
   assert.equal(hasPagesToMove(status({ run: run("Move", "Interrupted", { changed: 1 }) })), true);
   assert.equal(hasPagesToMove(status({ run: run("Check", "Completed") })), false);
   assert.equal(hasPagesToMove(status({ run: run("Check", "Completed", { failed: 1 }) })), true);
+  assert.equal(hasPagesToMove(status({ run: run("Check", "Completed", { skipped: 1, deferred: 1 }) })), true);
   assert.equal(hasPagesToMove(status({ run: run("Check", "Running", { changed: 1 }) })), false);
   assert.equal(hasPagesToMove(status({ run: run("Move", "Running") })), false);
   assert.equal(hasPagesToMove(status({ run: run("Move", "Completed", { changed: 1 }) })), false);
