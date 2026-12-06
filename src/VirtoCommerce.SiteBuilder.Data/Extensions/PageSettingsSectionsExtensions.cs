@@ -17,14 +17,14 @@ public static class PageSettingsSectionsExtensions
     }
 
     /// <summary>
-    /// The document of a new blank page. Where the storefront draws the heading and breadcrumbs as sections, the page turns the breadcrumbs
-    /// of its settings off, so that a later move does not add a breadcrumbs section the page never had.
+    /// The document of a new blank page. Once the store's catalog has the sections, it is the one a move would make of a blank page, breadcrumbs
+    /// as a section and off in the settings: it shows them on a storefront that draws them from either, and a move leaves it alone.
     /// </summary>
     public static async Task<string> GetNewPageContentAsync(this ISchemaCatalogService schemaCatalogService, string storeId,
         CancellationToken cancellationToken = default)
     {
         var missingSections = await schemaCatalogService.GetMissingPageSettingsSectionsAsync(storeId, cancellationToken);
 
-        return missingSections.Count == 0 ? PageSettingsConverter.MovedPageContent : ModuleConstants.DefaultPageContent;
+        return missingSections.Count == 0 ? PageSettingsConverter.NewPageContent : ModuleConstants.DefaultPageContent;
     }
 }

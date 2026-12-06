@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading;
@@ -165,6 +166,7 @@ public class GroupedPageOperationServiceTests
 
         var content = (await _pages.LoadGroupContentAsync(result.Value, draft: true, Ct)).Content;
         Assert.Contains("\"name\":\"New\"", content);
+        Assert.Equal(storefrontReady, content.Contains("\"type\":\"breadcrumbs\"", StringComparison.Ordinal));
         Assert.Equal(storefrontReady ? PageSettingsConversionStatus.Unchanged : PageSettingsConversionStatus.Converted,
             PageSettingsConverter.Convert(content).Status);
     }

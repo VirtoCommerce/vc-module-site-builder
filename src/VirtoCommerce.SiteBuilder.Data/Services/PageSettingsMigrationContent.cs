@@ -70,8 +70,8 @@ internal static class PageSettingsMigrationContent
     }
 
     /// <summary>
-    /// Several moves may have written the document in turn, so the backups are followed back, newest first, while each one's run wrote what the
-    /// document held then.
+    /// Walks the backups of one document newest first and takes each one whose run wrote what the document holds by then; a backup that does not
+    /// match is passed over.
     /// </summary>
     /// <param name="original">What to restore; <c>null</c> for a document that stays as it is.</param>
     public static PageSettingsMigrationOutcome FindOriginal(string current, IEnumerable<PageSettingsMigrationBackup> backups,

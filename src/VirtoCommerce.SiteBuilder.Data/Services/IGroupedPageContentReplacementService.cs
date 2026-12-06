@@ -5,8 +5,8 @@ namespace VirtoCommerce.SiteBuilder.Data.Services;
 public interface IGroupedPageContentReplacementService
 {
     /// <summary>
-    /// Writes the contents as given, the published one included, in one transaction under the group's lock, without publishing or normalizing the group.
-    /// Not sanitized: the sanitizer would rewrite stored HTML. Raises the grouped-save events, so the search index follows.
+    /// Writes the contents as given, the published one included, in one transaction under the group's lock, without publishing or normalizing the group:
+    /// its settings, statuses and source revision stay. Not sanitized: the sanitizer would rewrite stored HTML. Raises the grouped-save events, so the search index follows.
     /// </summary>
     /// <exception cref="SiteBuilderContentConflictException">A page is gone, or at another status or content: nothing is written.</exception>
     Task ReplaceContentAsync(string groupId, IList<GroupedPageContentReplacement> replacements, CancellationToken cancellationToken = default);

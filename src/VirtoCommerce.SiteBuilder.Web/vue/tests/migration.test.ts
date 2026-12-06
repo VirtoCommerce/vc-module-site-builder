@@ -49,7 +49,7 @@ test("the result of a run follows from its action, state and totals", () => {
   assert.equal(migrationResult(run("Check", "Completed", { changed: 1 })), "checked");
   assert.equal(migrationResult(run("Check", "Completed", { changed: 1, failed: 1 })), "checked");
   assert.equal(migrationResult(run("Check", "Completed", { failed: 1 })), "checked_partly");
-  assert.equal(migrationResult({ ...run("Check", "Completed", { skipped: 2 }), error: "GitHub stopped answering" }), "checked_partly");
+  assert.equal(migrationResult({ ...run("Check", "Completed", { skipped: 2 }), error: "The repository cannot be used" }), "checked_partly");
   assert.equal(migrationResult(run("Move", "Completed", { changed: 1 })), "moved");
   assert.equal(migrationResult(run("Move", "Completed", { changed: 1, skipped: 1 })), "moved_partly");
   assert.equal(migrationResult(run("Move", "Completed", { failed: 1 })), "moved_partly");

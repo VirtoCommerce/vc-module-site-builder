@@ -24,7 +24,7 @@ internal static class PageSettingsConverter
 {
     public const string BreadcrumbsType = "breadcrumbs";
     public const string HeadingType = "page-heading";
-    public const string MovedPageContent = """{ "settings": { "hideBreadcrumbs": true }, "content": [] }""";
+    public const string NewPageContent = """{ "settings": { "hideBreadcrumbs": true }, "content": [ { "id": "breadcrumbs1", "type": "breadcrumbs" } ] }""";
 
     public static readonly IReadOnlyList<string> SectionTypes = [BreadcrumbsType, HeadingType];
 
