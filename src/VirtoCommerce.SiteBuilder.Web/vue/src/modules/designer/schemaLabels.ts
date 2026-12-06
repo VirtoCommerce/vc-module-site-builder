@@ -5,13 +5,13 @@ import type { Schemas } from "./types";
 
 const TEXT_KEYS = new Set(["name", "label", "info", "placeholder", "title", "tab"]);
 
-/** A default may be a text per language that the document keeps, and a request's label is a path. */
+/** Values, whose rows may have a field named label or title that the document keeps per language. */
 const DATA_KEYS = new Set(["default", "preview", "request", "requests", "value"]);
 
 /** The storefront writes its schemas in English, which the designer's own texts fall back to as well. */
 const FALLBACK_LANGUAGE = "en";
 
-/** A name of any other shape is left out, so that the designer shows the type rather than an object. */
+/** A name that is neither a text nor a text per language is left out, so that the designer shows the type rather than an object. */
 export function localizedSchemas<T extends Partial<Schemas>>(catalog: T, language: string, defaultLanguage: string): T {
   const localizedTexts = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(localizedTexts);

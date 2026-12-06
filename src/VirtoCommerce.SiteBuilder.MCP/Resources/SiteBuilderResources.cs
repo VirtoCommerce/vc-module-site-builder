@@ -59,9 +59,9 @@ public class SiteBuilderResources(
 
     private static readonly string[] SchemaKindsListed = [SchemaKinds.Sections, SchemaKinds.Blocks, SchemaKinds.Objects, SchemaKinds.Templates];
 
-    private static readonly string[] SchemaTextKeys = ["name", "label", "info", "placeholder", "title", "tab"];
+    private static readonly string[] SchemaTextKeys = [NameKey, "label", "info", "placeholder", "title", "tab"];
 
-    // a default may be a text per language that the document keeps, and a request's label is a path
+    // values, whose rows may have a field named label or title that the document keeps per language
     private static readonly string[] SchemaDataKeys = ["default", "preview", "request", "requests", "value"];
 
     [McpServerResource(UriTemplate = SchemasUri, Name = "section_schemas", MimeType = JsonMimeType)]
@@ -126,7 +126,7 @@ public class SiteBuilderResources(
             Available = true,
             Kind = kind,
             Key = key,
-            Schema = JsonNode.Parse(LocalizeTexts(schema, language).ToString(Formatting.None)),
+            Schema = JsonNode.Parse(TranslateTexts(schema, language).ToString(Formatting.None)),
             StorefrontDataNote = "The schema's name, labels and other texts are the storefront's own, as its catalog sends them, or a custom section " +
                 $"type's as its author wrote it: {SectionKitGuide.StorefrontData}.",
         });
@@ -258,18 +258,18 @@ public class SiteBuilderResources(
             .OrderBy(x => x.Key, StringComparer.Ordinal)
             .ToList() ?? [];
 
-    private static JToken LocalizeTexts(JToken token, string language) => token switch
+    private static JToken TranslateTexts(JToken token, string language) => token switch
     {
-        JArray items => new JArray(items.Select(x => LocalizeTexts(x, language))),
-        JObject item => new JObject(item.Properties().Select(x => new JProperty(x.Name, LocalizeText(x, language)))),
+        JArray items => new JArray(items.Select(x => TranslateTexts(x, language))),
+        JObject item => new JObject(item.Properties().Select(x => new JProperty(x.Name, TranslateText(x, language)))),
         _ => token,
     };
 
-    private static JToken LocalizeText(JProperty property, string language) => property switch
+    private static JToken TranslateText(JProperty property, string language) => property switch
     {
         _ when SchemaDataKeys.Contains(property.Name) => property.Value,
         { Value: JObject texts } when SchemaTextKeys.Contains(property.Name) && ThemeTranslations.IsTranslation(texts) => ThemeTranslations.Translate(texts, language, language),
-        _ => LocalizeTexts(property.Value, language),
+        _ => TranslateTexts(property.Value, language),
     };
 
     internal static string Serialize(object value) => JsonSerializer.Serialize(value, McpSerialization.Options);

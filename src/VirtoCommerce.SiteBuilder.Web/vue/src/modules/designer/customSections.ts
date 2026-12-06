@@ -82,4 +82,3 @@ export function keptCustomSections(sections: Record<string, ItemSchema>): Record
     }),
   );
 }
-

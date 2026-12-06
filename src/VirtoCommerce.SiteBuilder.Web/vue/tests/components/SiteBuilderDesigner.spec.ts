@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { defineComponent, h, ref, toValue } from "vue";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -16,6 +16,7 @@ import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, popup } from "./support/vcShell";
 import { fakePlatform, status, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
+import { i18n } from "./support/setup";
 
 const STORE = "B2B-store";
 const GROUP = "/api/site-builder-pages/grouped/g1";
@@ -877,18 +878,36 @@ describe("the theme's custom section types", () => {
   it("upload the storefront's catalog with its kit but without the custom types, which the server reads from the theme", async () => {
     const page = await openPage([]);
     platform.on("GET", "/api/site-builder/catalog", status(404)).on("PUT", "/api/site-builder/catalog", "");
-    const sections = { "custom-hero": { name: { "en-US": "Hero", "de-DE": "Held" }, custom: true, settings: [] } };
+    const sections = {
+      banner: { name: { "en-US": "Banner", "de-DE": "Banner-Bereich" }, settings: [] },
+      "custom-hero": { name: { "en-US": "Hero", "de-DE": "Held" }, custom: true, settings: [] },
+    };
     const kit = { tags: { "vc-button": { attributes: { label: { type: "string" } } } }, behaviors: { inview: { options: {} } } };
 
     await page.load("c0ffee03", sections, { kit });
 
     const [upload] = platform.to("/api/site-builder/catalog", "PUT");
     expect(upload.body).toMatchObject({ hash: "c0ffee03", kit });
-    expect(upload.body.sections).not.toHaveProperty("custom-hero");
+    expect(upload.body.sections).toEqual({ banner: sections.banner });
+    expect(page.designer.schemas.value.sections.banner.name).toBe("Banner");
     expect(page.designer.schemas.value.sections["custom-hero"].name).toBe("Hero");
     const sha = createHash("sha256").update(JSON.stringify(upload.body), "utf8").digest("hex");
     expect(platform.to("/api/site-builder/catalog", "GET").at(-1)?.query.hash).toBe(sha);
     expect(page.designer.handshake.value?.hash).toBe(sha);
+  });
+
+  it("show the built-in names in the admin's language, and again when it changes", async () => {
+    const page = await openPage([]);
+    await page.load("c0ffee08", { banner: { name: { "en-US": "Banner", "de-DE": "Banner-Bereich" }, settings: [] } });
+    expect(page.designer.schemas.value.sections.banner.name).toBe("Banner");
+
+    i18n.global.locale.value = "de";
+    onTestFinished(() => {
+      i18n.global.locale.value = "en";
+    });
+    await flushPromises();
+
+    expect(page.designer.schemas.value.sections.banner.name).toBe("Banner-Bereich");
   });
 
   it("have no catalog hash until the catalog is checked, and keep the one loaded last when an earlier check answers last", async () => {

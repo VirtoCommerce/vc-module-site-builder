@@ -4,7 +4,9 @@ import { createI18n } from "vue-i18n";
 import locales from "../../../src/modules/locales";
 import { resetVcShell } from "./vcShell";
 
-config.global.plugins = [createI18n({ legacy: false, locale: "en", fallbackLocale: "en", missingWarn: false, fallbackWarn: false, messages: { en: locales.en as never } })];
+export const i18n = createI18n({ legacy: false, locale: "en", fallbackLocale: "en", missingWarn: false, fallbackWarn: false, messages: { en: locales.en as never } });
+
+config.global.plugins = [i18n];
 
 beforeEach(resetVcShell);
 afterEach(() => {

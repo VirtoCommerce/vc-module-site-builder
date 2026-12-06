@@ -1319,6 +1319,7 @@ public class CustomSectionValidatorTests
     [InlineData("""{ "id": "title", "type": "string", "label": { "en": "Title" } }""", "setting 'title' has a label that is not a text, or a text per language")]
     [InlineData("""{ "id": "title", "type": "string", "info": 5 }""", "setting 'title' has an info that is not a text, or a text per language")]
     [InlineData("""{ "id": "title", "type": "string", "placeholder": [ "x" ] }""", "setting 'title' has a placeholder that is not a text, or a text per language")]
+    [InlineData("""{ "id": "title", "type": "string", "tab": { "en": "Design" } }""", "setting 'title' has a tab that is not a text, or a text per language")]
     [InlineData("""{ "type": "header", "label": { "text": "Content" } }""", "setting 1 has a label that is not a text, or a text per language")]
     [InlineData("""{ "id": "view", "type": "select", "options": [ { "value": "grid", "label": { "en-US": "Grid", "de-DE": 5 } } ] }""",
         "setting 'view' has an option with a label that is not a text, or a text per language")]
@@ -1337,7 +1338,7 @@ public class CustomSectionValidatorTests
         const string settings = """
             [
               { "type": "header", "label": { "en-US": "Content", "de-DE": "Inhalt" } },
-              { "id": "title", "type": "string", "label": { "en-US": "Title", "de-DE": "Titel" }, "info": { "en-US": "Shown on top" }, "placeholder": { "de-DE": "Titel" } },
+              { "id": "title", "type": "string", "label": { "en-US": "Title", "de-DE": "Titel" }, "info": { "en-US": "Shown on top" }, "placeholder": { "de-DE": "Titel" }, "tab": { "en-US": "Design", "de-DE": "Gestaltung" } },
               { "id": "view", "type": "select", "options": [ { "value": "grid", "label": { "en-US": "Grid", "de-DE": "Raster" } } ] }
             ]
             """;

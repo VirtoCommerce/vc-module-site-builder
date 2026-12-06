@@ -58,8 +58,10 @@ test("a built-in text the designer's language has none for is shown in English, 
   assert.equal(ja.sections.banner.settings[0].label, "Title");
 });
 
-test("a field's default by language stays as the theme holds it", () => {
+test("a type's default and preview values by language stay as the theme holds them", () => {
   const value = { "en-US": "Welcome", "de-DE": "Willkommen" };
-  const { sections } = localizedSchemas({ sections: { hero: { settings: [{ id: "title", type: "string", default: value, label: "Title" }] } } }, "de", "en-US");
-  assert.deepEqual(sections.hero.settings?.[0].default, value);
+  const hero = { default: { title: value }, preview: { title: value }, settings: [{ id: "title", type: "string", label: "Title" }] };
+  const { sections } = localizedSchemas({ sections: { hero } }, "de", "en-US");
+  assert.deepEqual(sections.hero.default, { title: value });
+  assert.deepEqual(sections.hero.preview, { title: value });
 });

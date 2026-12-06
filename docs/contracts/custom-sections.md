@@ -62,7 +62,7 @@ none. No setting, a row's field included, is named `id`, `type`, `hidden`, `bloc
 setting's value next to these keys of the section itself. A setting takes `id`, `type`, `label`, `default`,
 `translatable`, `tab`, `info`, `placeholder`, `required`, `multiline`, `format`, `options`, `element`, `min`, `max` and
 `step`. `visibility` and `request` are refused, since the designer runs the one and sends the other, and so are
-`"multiple": true` and any other key. A setting's `label`, `info` and `placeholder` are texts, or texts per language as
+`"multiple": true` and any other key. A setting's `label`, `info`, `placeholder` and `tab` are texts, or texts per language as
 the type's name is, and so is the `label` of a `select`'s option. A `default` is one the setting takes, or empty: a
 `string`'s, a `text`'s and a `calendar`'s are texts, and a translatable setting's may be a text per language; a link's
 follows the link rule, an `images` one is a URL of the store's asset library, a `calendar`'s is an ISO 8601 date or a

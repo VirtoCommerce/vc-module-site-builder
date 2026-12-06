@@ -49,7 +49,7 @@ public class CustomSectionValidator(
         ObjectType,
     ];
 
-    private static readonly string[] TextKeys = ["label", "info", "placeholder"];
+    private static readonly string[] TextKeys = ["label", "info", "placeholder", "tab"];
 
     private static readonly HashSet<string> TypeKeys = new(StringComparer.Ordinal)
     {

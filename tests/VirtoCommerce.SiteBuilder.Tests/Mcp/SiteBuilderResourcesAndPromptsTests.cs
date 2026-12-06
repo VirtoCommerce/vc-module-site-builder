@@ -142,13 +142,18 @@ public sealed partial class SiteBuilderResourcesAndPromptsTests : IAsyncDisposab
                   "name": { "en-US": "Banner", "de-DE": "Banner-Bereich" },
                   "settings": [
                     { "id": "title", "type": "string", "label": { "en-US": "Title", "de-DE": "Titel" }, "default": { "en-US": "Hello", "de-DE": "Hallo" } },
-                    { "id": "view", "type": "select", "label": { "en-US": "Optional", "fr-FR": "Facultatif" }, "options": [ { "value": "grid", "label": { "en-US": "Grid", "de-DE": "Raster" } } ] }
+                    { "id": "view", "type": "select", "label": { "en-US": "Optional", "fr-FR": "Facultatif" }, "options": [ { "value": "grid", "label": { "en-US": "Grid", "de-DE": "Raster" } } ] },
+                    {
+                      "id": "links", "type": "list", "tab": { "en-US": "Design", "de-DE": "Gestaltung" },
+                      "element": [ { "id": "label", "type": "string", "label": { "en-US": "Label", "de-DE": "Beschriftung" }, "info": { "en-US": "Shown", "de-DE": "Angezeigt" } } ],
+                      "default": [ { "label": { "en-US": "Home", "de-DE": "Start" } } ]
+                    }
                   ]
                 }
               }
             }
             """;
-        await new SchemaCatalogService(_context.ThemeStorage).SaveAsync(StoreA, catalog, TestContext.Current.CancellationToken);
+        await _context.SaveCatalogAsync(StoreA, catalog);
 
         var schema = (await ReadAsync(Reader(), "site-builder://stores/store-a/schemas/sections/banner")).GetProperty("schema");
 
@@ -158,6 +163,10 @@ public sealed partial class SiteBuilderResourcesAndPromptsTests : IAsyncDisposab
         Assert.Equal("Hallo", settings[0].GetProperty("default").GetProperty("de-DE").GetString());
         Assert.Equal("Optional", settings[1].GetProperty("label").GetString());
         Assert.Equal("Raster", settings[1].GetProperty("options")[0].GetProperty("label").GetString());
+        Assert.Equal("Gestaltung", settings[2].GetProperty("tab").GetString());
+        Assert.Equal("Beschriftung", settings[2].GetProperty("element")[0].GetProperty("label").GetString());
+        Assert.Equal("Angezeigt", settings[2].GetProperty("element")[0].GetProperty("info").GetString());
+        Assert.Equal("Start", settings[2].GetProperty("default")[0].GetProperty("label").GetProperty("de-DE").GetString());
     }
 
     [Fact]
