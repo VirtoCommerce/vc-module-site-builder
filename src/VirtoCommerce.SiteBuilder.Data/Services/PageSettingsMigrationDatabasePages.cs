@@ -51,7 +51,7 @@ public class PageSettingsMigrationDatabasePages(
     {
         var documents = new List<PageSettingsMigrationDocument>();
         var writes = new List<DatabaseWrite>();
-        var contents = await ReadContentsAsync(page.Id, cancellationToken);
+        var contents = await ReadContentsAsync(context.StoreId, page.Id, cancellationToken);
         foreach (var content in contents)
         {
             var conversion = PageSettingsConverter.Convert(content.Content);
@@ -80,8 +80,8 @@ public class PageSettingsMigrationDatabasePages(
         return documents;
     }
 
-    /// <summary>The backups by page group, and the groups as they are named now.</summary>
-    public virtual async Task<IList<PageSettingsMigrationBackedUpPage>> ListBackedUpAsync(
+    /// <summary>The backups by page group, and the groups of the store as they are named now.</summary>
+    public virtual async Task<IList<PageSettingsMigrationBackedUpPage>> ListBackedUpAsync(string storeId,
         IEnumerable<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
     {
         var backupsByGroup = backups
@@ -94,7 +94,7 @@ public class PageSettingsMigrationDatabasePages(
         foreach (var groupIds in backupsByGroup.Keys.Chunk(GroupBatchSize))
         {
             var groups = await repository.GroupedSiteBuilderPages.AsNoTracking()
-                .Where(x => groupIds.Contains(x.Id))
+                .Where(x => x.StoreId == storeId && groupIds.Contains(x.Id))
                 .Select(x => new { x.Id, x.Name, x.Permalink, x.CultureName })
                 .ToListAsync(cancellationToken);
             foreach (var group in groups)
@@ -122,7 +122,7 @@ public class PageSettingsMigrationDatabasePages(
         IList<PageSettingsMigrationBackup> backups, CancellationToken cancellationToken)
     {
         var originals = await runService.GetOriginalContentsAsync(backups.Select(x => x.Id), cancellationToken);
-        var contents = await ReadContentsAsync(page.Id, cancellationToken);
+        var contents = await ReadContentsAsync(context.StoreId, page.Id, cancellationToken);
         var (documents, writes) = FindOriginals(page, backups, originals, contents);
 
         if (!context.DryRun && writes.Count > 0)
@@ -134,16 +134,22 @@ public class PageSettingsMigrationDatabasePages(
     }
 
     /// <summary>What a rollback would do to the page groups, read a batch of groups at a time.</summary>
-    public virtual async Task<IList<PageSettingsMigrationDocument>> PreviewRestoreAsync(
+    public virtual Task<IList<PageSettingsMigrationDocument>> PreviewRestoreAsync(string storeId,
         IList<PageSettingsMigrationBackedUpPage> groups, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(groups);
 
+        return PreviewRestoreInternalAsync(storeId, groups, cancellationToken);
+    }
+
+    private async Task<IList<PageSettingsMigrationDocument>> PreviewRestoreInternalAsync(string storeId,
+        IList<PageSettingsMigrationBackedUpPage> groups, CancellationToken cancellationToken)
+    {
         var documents = new List<PageSettingsMigrationDocument>();
         foreach (var batch in groups.Chunk(ContentBatchSize))
         {
             var originals = await runService.GetOriginalContentsAsync(batch.SelectMany(x => x.Backups).Select(x => x.Id), cancellationToken);
-            var contents = await ReadContentsAsync(batch.Select(x => x.Page.Id).ToArray(), cancellationToken);
+            var contents = await ReadContentsAsync(storeId, batch.Select(x => x.Page.Id).ToArray(), cancellationToken);
             foreach (var (page, backups) in batch)
             {
                 documents.AddRange(FindOriginals(page, backups, originals, contents[page.Id].ToList()).Documents);
@@ -212,15 +218,18 @@ public class PageSettingsMigrationDatabasePages(
         return true;
     }
 
-    private async Task<IList<DatabaseContent>> ReadContentsAsync(string groupId, CancellationToken cancellationToken) =>
-        (await ReadContentsAsync([groupId], cancellationToken))[groupId].ToList();
+    private async Task<IList<DatabaseContent>> ReadContentsAsync(string storeId, string groupId, CancellationToken cancellationToken) =>
+        (await ReadContentsAsync(storeId, [groupId], cancellationToken))[groupId].ToList();
 
-    /// <summary>Past the cache, by page group, the authoritative draft and published page first.</summary>
-    private async Task<ILookup<string, DatabaseContent>> ReadContentsAsync(string[] groupIds, CancellationToken cancellationToken)
+    /// <summary>
+    /// Past the cache, by page group, the authoritative draft and published page first. A group moved to another store since its backup reads
+    /// as gone.
+    /// </summary>
+    private async Task<ILookup<string, DatabaseContent>> ReadContentsAsync(string storeId, string[] groupIds, CancellationToken cancellationToken)
     {
         using var repository = repositoryFactory();
         var pages = await repository.SiteBuilderPages.AsNoTracking()
-            .Where(x => groupIds.Contains(x.GroupId) && (x.Status == Draft || x.Status == Published))
+            .Where(x => x.StoreId == storeId && groupIds.Contains(x.GroupId) && (x.Status == Draft || x.Status == Published))
             .ToListAsync(cancellationToken);
         var pageIds = pages.Select(x => x.Id).ToArray();
         var contents = await repository.SiteBuilderContents.AsNoTracking()

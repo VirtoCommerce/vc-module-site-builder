@@ -8,6 +8,7 @@ using Moq;
 using VirtoCommerce.Platform.Core.Jobs;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.BackgroundJobs;
+using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Web.Controllers.Api;
 using Xunit;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
@@ -216,6 +217,31 @@ public class PageSettingsMigrationRunTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.ExecuteJobAsync(shutdown.Token));
 
         Assert.Equal("g1", Assert.Single(Assert.Single(store.History.Records).Record.Entries).Item.Key);
+    }
+
+    [Fact]
+    public async Task Shutdown_WhileABatchIsRecorded_RecordsItAfterwards()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        for (var i = 0; i < PageSettingsMigrationHistory.BatchSize; i++)
+        {
+            await store.AddGroupAsync($"g{i}", (Published, Original));
+        }
+
+        using var shutdown = new CancellationTokenSource();
+        store.History.BeforeRecord = async cancellationToken =>
+        {
+            if (cancellationToken.CanBeCanceled)
+            {
+                await shutdown.CancelAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+        };
+        await store.StartAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.ExecuteJobAsync(shutdown.Token));
+
+        Assert.Equal(PageSettingsMigrationHistory.BatchSize, Assert.Single(store.History.Records).Record.Entries.Count);
     }
 
     [Fact]

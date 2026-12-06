@@ -71,7 +71,7 @@ public class PageSettingsMigrationRunner(
         var backups = await runService.GetBackupsAsync(storeId, cancellationToken);
         var totals = AbstractTypeFactory<PageSettingsMigrationTotals>.TryCreateInstance();
         // the database pages in batches: this answers a request
-        foreach (var document in await databasePages.PreviewRestoreAsync(await databasePages.ListBackedUpAsync(backups, cancellationToken), cancellationToken))
+        foreach (var document in await databasePages.PreviewRestoreAsync(storeId, await databasePages.ListBackedUpAsync(storeId, backups, cancellationToken), cancellationToken))
         {
             totals.Add(document);
         }
@@ -126,7 +126,7 @@ public class PageSettingsMigrationRunner(
         CancellationToken cancellationToken)
     {
         var backups = await runService.GetBackupsAsync(context.StoreId, cancellationToken);
-        var databaseList = await databasePages.ListBackedUpAsync(backups, cancellationToken);
+        var databaseList = await databasePages.ListBackedUpAsync(context.StoreId, backups, cancellationToken);
 
         return
         [

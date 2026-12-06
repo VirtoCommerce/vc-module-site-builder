@@ -17,12 +17,30 @@ using VirtoCommerce.Platform.Core.Events;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
-/// <summary>Where a store keeps its file pages.</summary>
-/// <param name="Repository"><c>null</c> for a store without git: everything is in blob storage.</param>
-/// <param name="Error">Why the repository cannot be used now; <c>null</c> when it can, and for a store without git.</param>
-public sealed record PageSettingsMigrationGit(StoreRepository Repository, string BaseBranch, string Error)
+/// <summary>Where a store keeps its file pages, for one run.</summary>
+public sealed class PageSettingsMigrationGit(StoreRepository repository, string baseBranch, string error)
 {
-    public static PageSettingsMigrationGit None { get; } = new(null, null, null);
+    public static PageSettingsMigrationGit None => new(null, null, null);
+
+    /// <summary><c>null</c> for a store without git: everything is in blob storage.</summary>
+    public StoreRepository Repository { get; } = repository;
+
+    public string BaseBranch { get; } = baseBranch;
+
+    /// <summary>Why the repository cannot be used now; <c>null</c> when it can, and for a store without git.</summary>
+    public string Error { get; private set; } = error;
+
+    /// <summary>
+    /// Leaves the rest of the run's file pages as they are once GitHub stops answering, as on a rate limit: every further call would be refused too
+    /// and keep the GitHub App, which the designers share, over its limit.
+    /// </summary>
+    public void Stop(Exception exception)
+    {
+        if (Repository != null && exception is GitContentException { Kind: GitContentFailureKind.Unreachable })
+        {
+            Error ??= exception.Message;
+        }
+    }
 }
 
 /// <summary>
@@ -63,7 +81,7 @@ public class PageSettingsMigrationFilePages(
             repository = await gitContentPolicy.GetRepositoryInfoAsync(storeId, cancellationToken);
             if (repository is not { IsPlatformManaged: true })
             {
-                return repository == null ? PageSettingsMigrationGit.None : new PageSettingsMigrationGit(repository, BaseBranch: null, Error: null);
+                return repository == null ? PageSettingsMigrationGit.None : new PageSettingsMigrationGit(repository, baseBranch: null, error: null);
             }
 
             var baseBranch = (await gitHubConnectionService.GetConnectionAsync(cancellationToken)).BaseBranch;
@@ -73,14 +91,14 @@ public class PageSettingsMigrationFilePages(
                 throw GitContentException.RepositoryUnreachable(repository.Name);
             }
 
-            return new PageSettingsMigrationGit(repository, baseBranch, Error: null);
+            return new PageSettingsMigrationGit(repository, baseBranch, error: null);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "The file pages of store {StoreId} are left as they are: its repository cannot be used.", storeId);
             // whoever reads the store reads the run's error: only the git failures the module's endpoints tell them anyway
             var error = ex is GitContentException or GitRepositoryOwnershipException ? ex.Message : UnexpectedGitError;
-            return new PageSettingsMigrationGit(repository, BaseBranch: null, error);
+            return new PageSettingsMigrationGit(repository, baseBranch: null, error);
         }
     }
 
@@ -143,6 +161,7 @@ public class PageSettingsMigrationFilePages(
         // what was done with the published page stands
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
+            git.Stop(ex);
             logger.LogWarning(ex, "The unpublished drafts of file page {PageId} of store {StoreId} could not be read.", page.Id, context.StoreId);
             documents.Add(PageSettingsMigrationContent.Report(page, PageSettingsMigrationVersion.Draft, PageSettingsMigrationOutcome.Failed,
                 PageSettingsMigrationReasons.GitUnavailable));
@@ -215,26 +234,11 @@ public class PageSettingsMigrationFilePages(
             return PageSettingsMigrationContent.Report(page, version, PageSettingsMigrationOutcome.Skipped, PageSettingsMigrationReasons.DocumentGone);
         }
 
-        var outcome = PageSettingsMigrationContent.FindOriginal(current, backups, originals, out var original);
-        if (inGit == null && current.Length == 0 && await IsEmptiedByRunAsync(context, page, version, cancellationToken))
-        {
-            original = PageSettingsMigrationContent.FindEmptiedOriginal(backups, originals);
-            outcome = PageSettingsMigrationOutcome.Changed;
-        }
-
+        var (outcome, original, liveIsBehind) = await FindRestoredAsync(context, page, version, current, inGit, backups, originals, cancellationToken);
         var document = PageSettingsMigrationContent.Report(page, version, outcome,
             outcome == PageSettingsMigrationOutcome.Skipped ? PageSettingsMigrationReasons.EditedSince : null);
 
-        // a rollback that failed between the repository and the live copy, which has no settings back yet or was emptied
-        var liveIsBehind = inGit != null && outcome == PageSettingsMigrationOutcome.Unchanged &&
-            await ReadBlobAsync(context.StoreId, page, version) is { } live &&
-            PageSettingsMigrationContent.ConvertFile(live).Status != PageSettingsConversionStatus.Converted;
-        if (liveIsBehind)
-        {
-            document.Outcome = PageSettingsMigrationOutcome.Changed;
-        }
-
-        if (context.DryRun || document.Outcome != PageSettingsMigrationOutcome.Changed)
+        if (context.DryRun || outcome != PageSettingsMigrationOutcome.Changed)
         {
             return document;
         }
@@ -246,6 +250,26 @@ public class PageSettingsMigrationFilePages(
         return document;
     }
 
+    private async Task<(PageSettingsMigrationOutcome Outcome, string Original, bool LiveIsBehind)> FindRestoredAsync(PageSettingsMigrationContext context,
+        PageSettingsMigrationDocument page, PageSettingsMigrationVersion version, string current, string inGit, List<PageSettingsMigrationBackup> backups,
+        IDictionary<string, string> originals, CancellationToken cancellationToken)
+    {
+        var outcome = PageSettingsMigrationContent.FindOriginal(current, backups, originals, out var original);
+        if (inGit == null)
+        {
+            return current.Length == 0 && await IsEmptiedByRunAsync(context, page, version, cancellationToken)
+                ? (PageSettingsMigrationOutcome.Changed, PageSettingsMigrationContent.FindEmptiedOriginal(backups, originals), false)
+                : (outcome, original, false);
+        }
+
+        // a rollback that failed between the repository and the live copy, which has no settings back yet or was emptied
+        var liveIsBehind = outcome == PageSettingsMigrationOutcome.Unchanged &&
+            await ReadBlobAsync(context.StoreId, page, version) is { } live &&
+            PageSettingsMigrationContent.ConvertFile(live).Status != PageSettingsConversionStatus.Converted;
+
+        return (liveIsBehind ? PageSettingsMigrationOutcome.Changed : outcome, original, liveIsBehind);
+    }
+
     private async Task<(GitPageFileLocation Location, string Content)> ReadPublishedInGitAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git,
         PageSettingsMigrationDocument page, CancellationToken cancellationToken)
     {
@@ -255,7 +279,8 @@ public class PageSettingsMigrationFilePages(
             gitContentRepository.InvalidateRead(location.Repository, location.RepoPath, git.BaseBranch);
         }
 
-        return (location, await gitContentRepository.ReadFileAsync(location.Repository, location.RepoPath, git.BaseBranch, cancellationToken));
+        return (location, await CallGitHubAsync(git, () => gitContentRepository.ReadFileAsync(location.Repository, location.RepoPath, git.BaseBranch,
+            cancellationToken)));
     }
 
     private async Task WriteRestoredAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git, PageSettingsMigrationDocument page,
@@ -273,7 +298,7 @@ public class PageSettingsMigrationFilePages(
                 cancellationToken);
         }
 
-        await SyncLivePageAsync(context, page, restored.Location, cancellationToken);
+        await SyncLivePageAsync(context, git, page, restored.Location, cancellationToken);
     }
 
     /// <param name="InGit">The published page in the repository; <c>null</c> for a page kept in blob storage only.</param>
@@ -359,7 +384,7 @@ public class PageSettingsMigrationFilePages(
             if (!context.DryRun)
             {
                 await TryWriteAsync(context, page, late, PageSettingsMigrationReasons.ChangedMeanwhile,
-                    () => SyncLivePageAsync(context, page, location, cancellationToken), cancellationToken);
+                    () => SyncLivePageAsync(context, git, page, location, cancellationToken), cancellationToken);
             }
 
             return late;
@@ -376,7 +401,7 @@ public class PageSettingsMigrationFilePages(
         await BackUpAndWriteAsync(context, page, document, published, content, async () =>
         {
             await CommitAsync(context, git, location, page, published, content, "move the page settings to sections of", cancellationToken);
-            await SyncLivePageAsync(context, page, location, cancellationToken);
+            await SyncLivePageAsync(context, git, page, location, cancellationToken);
         }, cancellationToken);
 
         return document;
@@ -486,15 +511,42 @@ public class PageSettingsMigrationFilePages(
         var author = gitContentOptions.Value.GetCommitAuthor(context.User);
         var message = GitCommitMessage.WithVcUser($"designer: {action} {page.Path} (store: {context.StoreId}, by: {author.Name})", context.User?.Identity?.Name);
 
-        await gitContentRepository.CommitFileIfUnchangedAsync(location.Repository, location.RepoPath, content, git.BaseBranch, message, author,
-            current => Task.FromResult(string.Equals(current, expected, StringComparison.Ordinal)), cancellationToken);
+        await CallGitHubAsync(git, () => gitContentRepository.CommitFileIfUnchangedAsync(location.Repository, location.RepoPath, content, git.BaseBranch,
+            message, author, current => Task.FromResult(string.Equals(current, expected, StringComparison.Ordinal)), cancellationToken));
         gitContentHistory.Invalidate(location.Repository, location.RepoPath);
     }
 
-    private Task SyncLivePageAsync(PageSettingsMigrationContext context, PageSettingsMigrationDocument page, GitPageFileLocation location,
-        CancellationToken cancellationToken)
+    private Task SyncLivePageAsync(PageSettingsMigrationContext context, PageSettingsMigrationGit git, PageSettingsMigrationDocument page,
+        GitPageFileLocation location, CancellationToken cancellationToken)
     {
-        return gitLivePageService.SyncLivePageAsync(context.StoreId, ParseId(page.Id).ContentType, page.Path, location, removeWhenGone: false, cancellationToken);
+        return CallGitHubAsync(git, () => gitLivePageService.SyncLivePageAsync(context.StoreId, ParseId(page.Id).ContentType, page.Path, location,
+            removeWhenGone: false, cancellationToken));
+    }
+
+    private static async Task CallGitHubAsync(PageSettingsMigrationGit git, Func<Task> call)
+    {
+        try
+        {
+            await call();
+        }
+        catch (Exception ex)
+        {
+            git.Stop(ex);
+            throw;
+        }
+    }
+
+    private static async Task<T> CallGitHubAsync<T>(PageSettingsMigrationGit git, Func<Task<T>> call)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (Exception ex)
+        {
+            git.Stop(ex);
+            throw;
+        }
     }
 
     private GitPageFileLocation GetLocation(PageSettingsMigrationContext context, PageSettingsMigrationGit git, PageSettingsMigrationDocument page) =>

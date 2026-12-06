@@ -296,6 +296,30 @@ public class PageSettingsMigrationDatabaseTests
     }
 
     [Fact]
+    public async Task Rollback_GroupMovedToAnotherStoreSince_IsLeftAlone()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        await store.AddGroupAsync("g1", (Published, PublishedContent));
+        await store.MoveAsync();
+        await using (var context = store.CreateContext())
+        {
+            await context.Set<GroupedSiteBuilderPageEntity>().Where(x => x.Id == "g1")
+                .ExecuteUpdateAsync(x => x.SetProperty(group => group.StoreId, "s2"), TestContext.Current.CancellationToken);
+            await context.Set<SiteBuilderPageEntity>().Where(x => x.GroupId == "g1")
+                .ExecuteUpdateAsync(x => x.SetProperty(page => page.StoreId, "s2"), TestContext.Current.CancellationToken);
+        }
+
+        var preview = await store.CreateOperations().PreviewRollbackAsync(new SiteBuilderOperationRequest { StoreId = PageSettingsMigrationFixture.StoreId },
+            store.User, TestContext.Current.CancellationToken);
+        var (run, documents) = await store.RollbackAsync();
+
+        Assert.Equal((0, 1), (preview.Value.Totals.Changed, preview.Value.Totals.Skipped));
+        Assert.Equal((PageSettingsMigrationState.Completed, 0, 1), (run.State, run.Totals.Changed, run.Totals.Skipped));
+        Assert.Equal(PageSettingsMigrationReasons.DocumentGone, Assert.Single(documents).Reason);
+        Assert.Equal(PublishedConverted, await store.ReadPageAsync("g1-Published"));
+    }
+
+    [Fact]
     public async Task Rollback_ArchivedSince_IsNotWritten()
     {
         await using var store = await PageSettingsMigrationFixture.CreateAsync();

@@ -471,6 +471,33 @@ public class PageSettingsMigrationFileTests
         Assert.Equal((PageSettingsMigrationState.Completed, 1, 1), (run.State, run.Totals.Changed, run.Totals.Failed));
     }
 
+    [Fact]
+    public async Task Move_GitHubStopsAnswering_LeavesTheRestOfTheFilePages_WithoutCallingIt()
+    {
+        await using var store = await PageSettingsMigrationFixture.CreateAsync();
+        store.Policy = new FakeGitContentPolicy();
+        foreach (var name in new[] { "about", "contact" })
+        {
+            store.Git.Files[($"pages/{name}.page", "dev")] = Original;
+            store.Blobs.Files[$"pages/s1/{name}.page"] = Original;
+        }
+
+        var commits = 0;
+        store.Git.BeforeCommit = () =>
+        {
+            commits++;
+            throw new GitContentException("GitHub's rate limit is exceeded.", GitContentFailureKind.Unreachable);
+        };
+
+        var (run, documents) = await store.MoveAsync();
+
+        Assert.Equal(1, commits);
+        Assert.Equal((1, 1), (run.Totals.Failed, run.Totals.Skipped));
+        var left = documents.Single(x => x.Outcome == PageSettingsMigrationOutcome.Skipped);
+        Assert.Equal(("contact.page", PageSettingsMigrationReasons.GitUnavailable), (left.Path, left.Reason));
+        Assert.Equal(Original, store.Blobs.Files["pages/s1/contact.page"]);
+    }
+
     [Theory]
     [InlineData(GitRepositorySource.StoreSetting)]
     [InlineData(GitRepositorySource.Shared)]

@@ -28,10 +28,11 @@ public class PageSettingsMigrationHistory(IContentHistory contentHistory, string
     public async Task FlushAsync(CancellationToken cancellationToken)
     {
         var pages = _pages.ToList();
-        _pages.Clear();
 
         await RecordAsync(pages.Select(x => (x.GroupId, x.Published)), cancellationToken);
         await RecordAsync(pages.Select(x => (x.GroupId, x.Draft)), cancellationToken);
+        // kept until recorded, for the flush after a shutdown
+        _pages.RemoveRange(0, pages.Count);
     }
 
     private async Task RecordAsync(IEnumerable<(string GroupId, string Content)> pages, CancellationToken cancellationToken)

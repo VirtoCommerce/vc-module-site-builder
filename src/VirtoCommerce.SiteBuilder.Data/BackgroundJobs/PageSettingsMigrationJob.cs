@@ -14,7 +14,7 @@ public class PageSettingsMigrationJobPayload
 
     public PageSettingsMigrationAction Action { get; set; }
 
-    /// <summary>Of the user who started the run: the author of its commits and of the pages it changes.</summary>
+    /// <summary>Of the user who started the run: the author of its commits and of its history versions.</summary>
     public string UserName { get; set; }
 
     public string UserEmail { get; set; }
