@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using VirtoCommerce.AssetsModule.Core.Assets;
 using VirtoCommerce.Platform.Core.Exceptions;
@@ -19,13 +20,32 @@ internal sealed class FakeAssetLibrary : IBlobStorageProvider, IBlobUrlResolver
     // The platform's list of file extensions refuses a write with this message.
     public string RefusedWrite { get; set; }
 
+    // The first lookups wait, a short while at most, until this many have come, as calls at once would.
+    public int ConcurrentLookups { get; set; }
+
+    private readonly TaskCompletionSource _lookupsMet = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _lookups;
+
     // The resolver escapes the path; the file system library gives a stored file's link as it is, spaces and all.
     public string GetAbsoluteUrl(string blobKey) => PublicBase + "/" + blobKey.TrimStart('/').Replace(" ", "%20", StringComparison.Ordinal);
 
-    public Task<BlobInfo> GetBlobInfoAsync(string blobUrl) =>
-        Task.FromResult(Files.TryGetValue(blobUrl, out var bytes)
+    public async Task<BlobInfo> GetBlobInfoAsync(string blobUrl)
+    {
+        var lookup = Interlocked.Increment(ref _lookups);
+        if (lookup <= ConcurrentLookups)
+        {
+            if (lookup == ConcurrentLookups)
+            {
+                _lookupsMet.TrySetResult();
+            }
+
+            await Task.WhenAny(_lookupsMet.Task, Task.Delay(TimeSpan.FromMilliseconds(500)));
+        }
+
+        return Files.TryGetValue(blobUrl, out var bytes)
             ? new BlobInfo { Name = Path.GetFileName(blobUrl), RelativeUrl = blobUrl, Url = PublicBase + blobUrl, Size = bytes.Length }
-            : null);
+            : null;
+    }
 
     public Task<Stream> OpenReadAsync(string blobUrl) => Task.FromResult<Stream>(new MemoryStream(Files[blobUrl]));
 

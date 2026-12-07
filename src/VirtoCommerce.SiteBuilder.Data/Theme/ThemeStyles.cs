@@ -81,8 +81,8 @@ public static class ThemeStyles
     }
 
     /// <summary>
-    /// The styles as the snapshot carries them: the fonts, the tokens of a text value and a text shadow, also those that fail their
-    /// rules, as a palette's colors do; anything else is left out.
+    /// The styles as the snapshot carries them: the font objects, the tokens of a text value and a text shadow, also those that fail
+    /// their rules, which the storefront checks one by one; anything else is left out.
     /// </summary>
     [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
         Justification = "null means the theme sets no styles, so the snapshot has none and the storefront keeps its design.")]
@@ -94,9 +94,10 @@ public static class ThemeStyles
         }
 
         var result = new JObject();
-        if (root[Fonts] is JArray { Count: > 0 } fonts)
+        var fonts = (root[Fonts] as JArray)?.OfType<JObject>().ToList();
+        if (fonts?.Count > 0)
         {
-            result[Fonts] = fonts.DeepClone();
+            result[Fonts] = new JArray(fonts.Select(x => x.DeepClone()));
         }
 
         var tokens = (root[Tokens] as JObject)?.Properties().Where(x => x.Value.Type == JTokenType.String).ToList();

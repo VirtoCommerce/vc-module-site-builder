@@ -21,6 +21,7 @@ using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.Platform.Core;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.JsonConverters;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.SiteBuilder.Core.GitContent;
@@ -417,6 +418,7 @@ internal sealed class McpTestContext : IAsyncDisposable
             .AddSingleton<IStoreService>(Stores)
             .AddSingleton<VirtoCommerce.AssetsModule.Core.Assets.IBlobStorageProvider>(AssetLibrary)
             .AddSingleton<VirtoCommerce.AssetsModule.Core.Assets.IBlobUrlResolver>(AssetLibrary)
+            .AddSingleton<IDistributedLock>(Lock)
             .AddSingleton(Options.Create(McpOptions))
             .AddSingleton(LinkLists.Service.Object)
             .AddSingleton(LinkLists.Search.Object)

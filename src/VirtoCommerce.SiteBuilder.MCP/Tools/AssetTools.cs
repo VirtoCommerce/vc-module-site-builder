@@ -107,25 +107,23 @@ public class AssetTools(
         "approval: customers see the file once a page or the theme names its url and is published, or at once when the live theme, a file " +
         "page or another store's page already names a missing file of that name. The answer's url is the link to " +
         "pass as logo_url, secondary_logo_url or favicon_url, as a font file's url in the styles, or as an image setting of a section. " +
-        "With the client's file hook (Site Builder's README), give the file's local path as file_path, or its public web address as " +
-        "file_url, which the hook downloads on the user's computer; otherwise send its bytes in base64 as file. The platform downloads " +
-        "nothing. The platform's MCP:MaxRequestBodySize limits a call, and a bigger call is answered with 413 before it reaches this " +
-        "tool. Every answer gives that limit as max_request_bytes and the largest file a call carries as max_file_bytes, and a " +
-        "call without file says them in its error.")]
+        "With the client's file hook (Site Builder's README), give the file's local path as file_path; otherwise send its bytes in " +
+        "base64 as file. A file on the web is saved on the user's computer first, by a download the user approves, and given as " +
+        "file_path: the platform and the hook download nothing. The platform's MCP:MaxRequestBodySize limits a call, and a bigger " +
+        "call is answered with 413 before it reaches this tool. Every answer gives that limit as max_request_bytes and the largest " +
+        "file a call carries as max_file_bytes, and a call without file says them in its error.")]
     public async Task<AssetUpload> UploadAsset(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id: the file goes to this store's asset library.")] string store_id,
         [Description("The name to keep the file under, such as logo.png or acme-sans-700.woff2; its extension names its type. With " +
             "file_path, the file's own name when left out.")] string file_name = null,
-        [Description("The file's bytes in base64. Left out when file_path or file_url is given.")][McpSensitive] byte[] file = null,
+        [Description("The file's bytes in base64. Left out when file_path is given.")][McpSensitive] byte[] file = null,
         [Description("The file's path on the user's computer, for the client's file hook, which reads the file and sends its bytes " +
             "as file. Without the hook, send file instead.")][McpSensitive] string file_path = null,
-        [Description("The file's public http or https address, for the client's file hook, which downloads it on the user's computer " +
-            "and sends its bytes as file; it refuses an address of the computer or a local network. The platform downloads nothing. " +
-            "Without the hook, send file instead.")][McpSensitive] string file_url = null,
         [Description("A folder in the store's library, such as brand or fonts; omit it for the library's own folder. Latin letters, " +
             "digits, '-' and '_', with '/' between folders.")] string folder = null,
-        bool dryRun = false)
+        bool dryRun = false,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(store_id))
         {
@@ -136,14 +134,14 @@ public class AssetTools(
         await authorizationService.EnsureStoreAllowedAsync(context.User, storeId);
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new McpException($"Store '{storeId}' was not found.");
 
-        if (file_path != null || file_url != null)
+        if (file_path != null)
         {
-            throw new McpException($"{(file_path != null ? "file_path" : "file_url")} reached the server, so the client's file hook is not " +
-                "installed: install it (Site Builder's README, AI agents), or send the file's bytes in base64 as file. The platform reads " +
-                $"no file of the user's computer and downloads nothing. {uploads.DescribeLimit()}");
+            throw new McpException("file_path reached the server, so the client's file hook is not installed: install it (Site Builder's " +
+                "README, AI agents), or send the file's bytes in base64 as file. The platform reads no file of the user's computer. " +
+                uploads.DescribeLimit());
         }
 
-        var upload = await uploads.UploadAsync(store.Id, folder, file_name, file, dryRun);
+        var upload = await uploads.UploadAsync(store.Id, folder, file_name, file, dryRun, cancellationToken);
         var size = AssetUploads.FormatSize(upload.SizeBytes);
         var where = $"'{upload.FolderUrl}' of store '{upload.StoreId}'";
 

@@ -82,7 +82,7 @@ White-labeling's main menu and footer links, when set, replace the category menu
   { "store_id": "B2B-store", "folder": "fonts", "file_name": "acme-sans-700.woff2", "file_path": "~/brand/acme-sans-700.woff2", "dryRun": true }
   ```
 
-  `file_path` and `file_url` need the client's [file hook](https://github.com/VirtoCommerce/vc-module-site-builder/tree/dev/samples/claude-code-file-hook), which asks the user before it sends the file; without it, the agent sends the bytes in base64 as `file`. A call carries a file of up to `max_file_bytes`, which every answer of `upload_asset` gives: about 765 KB with the platform's default 1 MB `MCP:MaxRequestBodySize`.
+  `file_path` needs the client's [file hook](https://github.com/VirtoCommerce/vc-module-site-builder/tree/dev/samples/claude-code-file-hook), which asks the user before it sends the file; without it, the agent sends the bytes in base64 as `file`. A call carries a file of up to `max_file_bytes`, which every answer of `upload_asset` gives: about 765 KB with the platform's default 1 MB `MCP:MaxRequestBodySize`.
 * An unknown token, or a value that is not of its type, is refused with the rule it breaks. The types and their values are in the [theme snapshot](contracts/theme-snapshot.md).
 * Customers see the change after `publish_theme`, which waits for a second person's approval. `discard_draft` drops the draft; it asks the user to confirm, so a client that cannot ask is sent to the designer.
 

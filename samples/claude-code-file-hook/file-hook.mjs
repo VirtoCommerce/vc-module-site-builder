@@ -1,12 +1,9 @@
 #!/usr/bin/env node
-// A Claude Code PreToolUse hook for Site Builder's upload_asset: it sends a file that a model cannot type. With file_path,
-// the file of the user's computer; with file_url, the file of a public address downloaded on the user's computer, so the
-// platform downloads nothing. Its bytes go into file (base64), and its name into file_name when the call gives none. Any other call goes on
-// unchanged. Setup: README.md next to this file.
-import { lookup } from 'node:dns/promises';
+// A Claude Code PreToolUse hook for Site Builder's upload_asset: it sends a file of the user's computer, named by file_path,
+// that a model cannot type. Its bytes go into file (base64), and its name into file_name when the call gives none. Any other
+// call goes on unchanged. Setup: README.md next to this file.
 import { realpathSync } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
-import { BlockList, isIP } from 'node:net';
 import { homedir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,32 +11,9 @@ import { pathToFileURL } from 'node:url';
 // The largest file upload_asset takes.
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-// The extensions upload_asset takes, with their types. A file of another extension is not read, so a file the server would
-// refuse, such as a key or a settings file, never leaves the computer.
+// The extensions upload_asset takes, with their types. A file of another extension, such as a key or a settings file, is not
+// read; the platform checks the content by its first bytes.
 const TYPES = { jpg: 'JPEG', jpeg: 'JPEG', png: 'PNG', gif: 'GIF', webp: 'WebP', ico: 'ICO', woff2: 'WOFF2', woff: 'WOFF', ttf: 'TTF', otf: 'OTF' };
-
-const DOWNLOAD_TIMEOUT_MS = 30_000;
-
-// How many redirects a download follows; each one is checked like the address itself.
-const MAX_REDIRECTS = 5;
-
-// Addresses that are not public: this computer, the local network, link-local (cloud metadata), shared, multicast and
-// reserved ranges, in IPv4 and IPv6. A file_url that names or resolves to one of them is refused.
-// NAT64 (64:ff9b::/96) and 6to4 (2002::/16) addresses carry an IPv4 address, and are refused when it is one of these.
-const NOT_PUBLIC = new BlockList();
-for (const [network, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
-  ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24],
-  ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]]) {
-  const [a, b, c, d] = network.split('.').map(Number);
-  const words = `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
-  NOT_PUBLIC.addSubnet(network, prefix, 'ipv4');
-  NOT_PUBLIC.addSubnet(`64:ff9b::${words}`, 96 + prefix, 'ipv6');
-  NOT_PUBLIC.addSubnet(`2002:${words}::`, 16 + prefix, 'ipv6');
-}
-for (const [network, prefix] of [['::', 128], ['::1', 128], ['64:ff9b:1::', 48], ['100::', 64], ['2001:db8::', 32], ['fc00::', 7],
-  ['fe80::', 10], ['ff00::', 8]]) {
-  NOT_PUBLIC.addSubnet(network, prefix, 'ipv6');
-}
 
 // The platform's MCP:MaxRequestBodySize, which upload_asset's answers give as max_request_bytes. The hook cannot ask the
 // platform for it, so MCP_MAX_REQUEST_BYTES tells it that number, and without it the platform's default, 1 MB: a bigger call
@@ -51,25 +25,21 @@ const REQUEST_OVERHEAD_BYTES = 4 * 1024;
 
 // The input the tool gets instead of the model's, with the question the user answers before it goes, or null to leave the
 // call as it is. Throws an Error whose message tells the model why the call cannot go on.
-export async function rewrite(event, fetchFile = fetch, maxRequestBytes = MAX_REQUEST_BYTES, resolveHost = lookupAll) {
+export async function rewrite(event, maxRequestBytes = MAX_REQUEST_BYTES) {
   const tool = String(event?.tool_name ?? '');
   const input = event?.tool_input ?? {};
 
-  if (!tool.endsWith('__upload_asset') || (input.file_path == null && input.file_url == null)) {
+  if (!tool.endsWith('__upload_asset') || input.file_path == null) {
     return null;
   }
 
-  const { file_path: path, file_url: url, ...rest } = input;
-
-  if (path != null && url != null) {
-    throw new Error('Send file_path or file_url, not both.');
-  }
+  const { file_path: path, ...rest } = input;
 
   if (rest.file != null) {
-    throw new Error(`Send ${path != null ? 'file_path' : 'file_url'} or file, not both.`);
+    throw new Error('Send file_path or file, not both.');
   }
 
-  const { bytes, name, source } = path != null ? await readLocal(path, event.cwd) : await download(url, fetchFile, resolveHost);
+  const { bytes, name, source } = await readLocal(path, event.cwd);
   const fileName = rest.file_name ?? name;
   const type = getType(String(fileName), `file_name ${fileName}`);
   const file = bytes.toString('base64');
@@ -80,9 +50,11 @@ export async function rewrite(event, fetchFile = fetch, maxRequestBytes = MAX_RE
       'administrator to raise the setting and set MCP_MAX_REQUEST_BYTES for the hook to the same number.');
   }
 
+  const folder = shown(rest.folder ?? '');
   return {
     input: { ...rest, file_name: fileName, file },
-    question: `Send ${source} (${type}, ${formatSize(bytes.length)}) as ${fileName} to ${tool}?`,
+    question: `Send ${shown(source)} (${type}, ${formatSize(bytes.length)}) as ${shown(fileName)} to ` +
+      `${folder ? `folder ${folder} of ` : ''}the asset library of store ${shown(rest.store_id ?? '')}, where it gets a public link?`,
   };
 }
 
@@ -129,111 +101,9 @@ export function isUncOrDevicePath(path, platform = process.platform) {
   return platform === 'win32' && /^[\\/]{2}/.test(path);
 }
 
-async function download(address, fetchFile, resolveHost) {
-  let url;
-  try {
-    url = new URL(String(address));
-  } catch {
-    throw new Error(`file_url ${address} is not a web address.`);
-  }
-
-  let response;
-  for (let redirects = 0; ; redirects++) {
-    await checkPublic(url, address, resolveHost);
-
-    try {
-      response = await fetchFile(url, { redirect: 'manual', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
-    } catch (error) {
-      throw new Error(`file_url ${url} could not be downloaded: ${error.message}`);
-    }
-
-    const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
-    if (location == null) {
-      break;
-    }
-
-    await response.body?.cancel();
-
-    if (redirects === MAX_REDIRECTS) {
-      throw new Error(`file_url ${address} redirects more than ${MAX_REDIRECTS} times; nothing was downloaded.`);
-    }
-
-    url = new URL(location, url);
-  }
-
-  if (!response.ok) {
-    throw new Error(`file_url ${url} answered ${response.status}; nothing was downloaded.`);
-  }
-
-  const length = Number(response.headers.get('content-length'));
-  if (Number.isFinite(length) && length > 0) {
-    checkSize(length, `file_url ${url}`);
-  }
-
-  // Counted as it arrives: a body without its length, or a compressed one, may be bigger than it says. Leaving the loop
-  // cancels the download.
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of response.body ?? []) {
-    size += chunk.length;
-    if (size > MAX_FILE_BYTES) {
-      throw new Error(`file_url ${url} has more than 10 MB; upload_asset takes at most 10 MB.`);
-    }
-
-    chunks.push(chunk);
-  }
-
-  return {
-    bytes: Buffer.concat(chunks),
-    name: decodeName(basename(url.pathname)) || 'file',
-    source: url.href === new URL(String(address)).href ? url.href : `${address} (redirected to ${url.href})`,
-  };
-}
-
-// A file_url, and every address it redirects to, must be a public http or https one: not this computer, not the local
-// network, not a cloud's metadata address. A host name is checked by every address it resolves to.
-async function checkPublic(url, address, resolveHost) {
-  const named = url.href === new URL(String(address)).href ? `file_url ${address}` : `file_url ${address} redirects to ${url.href}, which`;
-
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new Error(`${named} must start with https:// or http://.`);
-  }
-
-  const host = url.hostname.replace(/^\[|\]$/g, '');
-  let addresses;
-  if (isIP(host)) {
-    addresses = [host];
-  } else {
-    try {
-      addresses = await resolveHost(host);
-    } catch (error) {
-      throw new Error(`${named}: the host ${host} was not found (${error.code ?? error.message}).`);
-    }
-  }
-
-  const local = addresses.find(x => isNotPublic(x));
-  if (local != null) {
-    throw new Error(`${named} is not a public address: ${host === local ? host : `${host} is ${local}`}, of this computer or a ` +
-      'local network. Give the file\'s public http or https address, or save the file and give its path as file_path.');
-  }
-}
-
-// A name with a stray '%' is kept as the address has it.
-function decodeName(name) {
-  try {
-    return decodeURIComponent(name);
-  } catch {
-    return name;
-  }
-}
-
-function isNotPublic(ip) {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
-  return mapped ? NOT_PUBLIC.check(mapped, 'ipv4') : NOT_PUBLIC.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4');
-}
-
-async function lookupAll(host) {
-  return (await lookup(host, { all: true, verbatim: true })).map(x => x.address);
+// The agent's text as the question shows it: no control or format characters, such as a line break or a right-to-left mark.
+function shown(text) {
+  return String(text).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim();
 }
 
 function checkSize(size, what) {
@@ -262,10 +132,10 @@ function formatSize(bytes) {
 }
 
 // Reads the hook's event from stdin and answers on stdout: the input to send instead, a refusal with its reason, or nothing
-// for a call it leaves alone. A rewritten call asks the user, naming the file, its type and size: it sends a file of the
-// user's computer, or one downloaded on it. It comes with that decision because in auto mode Claude Code may deny a rewrite
+// for a call it leaves alone. A rewritten call asks the user, naming the file, its type and size, and where it goes: it sends
+// a file of the user's computer. It comes with that decision because in auto mode Claude Code may deny a rewrite
 // that comes without one. Deny rules still apply, and a call left alone goes through the usual permission check.
-export async function main(stdin = process.stdin, stdout = process.stdout, fetchFile = fetch) {
+export async function main(stdin = process.stdin, stdout = process.stdout) {
   const chunks = [];
   for await (const chunk of stdin) {
     chunks.push(Buffer.from(chunk));
@@ -275,7 +145,7 @@ export async function main(stdin = process.stdin, stdout = process.stdout, fetch
   let output;
 
   try {
-    const rewritten = await rewrite(event, fetchFile);
+    const rewritten = await rewrite(event);
     if (rewritten === null) {
       return;
     }

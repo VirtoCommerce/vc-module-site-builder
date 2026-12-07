@@ -7,34 +7,29 @@ computer:
 | The model gives | The hook sends instead |
 |---|---|
 | `file_path`: the path of a file on the user's computer; `file_name` is optional | `file`: the file's bytes in base64; `file_name`: the file's own name when the call gives none |
-| `file_url`: a public `https://` or `http://` address; `file_name` is optional | `file`: the bytes downloaded on the user's computer; `file_name`: the last part of the address when the call gives none |
 
-The platform reads no file of the user's computer and downloads nothing: a download runs on the user's computer, with
-the user's own network, as a browser would. A relative path starts at the session's working folder; `~` is the user's
-home folder.
+The platform reads no file of the user's computer. A relative path starts at the session's working folder; `~` is the
+user's home folder.
+
+A file on the web is saved on the computer first, by a download the user approves, for example
+`curl -fsSL -o brand/logo.png https://cdn.example.com/logo.png`, and then given as `file_path`. The hook downloads
+nothing: a hook runs before Claude Code asks the user, so a download in it would reach an address the agent picked even
+when the user then says no.
 
 The hook refuses a call, with a reason the model sees, when the file's name or the `file_name` sent does not end in an
 extension `upload_asset` takes (`jpg`, `jpeg`, `png`, `gif`, `webp`, `ico`, `woff2`, `woff`, `ttf`, `otf`: the hook
 reads no other file), the file is missing, the path is a network or device one on Windows (`\\host\share`,
 `//host/share`, `\\?\UNC\…`, `\\.\pipe\…`: Windows would connect with the user's sign-in before the user is asked), the
-address is not `http` or `https`, the address or one it redirects to is not public (this computer, a local network, a
-cloud's metadata address such as `169.254.169.254`; a host name is checked by every address it resolves to), the
-address answers with an error, the file is over 10 MB or over the platform's limit ([Request size](#request-size)), or
-the call names a file and its content both. The platform checks the file's type itself: an image or a font, by its first
-bytes.
+file is over 10 MB or over the platform's limit ([Request size](#request-size)), or the call names a file and its content
+both. The platform checks the file's type itself: an image or a font, by its first bytes.
 
-A call the hook rewrites asks the user first, with the file's path or address, its type and its size, for example
-`Send /home/me/brand/logo.png (PNG, 84 KB) as logo.png to mcp__virto__upload_asset?`: it sends a file of the user's
-computer, or one downloaded on it. Deny rules in the settings still apply. Other calls go on unchanged, through the usual
-permission check.
+A call the hook rewrites asks the user first, with the file's path, its type and size, its name and where it goes, for
+example `Send /home/me/brand/logo.png (PNG, 84 KB) as logo.png to folder brand of the asset library of store B2B-store,
+where it gets a public link?`. The question shows the agent's text without control characters such as line breaks or
+direction marks. Deny rules in the settings still apply. Other calls go on unchanged, through the usual permission check.
 
-A host name is resolved once for the check and again for the download, so a host that answers a public address and then
-a local one (DNS rebinding) can still have a file of the local network downloaded. The download runs before the user is
-asked, and the question shows the host name, not the address it resolved to; the platform keeps only images and fonts.
-
-Without the hook, a call that names `file_path` or `file_url` reaches the server, which refuses it and says to install
-the hook or send the bytes themselves. Hooks are a Claude Code feature: an assistant without them sends the bytes in the
-call.
+Without the hook, a call that names `file_path` reaches the server, which refuses it and says to install the hook or send
+the bytes themselves. Hooks are a Claude Code feature: an assistant without them sends the bytes in the call.
 
 ## Request size
 

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { effectScope } from "vue";
+import { effectScope, ref } from "vue";
 import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
-import { PickAssetKey } from "../../src/modules/designer/types";
+import { PaletteTokensKey, PickAssetKey } from "../../src/modules/designer/types";
 import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/modules/designer/paletteContrast";
 import type { StyleTokens } from "../../src/modules/designer/themeStyles";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
@@ -157,6 +157,19 @@ describe("ThemePanel: styles", () => {
     await field.find("input").setValue("");
 
     expect(look.pending().map((x) => x.file.content)).toEqual([{ tokens: { vc_radius: "4px" } }]);
+  });
+
+  it("a color token offers the palette's tokens with the chosen one's color, and a choice goes into the draft", async () => {
+    const palette = ref({ tokens: ["color_primary_500", "color_neutral_50"], colors: { color_primary_500: "#f99e24" } });
+    const { wrapper, look } = await mountStyles({ tokens: { vc_frame_bg_color: "color_primary_500" } }, { [PaletteTokensKey as symbol]: palette });
+    const field = wrapper.find('[data-style-token="vc_frame_bg_color"]');
+    const select = field.findComponent(VcSelect);
+
+    expect((select.props("options") as { value: string }[]).map((x) => x.value)).toEqual(["color_primary_500", "color_neutral_50"]);
+    expect(field.find(".pd-styles__swatch").attributes("style")).toMatch(/background: (rgb\(249, 158, 36\)|#f99e24)/);
+
+    select.vm.$emit("update:modelValue", "color_neutral_50");
+    expect(look.look.value.styles.tokens?.vc_frame_bg_color).toBe("color_neutral_50");
   });
 
   it("adds a Google font, which the font fields then offer, and removes it", async () => {

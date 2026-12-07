@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using VirtoCommerce.AssetsModule.Core.Assets;
 using VirtoCommerce.MCP.Core.Models;
+using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.Exceptions;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
@@ -22,6 +23,7 @@ public class AssetUploads(
     IBlobStorageProvider blobStorageProvider,
     IBlobUrlResolver blobUrlResolver,
     ISiteBuilderAssetReferenceService assetReferenceService,
+    IDistributedLock distributedLock,
     IOptions<McpOptions> mcpOptions)
 {
     // The decoded file, not its base64.
@@ -33,7 +35,7 @@ public class AssetUploads(
     public const string Added = "added";
     public const string Unchanged = "unchanged";
 
-    // The length of the content hash a name gets when a file of that name holds other content.
+    // The length of the content hash a taken name gets.
     private const int HashLength = 8;
 
     private const int MaxFileNameLength = 100;
@@ -75,18 +77,18 @@ public class AssetUploads(
     public static string GetLibraryFolder(string storeId) => $"/stores/{storeId}/Page Builder";
 
     /// <summary>Checks the file and keeps it, unless <paramref name="dryRun"/>; the answer says where it is and its public link.</summary>
-    public virtual async Task<AssetUpload> UploadAsync(string storeId, string folder, string fileName, byte[] file, bool dryRun)
+    public virtual async Task<AssetUpload> UploadAsync(string storeId, string folder, string fileName, byte[] file, bool dryRun,
+        CancellationToken cancellationToken = default)
     {
         var folderUrl = GetFolderUrl(storeId, folder);
         var name = GetFileName(fileName);
         var kind = GetCheckedKind(file, name);
 
-        var (path, outcome, note) = await GetTargetAsync(storeId, folderUrl, name, file);
-
-        if (!dryRun && outcome == Added)
-        {
-            await SaveAsync(path, file);
-        }
+        // A store's uploads take turns, so two calls never both find a name free and write it.
+        var (path, outcome, note) = dryRun
+            ? await GetTargetAsync(storeId, folderUrl, name, file, cancellationToken)
+            : await distributedLock.ExecuteAsync(GetLockResource(storeId),
+                lockToken => KeepAsync(storeId, folderUrl, name, file, lockToken), cancellationToken: cancellationToken);
 
         var upload = new AssetUpload
         {
@@ -115,6 +117,10 @@ public class AssetUploads(
         if (note != null)
         {
             upload.Note = note;
+        }
+        else if (fileName.AsSpan().IndexOfAny('/', '\\') >= 0)
+        {
+            upload.Note = $"Kept as '{name}' in '{folderUrl}': file_name is a name only, and a folder is given as folder.";
         }
         else if (name != fileName.Trim())
         {
@@ -229,23 +235,38 @@ public class AssetUploads(
         return kind;
     }
 
+    private static string GetLockResource(string storeId) => $"SiteBuilder:Assets:{storeId}";
+
+    private async Task<(string Path, string Outcome, string Note)> KeepAsync(string storeId, string folderUrl, string name, byte[] file,
+        CancellationToken cancellationToken)
+    {
+        var target = await GetTargetAsync(storeId, folderUrl, name, file, cancellationToken);
+        if (target.Outcome == Added)
+        {
+            await SaveAsync(target.Path, file);
+        }
+
+        return target;
+    }
+
     // The path the file is kept under, never one that holds other content or that content names: that name gets a hash of the
     // content, and the note says why.
-    protected virtual async Task<(string Path, string Outcome, string Note)> GetTargetAsync(string storeId, string folderUrl, string name, byte[] file)
+    protected virtual async Task<(string Path, string Outcome, string Note)> GetTargetAsync(string storeId, string folderUrl, string name, byte[] file,
+        CancellationToken cancellationToken)
     {
         var path = $"{folderUrl}/{name}";
-        var stored = await GetStoredAsync(path, file);
+        var stored = await GetStoredAsync(path, file, cancellationToken);
         if (stored == true)
         {
             return (path, Unchanged, null);
         }
 
-        if (stored == null && !await IsNamedAsync(storeId, path))
+        if (stored == null && !await IsNamedAsync(storeId, path, cancellationToken))
         {
             return (path, Added, null);
         }
 
-        var (hashedPath, outcome) = await GetHashedTargetAsync(storeId, folderUrl, name, file);
+        var (hashedPath, outcome) = await GetHashedTargetAsync(storeId, folderUrl, name, file, cancellationToken);
         var hashedName = Path.GetFileName(hashedPath);
         var note = stored == false
             ? $"A file named '{name}' in this folder holds other content, so this one is kept as '{hashedName}': an upload never writes over a file."
@@ -255,15 +276,16 @@ public class AssetUploads(
         return (hashedPath, outcome, note);
     }
 
-    private async Task<(string Path, string Outcome)> GetHashedTargetAsync(string storeId, string folderUrl, string name, byte[] file)
+    private async Task<(string Path, string Outcome)> GetHashedTargetAsync(string storeId, string folderUrl, string name, byte[] file,
+        CancellationToken cancellationToken)
     {
         var hash = Convert.ToHexStringLower(SHA256.HashData(file))[..HashLength];
         var path = $"{folderUrl}/{Path.GetFileNameWithoutExtension(name)}-{hash}{Path.GetExtension(name)}";
-        var stored = await GetStoredAsync(path, file);
+        var stored = await GetStoredAsync(path, file, cancellationToken);
 
         return stored switch
         {
-            null when !await IsNamedAsync(storeId, path) => (path, Added),
+            null when !await IsNamedAsync(storeId, path, cancellationToken) => (path, Added),
             true => (path, Unchanged),
             _ => throw new McpException($"'{name}' and '{Path.GetFileName(path)}' in '{folderUrl}' are both taken, by other files or by " +
                 "names a page or a Shared Component gives: upload it under another file_name."),
@@ -271,19 +293,19 @@ public class AssetUploads(
     }
 
     // Whether a page or a Shared Component of the store, a draft or a published one, names the file.
-    private async Task<bool> IsNamedAsync(string storeId, string path)
+    private async Task<bool> IsNamedAsync(string storeId, string path, CancellationToken cancellationToken)
     {
         var result = await assetReferenceService.SearchReferencesAsync(new SiteBuilderAssetReferencesSearchCriteria
         {
             StoreId = storeId,
             AssetUrls = [path],
-        });
+        }, cancellationToken);
 
         return result.Results.Any(x => x.ReferencesCount > 0);
     }
 
     // null when no file is there; whether the file there has this content otherwise.
-    private async Task<bool?> GetStoredAsync(string path, byte[] file)
+    private async Task<bool?> GetStoredAsync(string path, byte[] file, CancellationToken cancellationToken)
     {
         var existing = await blobStorageProvider.GetBlobInfoAsync(path);
         if (existing == null)
@@ -298,7 +320,7 @@ public class AssetUploads(
 
         await using var stream = await blobStorageProvider.OpenReadAsync(path);
         using var content = new MemoryStream();
-        await stream.CopyToAsync(content);
+        await stream.CopyToAsync(content, cancellationToken);
 
         return content.ToArray().AsSpan().SequenceEqual(file);
     }

@@ -538,7 +538,7 @@ server asks Google for nothing, so it accepts a family that Google does not have
 The storefront sets the tokens as CSS custom properties (`vc_radius` is `--vc-radius`) in `<style id="vc-theme-styles">`,
 over a design's value of the same token; a component radius that a design sets itself stays. `shadow` also covers a
 design's own widget shadow. A publication refuses drafted styles that fail and keeps live ones, as it does a palette: the
-snapshot carries `fonts`, the tokens of a text value and a text `shadow`, and leaves out any other part; the first
+snapshot carries the font objects of `fonts`, the tokens of a text value and a text `shadow`, and leaves out any other part; the first
 publication leaves out styles that are not JSON. White-labeling does not replace them. The designer's Theme tab has the fonts,
 the `basic` tokens and the shadow; agents set every token, and the designer keeps what it has no field for.
 

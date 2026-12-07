@@ -167,15 +167,16 @@ public class ThemeStylesTests
     [InlineData("{}")]
     [InlineData("[]")]
     [InlineData("""{ "fonts": [], "tokens": {} }""")]
+    [InlineData("""{ "fonts": [42, "Inter"] }""")]
     [InlineData("""{ "css": "body{}", "tokens": { "vc_radius": 4 }, "shadow": true }""")]
     public void AFileThatSetsNothing_GivesTheSnapshotNoStyles(string styles) => Assert.Null(ThemeStyles.Read(JToken.Parse(styles)));
 
     [Fact]
-    public void TheSnapshot_GetsTheFontsTheTokensOfATextValueAndATextShadow_AlsoFailingOnes()
+    public void TheSnapshot_GetsTheFontObjectsTheTokensOfATextValueAndATextShadow_AlsoFailingOnes()
     {
         var styles = JToken.Parse("""
             {
-              "fonts": [ { "source": "google", "family": "Roboto", "weights": [400, 400] } ],
+              "fonts": [ { "source": "google", "family": "Roboto", "weights": [400, 400] }, 42, "Inter" ],
               "tokens": { "vc_radius": "99px", "vc_number": 4, "vc_object": { "a": "b" } },
               "shadow": "huge",
               "css": "body{}"

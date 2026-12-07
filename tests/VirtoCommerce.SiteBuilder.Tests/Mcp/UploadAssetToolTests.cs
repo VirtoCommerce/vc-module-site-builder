@@ -165,6 +165,19 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TwoCallsAtOnce_UnderOneName_KeepBothFiles()
+    {
+        _context.AssetLibrary.ConcurrentLookups = 2;
+
+        var uploads = await Task.WhenAll(
+            UploadedAsync(new { store_id = StoreA, file_name = "logo.png", file = Convert.ToBase64String(_png) }),
+            UploadedAsync(new { store_id = StoreA, file_name = "logo.png", file = Convert.ToBase64String(_otherPng) }));
+
+        Assert.Equal(2, uploads.Select(x => x.Url).Distinct().Count());
+        Assert.Equal(2, _context.AssetLibrary.Files.Count);
+    }
+
+    [Fact]
     public async Task AFreeNameThatAPageNames_IsKeptUnderANameWithItsHash_SoNoCustomerSeesTheFileYet()
     {
         _named.Add($"{Library}/brand/hero.png");
@@ -236,6 +249,7 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
 
         Assert.Equal("x.png", upload.FileName);
         Assert.Equal([$"{Library}/x.png"], _context.AssetLibrary.Written);
+        Assert.Equal($"Kept as 'x.png' in '{Library}': file_name is a name only, and a folder is given as folder.", upload.Note);
     }
 
     [Fact]
@@ -354,14 +368,12 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AFileUrlThatReachesTheServer_IsNotDownloaded()
+    public void TheTool_TakesAFileOrAPath_AndNoWebAddress()
     {
-        var result = await UploadAsync(new { store_id = StoreA, file_url = "http://169.254.169.254/latest/meta-data" });
+        var schema = _context.Harness.GetTool(Tool).ProtocolTool.InputSchema.GetRawText();
 
-        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
-        Assert.Contains("file_url reached the server", result.Error);
-        Assert.Contains("downloads nothing", result.Error);
-        Assert.Empty(_context.AssetLibrary.Written);
+        Assert.Contains("\"file_path\"", schema);
+        Assert.DoesNotContain("\"file_url\"", schema);
     }
 
     [Fact]
