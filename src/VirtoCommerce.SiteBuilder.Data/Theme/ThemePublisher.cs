@@ -137,13 +137,13 @@ public class ThemePublisher(
 
         var storage = await themeStorageFactory.OpenAsync(storeId);
         var source = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
-        source.Published = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
+        source.Live = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         foreach (var (file, content) in files)
         {
             AddThemeFile(source, file, content);
             if (PlacesSections(file))
             {
-                AddThemeFile(source.Published, file, await ReadThemeFileAsync(storage, source.Published, file, includeDrafts: false));
+                AddThemeFile(source.Live, file, await ReadThemeFileAsync(storage, source.Live, file, includeDrafts: false));
             }
         }
 
@@ -159,7 +159,7 @@ public class ThemePublisher(
             }
         }
 
-        GuardPublished(source, ThemeCustomSections.AddToCatalog(catalog, source.CustomSections));
+        GuardLiveFiles(source, ThemeCustomSections.AddToCatalog(catalog, source.CustomSections));
         var errors = themeValidator.Validate(source, catalog);
         if (errors.Count > 0)
         {
@@ -245,7 +245,7 @@ public class ThemePublisher(
     protected virtual IList<string> ValidateThemeSource(ThemeSource source, JObject catalog, bool includeDrafts)
     {
         var themeCatalog = catalog == null ? null : ThemeCustomSections.AddToCatalog(catalog, source.CustomSections);
-        GuardPublished(source, themeCatalog);
+        GuardLiveFiles(source, themeCatalog);
         var errors = GuardThemeSource(source, themeCatalog)
             .Concat(themeValidator.Validate(source, catalog));
 
@@ -514,20 +514,20 @@ public class ThemePublisher(
     /// Sanitizes the live copies the validator compares the files with, as the files are sanitized, so that an item kept as it is live equals
     /// its copy. What the guard finds in them refuses nothing: they are live already.
     /// </summary>
-    protected virtual void GuardPublished(ThemeSource source, JObject catalog)
+    protected virtual void GuardLiveFiles(ThemeSource source, JObject catalog)
     {
-        if (source.Published == null)
+        if (source.Live == null)
         {
             return;
         }
 
-        foreach (var (key, live) in source.Published.Templates)
+        foreach (var (key, live) in source.Live.Templates)
         {
             GuardLive(ThemeStorage.GetTemplateFile(key), live, source.Templates.TryGetValue(key, out var document) ? document : null);
         }
 
-        GuardLive(ThemeStorage.HeaderGroupFile, source.Published.Header, source.Header);
-        GuardLive(ThemeStorage.FooterGroupFile, source.Published.Footer, source.Footer);
+        GuardLive(ThemeStorage.HeaderGroupFile, source.Live.Header, source.Header);
+        GuardLive(ThemeStorage.FooterGroupFile, source.Live.Footer, source.Footer);
 
         // a file without a draft is live as the source holds it, and is sanitized with it
         void GuardLive(string file, JToken live, JToken content)
@@ -556,7 +556,7 @@ public class ThemePublisher(
     {
         var source = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         source.ThemeName = storage.ThemeName;
-        source.Published = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
+        source.Live = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
 
         foreach (var file in await GetThemeFilesAsync(storage))
         {
@@ -565,8 +565,8 @@ public class ThemePublisher(
             if (PlacesSections(file))
             {
                 // a file without a draft is live as the source holds it
-                var live = source.Drafts.ContainsKey(file) ? await ReadThemeFileAsync(storage, source.Published, file, includeDrafts: false) : content;
-                AddThemeFile(source.Published, file, live);
+                var live = source.Drafts.ContainsKey(file) ? await ReadThemeFileAsync(storage, source.Live, file, includeDrafts: false) : content;
+                AddThemeFile(source.Live, file, live);
             }
         }
 

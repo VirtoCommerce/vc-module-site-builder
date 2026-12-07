@@ -276,7 +276,7 @@
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "El tipo de sección “{name}” aún no está publicado: esta sección no se mostrará hasta que se publique el tema.",
       "SECTION_NOT_IN_STOREFRONT": "No está en esta tienda",
       "SECTION_NOT_IN_STOREFRONT_HINT": "La tienda no tiene ahora el tipo de sección “{name}”, por ejemplo porque su plugin está desactivado o se ha eliminado. La sección se conserva y volverá a mostrarse cuando el tipo esté de nuevo disponible.",
-      "NOT_IN_STOREFRONT_LOCKED": "En una plantilla, un encabezado o un pie de página, una sección o un bloque de un tipo que la tienda no tiene ahora se conserva tal como está: no se puede copiar ni modificar hasta que su plugin vuelva a estar disponible.",
+      "NOT_IN_STOREFRONT_LOCKED": "En una plantilla, un encabezado o un pie de página, una sección o un bloque de un tipo que la tienda no tiene ahora se conserva tal como está: se puede mover o quitar, pero no duplicar, pegar ni modificar hasta que la tienda vuelva a tener su tipo.",
       "SHARED_COMPONENT": "Componente compartido",
       "SHARED_INFO": "“{name}” es un componente compartido, usado en {count} página(s). Al editarlo, cambian todas.",
       "SHARED_MISSING": "Este componente compartido ya no existe. Quítelo de la página.",

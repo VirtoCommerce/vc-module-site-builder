@@ -276,7 +276,7 @@
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "Sektionstypen ”{name}” är inte publicerad än: den här sektionen visas inte förrän temat har publicerats.",
       "SECTION_NOT_IN_STOREFRONT": "Finns inte i den här butiken",
       "SECTION_NOT_IN_STOREFRONT_HINT": "Butiken har inte sektionstypen ”{name}” just nu, till exempel för att dess plugin är avstängt eller borttaget. Sektionen behålls och visas igen när typen är tillbaka.",
-      "NOT_IN_STOREFRONT_LOCKED": "I en mall, ett sidhuvud eller en sidfot behålls en sektion eller ett block oförändrat när butiken inte har dess typ just nu: det kan inte kopieras eller ändras förrän dess plugin är tillbaka.",
+      "NOT_IN_STOREFRONT_LOCKED": "I en mall, ett sidhuvud eller en sidfot behålls en sektion eller ett block oförändrat när butiken inte har dess typ just nu: det kan flyttas eller tas bort, men inte dupliceras, klistras in eller ändras förrän butiken har typen igen.",
       "SHARED_COMPONENT": "Delad komponent",
       "SHARED_INFO": "”{name}” är en delad komponent som används på {count} sida(or). Ändrar du den ändras alla.",
       "SHARED_MISSING": "Den här delade komponenten finns inte längre. Ta bort den från sidan.",

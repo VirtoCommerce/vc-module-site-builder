@@ -276,7 +276,7 @@
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "Seksjonstypen «{name}» er ikke publisert ennå: denne seksjonen vises ikke før temaet er publisert.",
       "SECTION_NOT_IN_STOREFRONT": "Ikke i denne nettbutikken",
       "SECTION_NOT_IN_STOREFRONT_HINT": "Nettbutikken har ikke seksjonstypen «{name}» nå, for eksempel fordi tillegget er slått av eller fjernet. Seksjonen beholdes og vises igjen når typen er tilbake.",
-      "NOT_IN_STOREFRONT_LOCKED": "I en mal, topptekst eller bunntekst beholdes en seksjon eller blokk av en type nettbutikken ikke har nå, slik den er: den kan ikke kopieres eller endres før tillegget er tilbake.",
+      "NOT_IN_STOREFRONT_LOCKED": "I en mal, topptekst eller bunntekst beholdes en seksjon eller blokk av en type nettbutikken ikke har nå, slik den er: den kan flyttes eller fjernes, men ikke dupliseres, limes inn eller endres før nettbutikken har typen igjen.",
       "SHARED_COMPONENT": "Delt komponent",
       "SHARED_INFO": "«{name}» er en delt komponent som brukes på {count} side(r). Redigerer du den, endres alle.",
       "SHARED_MISSING": "Denne delte komponenten finnes ikke lenger. Fjern den fra siden.",

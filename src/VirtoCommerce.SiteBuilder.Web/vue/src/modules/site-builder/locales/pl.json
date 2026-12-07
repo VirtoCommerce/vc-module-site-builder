@@ -276,7 +276,7 @@
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "Typ sekcji „{name}” nie jest jeszcze opublikowany: ta sekcja nie będzie wyświetlana, dopóki motyw nie zostanie opublikowany.",
       "SECTION_NOT_IN_STOREFRONT": "Brak w tym sklepie",
       "SECTION_NOT_IN_STOREFRONT_HINT": "Sklep nie ma obecnie typu sekcji „{name}”, na przykład dlatego, że jego wtyczka jest wyłączona lub usunięta. Sekcja zostaje zachowana i pojawi się ponownie, gdy typ wróci.",
-      "NOT_IN_STOREFRONT_LOCKED": "W szablonie, nagłówku lub stopce sekcja albo blok typu, którego sklep obecnie nie ma, zostaje zachowany bez zmian: nie można go skopiować ani zmienić, dopóki jego wtyczka nie wróci.",
+      "NOT_IN_STOREFRONT_LOCKED": "W szablonie, nagłówku lub stopce sekcja albo blok typu, którego sklep obecnie nie ma, zostaje zachowany bez zmian: można go przenieść lub usunąć, ale nie można go zduplikować, wkleić ani zmienić, dopóki sklep znów nie będzie miał jego typu.",
       "SHARED_COMPONENT": "Współdzielony komponent",
       "SHARED_INFO": "„{name}” to współdzielony komponent używany na stronach: {count}. Jego edycja zmienia je wszystkie.",
       "SHARED_MISSING": "Ten współdzielony komponent już nie istnieje. Usuń go ze strony.",

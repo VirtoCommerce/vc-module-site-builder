@@ -46,7 +46,7 @@ public class ThemeValidatorTests
             """);
         var header = JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header", "sticky": true, "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }""");
         var source = Source(templates: new() { ["product"] = template }, header: header);
-        source.Published = Source(
+        source.Live = Source(
             templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "title": "Sale" } ] }""") },
             header: JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }"""));
 
@@ -63,7 +63,7 @@ public class ThemeValidatorTests
               { "id": "h1", "type": "site-header", "blocks": [] },
               { "id": "h2", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }
             """));
-        source.Published = Source(header: JObject.Parse("""
+        source.Live = Source(header: JObject.Parse("""
             { "content": [
               { "id": "h1", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] },
               { "id": "h2", "type": "site-header" },
@@ -81,7 +81,7 @@ public class ThemeValidatorTests
         {
             ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" }, { "id": "p2", "type": "sample-plugin-promo" } ] }"""),
         });
-        source.Published = Source(templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" } ] }""") });
+        source.Live = Source(templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" } ] }""") });
 
         Assert.Equal(["templates/product.json: 'p2' has a type the storefront does not have, 'sample-plugin-promo'"], _validator.Validate(source, catalog));
     }
@@ -94,7 +94,7 @@ public class ThemeValidatorTests
         {
             ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "text": "<img src=x onerror=alert(1)>" } ] }"""),
         });
-        source.Published = Source(templates: new()
+        source.Live = Source(templates: new()
         {
             ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "text": "Sale" } ] }"""),
         });
@@ -110,7 +110,7 @@ public class ThemeValidatorTests
     {
         var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
         var source = Source(templates: new() { ["product"] = JObject.Parse($$"""{ "settings": {}, "content": [ {{item}} ] }""") });
-        source.Published = Source(templates: new()
+        source.Live = Source(templates: new()
         {
             ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "title": "Sale", "tags": [ "a", "b" ] } ] }"""),
         });
@@ -132,7 +132,7 @@ public class ThemeValidatorTests
                   { "id": "h1", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] },
                   { "id": "h2", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }
                 """));
-        source.Published = Source(
+        source.Live = Source(
             templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" } ] }""") },
             header: JObject.Parse("""{ "content": [ { "id": "h1", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }"""));
 
@@ -152,7 +152,7 @@ public class ThemeValidatorTests
         {
             ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "columns": 3, "ratio": [ 1, 1.5 ] } ] }"""),
         });
-        source.Published = Source(templates: new()
+        source.Live = Source(templates: new()
         {
             ["product"] = ThemeJson.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "columns": 3.0, "ratio": [ 1.0, 1.5 ] } ] }"""),
         });
@@ -160,12 +160,30 @@ public class ThemeValidatorTests
         Assert.Empty(_validator.Validate(source, catalog));
     }
 
+    [Theory]
+    [InlineData("3.5")]
+    [InlineData("\"3\"")]
+    public void Validate_ItemTheLiveFileHoldsWithAnotherNumber_IsRefused(string liveColumns)
+    {
+        var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(templates: new()
+        {
+            ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "columns": 3 } ] }"""),
+        });
+        source.Live = Source(templates: new()
+        {
+            ["product"] = ThemeJson.Parse($$"""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "columns": {{liveColumns}} } ] }"""),
+        });
+
+        Assert.Equal(["templates/product.json: 'p' has a type the storefront does not have, 'sample-plugin-promo'"], _validator.Validate(source, catalog));
+    }
+
     [Fact]
     public void Validate_SectionTheLiveFileHoldsAsABlock_IsRefused()
     {
         var catalog = JObject.Parse("""{ "sections": { "site-header": {} }, "blocks": {}, "shared": {} }""");
         var source = Source(header: JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header" }, { "id": "x", "type": "sample-plugin-badge" } ] }"""));
-        source.Published = Source(header: JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }"""));
+        source.Live = Source(header: JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }"""));
 
         Assert.Equal(["sections/header-group.json: 'x' has a type the storefront does not have, 'sample-plugin-badge'"], _validator.Validate(source, catalog));
     }
@@ -180,7 +198,7 @@ public class ThemeValidatorTests
                 ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" }, { "id": "t", "type": "sample-plugin-promp" } ] }"""),
                 ["page"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "q", "type": "sample-plugin-promo" } ] }"""),
             });
-        source.Published = Source(templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" } ] }""") });
+        source.Live = Source(templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" } ] }""") });
 
         Assert.Equal(
             [
@@ -196,7 +214,7 @@ public class ThemeValidatorTests
         var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
         var template = JObject.Parse("""{ "settings": {}, "content": [ { "id": "s1", "type": "custom-old" } ] }""");
         var source = Source(templates: new() { ["product"] = template });
-        source.Published = Source(templates: new() { ["product"] = template.DeepClone() });
+        source.Live = Source(templates: new() { ["product"] = template.DeepClone() });
 
         Assert.Equal(["templates/product.json: 's1' has a type the storefront does not have, 'custom-old'"], _validator.Validate(source, catalog));
     }
@@ -206,7 +224,7 @@ public class ThemeValidatorTests
     {
         var header = JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header", "blocks": [ { "id": "b", "type": "banner", "size": "xl" } ] } ] }""");
         var source = Source(header: header);
-        source.Published = Source(header: header.DeepClone());
+        source.Live = Source(header: header.DeepClone());
 
         Assert.Equal(
             ["sections/header-group.json: 'b' has a value in 'size' the storefront does not have, 'xl'"],

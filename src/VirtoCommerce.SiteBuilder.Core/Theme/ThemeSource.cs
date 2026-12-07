@@ -28,6 +28,9 @@ public class ThemeSource
 
     public IList<string> InvalidFiles { get; set; } = new List<string>();
 
-    /// <summary>The templates, the header and the footer as they are live, of those read; null keeps no item of a type the catalog lacks.</summary>
-    public ThemeSource Published { get; set; }
+    /// <summary>
+    /// The templates, the header and the footer as they are live, of those read, as the content guard leaves them: only those and their
+    /// <see cref="InvalidFiles"/> are set. Null keeps no item of a type the catalog lacks.
+    /// </summary>
+    public ThemeSource Live { get; set; }
 }

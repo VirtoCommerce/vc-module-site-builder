@@ -276,7 +276,7 @@
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "Osiotyyppiä ”{name}” ei ole vielä julkaistu: tätä osiota ei näytetä ennen kuin teema julkaistaan.",
       "SECTION_NOT_IN_STOREFRONT": "Ei tässä verkkokaupassa",
       "SECTION_NOT_IN_STOREFRONT_HINT": "Verkkokaupassa ei nyt ole osiotyyppiä ”{name}”, esimerkiksi koska sen laajennus on poistettu käytöstä tai poistettu. Osio säilytetään, ja se näytetään taas, kun tyyppi palaa.",
-      "NOT_IN_STOREFRONT_LOCKED": "Mallissa, ylätunnisteessa tai alatunnisteessa osio tai lohko, jonka tyyppiä verkkokaupassa ei nyt ole, säilytetään sellaisenaan: sitä ei voi kopioida eikä muuttaa ennen kuin sen laajennus palaa.",
+      "NOT_IN_STOREFRONT_LOCKED": "Mallissa, ylätunnisteessa tai alatunnisteessa osio tai lohko, jonka tyyppiä verkkokaupassa ei nyt ole, säilytetään sellaisenaan: sen voi siirtää tai poistaa, mutta sitä ei voi monistaa, liittää eikä muuttaa ennen kuin verkkokaupassa on taas sen tyyppi.",
       "SHARED_COMPONENT": "Jaettu komponentti",
       "SHARED_INFO": "”{name}” on jaettu komponentti, jota käytetään {count} sivulla. Sen muokkaaminen muuttaa ne kaikki.",
       "SHARED_MISSING": "Tätä jaettua komponenttia ei enää ole. Poista se sivulta.",

@@ -14,7 +14,7 @@ const SCHEMAS: Schemas = {
 };
 
 const TEMPLATE: FilePage = { storeId: "B2B-store", theme: "default", type: "themes", path: "default/templates/product.json" };
-const LOCKED = "In a template, header or footer, a section or block of a type the storefront lacks now is kept as it is: it can't be copied or changed until its plugin is back.";
+const LOCKED = "In a template, header or footer, a section or block of a type the storefront lacks now is kept as it is: it can be moved or removed, but not duplicated, pasted in or changed until the storefront has its type again.";
 
 let designer: Designer;
 let scope: ReturnType<typeof effectScope>;

@@ -902,22 +902,24 @@ describe("the theme's custom section types", () => {
     expect(page.designer.handshake.value?.hash).toBe(sha);
   });
 
-  it("have no catalog hash until the catalog is checked, and keep the one loaded last when an earlier check answers last", async () => {
+  it("have no catalog hash until the catalog is checked, and take the one loaded last, sent once an earlier check answers", async () => {
     const page = await openPage([]);
     let answerEarlier = () => {};
     platform.on("GET", "/api/site-builder/catalog", () => new Promise((resolve) => (answerEarlier = () => resolve({}))));
     await page.sendLoaded("c0ffee06", { text: { name: "Text" } });
     await vi.waitFor(() => expect(catalogChecks()).toHaveLength(1));
     expect(page.designer.handshake.value?.hash).toBeUndefined();
-    platform.on("GET", "/api/site-builder/catalog", {});
-    await page.load("c0ffee07", { hero: { name: "Hero" } });
-    const [earlier, later] = catalogChecks().map((x) => x.query.hash);
+    platform.on("GET", "/api/site-builder/catalog", {}).on("PUT", "/api/site-builder/catalog", "");
+    await page.sendLoaded("c0ffee07", { hero: { name: "Hero" } });
+    expect(catalogChecks()).toHaveLength(1);
 
     answerEarlier();
-    await flushPromises();
 
-    expect(later).not.toBe(earlier);
-    expect(page.designer.handshake.value?.hash).toBe(later);
+    // the server has the earlier one, so the later one replaces it as the current one
+    await vi.waitFor(() => expect(platform.to("/api/site-builder/catalog", "PUT").map((x) => (x.body as { hash: string }).hash)).toEqual(["c0ffee07"]));
+    const [earlier] = catalogChecks().map((x) => x.query.hash);
+    await vi.waitFor(() => expect(page.designer.handshake.value?.hash).toBeDefined());
+    expect(page.designer.handshake.value?.hash).not.toBe(earlier);
   });
 
   it("are told apart from the other types the storefront lacks by the preview's catalog, not by the one stored, which replaces it", async () => {
@@ -995,6 +997,37 @@ describe("the theme's custom section types", () => {
 
     expect(uploaded()).toEqual(["c0ffee0d"]);
     expect(page.designer.schemas.value.sections).not.toHaveProperty("text");
+  });
+
+  it("make the last loaded catalog the store's current one when it comes while an earlier one is going up", async () => {
+    const stored = { hash: "c0ffee13", sections: { text: { name: "Text" } }, blocks: {}, shared: {}, objects: {}, paletteTokens: { light: [], dark: [] } };
+    const page = await openPage([], { stored: () => stored });
+    let release = () => {};
+    let held = true;
+    platform.on("PUT", "/api/site-builder/catalog", () => (held ? new Promise((resolve) => (release = () => resolve(""))) : ""));
+    const uploaded = () => platform.to("/api/site-builder/catalog", "PUT").map((x) => (x.body as { hash: string }).hash);
+
+    await page.sendLoaded("c0ffee12", { text: { name: "Text" } });
+    await vi.waitFor(() => expect(uploaded()).toEqual(["c0ffee12"]));
+    await page.sendLoaded("c0ffee13", { text: { name: "Text" }, "sample-plugin-promo": { name: "Promo" } });
+    held = false;
+    release();
+
+    await vi.waitFor(() => expect(uploaded()).toEqual(["c0ffee12", "c0ffee13"]));
+  });
+
+  it("start a template with no theme file from the preview's catalog, not from the one stored", async () => {
+    const product = (id: string, type: string) => ({ product: { name: "Product", default: { settings: {}, content: [{ id, type }] } } });
+    const stored = { hash: "0ld", sections: { text: { name: "Text" } }, blocks: {}, shared: {}, objects: {}, templates: product("text-1", "text"), paletteTokens: { light: [], dark: [] } };
+    const page = await openPage([], { stored: () => stored });
+    platform.on("PUT", "/api/site-builder/catalog", "");
+
+    await page.designer.open({ storeId: STORE, theme: "default", type: "themes", path: "default/templates/product.json" });
+    await flushPromises();
+    await page.load("c0ffee14", { "product-info": { name: "Product info" } }, { templates: product("info-1", "product-info") });
+
+    expect(page.designer.templateIsNew.value).toBe(true);
+    expect(page.designer.doc.value.content.map((x) => x.id)).toEqual(["info-1"]);
   });
 
   it("leave out of a new template the sections and blocks it copies from the base one whose type the storefront lacks", async () => {

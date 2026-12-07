@@ -25,8 +25,8 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
 
         foreach (var (file, sectionGroup, live) in new[]
         {
-            (ThemeStorage.HeaderGroupFile, source.Header, source.Published?.Header),
-            (ThemeStorage.FooterGroupFile, source.Footer, source.Published?.Footer),
+            (ThemeStorage.HeaderGroupFile, source.Header, source.Live?.Header),
+            (ThemeStorage.FooterGroupFile, source.Footer, source.Live?.Footer),
         })
         {
             // A first publication checks the shape only and leaves custom sections out, as it does shared components.
@@ -65,17 +65,13 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
             }
 
             var allowPageContent = key.StartsWith(ContentPageType, StringComparison.Ordinal);
-            var liveItems = GetLiveItems(source.Published?.Templates.TryGetValue(key, out var live) == true ? live : null);
+            var liveItems = GetLiveItems(source.Live?.Templates.TryGetValue(key, out var live) == true ? live : null);
             ValidateItems((JArray)pageDocument["content"], ModuleConstants.SchemaKinds.Sections, file, themeCatalog, errors, allowPageContent, liveItems);
         }
     }
 
-    /// <param name="liveItems">
-    /// The items of the file as it is live, see <see cref="GetLiveItems"/>: never null, and empty when the file is not live. An item kept as it is
-    /// live takes its live item out, so that a live item keeps one item at most.
-    /// </param>
-    protected virtual void ValidateSectionGroup(JToken token, string file, JObject catalog, IList<string> errors,
-        IDictionary<(string Kind, string Id), IList<JObject>> liveItems)
+    /// <param name="liveItems">The items of the file as it is live; empty when the file is not live.</param>
+    protected virtual void ValidateSectionGroup(JToken token, string file, JObject catalog, IList<string> errors, ThemeLiveItems liveItems)
     {
         if (token == null)
         {
@@ -91,12 +87,9 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
         ValidateItems(content, ModuleConstants.SchemaKinds.Sections, file, catalog, errors, allowPageContent: false, liveItems);
     }
 
-    /// <param name="liveItems">
-    /// The items of the file as it is live, see <see cref="GetLiveItems"/>: never null, and empty when the file is not live. An item kept as it is
-    /// live takes its live item out, so that a live item keeps one item at most.
-    /// </param>
+    /// <param name="liveItems">The items of the file as it is live; empty when the file is not live.</param>
     protected virtual void ValidateItems(JArray items, string kind, string file, JObject catalog, IList<string> errors, bool allowPageContent,
-        IDictionary<(string Kind, string Id), IList<JObject>> liveItems)
+        ThemeLiveItems liveItems)
     {
         foreach (var token in items)
         {
@@ -116,7 +109,7 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
                 continue;
             }
 
-            if (!IsKnownType(catalog, kind, type, allowPageContent) && !TakeLiveItem(item, kind, id, liveItems))
+            if (!IsKnownType(catalog, kind, type, allowPageContent) && !liveItems.TryTake(kind, id, x => IsLiveItem(item, x)))
             {
                 errors.Add($"{file}: '{id}' has a type the storefront does not have, '{type}'");
             }
@@ -131,25 +124,20 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
     }
 
     /// <summary>
-    /// The items of the live file by kind and id, the sections and the blocks at any depth, that are not of a custom type: an item of a type the
-    /// storefront drops, as when its plugin is off, stays in the theme as it is live until the storefront has the type again. A type with the custom
-    /// prefix is the theme's own and is checked as the theme holds it. A new one for each file, as an item kept takes its live item out of it.
+    /// The sections and the blocks at any depth of the live file that are not of a custom type: an item of a type the storefront drops, as when its
+    /// plugin is off, stays in the theme as it is live until the storefront has the type again. A type with the custom prefix is the theme's own
+    /// and is checked as the theme holds it. A new one for each file, as an item kept takes its live item.
     /// </summary>
-    protected virtual IDictionary<(string Kind, string Id), IList<JObject>> GetLiveItems(JToken live) =>
-        GetItems(GetPageDocument(live)?["content"] as JArray ?? [], ModuleConstants.SchemaKinds.Sections)
-            .Where(x => GetString(x.Item, "type") is { } type && !type.StartsWith(ThemeStorage.CustomSectionTypePrefix, StringComparison.Ordinal))
-            .GroupBy(x => (x.Kind, Id: GetString(x.Item, "id")))
-            .ToDictionary(x => x.Key, x => (IList<JObject>)x.Select(item => item.Item).ToList());
+    protected virtual ThemeLiveItems GetLiveItems(JToken live) =>
+        new(GetItems(GetPageDocument(live)?["content"] as JArray ?? [], ModuleConstants.SchemaKinds.Sections)
+            .Where(x => GetString(x.Item, "type") is { } type && !ThemeStorage.HasCustomSectionTypePrefix(type))
+            .Select(x => (x.Kind, GetString(x.Item, "id"), x.Item)));
 
     /// <summary>Whether the item is the live one, its blocks aside: each block is checked on its own, so an item is kept whatever its blocks hold.</summary>
     protected virtual bool IsLiveItem(JObject item, JObject live) => IsSameValue(WithoutBlocks(item), WithoutBlocks(live));
 
     private static IEnumerable<(string Kind, JObject Item)> GetItems(JArray items, string kind) =>
         items.OfType<JObject>().SelectMany(x => GetItems(x["blocks"] as JArray ?? [], ModuleConstants.SchemaKinds.Blocks).Prepend((kind, x)));
-
-    // the match is taken, so a live item placed twice admits only its first placement
-    private bool TakeLiveItem(JObject item, string kind, string id, IDictionary<(string Kind, string Id), IList<JObject>> liveItems) =>
-        liveItems.TryGetValue((kind, id), out var items) && items.FirstOrDefault(x => IsLiveItem(item, x)) is { } match && items.Remove(match);
 
     private static JObject WithoutBlocks(JObject item) => new(item.Properties().Where(x => x.Name != "blocks"));
 
@@ -221,8 +209,7 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
     private static bool IsPageContent(string kind, string type, bool allowPageContent) =>
         allowPageContent && kind == ModuleConstants.SchemaKinds.Sections && type == PageContentSection;
 
-    private void ValidateBlocks(JObject item, string id, string file, JObject catalog, IList<string> errors,
-        IDictionary<(string Kind, string Id), IList<JObject>> liveItems)
+    private void ValidateBlocks(JObject item, string id, string file, JObject catalog, IList<string> errors, ThemeLiveItems liveItems)
     {
         switch (item["blocks"])
         {

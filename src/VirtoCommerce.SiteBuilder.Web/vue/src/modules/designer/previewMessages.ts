@@ -341,7 +341,7 @@ export function rulesPick(resolved: Resolved, rules: TemplateRules | undefined):
 export interface CatalogApi {
   has(storeId: string, hash: string): Promise<boolean>;
   upload(storeId: string, catalog: string): Promise<void>;
-  /** The storefront's hash of the store's current catalog, the one uploaded last, when known. */
+  /** The storefront's hash of the catalog the server holds as current, as far as the caller knows: another one replaces it. */
   current?: string;
 }
 

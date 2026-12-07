@@ -943,12 +943,19 @@ function designerSchemas(storefrontCatalog: Schemas): Schemas {
   };
 }
 
-// The preview's catalog becomes the store's current one: when it is not, it is uploaded even if the server has it.
-async function sendCatalog(loaded: Loaded) {
-  if (!designer.storeId.value) return undefined;
-  const { hash, settled } = await ensureCatalog(designer.storeId.value, loaded.catalog, { has: hasCatalog, upload: uploadCatalog, current: designer.currentCatalogHash.value });
-  if (settled && bridge.loaded.value === loaded) designer.currentCatalogHash.value = loaded.catalog.hash;
-  return hash;
+/** The storefront's hash of the store's current catalog as far as this open knows; one refused for want of permission counts, so it is not sent again. */
+let currentCatalogHash: string | undefined;
+let catalogSends: Promise<unknown> = Promise.resolve();
+// One send at a time, so the server's last write is the last `loaded`'s catalog.
+function sendCatalog(loaded: Loaded): Promise<string | undefined> {
+  const send = catalogSends.then(async () => {
+    if (!designer.storeId.value || bridge.loaded.value !== loaded) return undefined;
+    const { hash, settled } = await ensureCatalog(designer.storeId.value, loaded.catalog, { has: hasCatalog, upload: uploadCatalog, current: currentCatalogHash });
+    if (settled) currentCatalogHash = loaded.catalog.hash;
+    return hash;
+  });
+  catalogSends = send.catch(() => undefined);
+  return send;
 }
 
 // Until the preview names its catalog, the one stored last offers the sections and tells which types the storefront lacks; it may be older.
@@ -957,7 +964,7 @@ async function loadStoredCatalog(storeId: string) {
   if (!stored) return;
   if (!designer.handshake.value) designer.schemas.value = designer.storedSchemas.value = designerSchemas(stored);
   if (stored.hash === undefined) return;
-  designer.currentCatalogHash.value = stored.hash;
+  currentCatalogHash = stored.hash;
   // A preview that loaded first sent its catalog without knowing the current one.
   if (bridge.loaded.value) await sendCatalog(bridge.loaded.value);
 }

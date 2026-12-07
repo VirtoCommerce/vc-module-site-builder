@@ -267,6 +267,21 @@ public class SiteBuilderControllerThemeFilesTests
     }
 
     [Fact]
+    public async Task SaveTemplates_CustomSectionTypeWithADateLikeDefault_SavesTheStringAsSent()
+    {
+        const string path = "default/custom-sections/custom-sale.json";
+        const string setting = """{ "id": "ends", "type": "string", "label": "Ends", "default": "2026-12-31T23:59:59+02:00" }""";
+        var files = new SiteBuilderController.SaveFilesModel
+        {
+            Files = $$"""[ { "path": "{{path}}", "type": "themes", "content": { "format": 1, "name": "Sale", "schema": { "settings": [ {{setting}} ] }, "template": "<section></section>", "css": "" } } ]""",
+        };
+
+        Assert.IsType<OkObjectResult>(await Builder().SaveTemplates("s1", "default", files, draft: true));
+
+        Assert.Contains("\"2026-12-31T23:59:59+02:00\"", _live.Files[Theme($"{path}-draft")]);
+    }
+
+    [Fact]
     public async Task SaveTemplates_NoCatalogHashInAStoreWithoutACatalog_ChecksTheFilesWithoutASchema()
     {
         Assert.IsType<OkObjectResult>(await Builder().SaveTemplates("s1", "default", HeaderGroup("carousel"), draft: true));

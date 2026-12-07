@@ -90,10 +90,10 @@
           v-else
           type="button"
           class="pd-tree__eye"
-          :disabled="designer.isMainShown(section.id) || typeLocked(section)"
+          :disabled="designer.isMainShown(section.id) || designer.keptAsLive(section)"
           :aria-label="$t(section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
           :title="
-            typeLocked(section)
+            designer.keptAsLive(section)
               ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED')
               : $t(designer.isMainShown(section.id) ? 'SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED' : section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')
           "
@@ -146,9 +146,9 @@
             <button
               type="button"
               class="pd-tree__eye"
-              :disabled="blockTypeLocked(section, block)"
+              :disabled="designer.keptAsLive(section, block)"
               :aria-label="$t(block.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
-              :title="blockTypeLocked(section, block) ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED') : undefined"
+              :title="designer.keptAsLive(section, block) ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED') : undefined"
               @click.stop="designer.toggleHidden({ kind: 'block', sectionId: section.id, id: block.id })"
             >
               <VcIcon
@@ -222,8 +222,6 @@ const gapHint = (section: Item) =>
   t(GAP_BADGES[gapOf(section)!].hint, {
     name: props.designer.sectionSchema(section.type)?.name ?? section.type,
   });
-const typeLocked = (section: Item) => props.designer.inThemeFile(section) && props.designer.isSectionNotInStorefront(section);
-const blockTypeLocked = (section: Item, block: Pick<Item, "type">) => props.designer.inThemeFile(section) && props.designer.isBlockNotInStorefront(block);
 const isSelected = (id: string) => {
   const sel = props.designer.selection.value;
   return !!sel && sel.kind !== "page" && sel.id === id;

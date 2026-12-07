@@ -178,6 +178,7 @@
         {{ $t(sel.kind === "block" ? "SITE_BUILDER.DESIGNER.REMOVE_BLOCK" : "SITE_BUILDER.DESIGNER.REMOVE_SECTION") }}
       </VcButton>
       <VcHint v-if="isMain">{{ $t("SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED") }}</VcHint>
+      <VcHint v-else-if="copyRefused">{{ $t("SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED") }}</VcHint>
     </footer>
   </aside>
 </template>
@@ -252,13 +253,9 @@ const context = computed(() => {
 
 const isMain = computed(() => sel.value.kind === "section" && props.designer.isMainKept(sel.value.id));
 const hideLocked = computed(() => sel.value.kind === "section" && props.designer.isMainShown(sel.value.id));
-const inThemeFile = computed(() => props.designer.inThemeFile(props.designer.selectedSection.value));
-const notInStorefront = computed(() => {
-  if (!item.value || !inThemeFile.value) return false;
-  if (sel.value.kind === "block") return props.designer.isBlockNotInStorefront(item.value);
-  return sel.value.kind === "section" && props.designer.isSectionNotInStorefront(item.value);
-});
-const copyRefused = computed(() => notInStorefront.value || (sel.value.kind === "section" && !!item.value && inThemeFile.value && props.designer.holdsTypeNotInStorefront(item.value)));
+const lockedBlock = computed(() => (sel.value.kind === "block" ? item.value : undefined));
+const notInStorefront = computed(() => sel.value.kind !== "page" && props.designer.keptAsLive(props.designer.selectedSection.value, lockedBlock.value));
+const copyRefused = computed(() => sel.value.kind !== "page" && props.designer.copyLocked(props.designer.selectedSection.value, lockedBlock.value));
 
 const { showConfirmation } = usePopup();
 async function confirmRemove() {
