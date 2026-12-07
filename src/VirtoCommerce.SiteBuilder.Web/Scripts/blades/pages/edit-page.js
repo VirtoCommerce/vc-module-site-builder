@@ -251,11 +251,23 @@ angular.module('virtoCommerce.siteBuilderModule')
                                     // Pass the page language so the storefront preview renders in that language
                                     // instead of the store default (VCST-5219).
                                     var language = blade.currentEntity && blade.currentEntity.language;
-                                    var previewUrl = `${storeUrl}/designer-preview?pageId=${encodeURIComponent(documentId)}`;
-                                    if (language) {
-                                        previewUrl += `&cultureName=${encodeURIComponent(language)}`;
+                                    // The storefront shows the draft only for a preview link's page id, which the server makes.
+                                    // A browser opens a tab only right on the click, so the tab is opened first.
+                                    var tab = window.open('about:blank', '_blank');
+                                    if (!tab) {
+                                        return;
                                     }
-                                    window.open(previewUrl, '_blank', 'noopener,noreferrer');
+                                    tab.opener = null;
+                                    siteBuilderApi.previewPageLink({}, { storeId: blade.storeId, pageId: documentId }, function (link) {
+                                        var previewUrl = `${storeUrl}/designer-preview?pageId=${encodeURIComponent(link.pageId)}`;
+                                        if (language) {
+                                            previewUrl += `&cultureName=${encodeURIComponent(language)}`;
+                                        }
+                                        tab.location.replace(previewUrl);
+                                    }, function (error) {
+                                        tab.close();
+                                        bladeNavigationService.setError('Error ' + error.status, blade);
+                                    });
                                 } else {
                                     var dialog = {
                                         id: "noUrlInStore",

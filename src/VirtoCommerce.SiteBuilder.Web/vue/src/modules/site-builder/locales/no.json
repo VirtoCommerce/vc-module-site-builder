@@ -333,6 +333,7 @@
       "PUBLISH": "Publiser",
       "UNPUBLISH": "Avpubliser",
       "OPEN_PREVIEW": "Forhåndsvisning",
+      "OPEN_PREVIEW_FAILED": "Forhåndsvisningen kunne ikke åpnes.",
       "CONFLICT": "Denne siden ble endret mens du redigerte den. Åpne den på nytt for å få siste versjon; endringene dine ble ikke lagret.",
       "NO_VERSION": "Denne siden kan ikke lagres: versjonen er ukjent. Åpne den på nytt og prøv igjen.",
       "ASSISTANT_CHANGED": "AI-assistenten endret denne siden. Endringene dine som ikke er lagret, beholdes: kopier det du trenger, og åpne siden på nytt for å se assistentens endringer.",

@@ -633,6 +633,7 @@ import {
   loadStorefront,
   storeTheme,
   filePreviewUrl,
+  signPreviewUrl,
   gitFlowOf,
   fileHistory,
   historyStatus,
@@ -1202,12 +1203,28 @@ function openPreview() {
     if (templateUrl) window.open(templateUrl, "_blank", "noopener");
   } else if (file) {
     const href = filePreviewUrl(file, designer.gitFlow.value, storefront.value, !!designer.status.value.hasChanges);
-    if (href) window.open(href, "_blank", "noopener");
-  } else if (storefront.value && designer.groupId.value) {
+    // the git preview is the platform's page, which makes the storefront's link itself
+    if (href && designer.gitFlow.value) window.open(href, "_blank", "noopener");
+    else if (href) openStorefrontPreview(file.storeId, href);
+  } else if (storefront.value && designer.groupId.value && designer.storeId.value) {
     const pageUrl = storefrontPage(storefront.value.url, storefront.value.previewPath);
     pageUrl?.searchParams.set("pageId", designer.groupId.value);
-    if (pageUrl) window.open(pageUrl, "_blank", "noopener");
+    if (pageUrl) openStorefrontPreview(designer.storeId.value, pageUrl.toString());
   }
+}
+
+// A browser opens a tab only right on the click, so the tab is opened first and sent to the preview link once the server made it.
+function openStorefrontPreview(storeId: string, href: string) {
+  const tab = window.open("about:blank", "_blank");
+  if (!tab) return;
+  tab.opener = null;
+  signPreviewUrl(storeId, href).then(
+    (signed) => tab.location.replace(signed),
+    () => {
+      tab.close();
+      notification.error(t("SITE_BUILDER.DESIGNER.OPEN_PREVIEW_FAILED"));
+    },
+  );
 }
 
 const sharedPanel = ref<InstanceType<typeof SharedPanel>>();
