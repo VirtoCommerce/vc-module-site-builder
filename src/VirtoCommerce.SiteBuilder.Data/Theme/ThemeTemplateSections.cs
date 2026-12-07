@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
@@ -42,8 +43,10 @@ public static class ThemeTemplateSections
     }
 
     /// <summary>The document the storefront renders for the type while the theme has no file for it; null when the storefront sends none.</summary>
-    public static JObject GetBuiltInDocument(JObject catalog, string templateType) =>
-        FindTemplate(catalog, templateType).Template?["default"] is JObject document && document["content"] is JArray ? document : null;
+    public static string GetBuiltInDocument(JObject catalog, string templateType) =>
+        FindTemplate(catalog, templateType).Template?["default"] is JObject document && document["content"] is JArray
+            ? document.ToString(Formatting.None)
+            : null;
 
     // as the designer finds it: by the template its preview shows, or by its own key
     private static (string Key, JObject Template) FindTemplate(JObject catalog, string templateType)

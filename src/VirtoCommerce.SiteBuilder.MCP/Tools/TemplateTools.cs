@@ -265,16 +265,10 @@ public class TemplateTools(
     {
         var main = ThemeTemplateMainSections.GetMainSection(key);
         var schemas = await editSourcesFactory.Create(user, storeId).GetSchemasAsync([main], cancellationToken);
-        var content = ThemeTemplateSections.GetBuiltInDocument(schemas == null ? null : JObject.Parse(schemas.ToJsonString()), type)?.ToString(Formatting.None);
-        if (!string.IsNullOrWhiteSpace(copyOf))
-        {
-            content = await ReadCopySourceAsync(user, storeId, key, type, templates, copyOf, content, cancellationToken);
-        }
-        else if (!ThemeTemplates.BuiltIn.Contains(key))
-        {
-            throw new McpException($"The theme has no template '{key}'. To create it, pass copy_of, the {type} template to start from; to edit a " +
-                "template, pass a key search_templates lists.");
-        }
+        var builtIn = ThemeTemplateSections.GetBuiltInDocument(schemas == null ? null : JObject.Parse(schemas.ToJsonString()), type);
+        var content = string.IsNullOrWhiteSpace(copyOf)
+            ? GetBuiltInStart(key, type, builtIn)
+            : await ReadCopySourceAsync(user, storeId, key, type, templates, copyOf, builtIn, cancellationToken);
 
         var root = JsonNode.Parse(content ?? ThemeFileEdits.EmptyDocument(PageDocumentKind.Template)) as JsonObject;
         root?.Remove("version");
@@ -294,6 +288,12 @@ public class TemplateTools(
 
         return editor;
     }
+
+    private static string GetBuiltInStart(string key, string type, string builtIn) =>
+        ThemeTemplates.BuiltIn.Contains(key)
+            ? builtIn
+            : throw new McpException($"The theme has no template '{key}'. To create it, pass copy_of, the {type} template to start from; to edit a " +
+                "template, pass a key search_templates lists.");
 
     private async Task<string> ReadCopySourceAsync(ClaimsPrincipal user, string storeId, string key, string type, IList<ThemeTemplate> templates,
         string copyOf, string builtIn, CancellationToken cancellationToken)
