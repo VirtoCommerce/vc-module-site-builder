@@ -1,12 +1,13 @@
 <template>
   <VcDropdown
-    v-if="types.length"
-    v-model="open"
+    v-model="menuOpen"
+    class="pd-add-block"
     :items="types"
+    :aria-label="$t('SITE_BUILDER.DESIGNER.ADD_BLOCK')"
     floating
     close-on-select
     placement="bottom-start"
-    @item-click="(x: { type: string }) => designer.addBlock(section.id, x.type)"
+    @item-click="add"
   >
     <template #trigger="trigger">
       <slot v-bind="trigger" />
@@ -31,10 +32,16 @@ import type { Designer } from "../useDesigner";
 import { iconOf } from "../schema";
 
 const props = defineProps<{ designer: Designer; section: Item }>();
-defineSlots<{ default(props: { isActive: boolean; toggle: () => void }): unknown }>();
+defineSlots<{
+  default(props: { isActive: boolean; toggle: () => void; open: () => void; close: () => void; panelId: string }): unknown;
+}>();
 
-const open = ref(false);
+const menuOpen = ref(false);
 const types = computed(() => props.designer.blockTypes(props.section));
+
+function add(item: { type: string }) {
+  props.designer.addBlock(props.section.id, item.type);
+}
 </script>
 
 <style lang="scss" scoped>

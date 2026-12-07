@@ -14,7 +14,6 @@ using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
-using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
@@ -30,12 +29,9 @@ public class PageDraftTools(
     IGroupedPageService groupedPageService,
     IGroupedPageContentService pageContentService,
     IDesignerOperationService designerOperationService,
-    ISiteBuilderSharedComponentService sharedComponentService,
-    ISiteBuilderSharedComponentContentService sharedComponentContentService,
-    ISchemaCatalogService schemaCatalogService,
-    ICustomSectionService customSectionService,
     ISiteBuilderContentQueryService contentQueryService,
     SectionTypeFindings sectionTypeFindings,
+    PageEditSourcesFactory editSourcesFactory,
     ILogger<PageDraftTools> logger)
 {
     private const int MaxOperations = 100;
@@ -55,7 +51,8 @@ public class PageDraftTools(
         "the page's sections. Call it with dryRun first to show the user the change. A page stored as a file is named " +
         "by its path ('pages/about.page') with store_id, and holds no Shared Component. A section it adds of a custom section " +
         "type the theme does not hold, or holds only as a draft, is saved with a warning: the page can still be published, but " +
-        "the section shows nothing until the type is published. Not for the page's name, address, language, audience or dates.")]
+        "the section shows nothing until the type is published. A section of a type that starts with custom- but is not a valid name is " +
+        "saved with a warning too: it shows nothing in its place. Not for the page's name, address, language, audience or dates.")]
     public async Task<PageDraftEdit> EditPageDraft(
         RequestContext<CallToolRequestParams> context,
         [Description("Id of the page (a Landing Page or a language version of a Multilanguage Page), as search_site_pages returns it, " +
@@ -132,6 +129,7 @@ public class PageDraftTools(
         preview.Sections = SectionRow.From(saved.Sections);
         AddPublishedWarning(preview, group);
         AddWarnings(preview, templateWarnings);
+        ThemeFiles.AddSchemaWarnings(preview, editor, group.StoreId);
         AddWarnings(preview, await GetSectionTypeWarningsAsync(context.User, group.StoreId, group.Name, before, saved, group, cancellationToken));
 
         return preview;
@@ -194,6 +192,7 @@ public class PageDraftTools(
 
         preview.Sections = SectionRow.From(saved.Sections);
         AddWarnings(preview, templateWarnings);
+        ThemeFiles.AddSchemaWarnings(preview, editor, page.StoreId);
         AddWarnings(preview, await GetSectionTypeWarningsAsync(context.User, page.StoreId, page.PageId, before, saved, group: null, cancellationToken));
 
         if (dryRun)
@@ -300,9 +299,7 @@ public class PageDraftTools(
             .Where(x => x != null)
             .ToList();
 
-    private PageEditSources CreateSources(RequestContext<CallToolRequestParams> context, string storeId) =>
-        new(authorizationService, groupedPageService, pageContentService, sharedComponentService, sharedComponentContentService, schemaCatalogService,
-            customSectionService, context.User, storeId);
+    private PageEditSources CreateSources(RequestContext<CallToolRequestParams> context, string storeId) => editSourcesFactory.Create(context.User, storeId);
 
     private static void EnsureOperations(PageEditOperation[] operations)
     {

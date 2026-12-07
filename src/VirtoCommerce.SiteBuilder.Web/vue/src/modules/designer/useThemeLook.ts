@@ -5,7 +5,7 @@ import { THEME_FILES } from "./history";
 import { clone, isRecord } from "./json";
 import { addFont, readStyles, removeFont, setShadow, setStyleToken, type StyleTokens, type ThemeFont } from "./themeStyles";
 import type { ColorScheme } from "./previewMessages";
-import { LOOK_FILES, brandFile, lookDraft, lookFiles, readBrand, readColors, settingsDataPath, type BrandField, type ThemeLook } from "./themeLook";
+import { LOOK_FILES, brandFile, lookDraft, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
 import { undoStep, withGenerated, withStep, type GeneratedPalettes, type PaletteStep } from "./paletteContrast";
 
 const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {}, styles: {} });
@@ -39,7 +39,7 @@ export function useThemeLook() {
       const files = await Promise.all(paths.map((path) => api.loadThemeFile(storeId, path)));
       const [brand, light, dark, styles] = files.map((x) => x.content);
       hasBrandFile.value = isRecord(brand);
-      const settingsData = hasBrandFile.value ? undefined : (await api.loadThemeFile(storeId, settingsDataPath(theme))).content;
+      const settingsData = hasBrandFile.value ? undefined : (await api.loadThemeFile(storeId, THEME_FILES.settingsData(theme))).content;
       eTags = Object.fromEntries(paths.map((path, i) => [path, files[i].eTag]));
       saved.value = { brand: readBrand(brand, settingsData), light: readColors(light), dark: readColors(dark), styles: readStyles(styles) };
       look.value = clone(saved.value);

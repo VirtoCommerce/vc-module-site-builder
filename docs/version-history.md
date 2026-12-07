@@ -1,14 +1,14 @@
 # Page Version History
 
 The designer can show every version of the page you have open — what is published, and what somebody has
-saved but not published yet — and let you continue editing from any of them.
+saved but not published yet — and restore any of them.
 
 This works only for stores whose pages are kept in a git repository (the content git flow). Without it a
 draft overwrites the page and no versions are kept, so the **Version history** button is not shown at all.
 
 In the Admin Shell, versions are restored from the designer's **Version history** panel. The site's **History**
-widget holds only the repository settings (turning history on or off, testing the connection), so to restore a
-version, open the page in the designer.
+widget shows the repository and its settings (turning history on or off, testing the connection), not the versions,
+so to restore a version, open the page in the designer.
 
 ## Where it comes from
 

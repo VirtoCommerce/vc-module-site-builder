@@ -80,7 +80,7 @@ public static class ReviewedVersions
     {
         ChangePreview.ThemeFile => $"'{change.ObjectId}'",
         ChangePreview.MultilanguagePage => $"Multilanguage Page '{change.ObjectId}'",
-        ChangePreview.SharedComponent => $"Shared Component '{change.ObjectId}' or a page its sections are copied from",
+        ChangePreview.SharedComponent => $"Shared Component '{change.ObjectId}', a page its sections are copied from, or the schemas and store language its new sections and blocks are made from",
         LinkListTools.ObjectType => "A link list",
         "version" => $"A draft that restoring version '{change.ObjectId}' overwrites",
         _ => $"Page '{change.ObjectId}'",

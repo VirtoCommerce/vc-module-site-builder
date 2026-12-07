@@ -39,9 +39,6 @@ export const LOOK_HISTORY: readonly ThemePart[] = Object.values(LOOK_FILES);
 
 const LOOK_PARTS = Object.keys(LOOK_FILES) as LookPart[];
 
-/** Read only for the logos of a theme without a brand file, and never written. */
-export const settingsDataPath = (theme: string) => `${theme}/config/settings_data.json`;
-
 const SETTINGS_LOGOS: Record<BrandField, string> = {
   logoUrl: "logo_image",
   secondaryLogoUrl: "logo_inverted_image",

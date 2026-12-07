@@ -365,8 +365,7 @@ describe("useDesigner: editing and saving", () => {
     pageStatus = { published: true, hasChanges: true };
     themeStatus = { publication: 3, drafts: ["sections/header-group.json", "config/template_rules.json", "config/brand.json", "config/settings_data.json"] };
     await openDatabasePage();
-    // The designer does not discard the theme settings.
-    expect(designer.discardable.value).toEqual({ page: true, theme: ["rules", "header", "brand"] });
+    expect(designer.discardable.value).toEqual({ page: true, theme: ["rules", "header", "brand", "settingsData"] });
 
     await designer.discardDrafts({ page: true, theme: ["header", "footer"] });
 
@@ -376,12 +375,21 @@ describe("useDesigner: editing and saving", () => {
     expect(discards[0].body).toEqual({ page: { groupId: "g1" }, themeFiles: ["default/sections/header-group.json"] });
   });
 
-  it("does not offer a theme draft with nothing live: it is the file's only copy", async () => {
+  it("offers a theme draft with nothing live too, as one the discard deletes, and discards it as its theme file", async () => {
     pageStatus = { published: true, hasChanges: true };
-    themeStatus = { publication: 3, drafts: ["sections/header-group.json", "config/brand.json"], newDrafts: ["config/brand.json"] };
+    themeStatus = {
+      publication: 3,
+      drafts: ["sections/header-group.json", "config/brand.json", "config/settings_data.json", "custom-sections/custom-numbers.json"],
+      newDrafts: ["config/brand.json", "config/settings_data.json", "custom-sections/custom-numbers.json"],
+    };
     await openDatabasePage();
 
-    expect(designer.discardable.value).toEqual({ page: true, theme: ["header"] });
+    expect(designer.discardable.value).toEqual({ page: true, theme: ["header", "brand", "settingsData", "custom-numbers"] });
+    expect(designer.neverPublished.value).toEqual(["brand", "settingsData", "custom-numbers"]);
+
+    await designer.discardDrafts({ page: false, theme: ["brand", "settingsData"] });
+
+    expect(platform.to("/api/site-builder/designer/discard")[0].body).toEqual({ themeFiles: ["default/config/brand.json", "default/config/settings_data.json"] });
   });
 
   it("offers an agent's first draft of the styles, as the designer has fields for a part of them only", async () => {
@@ -415,12 +423,16 @@ describe("useDesigner: editing and saving", () => {
     expect(platform.to("/api/site-builder/designer/discard")).toHaveLength(1);
   });
 
-  it("does not offer a template with nothing live to go back to", async () => {
+  it("offers a template with nothing live too, as one the discard deletes, and discards it as its theme file", async () => {
     themeStatus = { publication: 3, drafts: ["templates/product.json"], newDrafts: ["templates/product.json"] };
     await openTemplate();
 
-    expect(designer.status.value.hasChanges).toBe(true);
-    expect(designer.discardable.value.page).toBe(false);
+    expect(designer.discardable.value.page).toBe(true);
+    expect(designer.neverPublished.value).toEqual(["page"]);
+
+    await designer.discardDrafts({ page: true, theme: [] });
+
+    expect(platform.to("/api/site-builder/designer/discard")[0].body).toEqual({ themeFiles: ["default/templates/product.json"] });
   });
 
   it("offers a template with a live version to go back to", async () => {
@@ -428,6 +440,7 @@ describe("useDesigner: editing and saving", () => {
     await openTemplate();
 
     expect(designer.discardable.value.page).toBe(true);
+    expect(designer.neverPublished.value).toEqual([]);
   });
 
   it("never discards a theme draft not chosen: a page alone leaves the store's theme drafts", async () => {

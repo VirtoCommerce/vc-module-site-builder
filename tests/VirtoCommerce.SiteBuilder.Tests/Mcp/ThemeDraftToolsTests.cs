@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using VirtoCommerce.MCP.Testing;
-using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using Xunit;
 using static VirtoCommerce.SiteBuilder.Tests.Mcp.McpTestContext;
@@ -66,7 +65,7 @@ public sealed class ThemeDraftToolsTests : IAsyncDisposable
     public async Task ASectionAddedToTheHeader_HoldsTheDefaultBlocksOfItsSchema()
     {
         await _context.SeedThemeAsync(StoreA);
-        await new SchemaCatalogService(_context.ThemeStorage).SaveAsync(StoreA, """
+        await _context.SaveCatalogAsync(StoreA, """
             {
               "sections": {
                 "site-header": {},
@@ -74,7 +73,7 @@ public sealed class ThemeDraftToolsTests : IAsyncDisposable
               },
               "blocks": { "announcement": { "settings": [ { "id": "text", "type": "string", "translatable": true, "default": "Announce something here" } ] } }
             }
-            """, TestContext.Current.CancellationToken);
+            """);
         _context.SeedThemeFile(StoreA, "sections/header-group.json", Header);
         var read = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "header", dryRun = true })).EnsureSucceeded().Read<ThemeFileChange>();
 
@@ -87,8 +86,8 @@ public sealed class ThemeDraftToolsTests : IAsyncDisposable
         })).EnsureSucceeded().Read<ThemeFileChange>();
 
         Assert.Equal(1, change.Sections[0].BlockCount);
-        var saved = JsonNode.Parse(_context.ReadThemeFile(StoreA, "sections/header-group.json", draft: true)!)!;
-        Assert.Equal("Announce something here", saved["content"]![0]!["blocks"]![0]!["text"]!.GetValue<string>());
+        var saved = JsonNode.Parse(_context.ReadThemeFile(StoreA, "sections/header-group.json", draft: true));
+        Assert.Equal("Announce something here", saved["content"][0]["blocks"][0]["text"].GetValue<string>());
     }
 
     [Fact]

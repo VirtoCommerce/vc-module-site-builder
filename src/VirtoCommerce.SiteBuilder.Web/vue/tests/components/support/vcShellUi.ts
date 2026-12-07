@@ -88,10 +88,15 @@ export const VcBlade = defineComponent({
   },
 });
 
+// As VcBanner: the title stands apart from the content, which is the part the banner folds under "Show more".
 export const VcBanner = defineComponent({
   name: "VcBanner",
   props: { variant: String, icon: String },
-  setup: (_, { slots }) => () => h("div", { role: "alert" }, [slots.title?.(), slots.default?.()]),
+  setup: (_, { slots }) => () =>
+    h("div", { role: "alert" }, [
+      slots.title && h("div", { class: "vc-banner__title" }, slots.title()),
+      slots.default && h("div", { class: "vc-banner__content" }, slots.default()),
+    ]),
 });
 
 export const VcStatus = defineComponent({ name: "VcStatus", props: { variant: String }, setup: (_, { slots }) => () => h("span", slots.default?.()) });
@@ -134,6 +139,8 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
       clearable: Boolean,
       maxlength: { type: [String, Number], default: maxlength },
       debounce: [String, Number],
+      error: Boolean,
+      errorMessage: String,
     },
     emits: ["update:modelValue", "blur"],
     setup: (props, { emit, attrs }) => {
@@ -162,6 +169,7 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
             ? h("button", { type: "button", class: "vc-input__clear", "aria-label": "Clear", onClick: () => emit("update:modelValue", null) })
             : null,
           props.hint ? h("small", props.hint) : null,
+          props.error && props.errorMessage ? h("small", { role: "alert" }, props.errorMessage) : null,
         ]);
     },
     inheritAttrs: false,

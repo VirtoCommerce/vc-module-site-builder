@@ -217,23 +217,9 @@ public class ThemeDraftService(
         }
     }
 
-    /// <summary>
-    /// A draft of a file never published is its only copy and stays, but for a custom section type's: discarding it is how a type that
-    /// was never published is removed, and the styles': the designer has fields for a part of them only.
-    /// </summary>
-    protected virtual DraftDiscardStatus GetDiscardStatus(ThemeDraft draft, string publishedContent)
-    {
-        if (draft.Content == null)
-        {
-            return DraftDiscardStatus.NoDraft;
-        }
-
-        var file = draft.Storage.GetLivePath(draft.File);
-
-        return publishedContent == null && ThemeCustomSections.GetCustomSectionType(file) == null && file != ThemeStorage.StylesFile
-            ? DraftDiscardStatus.OnlyCopy
-            : DraftDiscardStatus.Discarded;
-    }
+    /// <summary>A draft of a file never published goes as well, and the file with it.</summary>
+    protected virtual DraftDiscardStatus GetDiscardStatus(ThemeDraft draft, string publishedContent) =>
+        draft.Content == null ? DraftDiscardStatus.NoDraft : DraftDiscardStatus.Discarded;
 
     protected virtual async Task RestoreDraftsAsync(string storeId, IList<ThemeDraft> drafts)
     {

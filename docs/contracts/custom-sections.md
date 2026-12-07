@@ -315,12 +315,13 @@ A template may place a custom type the theme holds: its save checks the theme's 
 publishes. A page's save does not check that a type it places exists, and nothing refuses to publish such a page: it is
 published, and the storefront shows nothing in place of those sections. `edit_page_draft` warns when it adds a section of
 a type the theme holds only as a draft, or not at all, `create_page` when the page it creates places one, whatever its
-kind, naming the language of a language version, and `get_publish_readiness` and the dry run of `publish_page`, which the
-approver of the publication sees, warn of a page that places one. A header or footer group may not place one, since the
-storefront renders only the group's own sections there: a save and a publication refuse it, and the first publication,
-from the live files, leaves it out of the group. A section of the group places one when its type has the form of a
-type; a block, at any depth, only when its type is one the theme holds, or a section the catalog marks custom, and is
-no block of the catalog, since the prefix is reserved for sections only.
+kind, and `get_publish_readiness` and the dry run of `publish_page`, which the approver of the publication sees, warn of a
+page that places one; the last three name the language of a language version. A section whose type starts with `custom-`
+but is not a valid name is warned of the same way, as a name no type can have. A header or footer group may not place
+one, since the storefront renders only the group's own sections there: a save and a publication refuse it, and the first
+publication, from the live files, leaves it out of the group. A section of the group places one when its type has the
+form of a type; a block, at any depth, only when its type is one the theme holds, or a section the catalog marks custom,
+and is no block of the catalog, since the prefix is reserved for sections only.
 
 Kit tags and behaviors are checked against the `kit` of the catalog the save names, or the publication publishes with;
 with no catalog, or a catalog without `kit`, a type that uses one is refused. The first publication, from the live

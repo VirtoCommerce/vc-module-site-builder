@@ -24,7 +24,6 @@ using VirtoCommerce.SiteBuilder.Core.GitContent;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
-using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
@@ -227,7 +226,7 @@ public class SiteBuilderResources(
     {
         await EnsureStoreAsync(authorizationService, user, storeId);
 
-        return await schemaCatalogService.GetCatalogWithCustomSectionsAsync(customSectionService, storeId, cancellationToken: cancellationToken);
+        return await ThemeFiles.GetCatalogWithCustomSectionsAsync(schemaCatalogService, customSectionService, storeId, types: null, cancellationToken);
     }
 
     internal static Task EnsureStoreAsync(IAuthorizationService authorizationService, ClaimsPrincipal user, string storeId)

@@ -18,6 +18,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<SectionTypePages>();
         services.AddTransient<RemovedSectionTypes>();
         services.AddTransient<SectionTypeFindings>();
+        services.AddTransient<PageEditSourcesFactory>();
         services.AddTransient<ThemeDryRuns>();
         services.AddTransient<PublicationDryRuns>();
         services.AddTransient<FilePageShipping>();

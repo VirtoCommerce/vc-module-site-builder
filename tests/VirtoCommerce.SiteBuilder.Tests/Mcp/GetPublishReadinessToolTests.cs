@@ -135,6 +135,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         Assert.Equal(McpFindingSeverities.Warning, finding.Severity);
         Assert.Equal("page 'live' (Page live, fr-FR)", finding.Evidence);
         Assert.Contains("languages: ['fr-FR']", finding.Fix, StringComparison.Ordinal);
+        Assert.StartsWith("fr-FR: Publishing every language skips this version", finding.Title, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -258,6 +259,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
 
         Assert.Contains("a custom section type the theme does not hold, holds only as a draft or holds with unpublished changes", tool.Description,
             StringComparison.Ordinal);
+        Assert.Contains("a section type that starts with custom- but is not a valid name", tool.Description, StringComparison.Ordinal);
         Assert.Contains("palette, styles and custom section types",
             tool.InputSchema.GetProperty("properties").GetProperty("theme").GetProperty("description").GetString(), StringComparison.Ordinal);
     }
@@ -364,6 +366,51 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         Assert.Contains("(custom-stats)", finding.Title, StringComparison.Ordinal);
         Assert.Contains("create_section_type", finding.Fix, StringComparison.Ordinal);
         Assert.DoesNotContain(readiness.Findings, x => x.Id == "section-type-unpublished");
+    }
+
+    [Theory]
+    [InlineData("custom-Agent-Test")]
+    [InlineData("custom-agent-test-")]
+    public async Task APageThatPlacesATypeThatIsNoValidCustomSectionTypeName_IsWarned(string type)
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedDraft("stats", StoreA, $$"""{ "settings": {}, "content": [ { "id": "s1", "type": "{{type}}" } ] }""");
+
+        var readiness = await CheckAsync(Reader(), new { page_id = "stats" });
+
+        Assert.True(readiness.Ready);
+        var finding = Assert.Single(readiness.Findings, x => x.Id == "section-type-invalid");
+        Assert.Equal(McpFindingSeverities.Warning, finding.Severity);
+        Assert.Contains($"('{type}')", finding.Title, StringComparison.Ordinal);
+        Assert.Contains("^custom-[a-z0-9]+(?:-[a-z0-9]+)*$", finding.Evidence, StringComparison.Ordinal);
+        Assert.DoesNotContain(readiness.Findings, x => x.Id == "section-type-missing");
+    }
+
+    [Fact]
+    public async Task AMultilanguagePage_NamesTheLanguageOfEachVersionsFinding()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        const string content = """{ "settings": {}, "content": [ { "id": "s1", "type": "custom-stats" } ] }""";
+        _context.SeedDraft("ml-en", StoreA, content, multilanguagePageId: "ml");
+        _context.SeedDraft("ml-fr", StoreA, content, language: "fr-FR", multilanguagePageId: "ml");
+        _pages.ChangeGroup("ml-en", x => x.Name = "Stats");
+        _pages.ChangeGroup("ml-fr", x => x.Name = "Stats");
+        _context.AddMultilanguagePages(Root("ml", StoreA));
+        _context.MultilanguagePageOperations
+            .Setup(x => x.PublishAllAsync(It.IsAny<MultilanguagePagePublishAllOperationRequest>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                var preview = new SiteBuilderChangePreview { AffectsPublished = true };
+                preview.AddObject("page", "ml-en", "v-en").AddField("status", "Draft", "Published");
+                preview.AddObject("page", "ml-fr", "v-fr").AddField("status", "Draft", "Published");
+                return SiteBuilderOperationResult.DryRun<MultilanguagePageBatchResult>(preview);
+            });
+
+        var readiness = await CheckAsync(Reader(), new { multilanguage_page_id = "ml" });
+
+        const string missing = "Page 'Stats' places custom section types the theme does not hold (custom-stats)";
+        Assert.Equal([$"en-US: {missing}", $"fr-FR: {missing}"],
+            readiness.Findings.Where(x => x.Id == "section-type-missing").Select(x => x.Title[..(missing.Length + 7)]).Order(StringComparer.Ordinal));
     }
 
     [Fact]
