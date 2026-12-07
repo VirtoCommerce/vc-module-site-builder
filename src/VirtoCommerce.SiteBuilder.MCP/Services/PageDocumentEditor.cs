@@ -71,8 +71,8 @@ public sealed class PageDocumentEditor
     // The edit added a section or block while the store has no schema catalog, so they start without the defaults of their types.
     public bool SchemasMissing { get; private set; }
 
-    // Section and block types the edit added that the store's schema catalog does not have, so they start without defaults. On a page, stored as a
-    // file or not, section types that start with custom- are left out: each gets a warning of its own, valid name or not.
+    // Section types the edit added that the store's schema catalog does not have, so they start without defaults. On a page, stored as a
+    // file or not, those that start with custom- are left out: each gets a warning of its own, valid name or not.
     public IList<string> UnknownSectionTypes { get; private set; } = [];
 
     public IList<string> UnknownBlockTypes { get; private set; } = [];
@@ -759,7 +759,7 @@ public sealed class PageDocumentEditor
         if (string.IsNullOrEmpty(PageLanguage))
         {
             throw new EditException($"'{path}' holds one text for every language, so language does not apply; set it without language.",
-                mayLackDefaults: current == null);
+                mayLackDefaults: current == null && !StartsWithOneText);
         }
 
         if (!language.Equals(PageLanguage, StringComparison.OrdinalIgnoreCase))

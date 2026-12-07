@@ -45,14 +45,13 @@ describe("restoring a version", () => {
 describe("restoring while there are unsaved changes", () => {
   const button = (wrapper: VueWrapper, text: string) => wrapper.findAll("button").filter((x) => x.text() === text);
 
-  it("is not offered, and the alert above the list says why in its title and offers Save and a Discard of the unsaved changes in place of the footer's Discard", async () => {
+  it("is not offered, and the alert above the list says why in its title and offers Save and a Discard of the unsaved changes, beside the footer's Discard all", async () => {
     const wrapper = await mountPanel({ dirty: true, canDiscard: true });
 
     expect(wrapper.find('[role="alert"] .vc-banner__title').text()).toBe("You have unsaved changes. Save or discard them to restore an earlier version.");
     expect(restore(wrapper).attributes("disabled")).toBeDefined();
     expect(restore(wrapper).attributes("title")).toBeUndefined();
-    expect(button(wrapper, "Discard all changes")).toHaveLength(0);
-    expect(wrapper.find(".vh__footer").exists()).toBe(false);
+    expect(wrapper.find(".vh__footer").text()).toBe("Discard all changes");
 
     await button(wrapper, "Save")[0].trigger("click");
     await button(wrapper, "Discard")[0].trigger("click");
@@ -62,7 +61,7 @@ describe("restoring while there are unsaved changes", () => {
     expect(wrapper.emitted("discard")).toBeUndefined();
   });
 
-  it("is offered again once the changes are saved, and the footer has its Discard back", async () => {
+  it("is offered again once the changes are saved", async () => {
     const wrapper = await mountPanel({ dirty: true, canDiscard: true });
 
     await wrapper.setProps({ dirty: false });

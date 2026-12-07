@@ -400,7 +400,7 @@
         "DISCARD_REMOVE_PART_TITLE": "למחוק את \"{name}\"?",
         "DISCARD_REMOVE_PART": "הקובץ מעולם לא פורסם ואין לו עותק אחר, ולכן לא ניתן לשחזר אותו. האתר שפורסם לא ישתנה.",
         "DISCARD_REMOVE_CONFIRM": "ביטול ומחיקה",
-        "DISCARD_CONFIRM": "ביטול",
+        "DISCARD_CONFIRM": "מחיקת השינויים",
         "DISCARD_CANCEL": "ביטול",
         "DISCARDED": "השינויים שלא פורסמו בוטלו",
         "DISCARD_FAILED": "לא ניתן היה לבטל את השינויים.",

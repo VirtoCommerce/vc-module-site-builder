@@ -1129,7 +1129,7 @@ describe("the theme's custom section types", () => {
     expect(page.lastDraft()?.theme).not.toHaveProperty("templates");
   });
 
-  it("list the templates again once Discard deletes a template never published, which stays open as a new one", async () => {
+  it("list the templates again once Discard deletes a template never published, which stays open as a new one, not published", async () => {
     const PATH = "default/templates/page.printers.json";
     const page = await openPage([]);
     platform
@@ -1151,6 +1151,7 @@ describe("the theme's custom section types", () => {
     expect(listings()).toBe(listed + 1);
     expect(page.designer.file.value?.path).toBe(PATH);
     expect(page.designer.templateIsNew.value).toBe(true);
+    expect(page.designer.status.value.published).toBe(false);
   });
 
   it("are not taken from the publication before when the theme's custom sections cannot be listed after another one", async () => {

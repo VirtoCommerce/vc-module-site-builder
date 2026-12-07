@@ -138,7 +138,7 @@
     </div>
 
     <footer
-      v-if="hasMore || discardInFooter"
+      v-if="hasMore || canDiscard"
       class="vh__footer"
     >
       <button
@@ -151,7 +151,7 @@
         {{ $t("SITE_BUILDER.DESIGNER.HISTORY.MORE") }}
       </button>
       <button
-        v-if="discardInFooter"
+        v-if="canDiscard"
         type="button"
         class="vh__wide vh__wide--danger"
         :disabled="busy"
@@ -198,9 +198,6 @@ const hasMore = ref(false);
 const cursor = ref<string>();
 const loading = ref(false);
 const failed = ref(false);
-
-// While there are unsaved changes the banner above the list offers Discard.
-const discardInFooter = computed(() => props.canDiscard && !props.dirty);
 
 // A file page marks every version its production branch holds as published, and the newest one is live.
 const liveId = computed(() => versions.value.find((x) => x.published)?.id);

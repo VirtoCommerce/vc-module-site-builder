@@ -183,7 +183,7 @@ public sealed class PageDocumentEditorTests
     [InlineData(PageDocumentKind.Template)]
     [InlineData(PageDocumentKind.SectionGroup)]
     [InlineData(PageDocumentKind.FilePage)]
-    public async Task AnAddedSectionsTextWithoutALanguage_ReplacesItsTextPerLanguageDefault(PageDocumentKind kind)
+    public async Task AnAddedSectionsTextWithoutALanguage_ReplacesItsDefault(PageDocumentKind kind)
     {
         _sources.Schemas = Schemas;
         var editor = PageDocumentEditor.Read(Document, kind);
