@@ -392,11 +392,12 @@ describe("useDesigner: editing and saving", () => {
     expect(platform.to("/api/site-builder/designer/discard")[0].body).toEqual({ themeFiles: ["default/config/brand.json", "default/config/settings_data.json"] });
   });
 
-  it("offers an agent's first draft of the styles, as the designer has fields for a part of them only", async () => {
-    themeStatus = { publication: 3, drafts: ["config/styles.json", "config/brand.json"], newDrafts: ["config/styles.json", "config/brand.json"] };
+  it("offers the styles' draft like the other theme parts, one never published too", async () => {
+    themeStatus = { publication: 3, drafts: ["config/styles.json"], newDrafts: ["config/styles.json"] };
     await openDatabasePage();
 
     expect(designer.discardable.value).toEqual({ page: false, theme: ["styles"] });
+    expect(designer.neverPublished.value).toEqual(["styles"]);
   });
 
   it("offers each custom section type with a draft, one never published too, and discards it as its theme file", async () => {
