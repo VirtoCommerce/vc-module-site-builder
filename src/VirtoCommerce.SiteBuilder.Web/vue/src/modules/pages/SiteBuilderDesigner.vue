@@ -1871,7 +1871,9 @@ watch([() => designer.themeStatus.value, themeName], async ([status, theme]) => 
         customSectionsNotice.value = undefined;
       })
       .catch((e) => {
-        if (request === themeFilesRead && e instanceof ApiError && e.status === 403) customSectionsNotice.value = t("SITE_BUILDER.DESIGNER.CUSTOM_SECTIONS_LIST_FORBIDDEN");
+        if (request !== themeFilesRead) return;
+        designer.customSectionTypes.value = readSavedCustomSections.keysOf(scope, status);
+        if (e instanceof ApiError && e.status === 403) customSectionsNotice.value = t("SITE_BUILDER.DESIGNER.CUSTOM_SECTIONS_LIST_FORBIDDEN");
       }),
   ]);
 });

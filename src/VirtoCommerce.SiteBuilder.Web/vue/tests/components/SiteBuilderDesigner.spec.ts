@@ -1153,6 +1153,18 @@ describe("the theme's custom section types", () => {
     expect(page.designer.templateIsNew.value).toBe(true);
   });
 
+  it("are not taken from the publication before when the theme's custom sections cannot be listed after another one", async () => {
+    let failing = false;
+    const page = await openPage(["custom-sections/custom-hero.json"], { listed: () => (failing ? status(500) : LISTED) });
+    expect(page.designer.customSectionTypes.value).toEqual(["custom-hero", "custom-promo"]);
+
+    failing = true;
+    page.designer.themeStatus.value = { publication: 4, drafts: ["custom-sections/custom-hero.json"], newDrafts: [] };
+    await flushPromises();
+
+    expect(page.designer.customSectionTypes.value).toBeUndefined();
+  });
+
   it("are left to the published snapshot while the theme has none", async () => {
     const page = await openPage(["templates/product.json"], { listed: () => [] });
 
