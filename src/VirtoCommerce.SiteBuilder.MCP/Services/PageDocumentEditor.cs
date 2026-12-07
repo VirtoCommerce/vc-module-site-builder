@@ -71,8 +71,8 @@ public sealed class PageDocumentEditor
     // The edit added a section or block while the store has no schema catalog, so they start without the defaults of their types.
     public bool SchemasMissing { get; private set; }
 
-    // Section and block types the edit added that the store's schema catalog does not have, so they start without defaults. On a page, section
-    // types that start with custom- are left out: each gets a warning of its own, valid name or not.
+    // Section and block types the edit added that the store's schema catalog does not have, so they start without defaults. On a page, stored as a
+    // file or not, section types that start with custom- are left out: each gets a warning of its own, valid name or not.
     public IList<string> UnknownSectionTypes { get; private set; } = [];
 
     public IList<string> UnknownBlockTypes { get; private set; } = [];
@@ -119,6 +119,9 @@ public sealed class PageDocumentEditor
     // the storefront picks the language in templates, section groups and pages stored as files only; elsewhere it shows the dictionary
     private bool KeepsOneText => _kind is PageDocumentKind.Page or PageDocumentKind.SharedComponent;
 
+    // The designer edits one text on a page stored as a file too, so a new item starts with one there.
+    private bool StartsWithOneText => KeepsOneText || _kind == PageDocumentKind.FilePage;
+
     private bool WarnsOfCustomSectionTypes => _kind is PageDocumentKind.Page or PageDocumentKind.FilePage;
 
     public string Write()
@@ -149,7 +152,7 @@ public sealed class PageDocumentEditor
             SchemasMissing = _schemas == null;
             UnknownSectionTypes = SchemasMissing ? [] : GetUnknownTypes(operations, "add_section");
             UnknownBlockTypes = SchemasMissing ? [] : GetUnknownTypes(operations, "add_block");
-            _defaultLanguage = KeepsOneText ? await sources.GetDefaultLanguageAsync(cancellationToken) : null;
+            _defaultLanguage = StartsWithOneText && AddsTextPerLanguage(operations) ? await sources.GetDefaultLanguageAsync(cancellationToken) : null;
         }
 
         for (var i = 0; i < operations.Count; i++)
@@ -287,7 +290,7 @@ public sealed class PageDocumentEditor
         }
 
         var item = SchemaDefaults.CreateItem(_schemas, type, block, _ids);
-        if (KeepsOneText)
+        if (StartsWithOneText)
         {
             item = (JsonObject)InOneText(item);
         }
@@ -303,7 +306,7 @@ public sealed class PageDocumentEditor
             {
                 SetValues(item, operation.Settings, operation.Language, page: false);
             }
-            catch (EditException ex) when (SchemasMissing)
+            catch (EditException ex) when (SchemasMissing && ex.MayLackDefaults)
             {
                 throw new EditException($"{ex.Message} The storefront has not sent the store's schema catalog yet, so the new {(block ? "block" : "section")} " +
                     "has none of the defaults and default blocks of its type. Open the store once in the designer (its preview sends the catalog), " +
@@ -665,7 +668,7 @@ public sealed class PageDocumentEditor
         }
 
         var block = FindListItem(GetBlocks(item), segments[1]) as JsonObject
-            ?? throw new EditException($"There is no block '{segments[1]}' for '{path}'.");
+            ?? throw new EditException($"There is no block '{segments[1]}' for '{path}'.", mayLackDefaults: true);
         SetItemValue(block, segments[BlockSettingStart..], value, language, path);
     }
 
@@ -755,7 +758,8 @@ public sealed class PageDocumentEditor
 
         if (string.IsNullOrEmpty(PageLanguage))
         {
-            throw new EditException($"'{path}' holds one text for every language, so language does not apply; set it without language.");
+            throw new EditException($"'{path}' holds one text for every language, so language does not apply; set it without language.",
+                mayLackDefaults: current == null);
         }
 
         if (!language.Equals(PageLanguage, StringComparison.OrdinalIgnoreCase))
@@ -808,6 +812,11 @@ public sealed class PageDocumentEditor
         return translations;
     }
 
+    // The store's language is read, and pinned in a review, only when a new item would start with a text per language.
+    private bool AddsTextPerLanguage(IEnumerable<PageEditOperation> operations) =>
+        operations.Where(x => OpName(x) is "add_section" or "add_block" && !string.IsNullOrWhiteSpace(x.Type))
+            .Any(x => ContainsTranslations(SchemaDefaults.CreateItem(_schemas, x.Type.Trim(), OpName(x) == "add_block", new HashSet<string>(StringComparer.Ordinal))));
+
     // A default's text per language would show as is where one text is kept, so it becomes the text of the page's language, else of the store's,
     // as in the designer.
     private JsonNode InOneText(JsonNode node) => node switch
@@ -852,5 +861,9 @@ public sealed class PageDocumentEditor
         return int.TryParse(segment, out var index) && index >= 0 && index < list.Count ? index : -1;
     }
 
-    public sealed class EditException(string message) : Exception(message);
+    // mayLackDefaults: the error can come from a default or a default block the new item would have had with the store's schema catalog.
+    public sealed class EditException(string message, bool mayLackDefaults = false) : Exception(message)
+    {
+        public bool MayLackDefaults { get; } = mayLackDefaults;
+    }
 }

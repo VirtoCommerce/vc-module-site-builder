@@ -163,8 +163,10 @@ public sealed class PageDocumentEditorTests
     [InlineData(PageDocumentKind.Page, "en-US", "greeting", "\"Hello\"")]
     [InlineData(PageDocumentKind.SharedComponent, null, "greeting", "\"Hallo\"")]
     [InlineData(PageDocumentKind.SharedComponent, null, "regional", "\"Servus\"")]
+    [InlineData(PageDocumentKind.FilePage, "en-US", "greeting", "\"Hello\"")]
+    [InlineData(PageDocumentKind.FilePage, null, "greeting", "\"Hallo\"")]
     [InlineData(PageDocumentKind.Template, "en-US", "greeting", """{"en-US":"Hello","de-DE":"Hallo"}""")]
-    public async Task ATextPerLanguageDefault_IsTheTextOfThePagesLanguage_ElseOfTheStores_WhereTheStorefrontShowsOneText(PageDocumentKind kind,
+    public async Task ATextPerLanguageDefault_IsTheTextOfThePagesLanguage_ElseOfTheStores_WhereTheDesignerKeepsOneText(PageDocumentKind kind,
         string pageLanguage, string type, string expected)
     {
         _sources.Schemas = Schemas;
@@ -468,6 +470,7 @@ public sealed class PageDocumentEditorTests
             editor.ApplyAsync([Op("add_section", type: "features", settings: new() { ["columns"] = columns })], _sources, CancellationToken.None));
 
         Assert.Contains("'columns' takes one text", error.Message);
+        Assert.DoesNotContain("schema catalog", error.Message);
     }
 
     [Theory]

@@ -148,7 +148,7 @@ public class PublishReadinessTools(
         if (await dryRuns.CheckPageAsync(user, group, unpublish, readiness, cancellationToken) && !unpublish)
         {
             readiness.Parts.Add(await ReadPagePartAsync(user, group, readiness, cancellationToken));
-            await AddPageFindingsAsync(group, readiness, cancellationToken);
+            await AddPageFindingsAsync(group, readiness, namesLanguage: true, cancellationToken);
         }
 
         return readiness;
@@ -181,7 +181,7 @@ public class PublishReadinessTools(
             if (await dryRuns.CheckLanguageVersionAsync(user, group, readiness, cancellationToken))
             {
                 readiness.Parts.Add(await ReadPagePartAsync(user, group, readiness, cancellationToken));
-                await AddPageFindingsAsync(group, readiness, cancellationToken);
+                await AddPageFindingsAsync(group, readiness, namesLanguage: false, cancellationToken);
                 audiences.Add(PageAudience.Describe(group));
             }
 
@@ -285,7 +285,8 @@ public class PublishReadinessTools(
         }
     }
 
-    private async Task AddPageFindingsAsync(GroupedSiteBuilderPage group, PublishReadiness readiness, CancellationToken cancellationToken)
+    // namesLanguage: false where the caller puts the language before each finding.
+    private async Task AddPageFindingsAsync(GroupedSiteBuilderPage group, PublishReadiness readiness, bool namesLanguage, CancellationToken cancellationToken)
     {
         foreach (var finding in PageAudience.GetFindings(group, DateTime.UtcNow))
         {
@@ -307,7 +308,8 @@ public class PublishReadinessTools(
             {
                 Id = "permalink-shared",
                 Severity = McpFindingSeverities.Warning,
-                Title = $"Another page serves the address '{group.Permalink}' in the same language, so the storefront picks one of them.",
+                Title = $"Another page serves the address '{group.Permalink}'" +
+                    (namesLanguage && !string.IsNullOrEmpty(group.CultureName) ? $" in {group.CultureName}" : string.Empty) + ", so the storefront picks one of them.",
                 Evidence = string.Join("; ", usage.Select(x => $"page '{x.GroupId}' ({CustomSectionText.Quote(x.Name)}, {x.CultureName})")),
                 Fix = "Give one of the pages another address with change_page_settings, or archive the other page in the designer.",
                 Category = "address",
