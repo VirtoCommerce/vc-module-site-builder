@@ -530,6 +530,7 @@
         "DELETE_REF_MORE": "och {count} till",
         "DELETE_FAILED": "Mallen {name} kunde inte tas bort.",
         "DELETE_CHANGED": "Mallen {name} ändrades under tiden och togs därför inte bort. Ta bort den igen för att ta bort den nya versionen.",
+        "DELETE_CHANGED_UNSAVED": "Mallen {name} ändrades under tiden och togs därför inte bort, och dina osparade ändringar i den ignorerades. Ta bort den igen för att ta bort den nya versionen.",
         "DELETED_DRAFT": "Mallen {name} är borttagen. Den försvinner från webbplatsen när du publicerar temat.",
         "DELETED_NOW": "Mallen {name} är borttagen.",
         "RESTORE_FAILED": "Mallen {name} kunde inte återställas.",

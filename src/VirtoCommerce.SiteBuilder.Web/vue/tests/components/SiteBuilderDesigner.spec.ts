@@ -14,6 +14,7 @@ import { pagesChanged, useUrlParams } from "../../src/modules/site-builder/compo
 import { PickAssetKey } from "../../src/modules/designer/types";
 import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
+import type { useTemplateRules } from "../../src/modules/designer/templateRules";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, popup } from "./support/vcShell";
 import { fakePlatform, status, themeETag, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
 
@@ -725,23 +726,46 @@ describe("the template switcher", () => {
       expect(items(wrapper)).toContain("Printers");
     });
 
-    it("reopens the open template that changed in the meantime, dropping the unsaved edits the confirmation named", async () => {
+    it("reads the open template again when it changed in the meantime, keeping the rule edits, and deletes the new version next", async () => {
       const wrapper = await openPrinters();
       await emit(wrapper, "open", "product.printers");
       const designer = designerOf(wrapper);
+      const { rules } = wrapper.vm as unknown as { rules: ReturnType<typeof useTemplateRules> };
       designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+      rules.rules.value = { ...rules.rules.value, product: [{ id: "printers", template: "product.printers" }] };
       await flushPromises();
       platform
-        .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({ [FILE]: { ...PAGE, content: [{ id: "hero-1", type: "hero", title: "Theirs" }] } }))
+        .on("GET", "/api/site-builder/designer/theme-file", (request: { query: Record<string, string> }) => ({
+          ...themeFileAnswer({ [FILE]: { ...PAGE, content: [{ id: "hero-1", type: "hero", title: "Theirs" }] } })(request as never),
+          ...(request.query.path === FILE && { eTag: '"theirs"' }),
+        }))
         .on("DELETE", TEMPLATE, status(412));
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(notification.error).toHaveBeenCalledWith(
+        "The Printers template changed in the meantime, so it wasn't deleted, and your unsaved changes to it were discarded. Delete it again to delete the new version.",
+      );
+      expect(designer.templateKey.value).toBe("product.printers");
+      expect(designer.doc.value.content[0]).toMatchObject({ title: "Theirs" });
+      expect(rules.dirty.value).toBe(true);
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(platform.to(TEMPLATE, "DELETE").map((x) => x.query.eTag)).toEqual([themeETag(FILE), '"theirs"']);
+    });
+
+    it("says a template that is not open changed in the meantime, and keeps the open one", async () => {
+      const wrapper = await openPrinters();
+      platform.on("DELETE", TEMPLATE, status(412));
 
       await emit(wrapper, "delete", "product.printers");
 
       expect(notification.error).toHaveBeenCalledWith(
         "The Printers template changed in the meantime, so it wasn't deleted. Delete it again to delete the new version.",
       );
-      expect(designer.templateKey.value).toBe("product.printers");
-      expect(designer.doc.value.content[0]).toMatchObject({ title: "Theirs" });
+      expect(designerOf(wrapper).templateKey.value).toBeUndefined();
+      expect(items(wrapper)).toContain("Printers");
     });
 
     it("brings a deleted template back by discarding its draft", async () => {

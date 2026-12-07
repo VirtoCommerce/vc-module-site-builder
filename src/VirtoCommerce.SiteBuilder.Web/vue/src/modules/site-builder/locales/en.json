@@ -530,6 +530,7 @@
         "DELETE_REF_MORE": "and {count} more",
         "DELETE_FAILED": "The {name} template couldn't be deleted.",
         "DELETE_CHANGED": "The {name} template changed in the meantime, so it wasn't deleted. Delete it again to delete the new version.",
+        "DELETE_CHANGED_UNSAVED": "The {name} template changed in the meantime, so it wasn't deleted, and your unsaved changes to it were discarded. Delete it again to delete the new version.",
         "DELETED_DRAFT": "The {name} template is deleted. It leaves the site when you publish the theme.",
         "DELETED_NOW": "The {name} template is deleted.",
         "RESTORE_FAILED": "The {name} template couldn't be brought back.",

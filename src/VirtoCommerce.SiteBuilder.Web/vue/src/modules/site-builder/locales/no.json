@@ -530,6 +530,7 @@
         "DELETE_REF_MORE": "og {count} til",
         "DELETE_FAILED": "Malen {name} kunne ikke slettes.",
         "DELETE_CHANGED": "Malen {name} ble endret i mellomtiden, så den ble ikke slettet. Slett den på nytt for å slette den nye versjonen.",
+        "DELETE_CHANGED_UNSAVED": "Malen {name} ble endret i mellomtiden, så den ble ikke slettet, og endringene du ikke hadde lagret i den, ble forkastet. Slett den på nytt for å slette den nye versjonen.",
         "DELETED_DRAFT": "Malen {name} er slettet. Den forsvinner fra nettstedet når du publiserer temaet.",
         "DELETED_NOW": "Malen {name} er slettet.",
         "RESTORE_FAILED": "Malen {name} kunne ikke gjenopprettes.",

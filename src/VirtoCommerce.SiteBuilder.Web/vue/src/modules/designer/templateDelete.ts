@@ -38,10 +38,8 @@ export function deleteConfirmation(status: ThemeStatus | undefined, theme: strin
   return "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE";
 }
 
-export function deleteTemplateUrl(storeId: string, key: string, eTag?: string) {
-  const query = new URLSearchParams({ storeId, key });
-  if (eTag) query.set("eTag", eTag);
-  return `/api/site-builder/theme/template?${query}`;
+export function deleteTemplateUrl(storeId: string, key: string, eTag: string) {
+  return `/api/site-builder/theme/template?${new URLSearchParams({ storeId, key, eTag })}`;
 }
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);

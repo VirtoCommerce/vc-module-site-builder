@@ -2005,12 +2005,18 @@ async function openTemplate(source: FilePage): Promise<"template" | "page" | "fa
 
 const mayDeleteTemplates = hasAccess(PERMISSIONS.update) && mayEditTemplates;
 
-async function notifyDeleteRefused(storeId: string, theme: string, key: string, name: string, e: unknown) {
+async function notifyDeleteRefused(key: string, name: string, e: unknown) {
   if (e instanceof ApiError && e.status === 412) {
-    notification.error(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED", { name }));
-    // The editor shows the changes, and a delete after it sends their version.
-    if (designer.templateKey.value === key) await openKey(storeId, theme, key);
-    else await designer.refreshThemeStatus();
+    if (designer.templateKey.value !== key) {
+      notification.error(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED", { name }));
+      await designer.refreshThemeStatus();
+      return;
+    }
+    // Edits of the old version would fail every save. Only the template is read again, so look and rule edits stay,
+    // and the next delete sends the new version.
+    const message = designer.dirty.value ? "SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED_UNSAVED" : "SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED";
+    notification.error(t(message, { name }));
+    await reopen().catch(() => undefined);
   } else if (e instanceof TemplateInUseError) {
     const lines = describeReferences(e.references, t);
     notification.error(
@@ -2032,7 +2038,7 @@ async function deleteTemplateKey(key: string) {
   const isOpen = () => designer.templateKey.value === key;
   const name = templateName(key);
   const path = templatePath(theme, key);
-  let version: string | undefined;
+  let version: string;
   try {
     // The version the editor shows, or else the one read before asking: a save after it refuses the deletion.
     [version] = await Promise.all([
@@ -2055,7 +2061,7 @@ async function deleteTemplateKey(key: string) {
     published = (await deleteTemplate(storeId, key, version)).published;
   } catch (e) {
     designer.busy.value = undefined;
-    await notifyDeleteRefused(storeId, theme, key, name, e);
+    await notifyDeleteRefused(key, name, e);
     return;
   }
   designer.busy.value = undefined;

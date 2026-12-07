@@ -530,6 +530,7 @@
         "DELETE_REF_MORE": "i {count} więcej",
         "DELETE_FAILED": "Nie udało się usunąć szablonu {name}.",
         "DELETE_CHANGED": "Szablon {name} został w międzyczasie zmieniony, więc nie został usunięty. Usuń go ponownie, aby usunąć nową wersję.",
+        "DELETE_CHANGED_UNSAVED": "Szablon {name} został w międzyczasie zmieniony, więc nie został usunięty, a niezapisane zmiany w nim zostały odrzucone. Usuń go ponownie, aby usunąć nową wersję.",
         "DELETED_DRAFT": "Szablon {name} został usunięty. Zniknie z witryny po opublikowaniu motywu.",
         "DELETED_NOW": "Szablon {name} został usunięty.",
         "RESTORE_FAILED": "Nie udało się przywrócić szablonu {name}.",

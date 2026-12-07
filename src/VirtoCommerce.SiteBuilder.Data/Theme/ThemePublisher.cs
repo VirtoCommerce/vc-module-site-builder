@@ -264,7 +264,7 @@ public class ThemePublisher(
     protected virtual async Task<IList<string>> ValidateDeletedTemplatesAsync(string storeId, ThemeSource source, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
-        foreach (var key in source.DeletedTemplates.Where(x => !ThemeTemplateDeletion.IsBuiltIn(x)).Order(StringComparer.Ordinal))
+        foreach (var key in source.DeletedTemplates.Where(x => !ThemeStorage.IsBuiltInTemplate(x)).Order(StringComparer.Ordinal))
         {
             var references = ThemeTemplateDeletion.FindRules(source.Rules, key)
                 .Concat(await templatePageReferenceService.FindAsync(storeId, key, cancellationToken))

@@ -25,11 +25,6 @@ public static class ThemeTemplateDeletion
     /// <summary>The page types, whose own templates, the default of each type, cannot be deleted.</summary>
     public static readonly IReadOnlyList<string> PageTypes = ["product", "category", "page"];
 
-    /// <summary>
-    /// The templates the storefront has whatever the theme holds: a rule or a page that names one still gets it when the theme's own is deleted.
-    /// </summary>
-    public static readonly IReadOnlyList<string> BuiltIn = ["product", "product.b2c", "category", "page"];
-
     public static bool IsTombstone(string content)
     {
         if (string.IsNullOrEmpty(content) || content.Length > MaxTombstoneLength || !content.Contains(TombstoneKey, StringComparison.Ordinal))
@@ -48,8 +43,6 @@ public static class ThemeTemplateDeletion
     }
 
     public static bool IsDeletable(string key) => key != null && ThemeStorage.IsTemplateKey(key) && !PageTypes.Contains(key, StringComparer.Ordinal);
-
-    public static bool IsBuiltIn(string key) => BuiltIn.Contains(key, StringComparer.Ordinal);
 
     /// <summary>Only an alternate template is deleted: in product, category or page a tombstone is content, a document with no sections.</summary>
     /// <param name="file">The path relative to the theme folder.</param>

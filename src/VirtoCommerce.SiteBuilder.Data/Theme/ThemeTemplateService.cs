@@ -89,7 +89,8 @@ public class ThemeTemplateService(
             throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.ThemeFileMessage);
         }
 
-        result.References = await FindReferencesAsync(storeId, storage, key, cancellationToken);
+        // a rule or a page naming a built-in template gets the storefront's own
+        result.References = ThemeStorage.IsBuiltInTemplate(key) ? [] : await FindReferencesAsync(storeId, storage, key, cancellationToken);
         if (result.References.Count > 0)
         {
             return result;
@@ -109,15 +110,10 @@ public class ThemeTemplateService(
         return result;
     }
 
-    /// <summary>The rules the next publication puts live, its draft or its live file, and the pages of the store; none for a built-in template.</summary>
+    /// <summary>The rules the next publication puts live, its draft or its live file, and the pages of the store.</summary>
     protected virtual async Task<IList<ThemeTemplateReference>> FindReferencesAsync(string storeId, IThemeStorage storage, string key,
         CancellationToken cancellationToken)
     {
-        if (ThemeTemplateDeletion.IsBuiltIn(key))
-        {
-            return [];
-        }
-
         var rulesFile = ThemeStorage.TemplateRulesFile;
         var rules = await storage.ReadAsync(storage.GetDraftPath(rulesFile)) ?? await storage.ReadAsync(rulesFile);
         var pages = await pageReferenceService.FindAsync(storeId, key, cancellationToken);

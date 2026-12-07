@@ -530,6 +530,7 @@
         "DELETE_REF_MORE": "e mais {count}",
         "DELETE_FAILED": "Não foi possível excluir o modelo {name}.",
         "DELETE_CHANGED": "O modelo {name} foi alterado nesse meio-tempo e, por isso, não foi excluído. Exclua-o novamente para excluir a nova versão.",
+        "DELETE_CHANGED_UNSAVED": "O modelo {name} foi alterado nesse meio-tempo e, por isso, não foi excluído. Suas alterações não salvas nele foram descartadas. Exclua-o novamente para excluir a nova versão.",
         "DELETED_DRAFT": "O modelo {name} foi excluído. Ele sai do site quando você publicar o tema.",
         "DELETED_NOW": "O modelo {name} foi excluído.",
         "RESTORE_FAILED": "Não foi possível recuperar o modelo {name}.",

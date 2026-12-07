@@ -190,7 +190,7 @@ public class TemplateTools(
             [new ThemeFileEdit(path, current, editor.Write())], cancellationToken);
 
         change.Sections = SectionRow.From(editor.Sections);
-        if (created && !ThemeTemplates.BuiltIn.Contains(key))
+        if (created && !ThemeStorage.BuiltInTemplates.Contains(key))
         {
             change.AddWarning($"Template '{key}' gets pages only through a template rule: add one with edit_template_rules (template '{key}').");
         }
@@ -288,6 +288,15 @@ public class TemplateTools(
     {
         var path = change.ObjectId;
         var errors = (await themeTemplateService.FindReferencesAsync(change.StoreId, key, cancellationToken)).Select(ThemeTemplateDeletion.Describe).ToList();
+        if (ThemeStorage.IsBuiltInTemplate(key))
+        {
+            foreach (var reference in errors)
+            {
+                change.AddWarning($"{reference} gets the storefront's own '{key}' after publish_theme, without this theme's changes to it.");
+            }
+
+            errors.Clear();
+        }
         var current = await ThemeFiles.ReadAsync(designerOperationService, user, change.StoreId, path, cancellationToken);
         change.VersionTokens[path] = current.ETag;
         if (!string.IsNullOrWhiteSpace(versionToken) && versionToken.Trim() != current.ETag)
@@ -387,7 +396,7 @@ public class TemplateTools(
         {
             content = await ReadCopySourceAsync(user, storeId, key, type, templates, copyOf, content, cancellationToken);
         }
-        else if (!ThemeTemplates.BuiltIn.Contains(key))
+        else if (!ThemeStorage.BuiltInTemplates.Contains(key))
         {
             throw new McpException($"The theme has no template '{key}'. To create it, pass copy_of, the {type} template to start from; to edit a " +
                 "template, pass a key search_templates lists.");
@@ -501,8 +510,6 @@ public class TemplateTools(
 
 public static class ThemeTemplates
 {
-    public static readonly IReadOnlyList<string> BuiltIn = ThemeTemplateDeletion.BuiltIn;
-
     public static async Task<IList<ThemeTemplate>> ListAsync(ISiteBuilderContentQueryService contentQueryService, ClaimsPrincipal user, string storeId,
         CancellationToken cancellationToken)
     {

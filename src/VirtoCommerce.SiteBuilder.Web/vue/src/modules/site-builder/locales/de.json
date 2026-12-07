@@ -530,6 +530,7 @@
         "DELETE_REF_MORE": "und {count} weitere",
         "DELETE_FAILED": "Die Vorlage {name} konnte nicht gelöscht werden.",
         "DELETE_CHANGED": "Die Vorlage {name} wurde inzwischen geändert und daher nicht gelöscht. Löschen Sie sie erneut, um die neue Version zu löschen.",
+        "DELETE_CHANGED_UNSAVED": "Die Vorlage {name} wurde inzwischen geändert und daher nicht gelöscht. Ihre ungespeicherten Änderungen daran wurden verworfen. Löschen Sie sie erneut, um die neue Version zu löschen.",
         "DELETED_DRAFT": "Die Vorlage {name} ist gelöscht. Sie verschwindet von der Website, wenn Sie das Theme veröffentlichen.",
         "DELETED_NOW": "Die Vorlage {name} ist gelöscht.",
         "RESTORE_FAILED": "Die Vorlage {name} konnte nicht wiederhergestellt werden.",

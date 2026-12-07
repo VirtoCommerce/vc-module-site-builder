@@ -375,6 +375,20 @@ public sealed class TemplateToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TheDeleteDryRun_OfATemplateTheStorefrontHasBuiltIn_WarnsOfTheRulesThatNameIt_AndRefusesNothing()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.b2c.json", ProductTemplate);
+        _context.SeedThemeFile(StoreA, "config/template_rules.json", """{ "product": [ { "id": "b2c", "template": "product.b2c" } ] }""", draft: true);
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.b2c", dryRun = true });
+
+        var change = result.EnsureSucceeded().Read<ThemeFileChange>();
+        Assert.Null(change.Errors);
+        Assert.Contains("product rule 'b2c' (number 1) gets the storefront's own 'product.b2c' after publish_theme, without this theme's changes to it.", change.Warnings);
+    }
+
+    [Fact]
     public async Task TheDeleteDryRun_WarnsThatThePublishedTemplatesUnpublishedChangesAreLost()
     {
         await SeedAsync();

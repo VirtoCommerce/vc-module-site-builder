@@ -15,8 +15,8 @@ public interface IThemeTemplateService
     Task<ThemeTemplateDeleteResult> DeleteAsync(string storeId, string key, string eTag, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The template rules of the theme, with its drafts, and the pages of the store that name the template; none for a template the storefront
-    /// has built in, such as product.b2c, as they still get the storefront's own when the theme's is deleted.
+    /// The template rules of the theme, with its drafts, and the pages of the store that name the template. They refuse its deletion unless the
+    /// storefront has the template built in, such as product.b2c, when they get the storefront's own.
     /// </summary>
     Task<IList<ThemeTemplateReference>> FindReferencesAsync(string storeId, string key, CancellationToken cancellationToken = default);
 }

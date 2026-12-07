@@ -174,6 +174,28 @@ public class ThemeTemplateDeleteTests
     }
 
     [Fact]
+    public async Task DeleteTemplateAsync_RuleNamingItWithSpaces_DoesNotKeepIt_AsTheStorefrontMatchesTheNameExactly()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+        _storage.Files[Theme(Rules)] = $$"""{ "product": [ { "id": "video", "template": " {{Key}} " } ] }""";
+
+        var result = await Service().DeleteTemplateAsync(await RequestAsync(), User, Ct);
+
+        Assert.True(result.Succeeded);
+        Assert.Empty(result.Value.References);
+    }
+
+    [Fact]
+    public async Task FindReferencesAsync_TemplateTheStorefrontHasBuiltIn_ListsTheRulesThatNameIt()
+    {
+        _storage.Files[Theme(Rules)] = """{ "product": [ { "id": "b2c", "template": "product.b2c" } ] }""";
+
+        var references = await Templates().FindReferencesAsync(StoreId, "product.b2c", Ct);
+
+        Assert.Equal(["product rule 'b2c' (number 1)"], references.Select(ThemeTemplateDeletion.Describe));
+    }
+
+    [Fact]
     public async Task DeleteTemplateAsync_PageNamesIt_IsRefusedWithThePage()
     {
         _storage.Files[Theme("default/templates/page.landing.json")] = Template("page-content");
@@ -378,6 +400,19 @@ public class ThemeTemplateDeleteTests
         var change = Assert.Single(result.Preview.Objects);
         Assert.Equal((File, "status", "Published", "Removed"), (change.ObjectId, change.Fields.Single().Name, change.Fields[0].From, change.Fields[0].To));
         Assert.Contains($"{File}: the publication removes the template from the live site.", result.Preview.Warnings);
+    }
+
+    [Fact]
+    public async Task PublishDryRun_DeletedTemplateTheStorefrontHasBuiltIn_WarnsThatItsOwnTakesItsPlace()
+    {
+        await SeedCatalogAsync();
+        _storage.Files[Theme("default/templates/product.b2c.json")] = Template("product-info");
+        await DeleteAsync("product.b2c");
+
+        var result = await Service().PublishAsync(new ThemePublishOperationRequest { StoreId = StoreId, CatalogHash = _catalog, DryRun = true }, User, Ct);
+
+        Assert.Contains("default/templates/product.b2c.json: the publication removes the theme's own template; the storefront's built-in one takes its place.",
+            result.Preview.Warnings);
     }
 
     [Fact]

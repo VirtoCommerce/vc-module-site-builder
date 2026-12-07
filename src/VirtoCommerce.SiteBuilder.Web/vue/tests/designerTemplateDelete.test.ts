@@ -13,9 +13,8 @@ test("isDeletableTemplate: only an alternate template, as the storefront has the
   assert.equal(isDeletableTemplate("blog.post"), false);
 });
 
-test("deleteTemplateUrl names the store and the key, and the version when there is one", () => {
-  assert.equal(new URL(deleteTemplateUrl("s1", "product.x"), "https://admin.example").pathname, "/api/site-builder/theme/template");
-  assert.deepEqual(query(deleteTemplateUrl("s1", "product.x")), { storeId: "s1", key: "product.x" });
+test("deleteTemplateUrl names the store, the key and the version read", () => {
+  assert.equal(new URL(deleteTemplateUrl("s1", "product.x", "v1"), "https://admin.example").pathname, "/api/site-builder/theme/template");
   assert.deepEqual(query(deleteTemplateUrl("s 1", "product.x", "v1")), { storeId: "s 1", key: "product.x", eTag: "v1" });
 });
 

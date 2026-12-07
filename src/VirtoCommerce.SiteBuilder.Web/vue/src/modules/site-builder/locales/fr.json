@@ -530,6 +530,7 @@
         "DELETE_REF_MORE": "et {count} de plus",
         "DELETE_FAILED": "Le modèle {name} n'a pas pu être supprimé.",
         "DELETE_CHANGED": "Le modèle {name} a été modifié entre-temps et n'a donc pas été supprimé. Supprimez-le à nouveau pour supprimer la nouvelle version.",
+        "DELETE_CHANGED_UNSAVED": "Le modèle {name} a été modifié entre-temps et n'a donc pas été supprimé. Vos modifications non enregistrées de ce modèle ont été abandonnées. Supprimez-le à nouveau pour supprimer la nouvelle version.",
         "DELETED_DRAFT": "Le modèle {name} est supprimé. Il disparaîtra du site à la publication du thème.",
         "DELETED_NOW": "Le modèle {name} est supprimé.",
         "RESTORE_FAILED": "Le modèle {name} n'a pas pu être rétabli.",

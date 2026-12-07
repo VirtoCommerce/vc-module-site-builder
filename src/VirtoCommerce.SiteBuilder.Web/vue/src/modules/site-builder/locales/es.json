@@ -530,6 +530,7 @@
         "DELETE_REF_MORE": "y {count} más",
         "DELETE_FAILED": "No se pudo eliminar la plantilla {name}.",
         "DELETE_CHANGED": "La plantilla {name} cambió mientras tanto, por lo que no se eliminó. Vuelve a eliminarla para eliminar la nueva versión.",
+        "DELETE_CHANGED_UNSAVED": "La plantilla {name} cambió mientras tanto, por lo que no se eliminó, y tus cambios sin guardar en ella se descartaron. Vuelve a eliminarla para eliminar la nueva versión.",
         "DELETED_DRAFT": "La plantilla {name} está eliminada. Desaparecerá del sitio cuando publiques el tema.",
         "DELETED_NOW": "La plantilla {name} está eliminada.",
         "RESTORE_FAILED": "No se pudo recuperar la plantilla {name}.",

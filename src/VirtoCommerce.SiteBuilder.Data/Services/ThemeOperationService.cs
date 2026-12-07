@@ -169,7 +169,9 @@ public class ThemeOperationService(
             if (draft.Deleted)
             {
                 change.AddField(Status, Published, Removed);
-                preview.Warnings.Add($"{draft.Path}: the publication removes the template from the live site.");
+                preview.Warnings.Add(ThemeStorage.IsBuiltInTemplate(ThemeTemplateMainSections.GetTemplateKey(SiteBuilderContentPaths.GetPathInTheme(draft.Path)))
+                    ? $"{draft.Path}: the publication removes the theme's own template; the storefront's built-in one takes its place."
+                    : $"{draft.Path}: the publication removes the template from the live site.");
             }
             else
             {

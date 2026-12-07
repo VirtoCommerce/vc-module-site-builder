@@ -265,7 +265,7 @@ export class TemplateInUseError extends Error {
   }
 }
 
-export async function deleteTemplate(storeId: string, key: string, eTag?: string): Promise<TemplateDeletion> {
+export async function deleteTemplate(storeId: string, key: string, eTag: string): Promise<TemplateDeletion> {
   const res = await fetch(deleteTemplateUrl(storeId, key, eTag), { method: "DELETE" });
   if (res.status === 409) {
     const body = await res.json().catch(() => undefined);
