@@ -31,6 +31,7 @@ public class LinkListTools(
     IMenuLinkListSearchService linkListSearchService)
 {
     public const string ObjectType = "link-lists";
+    private const string ChangeAction = "change_link_lists";
 
     [McpServerTool(Name = "search_link_lists", ReadOnly = true, Destructive = false, Idempotent = true)]
     [McpPermission(Read)]
@@ -61,7 +62,7 @@ public class LinkListTools(
         return McpPage<LinkListRow>.FromList(rows, await pageSizeResolver.GetPagingAsync(skip, take));
     }
 
-    [McpServerTool(Name = "save_link_lists", ReadOnly = false, Destructive = true, Idempotent = false)]
+    [McpServerTool(Name = ChangeAction, ReadOnly = false, Destructive = true, Idempotent = false)]
     [McpPermission(Read)]
     [Authorize(ContentConstants.Security.Permissions.Update)]
     [McpRequiresApproval(Condition = nameof(NeedsApproval))]
@@ -73,7 +74,7 @@ public class LinkListTools(
         "nowhere until a header or footer setting names it (edit_theme_draft). Call it with dryRun first: it shows the change and answers " +
         "expected_versions. Then call it with those expected_versions unchanged; it is refused if a list changed since. The tool " +
         "deletes no list.")]
-    public async Task<LinkListsChange> SaveLinkLists(
+    public async Task<LinkListsChange> ChangeLinkLists(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
         [Description("The lists to create or change.")] LinkListInput[] link_lists,
@@ -88,16 +89,16 @@ public class LinkListTools(
 
         var storeId = store_id.Trim();
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new McpException($"Store '{storeId}' was not found.");
-        var documents = LinkListDocument.Read(link_lists, store.DefaultLanguage, store.Languages);
-        var lists = await linkListSearchService.SearchAll(storeId);
+        var documents = LinkListDocument.Read(link_lists, store.DefaultLanguage, store.Languages ?? []);
+        var lists = await linkListSearchService.SearchAll(store.Id);
 
         var change = new LinkListsChange
         {
-            Action = "save_link_lists",
+            Action = ChangeAction,
             ObjectType = ObjectType,
-            ObjectId = storeId,
-            ObjectName = $"Link lists of store '{storeId}'",
-            DryRun = true,
+            ObjectId = store.Id,
+            ObjectName = $"Link lists of store '{store.Id}'",
+            DryRun = dryRun,
         };
         ReviewedVersions.Pin(change, documents.Select(x => KeyValuePair.Create(x.Key, LinkListDocument.GetVersion(x.Find(lists)))), expected_versions, dryRun);
 
@@ -113,14 +114,13 @@ public class LinkListTools(
             return change;
         }
 
-        AddWarnings(change, documents, lists);
+        AddWarnings(change, documents, changed, lists);
         if (dryRun)
         {
             return change;
         }
 
-        await linkListService.SaveChangesAsync(changed.Select(x => x.Apply(x.Find(lists), storeId)).ToList());
-        change.DryRun = false;
+        await linkListService.SaveChangesAsync(changed.Select(x => x.Apply(x.Find(lists), store.Id)).ToList());
 
         return change;
     }
@@ -133,17 +133,28 @@ public class LinkListTools(
             ? throw new McpException("Pass store_id: a link list belongs to a store.")
             : authorizationService.EnsureStoreAllowedAsync(context.User, storeId.Trim());
 
-    private static void AddWarnings(LinkListsChange change, IList<LinkListDocument> documents, IList<MenuLinkList> lists)
+    private static void AddWarnings(LinkListsChange change, IList<LinkListDocument> documents, IList<LinkListDocument> changed, IList<MenuLinkList> lists)
     {
         change.AddWarning("A link list has no draft: once approved, the storefront shows the links at once wherever a header, a footer, " +
             "a store setting or white-labeling names the list.");
 
-        // A list of the call that is a link's sub-links was asked for; any other list of that name shows under the link by chance.
+        // A link's sub-links replace the list of its name, which may show elsewhere too; without them, a list of that name shows under
+        // the link by chance.
         foreach (var document in documents)
         {
-            foreach (var link in document.Links.Where(x => x.Links == null && LinkListDocument.Find(lists, x.Title.Trim(), document.Language) != null))
+            foreach (var link in document.Links.Where(x => LinkListDocument.Find(lists, x.Title.Trim(), document.Language) != null))
             {
-                change.AddWarning($"The link '{link.Title.Trim()}' of '{document.Key}' has the name of another list, whose links show as its sub-links.");
+                var title = link.Title.Trim();
+                var key = $"{document.Language}/{title}";
+                if (link.Links == null)
+                {
+                    change.AddWarning($"The link '{title}' of '{document.Key}' has the name of another list, whose links show as its sub-links.");
+                }
+                else if (changed.Any(x => x.Key.EqualsIgnoreCase(key)))
+                {
+                    change.AddWarning($"The sub-links of '{title}' replace the list '{key}', which may also show elsewhere (a footer column or a " +
+                        "menu setting that names it).");
+                }
             }
         }
     }

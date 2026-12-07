@@ -33,7 +33,7 @@ public class ThemeSnapshotContent : ICloneable
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public ThemePalette Palette { get; set; }
 
-    /// <summary>The fonts, the corner radii and the shadow as the theme's file has them; left out when it sets none.</summary>
+    /// <summary>The fonts, the style tokens and the shadow as the theme's file has them; left out when it sets none.</summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public JObject Styles { get; set; }
 

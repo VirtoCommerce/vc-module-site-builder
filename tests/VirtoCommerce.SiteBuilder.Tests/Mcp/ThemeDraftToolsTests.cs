@@ -144,8 +144,8 @@ public sealed class ThemeDraftToolsTests : IAsyncDisposable
         var read = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", dryRun = true })).EnsureSucceeded().Read<ThemeFileChange>();
         var edit = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, part = "styles", shadow = "none", dryRun = true })).EnsureSucceeded().Read<ThemeFileChange>();
 
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(StyleTokens), read.StyleTokens));
-        Assert.Null(edit.StyleTokens);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(StyleTokens), read.StyleTokenTypes));
+        Assert.Null(edit.StyleTokenTypes);
     }
 
     [Fact]

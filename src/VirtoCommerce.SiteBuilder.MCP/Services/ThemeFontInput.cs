@@ -6,7 +6,7 @@ namespace VirtoCommerce.SiteBuilder.MCP.Services;
 public sealed class ThemeFontInput
 {
     [JsonPropertyName("source")]
-    [Description("google: a Google Fonts family, which the visitor's browser loads from Google. file: font files of the store's asset library.")]
+    [Description("google: a Google Fonts family, which the visitor's browser loads from Google. file: font files of the asset library.")]
     public string Source { get; set; }
 
     [JsonPropertyName("family")]
@@ -29,7 +29,7 @@ public sealed class ThemeFontInput
 public sealed class ThemeFontFileInput
 {
     [JsonPropertyName("url")]
-    [Description("Address of a .woff2, .woff, .ttf or .otf file of the store's asset library, as search_assets returns it.")]
+    [Description("Address of a .woff2, .woff, .ttf or .otf file of the asset library, as search_assets returns it.")]
     public string Url { get; set; }
 
     [JsonPropertyName("weight")]

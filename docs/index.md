@@ -23,7 +23,7 @@ Site Builder offers the following benefits:
 - Visual landing page creation without developer involvement.
 - [Multilanguage pages](multilanguage-pages.md): one page with a version per store language, language switch to the translated permalink, and `hreflang`.
 - Catalog templates for products, categories and pages, chosen by template rules.
-- Theme editor for the header, footer, logos, [fonts, styles and menus](theme-styles.md), and the light and dark palettes, with a palette generator that keeps WCAG 2.2 AA contrast.
+- Theme editor for the header, footer, logos, [fonts and styles, the menus the header and footer show](theme-styles.md), and the light and dark palettes, with a palette generator that keeps WCAG 2.2 AA contrast.
 - [Version history](version-history.md) with preview and one-click rollback, for stores whose pages are kept in git ([Sites on GitHub](sites-on-github.md)).
 - eCommerce-focused page customization with real-time previews.
 - Mobile responsiveness built in by default.

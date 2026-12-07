@@ -45,7 +45,7 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
     [InlineData("set_translations")]
     [InlineData("change_page_settings")]
     [InlineData("discard_draft")]
-    [InlineData("save_link_lists")]
+    [InlineData("change_link_lists")]
     [InlineData("restore_version")]
     [InlineData("change_shared_component")]
     [InlineData("publish_page")]
@@ -81,10 +81,10 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
     {
         string[] writes =
         [
-            "change_page_settings", "change_section_type", "change_shared_component", "convert_page_to_multilanguage", "create_page", "create_section_type",
+            "change_link_lists", "change_page_settings", "change_section_type", "change_shared_component", "convert_page_to_multilanguage", "create_page", "create_section_type",
             "create_shared_component", "discard_draft",
             "edit_page_draft", "edit_template", "edit_template_rules", "edit_theme_draft", "link_page_language", "publish_page", "publish_theme",
-            "reset_language_overrides", "restore_version", "save_link_lists", "set_translations", "unlink_page_language", "unpublish_page", "update_sections_bulk",
+            "reset_language_overrides", "restore_version", "set_translations", "unlink_page_language", "unpublish_page", "update_sections_bulk",
             "upload_asset",
         ];
 

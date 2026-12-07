@@ -7,7 +7,7 @@ The theme holds more than colors and logos. This page describes how to change th
 | Fonts, basic styles, shadow | Designer, **Theme**, **Fonts and styles** | `edit_theme_draft`, part `styles` |
 | Advanced styles: single components, text sizes, spacing | — | `edit_theme_draft`, part `styles` |
 | Which menu the header and footer show | Designer, the settings of the header and of the footer's menus | `edit_theme_draft`, parts `header` and `footer` |
-| The links of a menu | **Content**, the store, **Link lists** | `search_link_lists`, `save_link_lists` |
+| The links of a menu | **Content**, the store, **Link lists** | `search_link_lists`, `change_link_lists` |
 
 ## Fonts and styles in the designer
 
@@ -19,6 +19,8 @@ The theme holds more than colors and logos. This page describes how to change th
 1. Click **Save**. The preview shows each change before you save it; customers see it after **Publish theme**.
 
 Fields with a length take `px` or `rem`, and a bare number becomes `px`. A value outside the field's range is marked under the field, and the server refuses it on save.
+
+**Side space** and **Space around header and footer** (`vc_frame_padding_x`, `vc_frame_gap`) apply at every screen width; a design's responsive steps give way to them.
 
 **Background around the page** takes a color of the palette, so the dark theme keeps its own. It fills the space around the header, the footer and the page: a page that paints its own background covers it. To change the page's background, change `color_body_bg` in **Colors**.
 
@@ -53,7 +55,7 @@ White-labeling's main menu and footer links, when set, replace the category menu
 
 ## For AI agents
 
-`edit_theme_draft` with the part `styles`, `dryRun` and nothing else returns the current values and `style_tokens`: every token the storefront takes, with its type and its level, `basic` or `advanced`. To change the styles, pass `fonts`, `style_tokens` and `shadow`:
+`edit_theme_draft` with the part `styles`, `dryRun` and nothing else returns the current values and `style_token_types`: every token the storefront takes, with its type and its level, `basic` or `advanced`. To change the styles, pass `fonts`, `style_tokens` and `shadow`:
 
 ```json
 {
@@ -80,11 +82,11 @@ White-labeling's main menu and footer links, when set, replace the category menu
   { "store_id": "B2B-store", "folder": "fonts", "file_name": "acme-sans-700.woff2", "file_path": "~/brand/acme-sans-700.woff2", "dryRun": true }
   ```
 
-  `file_path` and `file_url` need the client's [file hook](https://github.com/VirtoCommerce/vc-module-site-builder/tree/dev/samples/claude-code-file-hook); without it, the agent sends the bytes in base64 as `file`.
+  `file_path` and `file_url` need the client's [file hook](https://github.com/VirtoCommerce/vc-module-site-builder/tree/dev/samples/claude-code-file-hook), which asks the user before it sends the file; without it, the agent sends the bytes in base64 as `file`. A call carries a file of up to `max_file_bytes`, which every answer of `upload_asset` gives: about 765 KB with the platform's default 1 MB `MCP:MaxRequestBodySize`.
 * An unknown token, or a value that is not of its type, is refused with the rule it breaks. The types and their values are in the [theme snapshot](contracts/theme-snapshot.md).
 * Customers see the change after `publish_theme`, which waits for a second person's approval. `discard_draft` drops the draft; it asks the user to confirm, so a client that cannot ask is sent to the designer.
 
-`save_link_lists` creates and changes link lists, all lists of a menu in one call, so that they wait for one approval:
+`change_link_lists` creates and changes link lists, all lists of a menu in one call, so that they wait for one approval:
 
 ```json
 {
@@ -114,6 +116,6 @@ White-labeling's main menu and footer links, when set, replace the category menu
 | `edit_theme_draft` | `builder:read`, `builder:update`, `builder:theme` |
 | `upload_asset` | `builder:read`, `builder:update`, `platform:asset:create` |
 | `search_link_lists` | `builder:read`, `content:read` |
-| `save_link_lists` | `builder:read`, `content:update` |
+| `change_link_lists` | `builder:read`, `content:update` |
 
 The full list of tools is in the [README](https://github.com/VirtoCommerce/vc-module-site-builder#ai-agents-mcp).

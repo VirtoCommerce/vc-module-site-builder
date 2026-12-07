@@ -22,7 +22,7 @@ public class ThemeSource
 
     public JToken PaletteDark { get; set; }
 
-    /// <summary>The fonts, the corner radii and the shadow.</summary>
+    /// <summary>The fonts, the style tokens and the shadow.</summary>
     public JToken Styles { get; set; }
 
     public IDictionary<string, JToken> CustomSections { get; set; } = new Dictionary<string, JToken>();

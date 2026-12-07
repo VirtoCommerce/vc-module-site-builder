@@ -6,12 +6,12 @@ using Newtonsoft.Json.Linq;
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
-/// The theme's fonts, corner radii and shadow. The storefront announces the tokens it takes with their types, sets each as a CSS custom
+/// The theme's fonts, style tokens and shadow. The storefront announces the tokens it takes with their types, sets each as a CSS custom
 /// property, and builds the address of a Google font itself, so a theme names no stylesheet.
 /// </summary>
 public static class ThemeStyles
 {
-    public const string TokensKey = "styleTokens";
+    public const string CatalogTokensKey = "styleTokens";
     public const string TokenType = "type";
     public const string Fonts = "fonts";
     public const string Tokens = "tokens";
@@ -48,14 +48,14 @@ public static class ThemeStyles
     private static readonly string[] FontExtensions = [".woff2", ".woff", ".ttf", ".otf"];
 
     // ASCII only: \d and \s would take other digits and spaces, which CSS does not
-    private static readonly Regex FamilyPattern = new("\\A[A-Za-z0-9][A-Za-z0-9 ]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex FamilyPattern = new("\\A[A-Za-z0-9](?:[A-Za-z0-9 ]{0,62}[A-Za-z0-9])?\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex NumberPattern = new("\\A(-?[0-9]{1,4}(?:\\.[0-9]{1,4})?)(px|rem|em)?\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex ValuePattern = new("\\A[A-Za-z0-9.%-][A-Za-z0-9 _.%-]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <param name="file">The name the errors start with.</param>
     /// <param name="catalog">Without the storefront's tokens in it, only the shape of a token and its value is checked.</param>
     /// <param name="paletteTokens">The tokens a palette may hold; without them, only the shape of a token's name is checked.</param>
-    /// <param name="isAssetUrl">Whether an address is one of the store's asset library.</param>
+    /// <param name="isAssetUrl">Whether an address is one of the asset library.</param>
     public static IList<string> Validate(JToken styles, string file, JObject catalog, ISet<string> paletteTokens, Func<string, bool> isAssetUrl)
     {
         if (styles is null or { Type: JTokenType.Null })
@@ -75,7 +75,7 @@ public static class ThemeStyles
         }
 
         var families = ValidateFonts(root[Fonts], isAssetUrl, errors);
-        ValidateTokens(root[Tokens], catalog?[TokensKey] as JObject, families, paletteTokens, errors);
+        ValidateTokens(root[Tokens], catalog?[CatalogTokensKey] as JObject, families, paletteTokens, errors);
 
         return errors.Select(x => $"{file}: {x}").ToList();
     }
@@ -112,7 +112,7 @@ public static class ThemeStyles
             var family = font is JObject ? GetText(font[Family]) : null;
             if (family == null || !FamilyPattern.IsMatch(family))
             {
-                errors.Add("a font's family must be up to 64 letters, digits and spaces");
+                errors.Add("a font's family must be up to 64 letters, digits and spaces, starting and ending with a letter or digit");
                 continue;
             }
 
@@ -207,37 +207,37 @@ public static class ThemeStyles
 
         foreach (var (token, content) in values)
         {
-            var value = GetText(content);
-            if (announced == null ? !ThemePaletteValues.IsTokenName(token) : announced[token] == null)
+            if (GetTokenError(announced, token, content, families, paletteTokens) is { } error)
             {
-                errors.Add($"'{token}' is not a style token the storefront has");
-            }
-            else if (announced == null)
-            {
-                if (value == null || !ValuePattern.IsMatch(value))
-                {
-                    errors.Add($"'{token}' has a value that is not letters, digits, spaces, dots, percents, hyphens and underscores: '{content}'");
-                }
-            }
-            else if (GetTokenType(announced, token) == FontType)
-            {
-                if (value == null || !families.Contains(value))
-                {
-                    errors.Add($"'{token}' names the font '{content}', which '{Fonts}' does not have");
-                }
-            }
-            else if (GetTokenType(announced, token) == ColorType)
-            {
-                if (paletteTokens?.Contains(value) == false || !ThemePaletteValues.IsTokenName(value))
-                {
-                    errors.Add($"'{token}' must be a palette token such as color_body_bg, not '{content}'");
-                }
-            }
-            else if (GetExpected(GetTokenType(announced, token), value) is { } expected)
-            {
-                errors.Add($"'{token}' must be {expected}, not '{content}'");
+                errors.Add(error);
             }
         }
+    }
+
+    // Why the token or its value is not taken, else null.
+    private static string GetTokenError(JObject announced, string token, JToken content, HashSet<string> families, ISet<string> paletteTokens)
+    {
+        var value = GetText(content);
+        if (announced == null ? !ThemePaletteValues.IsTokenName(token) : announced[token] == null)
+        {
+            return $"'{token}' is not a style token the storefront has";
+        }
+
+        if (announced == null)
+        {
+            return value != null && ValuePattern.IsMatch(value)
+                ? null
+                : $"'{token}' has a value that is not letters, digits, spaces, dots, percents, hyphens and underscores: '{content}'";
+        }
+
+        return GetTokenType(announced, token) switch
+        {
+            FontType => value != null && families.Contains(value) ? null : $"'{token}' names the font '{content}', which '{Fonts}' does not have",
+            ColorType => paletteTokens?.Contains(value) != false && ThemePaletteValues.IsTokenName(value)
+                ? null
+                : $"'{token}' must be a palette token such as color_body_bg, not '{content}'",
+            var type => GetExpected(type, value) is { } expected ? $"'{token}' must be {expected}, not '{content}'" : null,
+        };
     }
 
     // What the type takes when the value is not one, else null.
@@ -268,7 +268,7 @@ public static class ThemeStyles
         var number = double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
         var unit = match.Groups[2].Value;
 
-        return unit.Length == 0 ? number == 0 && minimum <= 0 : units.Any(x => x.Unit == unit && number >= minimum && number <= x.Maximum);
+        return unit.Length == 0 ? match.Groups[1].Value == "0" && minimum <= 0 : units.Any(x => x.Unit == unit && number >= minimum && number <= x.Maximum);
     }
 
     private static bool IsWeight(JToken token) => token is JValue { Value: long weight } && IsWeight(weight);

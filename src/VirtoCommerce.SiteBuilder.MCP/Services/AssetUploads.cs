@@ -28,23 +28,27 @@ public class AssetUploads(IBlobStorageProvider blobStorageProvider, IBlobUrlReso
     // The length of the content hash a name gets when a file of that name holds other content.
     private const int HashLength = 8;
 
-    private static readonly byte[] _jpegStart = [0xFF, 0xD8, 0xFF];
-    private static readonly byte[] _pngStart = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-    private static readonly byte[] _icoStart = [0x00, 0x00, 0x01, 0x00];
-    private static readonly byte[] _trueTypeStart = [0x00, 0x01, 0x00, 0x00];
+    private const int MaxFileNameLength = 100;
+    private const int MaxFolderDepth = 5;
+    private const int MaxFolderLength = 100;
+
+    private static readonly byte[] JpegStart = [0xFF, 0xD8, 0xFF];
+    private static readonly byte[] PngStart = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    private static readonly byte[] IcoStart = [0x00, 0x00, 0x01, 0x00];
+    private static readonly byte[] TrueTypeStart = [0x00, 0x01, 0x00, 0x00];
 
     // Each type by the file's first bytes, with the extensions its name may carry and whether a font file names it.
-    private static readonly FileKind[] _kinds =
+    private static readonly FileKind[] Kinds =
     [
-        new("JPEG", ["jpg", "jpeg"], Font: false, x => x.StartsWith(_jpegStart)),
-        new("PNG", ["png"], Font: false, x => x.StartsWith(_pngStart)),
+        new("JPEG", ["jpg", "jpeg"], Font: false, x => x.StartsWith(JpegStart)),
+        new("PNG", ["png"], Font: false, x => x.StartsWith(PngStart)),
         new("GIF", ["gif"], Font: false, x => x.StartsWith("GIF87a"u8) || x.StartsWith("GIF89a"u8)),
         new("WebP", ["webp"], Font: false, x => x.Length >= 12 && x.StartsWith("RIFF"u8) && x[8..12].SequenceEqual("WEBP"u8)),
-        new("ICO", ["ico"], Font: false, x => x.StartsWith(_icoStart)),
+        new("ICO", ["ico"], Font: false, x => x.StartsWith(IcoStart)),
         new("WOFF2", ["woff2"], Font: true, x => x.StartsWith("wOF2"u8)),
         new("WOFF", ["woff"], Font: true, x => x.StartsWith("wOFF"u8)),
         // TrueType outlines: a .ttf file, or an OpenType font named .otf
-        new("TTF", ["ttf", "otf"], Font: true, x => x.StartsWith(_trueTypeStart) || x.StartsWith("true"u8)),
+        new("TTF", ["ttf", "otf"], Font: true, x => x.StartsWith(TrueTypeStart) || x.StartsWith("true"u8)),
         new("OTF", ["otf"], Font: true, x => x.StartsWith("OTTO"u8)),
     ];
 
@@ -123,13 +127,14 @@ public class AssetUploads(IBlobStorageProvider blobStorageProvider, IBlobUrlReso
         }
 
         var names = folder.Trim().Trim('/').Split('/');
-        if (names.Any(x => x.Length == 0 || x.Any(c => !IsNameCharacter(c) || c == '.')))
+        var path = string.Join('/', names);
+        if (names.Length > MaxFolderDepth || path.Length > MaxFolderLength || names.Any(x => x.Length == 0 || x.Any(c => !IsNameCharacter(c) || c == '.')))
         {
             throw new McpException($"folder '{folder}' is not a folder of the store's library: name it with Latin letters, digits, '-' and '_', " +
-                "with '/' between folders, such as brand or fonts/headings.");
+                $"with '/' between folders, at most {MaxFolderDepth} folders and {MaxFolderLength} characters, such as brand or fonts/headings.");
         }
 
-        return root + "/" + string.Join('/', names);
+        return root + "/" + path;
     }
 
     /// <summary>The name a file is kept under: other characters than Latin letters, digits, '-', '_' and '.' become '-'.</summary>
@@ -153,6 +158,11 @@ public class AssetUploads(IBlobStorageProvider blobStorageProvider, IBlobUrlReso
         {
             throw new McpException($"file_name '{fileName}' needs a Latin letter or digit and an extension, such as logo.png: a name keeps " +
                 "Latin letters, digits, '-', '_' and '.'.");
+        }
+
+        if (result.Length > MaxFileNameLength)
+        {
+            throw new McpException($"file_name '{fileName}' is longer than {MaxFileNameLength} characters: give a shorter name, such as logo.png.");
         }
 
         return result;
@@ -200,7 +210,7 @@ public class AssetUploads(IBlobStorageProvider blobStorageProvider, IBlobUrlReso
             throw new McpException("SVG files are not taken: an SVG file can carry scripts. Send the image as PNG or WebP.");
         }
 
-        var kind = _kinds.FirstOrDefault(x => x.Matches(file))
+        var kind = Kinds.FirstOrDefault(x => x.Matches(file))
             ?? throw new McpException($"'{name}' is not a JPEG, PNG, GIF, WebP or ICO image, nor a WOFF2, WOFF, TTF or OTF font, by its first " +
                 "bytes; only these types are taken.");
 

@@ -89,8 +89,8 @@ public class AssetTools(
             new McpPaging(result.Skip, paging.Take));
     }
 
-    // It only adds a file, never over another one, and a customer sees it only once an approved publication names it:
-    // an approval per logo or font would add a step and guard nothing.
+    // It only adds a file, never over another one, and platform:asset:create, which it needs, already writes any file of the
+    // library through the platform's asset API: an approval per logo or font would add a step and guard nothing.
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
         Justification = "Each parameter is an argument of the MCP tool's input schema.")]
     [McpServerTool(Name = UploadAction, ReadOnly = false, Destructive = false, Idempotent = true)]
@@ -98,23 +98,25 @@ public class AssetTools(
     [Authorize(Update)]
     [Authorize(PlatformConstants.Security.Permissions.AssetCreate)]
     [Description("Upload one file to a store's asset library for the theme or a page: a logo, a favicon, a banner or a picture of a " +
-        "section, or a font file. JPEG, PNG, GIF, WebP and ICO images, WOFF2, WOFF, TTF and OTF fonts, at most 10 MB, by the file's " +
-        "first bytes; SVG is refused, it can carry scripts. The file goes to the store's library, '/stores/{store_id}/Page Builder', " +
-        "or a folder in it, where the designer's Assets Library shows it. It never writes over a file: the same name with the same " +
-        "content changes nothing, and other content under a name already taken is kept under that name with a hash of the content. " +
-        "It changes no page and no theme, and needs no approval: customers see the file once a page or the theme names its url and " +
-        "is published. The answer's url is the link to pass as logo_url, secondary_logo_url or favicon_url, as a font file's url in " +
-        "the styles, or as an image setting of a section. With the client's file hook (Site Builder's README), give the file's local " +
-        "path as file_path, or its public web address as file_url, which the hook downloads on the user's computer; otherwise send its bytes " +
-        "in base64 as file. The platform downloads nothing. The platform's MCP:MaxRequestBodySize limits a call, and a bigger call is " +
-        "answered with 413 before it reaches this tool: every answer gives that limit as max_request_bytes and the largest file a call " +
-        "carries as max_file_bytes, and a call without file says them in its error.")]
+        "section, or a font file. JPEG, PNG, GIF, WebP and ICO images, WOFF2, WOFF, TTF and OTF fonts, by the file's first bytes; SVG " +
+        "is refused, it can carry scripts. At most 10 MB, and no more than max_file_bytes in one call: about 765 KB with the platform's " +
+        "default 1 MB MCP:MaxRequestBodySize. The file goes to the store's library, '/stores/{store_id}/Page Builder', or a folder " +
+        "in it, where the designer's Assets Library shows it. It never writes over a file: the same name with the same content " +
+        "changes nothing, and other content under a name already taken is kept under that name with a hash of the content. It " +
+        "changes no page and no theme, and needs no approval: customers see the file once a page or the theme names its url and is " +
+        "published, or at once when published content already names a missing file of that name. The answer's url is the link to " +
+        "pass as logo_url, secondary_logo_url or favicon_url, as a font file's url in the styles, or as an image setting of a section. " +
+        "With the client's file hook (Site Builder's README), give the file's local path as file_path, or its public web address as " +
+        "file_url, which the hook downloads on the user's computer; otherwise send its bytes in base64 as file. The platform downloads " +
+        "nothing. The platform's MCP:MaxRequestBodySize limits a call, and a bigger call is answered with 413 before it reaches this " +
+        "tool. Every answer gives that limit as max_request_bytes and the largest file a call carries as max_file_bytes, and a " +
+        "call without file says them in its error.")]
     public async Task<AssetUpload> UploadAsset(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id: the file goes to this store's asset library.")] string store_id,
         [Description("The name to keep the file under, such as logo.png or acme-sans-700.woff2; its extension names its type. With " +
             "file_path, the file's own name when left out.")] string file_name = null,
-        [Description("The file's bytes in base64. Left out when file_path or file_url is given.")] byte[] file = null,
+        [Description("The file's bytes in base64. Left out when file_path or file_url is given.")][McpSensitive] byte[] file = null,
         [Description("The file's path on the user's computer, for the client's file hook, which reads the file and sends its bytes " +
             "as file. Without the hook, send file instead.")] string file_path = null,
         [Description("The file's public http or https address, for the client's file hook, which downloads it on the user's computer " +
@@ -131,7 +133,7 @@ public class AssetTools(
 
         var storeId = store_id.Trim();
         await authorizationService.EnsureStoreAllowedAsync(context.User, storeId);
-        _ = await storeService.GetNoCloneAsync(storeId) ?? throw new McpException($"Store '{storeId}' was not found.");
+        var store = await storeService.GetNoCloneAsync(storeId) ?? throw new McpException($"Store '{storeId}' was not found.");
 
         if (file_path != null || file_url != null)
         {
@@ -140,22 +142,24 @@ public class AssetTools(
                 $"no file of the user's computer and downloads nothing. {uploads.DescribeLimit()}");
         }
 
-        var upload = await uploads.UploadAsync(storeId, folder, file_name, file, dryRun);
+        var upload = await uploads.UploadAsync(store.Id, folder, file_name, file, dryRun);
         var size = AssetUploads.FormatSize(upload.SizeBytes);
         var where = $"'{upload.FolderUrl}' of store '{upload.StoreId}'";
 
-        upload.Summary = upload.Outcome == AssetUploads.Unchanged
-            ? $"'{upload.FileName}' in {where} already has this content: nothing changed."
-            : dryRun
-                ? $"Would upload '{upload.FileName}' ({upload.Type}, {size}) to {where}."
-                : $"Uploaded '{upload.FileName}' ({upload.Type}, {size}) to {where}.";
+        upload.Summary = (upload.Outcome, dryRun) switch
+        {
+            (AssetUploads.Unchanged, _) => $"'{upload.FileName}' in {where} already has this content: nothing changed.",
+            (_, true) => $"Would upload '{upload.FileName}' ({upload.Type}, {size}) to {where}.",
+            _ => $"Uploaded '{upload.FileName}' ({upload.Type}, {size}) to {where}.",
+        };
 
-        upload.NextStep = dryRun && upload.Outcome == AssetUploads.Added
-            ? $"Call {UploadAction} again without dryRun to upload the file."
-            : upload.IsFont
-                ? "Name the url in the files of a font of source 'file' with edit_theme_draft, part 'styles', then publish the theme with publish_theme."
-                : "Pass the url as logo_url, secondary_logo_url or favicon_url of edit_theme_draft (part 'brand'), or as an image setting of a " +
-                  "section with edit_page_draft; customers see it once the theme or the page is published.";
+        upload.NextStep = (upload.Outcome, dryRun, upload.IsFont) switch
+        {
+            (AssetUploads.Added, true, _) => $"Call {UploadAction} again without dryRun to upload the file.",
+            (_, _, true) => "Name the url in the files of a font of source 'file' with edit_theme_draft, part 'styles', then publish the theme with publish_theme.",
+            _ => "Pass the url as logo_url, secondary_logo_url or favicon_url of edit_theme_draft (part 'brand'), or as an image setting of a " +
+                 "section with edit_page_draft; customers see it once the theme or the page is published.",
+        };
 
         return upload;
     }

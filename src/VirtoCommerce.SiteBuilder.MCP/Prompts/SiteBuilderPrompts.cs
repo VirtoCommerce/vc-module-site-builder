@@ -169,7 +169,7 @@ public static class SiteBuilderPrompts
                propose the basic tokens first, dryRun before each save. A font file of the brand goes to the library with
                upload_asset (folder fonts), and its url into the files of a font of source file.
             5. Read the header and footer with edit_theme_draft (part header, then footer, dryRun only) and propose changes.
-            6. Read the menus they name with search_link_lists. When they should change, call save_link_lists with every list in
+            6. Read the menus they name with search_link_lists. When they should change, call change_link_lists with every list in
                one call and dryRun, and tell me that customers see new links as soon as the call is approved, before the theme is.
             7. Call get_preview for a product page and a content page, and give me the links.
             8. Call get_publish_readiness with theme true and tell me what the publication would take and what blocks it.

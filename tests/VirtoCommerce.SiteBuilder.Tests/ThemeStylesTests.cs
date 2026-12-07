@@ -62,6 +62,9 @@ public class ThemeStylesTests
     [InlineData("vc_radius", "5rem")]
     [InlineData("vc_radius", "-1px")]
     [InlineData("vc_radius", "4")]
+    [InlineData("vc_radius", "0.0")]
+    [InlineData("vc_radius", "00")]
+    [InlineData("vc_radius", "-0")]
     [InlineData("vc_radius", "4px;color:red")]
     [InlineData("vc_radius", "٤px")]
     [InlineData("vc_radius", "4px\\n")]
@@ -80,6 +83,7 @@ public class ThemeStylesTests
     [InlineData("vc_heading_text_transform", "full-width")]
     [InlineData("vc_heading_letter_spacing", "0.3em")]
     [InlineData("vc_heading_letter_spacing", "2px")]
+    [InlineData("vc_heading_letter_spacing", "0.0")]
     public void AValueOfAnotherType_IsRefused(string token, string value)
     {
         var error = Assert.Single(Guard(Token(token, value)));
@@ -94,6 +98,7 @@ public class ThemeStylesTests
     [Theory]
     [InlineData("""{ "fonts": [ { "source": "google", "family": "Open Sans", "weights": [400, 700], "italic": true } ], "tokens": { "vc_base_font_family": "Open Sans" } }""")]
     [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://cdn.example/assets/acme.woff2", "weight": 700, "style": "italic" } ] } ] }""")]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "A" }, { "source": "google", "family": "Noto Sans 2" } ] }""")]
     [InlineData("""{ "shadow": "none" }""")]
     [InlineData("""{ "shadow": "strong" }""")]
     [InlineData("{}")]
@@ -109,6 +114,8 @@ public class ThemeStylesTests
     [InlineData("""{ "fonts": {} }""", "'fonts' is not a list")]
     [InlineData("""{ "tokens": { "vc_base_font_family": "Roboto" } }""", "'vc_base_font_family' names the font 'Roboto', which 'fonts' does not have")]
     [InlineData("""{ "fonts": [ { "source": "google", "family": "Robo\"to" } ] }""", "a font's family")]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "Roboto " } ] }""", "a font's family")]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": " Roboto" } ] }""", "a font's family")]
     [InlineData("""{ "fonts": [ { "source": "google", "family": "Roboto", "weights": [450] } ] }""", "weights of 'Roboto'")]
     [InlineData("""{ "fonts": [ { "source": "google", "family": "Roboto", "url": "https://x.example/a.css" } ] }""", "'url' does not apply to the font 'Roboto'")]
     [InlineData("""{ "fonts": [ { "source": "css", "family": "Roboto" } ] }""", "'source' of 'Roboto' must be google or file")]

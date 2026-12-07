@@ -21,7 +21,7 @@ store's `DefaultThemeName` property, `default` when it is empty. Paths below are
 | `custom-sections/{type}.json` | a [custom section](custom-sections.md) type, one per type |
 | `config/brand.json` | the logos and the favicon |
 | `config/palette.json`, `config/palette.dark.json` | the light and the dark palette |
-| `config/styles.json` | the fonts, the corner radii and the shadow; see [Styles](#styles) |
+| `config/styles.json` | the fonts, the style tokens and the shadow; see [Styles](#styles) |
 | `config/settings_data.json` | the theme settings; see [Theme settings](#theme-settings) |
 | `snapshots/{publication}/{cultureName}.json` | a published snapshot in one language, never changed after it is written |
 | `snapshots/{publication}/publication.json` | the publication's record, `{ "defaultLanguage": "en-US" }`: the store default language it was written with |
@@ -529,15 +529,16 @@ agents. The level changes nothing in the checks. A token that the storefront's o
 | `color` | a token of the palette, such as `color_body_bg`; the storefront sets its variable, so the dark theme keeps its own color |
 
 A save and a publication refuse a token the storefront does not list and a value that is not of its type; without the
-list, only the shape of both is checked, as for a palette. A family is up to 64 letters, digits and spaces. A font file
-is a `.woff2`, `.woff`, `.ttf` or `.otf` of the store's asset library. A theme names no stylesheet: the storefront
+list, only the shape of both is checked, as for a palette. MCP's `edit_theme_draft` saves no styles without the list,
+not even fonts or the shadow alone. A family is up to 64 letters, digits and spaces, and starts and ends with a letter
+or digit. A font file is a `.woff2`, `.woff`, `.ttf` or `.otf` of the asset library. A theme names no stylesheet: the storefront
 builds the address of a Google font from its family and weights, and loads a file only from under `assetsBaseUrl`. The
 server asks Google for nothing, so it accepts a family that Google does not have, and the fallback font shows.
 
 The storefront sets the tokens as CSS custom properties (`vc_radius` is `--vc-radius`) in `<style id="vc-theme-styles">`,
 over a design's value of the same token; a component radius that a design sets itself stays. `shadow` also covers a
-design's own widget shadow. A publication refuses drafted styles that fail and keeps live ones as they are, and the
-first publication leaves failing ones out. White-labeling does not replace them. The designer's Theme tab has the fonts,
+design's own widget shadow. A publication refuses drafted styles that fail and keeps live ones as they are, as it does a
+palette; the first publication leaves out styles that are not JSON. White-labeling does not replace them. The designer's Theme tab has the fonts,
 the `basic` tokens and the shadow; agents set every token, and the designer keeps what it has no field for.
 
 ### Contrast pairs

@@ -230,26 +230,41 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
-    public async Task PublishAsync_LiveStylesThatFail_StayLive_WhateverElseIsPublished()
+    public async Task PublishAsync_LiveStylesThatFail_StayLive_WhateverElseIsPublished_AndTheDryRunSaysSo()
     {
         await SeedThemeAsync();
         _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
 
+        var dryRun = await Service().PublishAsync(DryRun(), User, Ct);
         var result = await Service().PublishAsync(Publish(), User, Ct);
 
+        Assert.True(dryRun.Succeeded, dryRun.Error);
+        Assert.Contains(dryRun.Preview.Warnings, x => x.StartsWith("The live styles fail their checks and stay as they are: config/styles.json: ", StringComparison.Ordinal));
         Assert.True(result.Succeeded, result.Error);
         Assert.Contains("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
     }
 
     [Fact]
-    public async Task PublishFirstAsync_StylesThatFail_AreLeftOut_AndTheThemeIsPublished()
+    public async Task PublishFirstAsync_LiveStylesThatFail_GoOutAsTheyAre()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
         _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
 
         await Publisher().PublishFirstAsync(StoreId, Ct);
 
-        Assert.DoesNotContain("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+        Assert.Contains("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
+    public async Task PublishFirstAsync_StylesThatAreNotJson_AreLeftOut_AndTheThemeIsPublished()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme("default/config/styles.json")] = "{ \"fonts\": [";
+
+        await Publisher().PublishFirstAsync(StoreId, Ct);
+
+        Assert.True(_storage.Files.ContainsKey(Theme(Pointer)));
+        Assert.DoesNotContain("\"styles\"", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
     }
 
     // the address of an asset library the store had before

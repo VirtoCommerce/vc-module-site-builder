@@ -106,8 +106,11 @@ interface Catalog {
   settingsSchema?: { settings_schema?: { name: string; icon?: string; settings: Field[] }[] };
   /** the token names a palette has, from the storefront's built-in presets */
   paletteTokens: { light: string[]; dark: string[] };
-  /** the style tokens a theme may set, each with the type of its value and its level; see Styles of the theme snapshot */
-  styleTokens: Record<string, {
+  /**
+   * the style tokens a theme may set, each with the type of its value and its level; see Styles of the theme snapshot.
+   * Left out by a storefront without theme styles
+   */
+  styleTokens?: Record<string, {
     type: "font" | "weight" | "font-style" | "text-transform" | "letter-spacing" | "length" | "size" | "width" | "color";
     level: "basic" | "advanced";
   }>;
@@ -129,10 +132,11 @@ like any other: an `object` value (`property`, `setting`: `{ name, equals }`) de
 
 ### `draft`
 
-The unsaved theme, whole: every template, the rules, the groups, the brand and the palette as the designer has them,
-saved or not. The storefront shows it in place of the published snapshot; a part the draft leaves out comes from the
-snapshot. `palette: null` says the theme has no palette (its light part has no color): the storefront's preset shows,
-as it will once the theme is published. Each `draft` replaces the previous one entirely.
+The unsaved theme, whole: every template, the rules, the groups, the brand, the palette and the styles as the designer
+has them, saved or not. The storefront shows it in place of the published snapshot; a part the draft leaves out comes
+from the snapshot. `palette: null` says the theme has no palette (its light part has no color): the storefront's preset
+shows, as it will once the theme is published. `styles: null` says the theme sets no styles: the design's own fonts and
+values show. Each `draft` replaces the previous one entirely.
 
 `templates` holds every template of the theme, or is left out: the storefront takes it in place of all the published
 templates. Each is the template as last saved, its draft, else its live file; the open template is as the designer
@@ -154,6 +158,8 @@ interface Draft {
     footer?: SectionGroup;
     brand?: Brand;
     palette?: Palette | null;
+    /** null: the theme sets no styles, so the design's own show */
+    styles?: ThemeStyles | null;
     /** every custom section type of the theme as last saved, its draft else its live file; replaces the published ones */
     customSections?: Record<string, CustomSectionType>;
     /**

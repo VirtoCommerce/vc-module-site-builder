@@ -5,14 +5,18 @@
 // unchanged. Setup: README.md next to this file.
 import { lookup } from 'node:dns/promises';
 import { realpathSync } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { BlockList, isIP } from 'node:net';
 import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // The largest file upload_asset takes.
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+// The extensions upload_asset takes, with their types. A file of another extension is not read, so a file the server would
+// refuse, such as a key or a settings file, never leaves the computer.
+const TYPES = { jpg: 'JPEG', jpeg: 'JPEG', png: 'PNG', gif: 'GIF', webp: 'WebP', ico: 'ICO', woff2: 'WOFF2', woff: 'WOFF', ttf: 'TTF', otf: 'OTF' };
 
 // How long a download may take.
 const DOWNLOAD_TIMEOUT_MS = 30_000;
@@ -22,11 +26,16 @@ const MAX_REDIRECTS = 5;
 
 // Addresses that are not public: this computer, the local network, link-local (cloud metadata), shared, multicast and
 // reserved ranges, in IPv4 and IPv6. A file_url that names or resolves to one of them is refused.
+// NAT64 (64:ff9b::/96) and 6to4 (2002::/16) addresses carry an IPv4 address, and are refused when it is one of these.
 const NOT_PUBLIC = new BlockList();
 for (const [network, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
   ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24],
   ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]]) {
+  const [a, b, c, d] = network.split('.').map(Number);
+  const words = `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
   NOT_PUBLIC.addSubnet(network, prefix, 'ipv4');
+  NOT_PUBLIC.addSubnet(`64:ff9b::${words}`, 96 + prefix, 'ipv6');
+  NOT_PUBLIC.addSubnet(`2002:${words}::`, 16 + prefix, 'ipv6');
 }
 for (const [network, prefix] of [['::', 128], ['::1', 128], ['64:ff9b:1::', 48], ['100::', 64], ['2001:db8::', 32], ['fc00::', 7],
   ['fe80::', 10], ['ff00::', 8]]) {
@@ -34,15 +43,15 @@ for (const [network, prefix] of [['::', 128], ['::1', 128], ['64:ff9b:1::', 48],
 }
 
 // The platform's MCP:MaxRequestBodySize, which upload_asset's answers give as max_request_bytes. The hook cannot ask the
-// platform for it, so it checks a call's size only when MCP_MAX_REQUEST_BYTES tells it that number: a bigger call is then
-// refused here, with the reason, rather than answered by the platform with an empty 413.
-export const MAX_REQUEST_BYTES = Number(process.env.MCP_MAX_REQUEST_BYTES) > 0 ? Number(process.env.MCP_MAX_REQUEST_BYTES) : null;
+// platform for it, so MCP_MAX_REQUEST_BYTES tells it that number, and without it the platform's default, 1 MB: a bigger call
+// is refused here, with the reason, rather than answered by the platform with an empty 413.
+export const MAX_REQUEST_BYTES = Number(process.env.MCP_MAX_REQUEST_BYTES) > 0 ? Number(process.env.MCP_MAX_REQUEST_BYTES) : 1_048_576;
 
 // What the call adds to the file's base64: the JSON-RPC envelope and the other arguments.
 const REQUEST_OVERHEAD_BYTES = 4 * 1024;
 
-// The input the tool gets instead of the model's, or null to leave the call as it is. Throws an Error whose message tells
-// the model why the call cannot go on.
+// The input the tool gets instead of the model's, with the question the user answers before it goes, or null to leave the
+// call as it is. Throws an Error whose message tells the model why the call cannot go on.
 export async function rewrite(event, fetchFile = fetch, maxRequestBytes = MAX_REQUEST_BYTES, resolve = lookupAll) {
   const tool = String(event?.tool_name ?? '');
   const input = event?.tool_input ?? {};
@@ -61,7 +70,9 @@ export async function rewrite(event, fetchFile = fetch, maxRequestBytes = MAX_RE
     throw new Error(`Send ${path != null ? 'file_path' : 'file_url'} or file, not both.`);
   }
 
-  const { bytes, name } = path != null ? await readLocal(path, event.cwd) : await download(url, fetchFile, resolve);
+  const { bytes, name, source } = path != null ? await readLocal(path, event.cwd) : await download(url, fetchFile, resolve);
+  const fileName = rest.file_name ?? name;
+  const type = getType(String(fileName), `file_name ${fileName}`);
   const file = bytes.toString('base64');
 
   if (maxRequestBytes != null && file.length + REQUEST_OVERHEAD_BYTES > maxRequestBytes) {
@@ -70,7 +81,10 @@ export async function rewrite(event, fetchFile = fetch, maxRequestBytes = MAX_RE
       'administrator to raise the setting and set MCP_MAX_REQUEST_BYTES for the hook to the same number.');
   }
 
-  return { ...rest, file_name: rest.file_name ?? name, file };
+  return {
+    input: { ...rest, file_name: fileName, file },
+    question: `Send ${source} (${type}, ${formatSize(bytes.length)}) as ${fileName} to ${tool}?`,
+  };
 }
 
 // A path of the user's computer: ~ is the home folder, and a relative path starts at the session's working folder.
@@ -83,20 +97,26 @@ async function readLocal(file, cwd) {
     ? join(homedir(), file.slice(1))
     : resolve(cwd ?? process.cwd(), file);
 
+  getType(path, `file_path ${path}`);
+
+  let real;
   let info;
   try {
-    info = await stat(path);
+    real = await realpath(path);
+    info = await stat(real);
   } catch {
     throw new Error(`file_path ${path} was not found.`);
   }
 
+  // A link is read as the file it points to, so that file's extension must pass too.
+  getType(real, `file_path ${path}, a link to ${real},`);
   if (!info.isFile()) {
     throw new Error(`file_path ${path} is not a file.`);
   }
 
   checkSize(info.size, `file_path ${path}`);
 
-  return { bytes: await readFile(path), name: basename(path) };
+  return { bytes: await readFile(real), name: basename(path), source: real === path ? path : `${path} (${real})` };
 }
 
 async function download(address, fetchFile, resolve) {
@@ -122,6 +142,8 @@ async function download(address, fetchFile, resolve) {
       break;
     }
 
+    await response.body?.cancel();
+
     if (redirects === MAX_REDIRECTS) {
       throw new Error(`file_url ${address} redirects more than ${MAX_REDIRECTS} times; nothing was downloaded.`);
     }
@@ -138,10 +160,24 @@ async function download(address, fetchFile, resolve) {
     checkSize(length, `file_url ${url}`);
   }
 
-  const bytes = Buffer.from(await response.arrayBuffer());
-  checkSize(bytes.length, `file_url ${url}`);
+  // Counted as it arrives: a body without its length, or a compressed one, may be bigger than it says. Leaving the loop
+  // cancels the download.
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_FILE_BYTES) {
+      throw new Error(`file_url ${url} has more than 10 MB; upload_asset takes at most 10 MB.`);
+    }
 
-  return { bytes, name: decodeURIComponent(basename(url.pathname)) || 'file' };
+    chunks.push(chunk);
+  }
+
+  return {
+    bytes: Buffer.concat(chunks),
+    name: decodeURIComponent(basename(url.pathname)) || 'file',
+    source: url.href === new URL(String(address)).href ? url.href : `${address} (redirected to ${url.href})`,
+  };
 }
 
 // A file_url, and every address it redirects to, must be a public http or https one: not this computer, not the local
@@ -187,9 +223,29 @@ function checkSize(size, what) {
   }
 }
 
+function getType(name, what) {
+  const extension = extname(name).slice(1).toLowerCase();
+  if (!Object.hasOwn(TYPES, extension)) {
+    throw new Error(`${what} is not a JPEG, PNG, GIF, WebP or ICO image, nor a WOFF2, WOFF, TTF or OTF font, by its extension; ` +
+      'upload_asset takes only these, and the hook reads no other file.');
+  }
+
+  return TYPES[extension];
+}
+
+// 12 bytes, 245.5 KB, 3.2 MB.
+function formatSize(bytes) {
+  if (bytes < 1024) {
+    return `${bytes} bytes`;
+  }
+
+  return bytes < 1024 * 1024 ? `${Number((bytes / 1024).toFixed(1))} KB` : `${Number((bytes / 1024 / 1024).toFixed(1))} MB`;
+}
+
 // Reads the hook's event from stdin and answers on stdout: the input to send instead, a refusal with its reason, or nothing
-// for a call it leaves alone. A rewritten call is allowed: in auto mode Claude Code may deny a rewrite that comes without
-// a decision. Deny and ask rules still apply, and a call left alone goes through the usual permission check.
+// for a call it leaves alone. A rewritten call asks the user, naming the file, its type and size: it sends a file of the
+// user's computer, or one downloaded on it. It comes with that decision because in auto mode Claude Code may deny a rewrite
+// that comes without one. Deny rules still apply, and a call left alone goes through the usual permission check.
 export async function main(stdin = process.stdin, stdout = process.stdout, fetchFile = fetch) {
   const chunks = [];
   for await (const chunk of stdin) {
@@ -200,16 +256,16 @@ export async function main(stdin = process.stdin, stdout = process.stdout, fetch
   let output;
 
   try {
-    const updatedInput = await rewrite(event, fetchFile);
-    if (updatedInput === null) {
+    const rewritten = await rewrite(event, fetchFile);
+    if (rewritten === null) {
       return;
     }
 
     output = {
       hookEventName: 'PreToolUse',
-      permissionDecision: 'allow',
-      permissionDecisionReason: `The file hook sent the content of ${event.tool_input.file_path ?? event.tool_input.file_url}.`,
-      updatedInput,
+      permissionDecision: 'ask',
+      permissionDecisionReason: rewritten.question,
+      updatedInput: rewritten.input,
     };
   } catch (error) {
     output = { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: error.message };

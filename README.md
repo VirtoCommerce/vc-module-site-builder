@@ -134,7 +134,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | `builder:shared-components:read`, `:create`, `:update` | `search_shared_components`; with it, `create_shared_component` and `change_shared_component` |
 | `platform:asset:read` | `search_assets` |
 | `platform:asset:create` | With `builder:update`: `upload_asset` |
-| `content:read`, `content:update` | `search_link_lists`, `save_link_lists`: the store's link lists belong to the Content module |
+| `content:read`, `content:update` | `search_link_lists`, `change_link_lists`: the store's link lists belong to the Content module |
 | `platform:setting:read` | The store settings and user groups resources |
 | `customer:read` | The organizations resource, granted for every organization |
 | `mcp:approve` | Approving publications and changes of published pages in **Agent approvals** |
@@ -172,7 +172,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Design | `edit_template_rules` | Add, change, reorder, enable or disable rules; a rule points to an existing template only | `builder:update`, `builder:templates` | Dry run, version token |
 | Design | `edit_theme_draft` | Header, footer, brand, a palette generated from brand colors with a contrast check, and the styles: fonts (Google Fonts, or files of the asset library), corner radii, content width, spaces, letter case and shadow, from the closed list of tokens the storefront announces, basic ones for everyday use and advanced ones mostly for agents | `builder:update`, `builder:theme` | Dry run, version token |
 | Design | `upload_asset` | One image (JPEG, PNG, GIF, WebP, ICO) or font file (WOFF2, WOFF, TTF, OTF) into the store's asset library, checked by its first bytes, SVG refused; answers its public link for the brand, the styles or a section. Another file under a taken name is kept under that name with a content hash | `builder:update`, `platform:asset:create` | Dry run; never writes over a file, and changes nothing customers see until a publication names it |
-| Design | `save_link_lists` | Creates and changes menus in one call: the links of every list with one level of sub-links, per language; a list has no draft, so the links show once approved | `content:update` | Approval bound to the reviewed lists |
+| Design | `change_link_lists` | Creates and changes menus in one call: the links of every list with one level of sub-links, per language; a list has no draft, so the links show once approved | `content:update` | Approval bound to the reviewed lists |
 | Design | `create_section_type` | A custom section type: an HTML template, its CSS and its settings, which pages then place like any section | `builder:update`, `builder:theme` | Dry run with the errors and warnings |
 | Design | `change_section_type` | Replace a custom section type; every page that places it changes with it | `builder:update`, `builder:theme` | Dry run with the errors and warnings, version token |
 | Design | `publish_theme` | Publish every theme draft; refused when the palette, the header icons or a section's own colors fall below WCAG 2.2 AA contrast | `builder:publish` | Approval bound to the reviewed drafts |
@@ -181,7 +181,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 
 Bulk jobs are followed with the MCP module's `get_job_status`. Tool calls are audited by the MCP module, and **Agent tools** switches any of them off.
 
-**Files from the computer or a web address.** `upload_asset` takes the file's bytes in base64 as `file`, which a model cannot type for a real file. In Claude Code, the [file hook](samples/claude-code-file-hook/README.md) lets the agent name the file instead: `file_path`, a file of the user's computer, or `file_url`, a public web address that the hook downloads on the user's computer (it refuses an address of the computer, a local network or a cloud's metadata service, also after a redirect). The platform reads no file of the user's computer and downloads nothing. A call is limited by the platform's `MCP:MaxRequestBodySize`; every answer of `upload_asset` gives that limit as `max_request_bytes` and the largest file a call carries as `max_file_bytes`.
+**Files from the computer or a web address.** `upload_asset` takes the file's bytes in base64 as `file`, which a model cannot type for a real file. In Claude Code, the [file hook](samples/claude-code-file-hook/README.md) lets the agent name the file instead: `file_path`, a file of the user's computer, or `file_url`, a public web address that the hook downloads on the user's computer (it refuses an address of the computer, a local network or a cloud's metadata service, also after a redirect). The hook reads only images and fonts, and asks the user before it sends a file, naming it with its type and size. The platform reads no file of the user's computer and downloads nothing. A call is limited by the platform's `MCP:MaxRequestBodySize`; every answer of `upload_asset` gives that limit as `max_request_bytes` and the largest file a call carries as `max_file_bytes`. A file is at most 10 MB, and with the platform's default 1 MB `MCP:MaxRequestBodySize` a call carries one of up to about 765 KB.
 
 ### Prompts and resources
 

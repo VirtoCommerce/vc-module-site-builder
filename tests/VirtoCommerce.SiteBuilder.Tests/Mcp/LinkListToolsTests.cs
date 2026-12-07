@@ -14,7 +14,7 @@ namespace VirtoCommerce.SiteBuilder.Tests.Mcp;
 public sealed class LinkListToolsTests : IAsyncDisposable
 {
     private const string Search = "search_link_lists";
-    private const string Save = "save_link_lists";
+    private const string Change = "change_link_lists";
 
     private readonly McpTestContext _context = new();
 
@@ -29,12 +29,12 @@ public sealed class LinkListToolsTests : IAsyncDisposable
     private static Dictionary<string, object> Call(params object[] lists) => new() { ["store_id"] = StoreA, ["link_lists"] = lists };
 
     private async Task<LinkListsChange> DryRunAsync(Dictionary<string, object> call) =>
-        (await _context.CallAsync(MenuEditor(), Save, new Dictionary<string, object>(call) { ["dryRun"] = true })).EnsureSucceeded().Read<LinkListsChange>();
+        (await _context.CallAsync(MenuEditor(), Change, new Dictionary<string, object>(call) { ["dryRun"] = true })).EnsureSucceeded().Read<LinkListsChange>();
 
     private async Task<McpToolCallResult> ApproveAsync(Dictionary<string, object> call, IDictionary<string, string> versions) =>
-        await _context.CallAsync(MenuEditor(), Save, new Dictionary<string, object>(call) { ["expected_versions"] = versions }, Approved);
+        await _context.CallAsync(MenuEditor(), Change, new Dictionary<string, object>(call) { ["expected_versions"] = versions }, Approved);
 
-    private async Task<LinkListsChange> SaveAsync(Dictionary<string, object> call) =>
+    private async Task<LinkListsChange> ChangeAsync(Dictionary<string, object> call) =>
         (await ApproveAsync(call, (await DryRunAsync(call)).ExpectedVersions)).EnsureSucceeded().Read<LinkListsChange>();
 
     private IEnumerable<string> LinksOf(string name, string language = "en-US") =>
@@ -43,9 +43,9 @@ public sealed class LinkListToolsTests : IAsyncDisposable
     [Fact]
     public void TheTools_NeedTheContentPermissions_AsWellAsBuilderRead()
     {
-        Assert.Empty(_context.Harness.GetVisibleToolNames(Reader()).Intersect([Search, Save]));
-        Assert.Equal([Search], _context.Harness.GetVisibleToolNames(McpTestUser.Create("reader").WithPermissions(Permissions.Read, ContentRead)).Intersect([Search, Save]));
-        Assert.Contains(Save, _context.Harness.GetVisibleToolNames(MenuEditor()));
+        Assert.Empty(_context.Harness.GetVisibleToolNames(Reader()).Intersect([Search, Change]));
+        Assert.Equal([Search], _context.Harness.GetVisibleToolNames(McpTestUser.Create("reader").WithPermissions(Permissions.Read, ContentRead)).Intersect([Search, Change]));
+        Assert.Contains(Change, _context.Harness.GetVisibleToolNames(MenuEditor()));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class LinkListToolsTests : IAsyncDisposable
     [Fact]
     public async Task OneCall_SavesTheMenu_ItsSubLinksAndTheFooter_AtOnce()
     {
-        await SaveAsync(Call(
+        await ChangeAsync(Call(
             new { name = "Main menu", links = new[] { Link("Caps", "/caps", Link("Round", "/caps/round"), Link("Square", "/caps/square")), Link("Plugs", "/plugs") } },
             new { name = "Footer", links = new[] { Link("About", "/about") } }));
 
@@ -108,10 +108,10 @@ public sealed class LinkListToolsTests : IAsyncDisposable
         _context.LinkLists.Seed(StoreA, "Main menu", "en-US", ("Caps", "/caps"));
         _context.LinkLists.Seed(StoreA, "Caps", "en-US", ("Round", "/caps/round"));
 
-        await SaveAsync(Call(new { name = "Main menu", links = new[] { Link("Caps", "/new") } }));
+        await ChangeAsync(Call(new { name = "Main menu", links = new[] { Link("Caps", "/new") } }));
         Assert.Equal(["Round /caps/round"], LinksOf("Caps"));
 
-        await SaveAsync(Call(new { name = "Main menu", links = new object[] { new { title = "Caps", url = "/new", links = Array.Empty<object>() } } }));
+        await ChangeAsync(Call(new { name = "Main menu", links = new object[] { new { title = "Caps", url = "/new", links = Array.Empty<object>() } } }));
         Assert.Empty(LinksOf("Caps"));
     }
 
@@ -120,7 +120,7 @@ public sealed class LinkListToolsTests : IAsyncDisposable
     {
         (await _context.Stores.GetAsync([StoreA], clone: false))[0].Languages.Add("de-DE");
 
-        await SaveAsync(Call(
+        await ChangeAsync(Call(
             new { name = "Main menu", links = new[] { Link("Caps", "/caps") } },
             new { name = "Main menu", language = "de-de", links = new[] { Link("Kappen", "/caps") } }));
 
@@ -138,7 +138,7 @@ public sealed class LinkListToolsTests : IAsyncDisposable
             link.AssociatedObjectId = "c1";
         }
 
-        await SaveAsync(Call(new { name = "main MENU", links = new[] { Link("Plugs", "/new"), Link("Caps", "/caps") } }));
+        await ChangeAsync(Call(new { name = "main MENU", links = new[] { Link("Plugs", "/new"), Link("Caps", "/caps") } }));
 
         var links = _context.LinkLists.Get(StoreA, "Main menu", "en-US").MenuLinks.ToDictionary(x => x.Title);
         Assert.Equal(["Plugs /new", "Caps /caps"], LinksOf("Main menu"));
@@ -153,7 +153,7 @@ public sealed class LinkListToolsTests : IAsyncDisposable
         var call = Call(new { name = "Main menu", links = new[] { Link("Plugs", "/plugs") } });
         var versions = (await DryRunAsync(call)).ExpectedVersions;
 
-        Assert.Equal(McpToolCallOutcome.Failed, (await _context.CallAsync(MenuEditor(), Save, call)).Outcome);
+        Assert.Equal(McpToolCallOutcome.Failed, (await _context.CallAsync(MenuEditor(), Change, call)).Outcome);
 
         _context.LinkLists.Saved[0].MenuLinks.First().Url = "/changed";
         var stale = await ApproveAsync(call, versions);
@@ -168,7 +168,7 @@ public sealed class LinkListToolsTests : IAsyncDisposable
         var call = Call(new { name = "Main menu", links = new[] { Link("Plugs", "/plugs") } });
         call["expected_versions"] = (await DryRunAsync(call)).ExpectedVersions;
 
-        var result = await _context.CallAsync(MenuEditor(), Save, call);
+        var result = await _context.CallAsync(MenuEditor(), Change, call);
 
         Assert.Equal(0, _context.LinkLists.Saves);
         Assert.Equal(McpToolCallOutcome.PendingApproval, result.Outcome);
@@ -179,9 +179,10 @@ public sealed class LinkListToolsTests : IAsyncDisposable
     {
         _context.LinkLists.Seed(StoreA, "Main menu", "en-US", ("Caps", "/caps"));
 
-        var change = await SaveAsync(Call(new { name = "Main menu", links = new[] { Link("Caps", "/caps") } }));
+        var change = await ChangeAsync(Call(new { name = "Main menu", links = new[] { Link("Caps", "/caps") } }));
 
         Assert.Equal(0, _context.LinkLists.Saves);
+        Assert.False(change.DryRun);
         Assert.Contains(change.Warnings, x => x.Contains("changes nothing", StringComparison.Ordinal));
     }
 
@@ -193,6 +194,26 @@ public sealed class LinkListToolsTests : IAsyncDisposable
         var change = await DryRunAsync(Call(new { name = "Main menu", links = new[] { Link("Products", "/products") } }));
 
         Assert.Contains(change.Warnings, x => x.Contains("'Products'", StringComparison.Ordinal) && x.Contains("sub-links", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SubLinksThatReplaceAnExistingList_AreWarnedOf()
+    {
+        _context.LinkLists.Seed(StoreA, "Support", "en-US", ("Contact", "/contact"));
+
+        var change = await DryRunAsync(Call(new { name = "Main menu", links = new[] { Link("Support", "/support", Link("FAQ", "/faq")) } }));
+
+        Assert.Contains(change.Warnings, x => x.StartsWith("The sub-links of 'Support' replace the list 'en-US/Support'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SubLinksThatKeepAnExistingList_AreNotWarnedOf()
+    {
+        _context.LinkLists.Seed(StoreA, "Support", "en-US", ("FAQ", "/faq"));
+
+        var change = await DryRunAsync(Call(new { name = "Main menu", links = new[] { Link("Support", "/support", Link("FAQ", "/faq")) } }));
+
+        Assert.DoesNotContain(change.Warnings, x => x.StartsWith("The sub-links of", StringComparison.Ordinal));
     }
 
     public static TheoryData<object, string> Refused => new()
@@ -214,18 +235,18 @@ public sealed class LinkListToolsTests : IAsyncDisposable
     [MemberData(nameof(Refused))]
     public async Task AnInvalidList_IsRefused_WithTheReason(object list, string reason)
     {
-        var result = await _context.CallAsync(MenuEditor(), Save, new Dictionary<string, object>(Call(list)) { ["dryRun"] = true });
+        var result = await _context.CallAsync(MenuEditor(), Change, new Dictionary<string, object>(Call(list)) { ["dryRun"] = true });
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains(reason, result.Error, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Save_InAStoreOutsideTheUsersScope_IsForbidden()
+    public async Task Change_InAStoreOutsideTheUsersScope_IsForbidden()
     {
         var user = StoreAReader().WithPermissions(ContentUpdate);
         var call = new { store_id = StoreB, link_lists = new[] { new { name = "Main menu", links = new[] { Link("A", "/a") } } }, dryRun = true };
 
-        Assert.Equal(McpToolCallOutcome.Forbidden, (await _context.CallAsync(user, Save, call)).Outcome);
+        Assert.Equal(McpToolCallOutcome.Forbidden, (await _context.CallAsync(user, Change, call)).Outcome);
     }
 }

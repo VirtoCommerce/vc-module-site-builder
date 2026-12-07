@@ -205,12 +205,24 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
     [InlineData("brand/../../store-b")]
     [InlineData("brand/.hidden")]
     [InlineData("brand//logos")]
+    [InlineData("a/b/c/d/e/f")]
     public async Task AFolderOutsideTheStoresLibrary_IsRefused(string folder)
     {
         var result = await UploadAsync(new { store_id = StoreA, folder, file_name = "logo.png", file = Convert.ToBase64String(_png) });
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("is not a folder of the store's library", result.Error);
+        Assert.Empty(_context.AssetLibrary.Written);
+    }
+
+    [Fact]
+    public async Task ANameOrAFolderOver100Characters_IsRefused_WithTheRule()
+    {
+        var longName = await UploadAsync(new { store_id = StoreA, file_name = new string('a', 97) + ".png", file = Convert.ToBase64String(_png) });
+        var longFolder = await UploadAsync(new { store_id = StoreA, folder = new string('a', 101), file_name = "logo.png", file = Convert.ToBase64String(_png) });
+
+        Assert.Contains("is longer than 100 characters", longName.Error);
+        Assert.Contains("at most 5 folders and 100 characters", longFolder.Error);
         Assert.Empty(_context.AssetLibrary.Written);
     }
 

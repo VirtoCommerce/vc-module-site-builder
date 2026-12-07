@@ -91,7 +91,7 @@ public sealed record LinkListDocument(string Name, string Language, IList<LinkIn
 
         var text = new StringBuilder(list.Id);
         // By id: links of the same priority come in any order.
-        foreach (var link in list.MenuLinks.OrderBy(x => x.Id, StringComparer.Ordinal))
+        foreach (var link in (list.MenuLinks ?? []).OrderBy(x => x.Id, StringComparer.Ordinal))
         {
             text.Append(CultureInfo.InvariantCulture, $"\n{link.Id}\t{link.Title}\t{link.Url}\t{link.Priority}\t{link.AssociatedObjectType}\t{link.AssociatedObjectId}");
         }
