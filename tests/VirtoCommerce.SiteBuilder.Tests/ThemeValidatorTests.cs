@@ -145,6 +145,27 @@ public class ThemeValidatorTests
     }
 
     [Fact]
+    public void Validate_BlockTheLiveFileHoldsInsideABlock_IsAccepted()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "site-header": {} }, "blocks": { "banner": {} }, "shared": {} }""");
+        const string header = """{ "content": [ { "id": "h", "type": "site-header", "blocks": [ { "id": "b", "type": "banner", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] } ] }""";
+        var source = Source(header: JObject.Parse(header));
+        source.Live = Source(header: JObject.Parse(header));
+
+        Assert.Empty(_validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_ItemTheLiveFileHoldsMovedToAnotherFile_IsRefused()
+    {
+        var catalog = JObject.Parse("""{ "sections": {}, "blocks": {}, "shared": {} }""");
+        var source = Source(header: JObject.Parse("""{ "content": [] }"""), footer: JObject.Parse("""{ "content": [ { "id": "p", "type": "sample-plugin-bar" } ] }"""));
+        source.Live = Source(header: JObject.Parse("""{ "content": [ { "id": "p", "type": "sample-plugin-bar" } ] }"""));
+
+        Assert.Equal(["sections/footer-group.json: 'p' has a type the storefront does not have, 'sample-plugin-bar'"], _validator.Validate(source, catalog));
+    }
+
+    [Fact]
     public void Validate_ItemTheLiveFileHoldsWithItsNumberWrittenWithoutAFraction_IsAccepted()
     {
         var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");

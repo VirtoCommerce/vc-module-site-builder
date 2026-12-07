@@ -45,7 +45,7 @@ Designer to preview: `{ source: "builder", type, ...payload }`. Preview to desig
    of the JSON text uploaded, which the designer computes too and names in its saves and publications; the catalog's
    own `hash` only tells the designer that it changed. The designer uploads it without the sections marked `custom`,
    which the server reads from the theme, so a storefront uploads one text whatever its draft holds. The designer
-   handles one `loaded` at a time, so the current catalog is the last one's.
+   uploads one catalog at a time, in the order the `loaded` messages came, so the current catalog is the last one's.
 5. The storefront shows the page after the first `render`; until then the frame stays blank. Until told otherwise
    it is anonymous, light, with the inspector off: no outlines, clicks blocked.
 

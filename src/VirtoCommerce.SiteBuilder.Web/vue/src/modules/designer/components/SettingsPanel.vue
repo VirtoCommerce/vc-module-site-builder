@@ -103,7 +103,7 @@
         v-if="values && !placed && !tabFields.length && !blockHolder"
         class="pd-settings__empty"
       >
-        {{ $t("SITE_BUILDER.DESIGNER.NO_SETTINGS") }}
+        {{ missingType ? $t("SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT_HINT", { name: missingType }) : $t("SITE_BUILDER.DESIGNER.NO_SETTINGS") }}
       </p>
       <section
         v-if="blockHolder"
@@ -253,9 +253,10 @@ const context = computed(() => {
 
 const isMain = computed(() => sel.value.kind === "section" && props.designer.isMainKept(sel.value.id));
 const hideLocked = computed(() => sel.value.kind === "section" && props.designer.isMainShown(sel.value.id));
-const lockedBlock = computed(() => (sel.value.kind === "block" ? item.value : undefined));
-const notInStorefront = computed(() => sel.value.kind !== "page" && props.designer.keptAsLive(props.designer.selectedSection.value, lockedBlock.value));
-const copyRefused = computed(() => sel.value.kind !== "page" && props.designer.copyLocked(props.designer.selectedSection.value, lockedBlock.value));
+const selectedBlock = computed(() => (sel.value.kind === "block" ? item.value : undefined));
+const keptAsLive = computed(() => sel.value.kind !== "page" && props.designer.isKeptAsLive(props.designer.selectedSection.value, selectedBlock.value));
+const copyRefused = computed(() => sel.value.kind !== "page" && props.designer.isCopyLocked(props.designer.selectedSection.value, selectedBlock.value));
+const missingType = computed(() => (sel.value.kind === "section" && item.value && props.designer.isSectionNotInStorefront(item.value) ? item.value.type : undefined));
 
 const { showConfirmation } = usePopup();
 async function confirmRemove() {
@@ -281,7 +282,7 @@ const actions = computed(() => {
       : [{ title: t("SITE_BUILDER.DESIGNER.DUPLICATE"), icon: "lucide-copy-plus", run: () => props.designer.duplicate(current) }]),
     { title: t("SITE_BUILDER.DESIGNER.CLIPBOARD.COPY"), icon: "lucide-copy", run: () => emit("copy") },
     { title: t("SITE_BUILDER.DESIGNER.CLIPBOARD.PASTE"), icon: "lucide-clipboard-paste", run: () => emit("paste") },
-    ...(placed.value || hideLocked.value || notInStorefront.value ? [] : [{
+    ...(placed.value || hideLocked.value || keptAsLive.value ? [] : [{
       title: t(item.value?.hidden ? "SITE_BUILDER.DESIGNER.SHOW" : "SITE_BUILDER.DESIGNER.HIDE"),
       icon: item.value?.hidden ? "lucide-eye" : "lucide-eye-off",
       run: () => props.designer.toggleHidden(current),

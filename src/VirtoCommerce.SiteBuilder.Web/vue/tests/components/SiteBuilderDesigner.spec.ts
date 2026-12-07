@@ -999,6 +999,22 @@ describe("the theme's custom section types", () => {
     expect(page.designer.schemas.value.sections).not.toHaveProperty("text");
   });
 
+  it("make the preview's catalog the store's current one when the stored catalog answers while the server is asked for it", async () => {
+    let answerStored = (_: unknown) => {};
+    const page = await openPage([], { stored: () => new Promise((resolve) => (answerStored = resolve)) });
+    let answerCheck = () => {};
+    platform.on("GET", "/api/site-builder/catalog", () => new Promise((resolve) => (answerCheck = () => resolve({})))).on("PUT", "/api/site-builder/catalog", "");
+    const uploaded = () => platform.to("/api/site-builder/catalog", "PUT").map((x) => (x.body as { hash: string }).hash);
+
+    await page.sendLoaded("c0ffee15", { hero: { name: "Hero" } });
+    await vi.waitFor(() => expect(catalogChecks()).toHaveLength(1));
+    answerStored({ hash: "0ld", sections: { text: { name: "Text" } }, blocks: {}, shared: {}, objects: {} });
+    await flushPromises();
+    answerCheck();
+
+    await vi.waitFor(() => expect(uploaded()).toEqual(["c0ffee15"]));
+  });
+
   it("make the last loaded catalog the store's current one when it comes while an earlier one is going up", async () => {
     const stored = { hash: "c0ffee13", sections: { text: { name: "Text" } }, blocks: {}, shared: {}, objects: {}, paletteTokens: { light: [], dark: [] } };
     const page = await openPage([], { stored: () => stored });

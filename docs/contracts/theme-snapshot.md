@@ -546,8 +546,8 @@ take it.
   unknown; each error names the file, the item and the field. The rules:
   - Every section and block is of a type the storefront has.
   - In a template, the header or the footer, a section or block of another type is kept only when the live version of
-    the same file holds the same item: same kind, same id, the same content apart from its blocks, and one placement per
-    live item. So the sections of a storefront plugin that is off or removed stay as they are live. A custom section
+    the same file holds the same item: same kind, same id, the same content apart from its blocks (a number by its value,
+    so `3` equals `3.0`), and one placement per live item. So the sections of a storefront plugin that is off or removed stay as they are live. A custom section
     type is checked as the theme holds it.
   - A theme file places no shared component.
   - Every value of a field with a closed set of values is one of them.

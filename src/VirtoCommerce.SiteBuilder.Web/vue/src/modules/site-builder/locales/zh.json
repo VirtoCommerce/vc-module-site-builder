@@ -276,7 +276,7 @@
       "CUSTOM_SECTION_UNPUBLISHED_HINT": "区块类型“{name}”尚未发布：在主题发布之前，此区块不会显示。",
       "SECTION_NOT_IN_STOREFRONT": "不在此店面中",
       "SECTION_NOT_IN_STOREFRONT_HINT": "店面当前没有区块类型“{name}”，例如其插件已关闭或已移除。该区块会被保留，类型恢复后将再次显示。",
-      "NOT_IN_STOREFRONT_LOCKED": "在模板、页眉或页脚中，店面当前没有其类型的区块或内容块会按原样保留：可以移动或删除，但在店面重新拥有该类型之前无法复制、粘贴或更改。",
+      "NOT_IN_STOREFRONT_LOCKED": "在模板、页眉或页脚中，店面当前没有其类型的区块或内容块会按原样保留：可以移动或删除，但在店面重新拥有该类型之前无法创建副本、粘贴或更改。",
       "SHARED_COMPONENT": "共享组件",
       "SHARED_INFO": "“{name}”是共享组件，已用于 {count} 个页面。编辑它会更改所有这些页面。",
       "SHARED_MISSING": "此共享组件已不存在。请将其从页面中移除。",

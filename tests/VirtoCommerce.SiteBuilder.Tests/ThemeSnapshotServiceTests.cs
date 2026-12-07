@@ -395,6 +395,19 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ValidateFilesAsync_TypeCatalogLacksThatOnlyTheDraftHolds_Throws()
+    {
+        var catalog = await SaveCatalogAsync("product-info");
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme(Product + "-draft")] = Template("product-info", "sample-plugin-promo");
+
+        var failure = await Assert.ThrowsAsync<ThemeValidationException>(() => _publisher.ValidateFilesAsync(StoreId, catalog,
+            new Dictionary<string, JToken> { ["templates/product.json"] = JToken.Parse(Template("product-info", "sample-plugin-promo")) }, Ct));
+
+        Assert.Equal("templates/product.json: 's1' has a type the storefront does not have, 'sample-plugin-promo'", failure.Errors.Single());
+    }
+
+    [Fact]
     public async Task ValidateFilesAsync_UnknownCatalogHash_Throws()
     {
         var failure = await Assert.ThrowsAsync<ThemeValidationException>(() =>

@@ -950,8 +950,10 @@ let catalogSends: Promise<unknown> = Promise.resolve();
 function sendCatalog(loaded: Loaded): Promise<string | undefined> {
   const send = catalogSends.then(async () => {
     if (!designer.storeId.value || bridge.loaded.value !== loaded) return undefined;
-    const { hash, settled } = await ensureCatalog(designer.storeId.value, loaded.catalog, { has: hasCatalog, upload: uploadCatalog, current: currentCatalogHash });
-    if (settled) currentCatalogHash = loaded.catalog.hash;
+    const current = currentCatalogHash;
+    const { hash, settled } = await ensureCatalog(designer.storeId.value, loaded.catalog, { has: hasCatalog, upload: uploadCatalog, current });
+    // The stored catalog read meanwhile names the current one; the send it queued replaces it.
+    if (settled && currentCatalogHash === current) currentCatalogHash = loaded.catalog.hash;
     return hash;
   });
   catalogSends = send.catch(() => undefined);
@@ -2047,12 +2049,7 @@ async function createAndOpenTemplate() {
       templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
       return;
     }
-    // The new file has no live copy that could keep a section or block of a type the storefront lacks.
-    const kept = base && {
-      ...base,
-      content: base.content.filter((x) => !designer.isSectionNotInStorefront(x)).map((x) => (x.blocks ? { ...x, blocks: x.blocks.filter((b) => !designer.isBlockNotInStorefront(b)) } : x)),
-    };
-    const doc = startingTemplate(target.type, kept, templateEntry(designer.schemas.value, target.type).entry, designer.mainItem);
+    const doc = startingTemplate(target.type, base && designer.withoutNotInStorefront(base), templateEntry(designer.schemas.value, target.type).entry, designer.mainItem);
     const content = filePageContent({ ...doc, settings: { ...doc.settings, name: target.name.trim() } });
     await saveDesigner(storeId, { themeFiles: [{ path: file(key).path, eTag: created.eTag, content }] }, designer.handshake.value?.hash);
   } catch (e) {

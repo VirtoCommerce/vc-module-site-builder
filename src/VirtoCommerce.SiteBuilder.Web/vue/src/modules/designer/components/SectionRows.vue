@@ -90,10 +90,10 @@
           v-else
           type="button"
           class="pd-tree__eye"
-          :disabled="designer.isMainShown(section.id) || designer.keptAsLive(section)"
+          :disabled="designer.isMainShown(section.id) || designer.isKeptAsLive(section)"
           :aria-label="$t(section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
           :title="
-            designer.keptAsLive(section)
+            designer.isKeptAsLive(section)
               ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED')
               : $t(designer.isMainShown(section.id) ? 'SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED' : section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')
           "
@@ -146,9 +146,9 @@
             <button
               type="button"
               class="pd-tree__eye"
-              :disabled="designer.keptAsLive(section, block)"
+              :disabled="designer.isKeptAsLive(section, block)"
               :aria-label="$t(block.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
-              :title="designer.keptAsLive(section, block) ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED') : undefined"
+              :title="designer.isKeptAsLive(section, block) ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED') : undefined"
               @click.stop="designer.toggleHidden({ kind: 'block', sectionId: section.id, id: block.id })"
             >
               <VcIcon

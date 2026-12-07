@@ -36,7 +36,7 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
             }
 
             ValidateSectionGroup(ThemeCustomSections.WithoutPlacements(sectionGroup, themeCatalog, source.CustomSections.Keys), file, themeCatalog, errors,
-                GetLiveItems(live));
+                CreateLiveItems(live));
         }
 
         if (source.Rules != null && source.Rules is not JObject)
@@ -65,7 +65,7 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
             }
 
             var allowPageContent = key.StartsWith(ContentPageType, StringComparison.Ordinal);
-            var liveItems = GetLiveItems(source.Live?.Templates.TryGetValue(key, out var live) == true ? live : null);
+            var liveItems = CreateLiveItems(source.Live?.Templates.TryGetValue(key, out var live) == true ? live : null);
             ValidateItems((JArray)pageDocument["content"], ModuleConstants.SchemaKinds.Sections, file, themeCatalog, errors, allowPageContent, liveItems);
         }
     }
@@ -124,11 +124,10 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
     }
 
     /// <summary>
-    /// The sections and the blocks at any depth of the live file that are not of a custom type: an item of a type the storefront drops, as when its
-    /// plugin is off, stays in the theme as it is live until the storefront has the type again. A type with the custom prefix is the theme's own
-    /// and is checked as the theme holds it. A new one for each file, as an item kept takes its live item.
+    /// The sections and blocks at any depth of the live file: one of a type the storefront drops, as when its plugin is off, stays as it is live
+    /// until the storefront has the type again. A custom type is the theme's own and is checked as the theme holds it.
     /// </summary>
-    protected virtual ThemeLiveItems GetLiveItems(JToken live) =>
+    protected virtual ThemeLiveItems CreateLiveItems(JToken live) =>
         new(GetItems(GetPageDocument(live)?["content"] as JArray ?? [], ModuleConstants.SchemaKinds.Sections)
             .Where(x => GetString(x.Item, "type") is { } type && !ThemeStorage.HasCustomSectionTypePrefix(type))
             .Select(x => (x.Kind, GetString(x.Item, "id"), x.Item)));
