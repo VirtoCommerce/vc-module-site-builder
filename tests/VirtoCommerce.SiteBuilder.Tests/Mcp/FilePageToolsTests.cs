@@ -101,6 +101,18 @@ public sealed class FilePageToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnEditThatAddsASection_OnAStoreWhoseStorefrontSentNoSchemaCatalog_IsSaved_AndWarnsThatItStartsWithoutItsDefaults()
+    {
+        var edit = (await _context.CallAsync(Editor(), "edit_page_draft",
+            new { page_id = PageId, store_id = StoreA, version_token = FilePages.VersionOf(Published), operations = new[] { new { op = "add_section", type = "faq" } } }))
+            .EnsureSucceeded().Read<PageDraftEdit>();
+
+        Assert.False(edit.DryRun);
+        Assert.Contains("\"faq\"", _context.ReadFilePage(StoreA, Path, draft: true), StringComparison.Ordinal);
+        Assert.Contains(edit.Warnings, x => x.StartsWith($"The storefront of store '{StoreA}' has not sent its schema catalog yet", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task ADryRunEdit_WritesNothing()
     {
         var edit = (await _context.CallAsync(Editor(), "edit_page_draft",

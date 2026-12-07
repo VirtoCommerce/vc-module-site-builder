@@ -12,6 +12,7 @@ import {
   startingTemplate,
   templateEntry,
   templateKeyOf,
+  templateNamesOf,
   templatePath,
 } from "../src/modules/designer/templates";
 import type { Item, PageDocument, Schemas } from "../src/modules/designer/types";
@@ -49,7 +50,31 @@ test("an alternate's key comes from its name", () => {
   assert.equal(alternateKey("page", "Café landing"), "page.cafe-landing");
   assert.equal(alternateKey("product", "Crème brûlée"), "product.creme-brulee");
   assert.equal(alternateKey("category", "!!"), undefined);
+  assert.equal(alternateKey("page", "Принтеры"), undefined);
   assert.equal(alternateName("product.big-printers"), "Big printers");
+});
+
+test("a long name gives a key of at most 64 characters after the type, cut between words", () => {
+  const words = "Printers scanners and every other office machine a small business might need to buy";
+  const key = alternateKey("product", words)!;
+  assert.equal(key, "product.printers-scanners-and-every-other-office-machine-a-small");
+  assert.ok(key.length - "product.".length <= 64);
+  assert.equal(alternateKey("page", "a".repeat(70)), `page.${"a".repeat(64)}`);
+  assert.equal(alternateKey("page", `${"a".repeat(64)} b`), `page.${"a".repeat(64)}`);
+});
+
+test("a template is named as its file names it, else by its key", () => {
+  const settings = (name?: unknown) => ({ settings: { type: "settings", ...(name === undefined ? {} : { name }) } as Item, content: [] });
+  const names = templateNamesOf({
+    "product.printers": settings(" Принтеры и сканеры "),
+    "product.blank": settings("  "),
+    "product.odd": settings(42),
+    "product.none": settings(),
+  });
+  assert.deepEqual(names, { "product.printers": "Принтеры и сканеры" });
+  assert.equal(alternateName("product.printers", names), "Принтеры и сканеры");
+  assert.equal(alternateName("product.blank", names), "Blank");
+  assert.deepEqual(templateNamesOf(undefined), {});
 });
 
 test("the descriptor is picked by the opened template's key", () => {

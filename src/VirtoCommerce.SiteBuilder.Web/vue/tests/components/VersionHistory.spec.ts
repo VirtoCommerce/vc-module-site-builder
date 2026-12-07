@@ -9,15 +9,16 @@ import type { HistoryVersion } from "../../src/modules/designer/history";
 
 const version = (id: string): HistoryVersion => ({ id, label: id, description: "Saved", date: "2026-11-09T10:00:00Z", items: [`page:${id}`] });
 
-async function mountPanel(restoreRefused?: (version: HistoryVersion) => string | undefined, state: { dirty?: boolean; canDiscard?: boolean } = {}) {
+type PanelProps = { restoreRefused?: (version: HistoryVersion) => string | undefined; dirty?: boolean; canDiscard?: boolean };
+
+async function mountPanel(props: PanelProps = {}) {
   const wrapper = mount(VersionHistory, {
     props: {
       source: async () => ({ versions: [version("v2"), version("v1")] }),
       dirty: false,
       busy: false,
       canDiscard: false,
-      restoreRefused,
-      ...state,
+      ...props,
     },
   });
   await flushPromises();
@@ -34,7 +35,7 @@ describe("restoring a version", () => {
   });
 
   it("is not offered for a version the editor may not restore, and says why", async () => {
-    const wrapper = await mountPanel((x) => (x.id === "v1" ? "No access to the header" : undefined));
+    const wrapper = await mountPanel({ restoreRefused: (x) => (x.id === "v1" ? "No access to the header" : undefined) });
 
     expect(restore(wrapper).attributes("disabled")).toBeDefined();
     expect(restore(wrapper).attributes("title")).toBe("No access to the header");
@@ -44,10 +45,10 @@ describe("restoring a version", () => {
 describe("restoring while there are unsaved changes", () => {
   const button = (wrapper: VueWrapper, text: string) => wrapper.findAll("button").filter((x) => x.text() === text);
 
-  it("is not offered, and the alert above the list says why and offers Save and Discard in place of the footer's Discard", async () => {
-    const wrapper = await mountPanel(undefined, { dirty: true, canDiscard: true });
+  it("is not offered, and the alert above the list says why in its title and offers Save and Discard in place of the footer's Discard", async () => {
+    const wrapper = await mountPanel({ dirty: true, canDiscard: true });
 
-    expect(wrapper.find('[role="alert"]').text()).toContain("You have unsaved changes. Save or discard them to restore an earlier version.");
+    expect(wrapper.find('[role="alert"] .vc-banner__title').text()).toBe("You have unsaved changes. Save or discard them to restore an earlier version.");
     expect(restore(wrapper).attributes("disabled")).toBeDefined();
     expect(restore(wrapper).attributes("title")).toBeUndefined();
     expect(button(wrapper, "Discard all changes")).toHaveLength(1);
@@ -61,7 +62,7 @@ describe("restoring while there are unsaved changes", () => {
   });
 
   it("is offered again once the changes are saved, and the footer has its Discard back", async () => {
-    const wrapper = await mountPanel(undefined, { dirty: true, canDiscard: true });
+    const wrapper = await mountPanel({ dirty: true, canDiscard: true });
 
     await wrapper.setProps({ dirty: false });
 

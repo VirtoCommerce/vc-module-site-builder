@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadPreviewUsers, loadStorefront, storeTheme } from "../../src/modules/designer/api";
+import { loadPreviewUsers, loadStorefront, searchPages, storeTheme } from "../../src/modules/designer/api";
 import { fakePlatform, status, type FakePlatform } from "./support/fakePlatform";
 
 const STORE = "B2B store";
@@ -64,5 +64,15 @@ describe("loadStorefront", () => {
     platform.on("GET", "/api/site-builder/designer/storefront", status(403, "Forbidden"));
 
     await expect(loadStorefront(STORE)).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("searchPages", () => {
+  it("lists only the pages live on the storefront: a template is previewed on the storefront's page, which a draft does not have", async () => {
+    const platform = fakePlatform().install();
+    platform.on("POST", "/api/site-builder-pages/search", { results: [{ name: "About", permalink: "about" }] });
+
+    await expect(searchPages(STORE, " ab ")).resolves.toEqual([{ name: "About", permalink: "/about" }]);
+    expect(platform.to("/api/site-builder-pages/search")[0].body).toMatchObject({ storeId: STORE, keyword: "ab", lifecycle: "active" });
   });
 });

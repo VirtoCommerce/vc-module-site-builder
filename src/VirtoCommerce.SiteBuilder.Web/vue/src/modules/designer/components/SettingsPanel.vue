@@ -121,14 +121,19 @@
             <button
               type="button"
               class="pd-settings__block"
-              :class="{ 'pd-settings__block--hidden': block.hidden }"
-              @click="designer.selection.value = { kind: 'block', sectionId: blockHolder.id, id: block.id }"
+              @click="designer.select({ kind: 'block', sectionId: blockHolder.id, id: block.id })"
             >
               <VcIcon
                 :icon="iconOf(designer.blockSchema(block.type))"
                 size="s"
               />
               <span class="pd-settings__block-name">{{ itemTitle(block, designer.blockSchema(block.type), designer.languages.value.default) }}</span>
+              <VcIcon
+                v-if="block.hidden"
+                icon="lucide-eye-off"
+                size="xs"
+                :aria-label="$t('SITE_BUILDER.DESIGNER.HIDDEN')"
+              />
             </button>
           </li>
         </ul>
@@ -139,7 +144,8 @@
           {{ $t("SITE_BUILDER.DESIGNER.NO_BLOCKS") }}
         </p>
         <AddBlock
-          v-slot="{ isActive, toggle }"
+          v-if="designer.blockTypes(blockHolder).length"
+          v-slot="{ isActive, toggle, panelId }"
           :designer="designer"
           :section="blockHolder"
         >
@@ -147,7 +153,9 @@
             variant="secondary"
             size="sm"
             icon="lucide-circle-plus"
+            aria-haspopup="menu"
             :aria-expanded="isActive"
+            :aria-controls="panelId"
             @click="toggle"
           >
             {{ $t("SITE_BUILDER.DESIGNER.ADD_BLOCK") }}
@@ -215,9 +223,6 @@ const icon = computed(() => {
   return placed.value ? "lucide-link" : iconOf(schema.value);
 });
 const values = computed(() => (sel.value.kind === "page" ? props.designer.doc.value.settings : item.value));
-const blockHolder = computed(() =>
-  sel.value.kind === "section" && item.value && props.designer.canHoldBlocks(item.value) && currentTab.value === tabs.value[0] ? item.value : undefined,
-);
 const textSection = computed(() => (sel.value.kind === "page" ? undefined : props.designer.selectedSection.value));
 const itemKey = computed(() => (sel.value.kind === "page" ? `page:${sel.value.key}` : sel.value.id));
 
@@ -227,6 +232,9 @@ const menuOpen = ref(false);
 watch(itemKey, () => (activeTab.value = undefined));
 const currentTab = computed(() => (activeTab.value && tabs.value.includes(activeTab.value) ? activeTab.value : tabs.value[0]));
 const tabFields = computed(() => props.designer.selectedFields.value.filter((x) => (x.tab ?? t("SITE_BUILDER.DESIGNER.CONTENT")) === currentTab.value));
+const blockHolder = computed(() =>
+  sel.value.kind === "section" && item.value && props.designer.canHoldBlocks(item.value) && currentTab.value === tabs.value[0] ? item.value : undefined,
+);
 
 const context = computed(() => {
   const doc = props.designer.doc.value;
@@ -378,15 +386,11 @@ const actions = computed(() => {
     background: none;
     color: var(--neutrals-900);
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 
     &:hover {
       background: var(--neutrals-100);
-    }
-
-    &--hidden {
-      opacity: 0.5;
     }
   }
 

@@ -46,6 +46,14 @@ test("templateStatus: changed while the template has a draft, unpublished before
   assert.deepEqual(templateStatus(undefined, "default", path), { published: true, hasChanges: false });
 });
 
+test("templateStatus: a template never published is a draft, though the theme was published", () => {
+  const path = "default/templates/product.printers.json";
+  const created: ThemeStatus = { publication: 4, drafts: ["templates/product.printers.json"], newDrafts: ["templates/product.printers.json"] };
+
+  assert.deepEqual(templateStatus(created, "default", path), { published: false, hasChanges: true });
+  assert.deepEqual(templateStatus(created, "default", "default/templates/product.json"), { published: true, hasChanges: false });
+});
+
 test("Publish theme counts the theme files waiting and is enabled only with some, nothing unsaved and nothing running", () => {
   const waiting = status(["templates/product.json", "sections/header-group.json", "config/template_rules.json"], 1);
 

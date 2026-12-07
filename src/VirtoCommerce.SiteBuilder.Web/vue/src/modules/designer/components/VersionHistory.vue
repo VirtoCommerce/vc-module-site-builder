@@ -36,7 +36,7 @@
         </VcButton>
         <VcButton
           size="sm"
-          variant="secondary"
+          variant="danger"
           icon="lucide-rotate-ccw"
           :disabled="busy"
           @click="emit('discard')"

@@ -24,13 +24,5 @@ public class DesignerSaveRequestValidator : AbstractValidator<DesignerSaveReques
         RuleFor(x => x.Page.Content)
             .PageEnvelope()
             .When(x => !string.IsNullOrEmpty(x.Page?.GroupId));
-
-        // the page's version is read trimmed, as a page content save reads its If-Match
-        RuleFor(x => x.Page.ETag)
-            .ReadVersion(trim: true)
-            .When(x => x.Page != null);
-
-        RuleForEach(x => x.ThemeFiles)
-            .ChildRules(file => file.RuleFor(x => x.ETag).ReadVersion());
     }
 }

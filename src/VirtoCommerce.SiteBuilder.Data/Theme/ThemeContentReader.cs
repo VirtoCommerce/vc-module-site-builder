@@ -9,9 +9,6 @@ public abstract class ThemeContentReader
 {
     protected const string ContentPageType = "page";
 
-    private const string SharedSectionFields = "_sections";
-    private const string SharedBlockFields = "_blocks";
-
     /// <summary>Also accepts the legacy array format.</summary>
     [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
         Justification = "null means the token is not a page; an empty document would be read as a page without settings or sections.")]
@@ -104,10 +101,10 @@ public abstract class ThemeContentReader
 
     private static IEnumerable<JObject> GetSharedFields(JObject schema, string kind, JObject catalog)
     {
-        var defaultSharedKey = kind == ModuleConstants.SchemaKinds.Sections ? SharedSectionFields : SharedBlockFields;
-        var includedFields = GetStrings(schema["includeShared"]).SelectMany(key => GetSharedFields(catalog, key));
+        var defaultSharedKey = kind == ModuleConstants.SchemaKinds.Sections ? CustomSectionFields.SharedSectionsKey : CustomSectionFields.SharedBlocksKey;
+        var includedFields = GetStrings(schema[CustomSectionFields.IncludeSharedKey]).SelectMany(key => GetSharedFields(catalog, key));
 
-        return schema["excludeShared"] switch
+        return schema[CustomSectionFields.ExcludeSharedKey] switch
         {
             JValue { Type: JTokenType.Boolean } exclude when exclude.Value<bool>() => includedFields,
             JArray excluded => GetSharedFields(catalog, defaultSharedKey).Concat(includedFields)
