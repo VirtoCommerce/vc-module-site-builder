@@ -228,7 +228,7 @@ const fields = computed<StyleField[]>(() => {
   const unknown = basic.length ? Object.keys(values.value).filter((token) => !tokens[token]) : [];
   return [
     ...basic.map((token) => ({ token, type: tokens[token].type, label: tokenName(token), options: optionsOf(tokens[token].type, values.value[token]) })),
-    ...unknown.map((token) => ({ token, type: "", label: `${token} · ${t(`${THEME}.STYLE_UNKNOWN`)}` })),
+    ...unknown.map((token) => ({ token, type: "", label: [token, t(`${THEME}.STYLE_UNKNOWN`)].join(" · ") })),
   ];
 });
 const shadowOptions = computed(() => SHADOWS.map((value) => ({ value, label: t(`${THEME}.SHADOWS.${value}`) })));
@@ -246,7 +246,7 @@ function optionsOf(type: string, current?: string) {
 }
 
 const tokenOptionValue = (x: TokenOption) => x.value;
-const tokenOptionLabel = (x: TokenOption) => (x.unknown ? `${x.label} · ${t(`${THEME}.UNKNOWN_TOKEN`)}` : x.label);
+const tokenOptionLabel = (x: TokenOption) => (x.unknown ? [x.label, t(`${THEME}.UNKNOWN_TOKEN`)].join(" · ") : x.label);
 
 // The input keeps the text typed while the preview gets it with its unit: "1" shown as "1px" would become "1px2".
 // It shows only while the token still has the value it sent, so a value changed from elsewhere shows instead.
@@ -305,7 +305,7 @@ async function add() {
 function describeFont(font: ThemeFont) {
   const italic = t(`${THEME}.FONT_ITALIC`);
   if (font.source === "file") {
-    const files = font.files.map((x) => `${x.weight ?? 400}${x.style === "italic" ? ` ${italic.toLocaleLowerCase()}` : ""}`);
+    const files = font.files.map((x) => [x.weight ?? 400, ...(x.style === "italic" ? [italic.toLocaleLowerCase()] : [])].join(" "));
     return [t(`${THEME}.FONT_FILE`), files.join(", ")].join(" · ");
   }
   const weights = Array.isArray(font.weights) ? font.weights : [400];

@@ -51,10 +51,11 @@ export async function rewrite(event, maxRequestBytes = MAX_REQUEST_BYTES) {
   }
 
   const folder = shown(rest.folder ?? '');
+  const library = `the asset library of store ${shown(rest.store_id ?? '')}`;
+  const where = folder ? `folder ${folder} of ${library}` : library;
   return {
     input: { ...rest, file_name: fileName, file },
-    question: `Send ${shown(source)} (${type}, ${formatSize(bytes.length)}) as ${shown(fileName)} to ` +
-      `${folder ? `folder ${folder} of ` : ''}the asset library of store ${shown(rest.store_id ?? '')}, where it gets a public link?`,
+    question: `Send ${shown(source)} (${type}, ${formatSize(bytes.length)}) as ${shown(fileName)} to ${where}, where it gets a public link?`,
   };
 }
 

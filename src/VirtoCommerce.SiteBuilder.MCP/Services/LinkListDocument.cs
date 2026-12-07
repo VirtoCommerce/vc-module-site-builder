@@ -23,36 +23,7 @@ public sealed record LinkListDocument(string Name, string Language, IList<LinkIn
 
     public static IList<LinkListDocument> Read(IList<LinkListInput> lists, string defaultLanguage, ICollection<string> languages)
     {
-        var documents = new List<LinkListDocument>();
-        foreach (var list in lists)
-        {
-            var name = list?.Name?.Trim();
-            if (string.IsNullOrEmpty(name) || name.Length > MaxTitleLength)
-            {
-                throw new McpException($"Every link list needs a name of up to {MaxTitleLength} characters.");
-            }
-
-            var language = string.IsNullOrWhiteSpace(list.Language) ? defaultLanguage : list.Language.Trim();
-            language = languages.FirstOrDefault(x => x.EqualsIgnoreCase(language))
-                ?? throw new McpException($"The store has no language '{language}'. Its languages: {string.Join(", ", languages)}.");
-
-            if (list.Links is not { Length: > 0 })
-            {
-                throw new McpException($"'{name}' needs links: they replace the whole list. To delete a list, use Content → Link lists in the back office.");
-            }
-
-            documents.Add(new LinkListDocument(name, language, Check(name, list.Links)));
-            foreach (var link in list.Links.Where(x => x.Links != null))
-            {
-                if (link.Links.Any(x => x?.Links != null))
-                {
-                    throw new McpException($"The sub-links of '{link.Title}' have sub-links: the storefront shows one level of them.");
-                }
-
-                documents.Add(new LinkListDocument(link.Title.Trim(), language, Check(link.Title, link.Links)));
-            }
-        }
-
+        var documents = lists.SelectMany(x => Read(x, defaultLanguage, languages)).ToList();
         if (documents.Count > MaxLists)
         {
             throw new McpException($"At most {MaxLists} link lists in a call, the sub-links of a link counted as one.");
@@ -144,6 +115,38 @@ public sealed record LinkListDocument(string Name, string Language, IList<LinkIn
         links.Remove(link);
 
         return link;
+    }
+
+    // The list and a list for the sub-links of each of its links that has them.
+    private static List<LinkListDocument> Read(LinkListInput list, string defaultLanguage, ICollection<string> languages)
+    {
+        var name = list?.Name?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > MaxTitleLength)
+        {
+            throw new McpException($"Every link list needs a name of up to {MaxTitleLength} characters.");
+        }
+
+        var language = string.IsNullOrWhiteSpace(list.Language) ? defaultLanguage : list.Language.Trim();
+        language = languages.FirstOrDefault(x => x.EqualsIgnoreCase(language))
+            ?? throw new McpException($"The store has no language '{language}'. Its languages: {string.Join(", ", languages)}.");
+
+        if (list.Links is not { Length: > 0 })
+        {
+            throw new McpException($"'{name}' needs links: they replace the whole list. To delete a list, use Content → Link lists in the back office.");
+        }
+
+        var documents = new List<LinkListDocument> { new(name, language, Check(name, list.Links)) };
+        foreach (var link in list.Links.Where(x => x.Links != null))
+        {
+            if (link.Links.Any(x => x?.Links != null))
+            {
+                throw new McpException($"The sub-links of '{link.Title}' have sub-links: the storefront shows one level of them.");
+            }
+
+            documents.Add(new LinkListDocument(link.Title.Trim(), language, Check(link.Title, link.Links)));
+        }
+
+        return documents;
     }
 
     private static LinkInput[] Check(string list, LinkInput[] links)

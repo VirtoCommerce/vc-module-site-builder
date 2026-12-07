@@ -26,11 +26,18 @@ public class AssetUploads(
     IDistributedLock distributedLock,
     IOptions<McpOptions> mcpOptions)
 {
+    private const int Kilobyte = 1024;
+    private const int Megabyte = Kilobyte * Kilobyte;
+
+    // Base64 carries 3 bytes in 4 characters.
+    private const int Base64Chars = 4;
+    private const int Base64Bytes = 3;
+
     // The decoded file, not its base64.
-    public const int MaxFileBytes = 10 * 1024 * 1024;
+    public const int MaxFileBytes = 10 * Megabyte;
 
     // What a call adds to the file's base64: the JSON-RPC envelope and the other arguments.
-    public const int RequestOverheadBytes = 4 * 1024;
+    public const int RequestOverheadBytes = 4 * Kilobyte;
 
     public const string Added = "added";
     public const string Unchanged = "unchanged";
@@ -70,7 +77,7 @@ public class AssetUploads(
 
     /// <summary>The largest file one call carries: 10 MB, or less when the request limit leaves less room for its base64.</summary>
     public virtual long MaxCallFileBytes => MaxRequestBytes is { } limit
-        ? Math.Clamp((limit - RequestOverheadBytes) / 4 * 3, 0, MaxFileBytes)
+        ? Math.Clamp((limit - RequestOverheadBytes) / Base64Chars * Base64Bytes, 0, MaxFileBytes)
         : MaxFileBytes;
 
     /// <summary>The folder of a store's asset library, the one the designer's Assets Library opens.</summary>
@@ -196,9 +203,9 @@ public class AssetUploads(
         return bytes switch
         {
             1 => "1 byte",
-            < 1024 => $"{bytes} bytes",
-            < 1024 * 1024 => string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024.0:0.#} KB"),
-            _ => string.Create(CultureInfo.InvariantCulture, $"{bytes / (1024.0 * 1024):0.#} MB"),
+            < Kilobyte => $"{bytes} bytes",
+            < Megabyte => string.Create(CultureInfo.InvariantCulture, $"{(double)bytes / Kilobyte:0.#} KB"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{(double)bytes / Megabyte:0.#} MB"),
         };
     }
 

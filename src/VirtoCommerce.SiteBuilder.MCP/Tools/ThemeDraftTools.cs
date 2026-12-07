@@ -39,6 +39,8 @@ public class ThemeDraftTools(
 
     private const string PartNames = "header, footer, brand, palette or styles";
 
+    private static readonly string[] Parts = [HeaderPart, FooterPart, BrandPart, PalettePart, StylesPart];
+
     private const int MaxOperations = 100;
 
     private static readonly JsonSerializerOptions FontOptions = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
@@ -424,7 +426,7 @@ public class ThemeDraftTools(
 
     private static void CheckArguments(string part, PartArguments arguments)
     {
-        if (part is not (HeaderPart or FooterPart or BrandPart or PalettePart or StylesPart))
+        if (!Parts.Contains(part))
         {
             throw new McpException($"part must be {PartNames}.");
         }

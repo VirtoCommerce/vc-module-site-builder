@@ -52,6 +52,17 @@ public static class ThemeStyles
     private static readonly Regex NumberPattern = new("\\A(-?[0-9]{1,4}(?:\\.[0-9]{1,4})?)(px|rem|em)?\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex ValuePattern = new("\\A[A-Za-z0-9.%-][A-Za-z0-9 _.%-]{0,63}\\z", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+    private static readonly Dictionary<string, (Func<string, bool> Takes, string Expected)> TypeRules = new(StringComparer.Ordinal)
+    {
+        ["weight"] = (x => int.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out var weight) && IsWeight(weight), "100 to 900, by 100"),
+        ["text-transform"] = (x => TextTransforms.Contains(x), string.Join(", ", TextTransforms)),
+        ["letter-spacing"] = (x => IsNumber(x, -MaxLetterSpacingEm, ("em", MaxLetterSpacingEm)), "0 or -0.2em to 0.2em"),
+        ["length"] = (x => IsNumber(x, 0, ("px", MaxLengthPx), ("rem", MaxLengthRem)), "0, or up to 64px or 4rem"),
+        ["font-style"] = (x => FontStyles.Contains(x), string.Join(" or ", FontStyles)),
+        ["size"] = (x => IsBetween(x, MinSizePx, MaxSizePx), "8px to 160px, or 0.5rem to 10rem"),
+        ["width"] = (x => IsBetween(x, MinWidthPx, MaxWidthPx), "640px to 2560px, or 40rem to 160rem"),
+    };
+
     /// <param name="file">The name the errors start with.</param>
     /// <param name="catalog">Without the storefront's tokens in it, only the shape of a token and its value is checked.</param>
     /// <param name="paletteTokens">The tokens a palette may hold; without them, only the shape of a token's name is checked.</param>
@@ -191,28 +202,34 @@ public static class ThemeStyles
 
         foreach (var item in list)
         {
-            if (item is not JObject file)
+            if (item is JObject file)
+            {
+                ValidateFile(file, family, isAssetUrl, errors);
+            }
+            else
             {
                 errors.Add($"a file of '{family}' is not an object");
-                continue;
             }
+        }
+    }
 
-            CheckKeys(file, family, [Url, Weight, Style], errors);
-            var url = GetText(file[Url]);
-            if (url == null || !IsFontFile(url) || !isAssetUrl(url))
-            {
-                errors.Add($"'{url}' is not a font file of the asset library ({string.Join(", ", FontExtensions)})");
-            }
+    private static void ValidateFile(JObject file, string family, Func<string, bool> isAssetUrl, List<string> errors)
+    {
+        CheckKeys(file, family, [Url, Weight, Style], errors);
+        var url = GetText(file[Url]);
+        if (url == null || !IsFontFile(url) || !isAssetUrl(url))
+        {
+            errors.Add($"'{url}' is not a font file of the asset library ({string.Join(", ", FontExtensions)})");
+        }
 
-            if (file[Weight] is { } weight && !IsWeight(weight))
-            {
-                errors.Add($"the weight of a file of '{family}' must be 100 to 900, by 100");
-            }
+        if (file[Weight] is { } weight && !IsWeight(weight))
+        {
+            errors.Add($"the weight of a file of '{family}' must be 100 to 900, by 100");
+        }
 
-            if (file[Style] is { } style && !FontStyles.Contains(GetText(style)))
-            {
-                errors.Add($"the style of a file of '{family}' must be {string.Join(" or ", FontStyles)}");
-            }
+        if (file[Style] is { } style && !FontStyles.Contains(GetText(style)))
+        {
+            errors.Add($"the style of a file of '{family}' must be {string.Join(" or ", FontStyles)}");
         }
     }
 
@@ -244,19 +261,17 @@ public static class ThemeStyles
     // Why the token or its value is not taken, else null.
     private static string GetTokenError(JObject announced, string token, JToken content, HashSet<string> families, ISet<string> paletteTokens)
     {
-        var value = GetText(content);
-        if (announced == null ? !ThemePaletteValues.IsTokenName(token) : announced[token] == null)
-        {
-            return $"'{token}' is not a style token the storefront has";
-        }
-
         if (announced == null)
         {
-            return value != null && ValuePattern.IsMatch(value)
-                ? null
-                : $"'{token}' has a value that is not letters, digits, spaces, dots, percents, hyphens and underscores: '{content}'";
+            return GetShapeError(token, content);
         }
 
+        if (announced[token] == null)
+        {
+            return GetUnknownTokenError(token);
+        }
+
+        var value = GetText(content);
         return GetTokenType(announced, token) switch
         {
             FontType => value != null && families.Contains(value) ? null : $"'{token}' names the font '{content}', which '{Fonts}' does not have",
@@ -267,18 +282,31 @@ public static class ThemeStyles
         };
     }
 
-    // What the type takes when the value is not one, else null.
-    private static string GetExpected(string type, string value) => type switch
+    // Without the storefront's tokens, a token is checked by the shape of its name and value only.
+    private static string GetShapeError(string token, JToken content)
     {
-        "weight" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var weight) && IsWeight(weight) ? null : "100 to 900, by 100",
-        "text-transform" => TextTransforms.Contains(value) ? null : string.Join(", ", TextTransforms),
-        "letter-spacing" => IsNumber(value, -MaxLetterSpacingEm, ("em", MaxLetterSpacingEm)) ? null : "0 or -0.2em to 0.2em",
-        "length" => IsNumber(value, 0, ("px", MaxLengthPx), ("rem", MaxLengthRem)) ? null : "0, or up to 64px or 4rem",
-        "font-style" => FontStyles.Contains(value) ? null : string.Join(" or ", FontStyles),
-        "size" => IsBetween(value, MinSizePx, MaxSizePx) ? null : "8px to 160px, or 0.5rem to 10rem",
-        "width" => IsBetween(value, MinWidthPx, MaxWidthPx) ? null : "640px to 2560px, or 40rem to 160rem",
-        _ => $"of a type this server knows, and '{type}' is not one",
-    };
+        if (!ThemePaletteValues.IsTokenName(token))
+        {
+            return GetUnknownTokenError(token);
+        }
+
+        return GetText(content) is { } value && ValuePattern.IsMatch(value)
+            ? null
+            : $"'{token}' has a value that is not letters, digits, spaces, dots, percents, hyphens and underscores: '{content}'";
+    }
+
+    private static string GetUnknownTokenError(string token) => $"'{token}' is not a style token the storefront has";
+
+    // What the type takes when the value is not one, else null.
+    private static string GetExpected(string type, string value)
+    {
+        if (type == null || !TypeRules.TryGetValue(type, out var rule))
+        {
+            return $"of a type this server knows, and '{type}' is not one";
+        }
+
+        return rule.Takes(value) ? null : rule.Expected;
+    }
 
     private static string GetTokenType(JObject announced, string token) => GetText((announced[token] as JObject)?[TokenType]);
 
