@@ -81,7 +81,7 @@ public static class SiteBuilderContentRules
             }
         });
 
-    [Obsolete("Not used by the designer's save, which checks a version after the paths, in DesignerOperationService. Use SiteBuilderContentVersion.IsWellFormed.")]
+    [Obsolete("Use SiteBuilderContentVersion.IsWellFormed, after the path checks.")]
     public static IRuleBuilderOptions<T, string> ReadVersion<T>(this IRuleBuilder<T, string> rule, bool trim = false) =>
         rule
             .Must(eTag => string.IsNullOrWhiteSpace(eTag) || SiteBuilderContentVersion.IsWellFormed(trim ? eTag.Trim() : eTag))
