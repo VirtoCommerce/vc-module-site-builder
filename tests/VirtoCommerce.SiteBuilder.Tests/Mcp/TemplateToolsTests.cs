@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
@@ -391,7 +392,8 @@ public sealed class TemplateToolsTests : IAsyncDisposable
     {
         await SeedAsync();
 
-        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.bicycles" });
+        var result = await _context.CallAsync(Designer(), "delete_template",
+            new { store_id = StoreA, template_key = "product.bicycles", version_token = await VersionOfAsync("product.bicycles") });
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("is in use", result.Error, StringComparison.Ordinal);
@@ -405,7 +407,8 @@ public sealed class TemplateToolsTests : IAsyncDisposable
         await SeedAsync();
         _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
 
-        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video" });
+        var result = await _context.CallAsync(Designer(), "delete_template",
+            new { store_id = StoreA, template_key = "product.video", version_token = await VersionOfAsync("product.video") });
 
         var change = result.EnsureSucceeded().Read<ThemeFileChange>();
         Assert.True(result.AskedForConfirmation);
@@ -416,6 +419,54 @@ public sealed class TemplateToolsTests : IAsyncDisposable
         var search = (await _context.CallAsync(Reader(), "search_templates", new { store_id = StoreA, template_key = "product.video" })).EnsureSucceeded().Read<TemplateSearch>();
         Assert.True(search.Items.Single().Deleted);
         Assert.Contains("deletes template 'product.video'", search.Template.Note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADeleteWithoutTheVersionToken_IsRefused_AndDeletesNothing()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video" });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("pass version_token", result.Error, StringComparison.Ordinal);
+        Assert.Null(_context.ReadThemeFile(StoreA, "templates/product.video.json", draft: true));
+    }
+
+    [Fact]
+    public async Task ADeleteAtAnOlderVersion_IsAnErrorOfTheDryRun_AndIsRefused()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+        var read = await VersionOfAsync("product.video");
+        const string edited = """{ "settings": {}, "content": [ { "id": "main", "type": "product-info" } ] }""";
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", edited, draft: true);
+
+        var review = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video", version_token = read, dryRun = true });
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video", version_token = read });
+
+        Assert.Contains(review.EnsureSucceeded().Read<ThemeFileChange>().Errors, x => x.Contains("changed since you read it", StringComparison.Ordinal));
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("changed since you read it", result.Error, StringComparison.Ordinal);
+        Assert.Equal(edited, _context.ReadThemeFile(StoreA, "templates/product.video.json", draft: true));
+    }
+
+    [Fact]
+    public async Task ADeletedTemplate_IsBroughtBackByDiscardDraft_AtTheVersionsItsDryRunAnswers()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+        (await _context.CallAsync(Designer(), "delete_template",
+            new { store_id = StoreA, template_key = "product.video", version_token = await VersionOfAsync("product.video") })).EnsureSucceeded();
+        var discard = new Dictionary<string, object> { ["kind"] = "theme_file", ["store_id"] = StoreA, ["theme_file"] = "default/templates/product.video.json" };
+
+        var result = await _context.CallAsync(Designer(), "discard_draft", await _context.ReviewAsync(Designer(), "discard_draft", discard));
+
+        Assert.False(result.EnsureSucceeded().Read<SiteBuilderChange>().DryRun);
+        Assert.Null(_context.ReadThemeFile(StoreA, "templates/product.video.json", draft: true));
+        var search = (await _context.CallAsync(Reader(), "search_templates", new { store_id = StoreA, template_key = "product.video" })).EnsureSucceeded().Read<TemplateSearch>();
+        Assert.Null(search.Items.Single().Deleted);
     }
 
     [Fact]

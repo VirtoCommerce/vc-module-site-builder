@@ -9,12 +9,14 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
+using VirtoCommerce.SiteBuilder.Core.Events;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.SiteBuilder.Web.Controllers.Api;
+using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.StoreModule.Core.Model;
 using Xunit;
 using Permissions = VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
@@ -57,7 +59,7 @@ public class ThemeTemplateDeleteTests
         Assert.Empty(result.References);
         Assert.Equal(ThemeTemplateDeletion.Tombstone, _storage.Files[Theme(File + "-draft")]);
         Assert.Equal(Template("product-info"), _storage.Files[Theme(File)]);
-        Assert.Single(_storage.Events);
+        Assert.Equal(EntryState.Modified, ChangedEntryState());
     }
 
     [Fact]
@@ -70,6 +72,7 @@ public class ThemeTemplateDeleteTests
         Assert.False(result.Published);
         Assert.False(_storage.Files.ContainsKey(Theme(File + "-draft")));
         Assert.False(_storage.Files.ContainsKey(Theme(File)));
+        Assert.Equal(EntryState.Deleted, ChangedEntryState());
     }
 
     [Theory]
@@ -208,6 +211,18 @@ public class ThemeTemplateDeleteTests
     }
 
     [Fact]
+    public async Task DeleteTemplateAsync_ReadOnlyInAnotherStore_IsForbiddenWhateverTheGlobalPermissions()
+    {
+        _storage.Files[Theme(File)] = Template("product-info");
+
+        var result = await Service(FakeAuthorizationService.ReadScopedTo("other", Permissions.Update, Permissions.Templates))
+            .DeleteTemplateAsync(Request(Key), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Forbidden, result.Status);
+        Assert.False(_storage.Files.ContainsKey(Theme(File + "-draft")));
+    }
+
+    [Fact]
     public async Task DeleteTemplateAsync_WithBothPermissionsForTheStore_Succeeds()
     {
         _storage.Files[Theme(File)] = Template("product-info");
@@ -237,9 +252,11 @@ public class ThemeTemplateDeleteTests
     {
         _storage.Files[Theme(File)] = Template("product-info");
         await Templates().DeleteAsync(StoreId, Key, eTag: null, Ct);
-        var eTag = await VersionOfAsync(File);
+        var dryRun = await TestServices.Designer(new NoContentHistory(), themeDrafts: Drafts(), themes: _themes)
+            .PreviewDiscardAsync(new DesignerDiscardCommand { StoreId = StoreId, ThemeFiles = [File] }, User, Ct);
 
-        var discarded = await Drafts().DiscardDraftsAsync(StoreId, [File], new Dictionary<string, string> { [File] = eTag }, _ => Task.CompletedTask, Ct);
+        var discarded = await Drafts().DiscardDraftsAsync(StoreId, [File], new Dictionary<string, string> { [File] = Assert.Single(dryRun.Objects).ETag },
+            _ => Task.CompletedTask, Ct);
 
         Assert.Equal(DraftDiscardStatus.Discarded, Assert.Single(discarded).Status);
         Assert.False(_storage.Files.ContainsKey(Theme(File + "-draft")));
@@ -288,7 +305,7 @@ public class ThemeTemplateDeleteTests
 
         var error = await Assert.ThrowsAsync<ThemeValidationException>(() => Publisher().PublishAsync(StoreId, _catalog, User, Ct));
 
-        Assert.Contains("templates/product.with-video.json: the draft deletes the template, but product rule 'video' (number 1) still names it", error.Errors);
+        Assert.Contains("templates/product.with-video.json: the draft deletes the template, but these still name it: product rule 'video' (number 1)", error.Errors);
         Assert.True(_storage.Files.ContainsKey(Theme(File)));
         Assert.False(_storage.Files.ContainsKey(Theme(Pointer)));
     }
@@ -304,7 +321,36 @@ public class ThemeTemplateDeleteTests
 
         var error = await Assert.ThrowsAsync<ThemeValidationException>(() => Publisher().PreviewPublishAsync(StoreId, _catalog, Ct));
 
-        Assert.Contains("templates/page.landing.json: the draft deletes the template, but page 'Spring sale' (/spring, published) still names it", error.Errors);
+        Assert.Contains("templates/page.landing.json: the draft deletes the template, but these still name it: page 'Spring sale' (/spring, published)", error.Errors);
+    }
+
+    [Fact]
+    public async Task PublishDryRun_ShowsTheDeletedTemplateAsRemovedAndWarnsOfIt()
+    {
+        await SeedCatalogAsync();
+        _storage.Files[Theme(File)] = Template("product-info");
+        await Templates().DeleteAsync(StoreId, Key, eTag: null, Ct);
+
+        var result = await Service().PublishAsync(new ThemePublishOperationRequest { StoreId = StoreId, CatalogHash = _catalog, DryRun = true }, User, Ct);
+
+        var change = Assert.Single(result.Preview.Objects);
+        Assert.Equal((File, "status", "Published", "Removed"), (change.ObjectId, change.Fields.Single().Name, change.Fields[0].From, change.Fields[0].To));
+        Assert.Contains($"{File}: the publication removes the template from the live site.", result.Preview.Warnings);
+    }
+
+    [Fact]
+    public async Task Publish_DeletionMarkerInADefaultTemplate_IsContentAndRemovesNoFile()
+    {
+        await SeedCatalogAsync();
+        _storage.Files[Theme("default/templates/product.json")] = Template("product-info");
+        _storage.Files[Theme("default/templates/product.json-draft")] = ThemeTemplateDeletion.Tombstone;
+
+        Assert.Empty((await Publisher().GetStatusAsync(StoreId, Ct)).DeletedDrafts);
+        Assert.Equal(ThemeTemplateDeletion.Tombstone, (await Drafts().ReadAsync(StoreId, "default/templates/product.json", Ct)).Content);
+
+        await Publisher().PublishAsync(StoreId, _catalog, User, Ct);
+
+        Assert.Equal(ThemeTemplateDeletion.Tombstone, _storage.Files[Theme("default/templates/product.json")]);
     }
 
     [Fact]
@@ -365,6 +411,9 @@ public class ThemeTemplateDeleteTests
     private static ThemeTemplateDeleteRequest Request(string key, string eTag = null) => new() { StoreId = StoreId, Key = key, ETag = eTag };
 
     private async Task<string> VersionOfAsync(string path) => (await Drafts().ReadAsync(StoreId, path, Ct)).ETag;
+
+    private EntryState ChangedEntryState() =>
+        Assert.Single(Assert.Single(_storage.Events.OfType<SiteBuilderContentChangedEvent>()).ChangedEntries).EntryState;
 
     private async Task SeedCatalogAsync()
     {

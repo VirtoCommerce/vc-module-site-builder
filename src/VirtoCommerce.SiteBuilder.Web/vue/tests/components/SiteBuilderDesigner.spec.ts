@@ -556,20 +556,26 @@ describe("pasting from the clipboard", () => {
 
 describe("the template switcher", () => {
   const SEARCH = `/api/content/themes/${STORE}/search`;
+  let platform: FakePlatform;
   // Renders the menu as well as the trigger, as an open VcDropdown does.
   const VcDropdown = defineComponent({
     name: "VcDropdown",
     setup: (_, { slots }) => () => h("div", [slots.trigger?.({ isActive: true, toggle: () => undefined }), slots["items-container"]?.({ close: () => undefined })]),
   });
 
-  async function openWithTemplates(answer: unknown, stubs: Record<string, boolean> = {}, templates: Record<string, unknown> = {}) {
-    fakePlatform()
+  async function openWithTemplates(
+    answer: unknown,
+    stubs: Record<string, boolean> = {},
+    templates: Record<string, unknown> = {},
+    themeStatus: unknown = { publication: 3, drafts: [] },
+  ) {
+    platform = fakePlatform()
       .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
       .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
       .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
       .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
-      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
-      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer(templates))
+      .on("GET", "/api/site-builder/theme/status", themeStatus)
       .on("GET", SEARCH, answer)
       .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) => templates[request.query.path] ?? status(404))
       .install();
@@ -598,6 +604,53 @@ describe("the template switcher", () => {
 
     expect(items(wrapper)).toContain("Принтеры и МФУ");
     expect(items(wrapper)).toContain("Big scanners");
+    expect(items(wrapper)).not.toContain("Printers");
+  });
+
+  it("names a template the draft deletes as its published file names it", async () => {
+    const path = "templates/product.printers.json";
+    const wrapper = await openWithTemplates(
+      [{ name: "product.printers.json" }],
+      {},
+      { [`default/${path}`]: { ...PAGE, settings: { type: "settings", name: "Принтеры и МФУ" } } },
+      { publication: 3, drafts: [path], deletedDrafts: [path] },
+    );
+
+    expect(items(wrapper)).not.toContain("Принтеры и МФУ");
+    expect(wrapper.find(".pd-switch__item--deleted").text()).toContain("Принтеры и МФУ");
+    expect(wrapper.find(".pd-switch__row--deleted button").attributes("aria-label")).toContain("Принтеры и МФУ");
+  });
+
+  it("says the unsaved edits of the open template go with it when it is deleted", async () => {
+    popup.confirm = false;
+    const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { "default/templates/product.printers.json": PAGE });
+    const switcher = wrapper.findComponent({ name: "TemplateSwitcher" });
+    switcher.vm.$emit("open", "product.printers");
+    await flushPromises();
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+    await flushPromises();
+
+    switcher.vm.$emit("delete", "product.printers");
+    await flushPromises();
+
+    expect(popup.showConfirmation).toHaveBeenLastCalledWith(
+      "Delete the Printers template? The site keeps using it until you publish the theme, and you can bring it back until then. Your unsaved changes are discarded too.",
+    );
+    expect(platform.to("/api/site-builder/theme/template", "DELETE")).toHaveLength(0);
+  });
+
+  it("drops a template the theme's publication removes, published from here or elsewhere", async () => {
+    const path = "templates/product.printers.json";
+    const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, {}, { publication: 3, drafts: [path], deletedDrafts: [path] });
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(true);
+    platform.on("GET", SEARCH, []).on("GET", "/api/site-builder/theme/status", { publication: 4, drafts: [] });
+
+    await designer.refreshThemeStatus();
+    await flushPromises();
+
+    expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(false);
     expect(items(wrapper)).not.toContain("Printers");
   });
 

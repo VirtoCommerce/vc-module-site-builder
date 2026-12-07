@@ -107,7 +107,11 @@
             :key="`deleted:${key}`"
             class="pd-switch__row pd-switch__row--deleted"
           >
-            <span class="pd-switch__item pd-switch__item--deleted">
+            <span
+              role="menuitem"
+              aria-disabled="true"
+              class="pd-switch__item pd-switch__item--deleted"
+            >
               <VcIcon
                 :icon="TYPE_ICONS[type]"
                 size="s"
@@ -186,8 +190,8 @@ const TYPE_LABELS: Record<PageType, string> = {
 };
 const TYPE_ICONS: Record<PageType, string> = { product: "lucide-package", category: "lucide-layout-grid", page: "lucide-layout-template" };
 
-/** The default is listed even without a file, because the site has a built-in one. */
 const isDeleted = (key: string) => !!props.deleted?.includes(key);
+/** The default is listed even without a file, because the site has a built-in one. */
 const keysOf = (type: PageType) => [type, ...props.keys.filter((key) => key !== type && pageTypeOf(key) === type && !isDeleted(key))];
 const deletedOf = (type: PageType) => (props.deleted ?? []).filter((key) => pageTypeOf(key) === type && isDeletableTemplate(key));
 const nameOf = (key: string) => (key.includes(".") ? alternateName(key, props.templateNames) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
@@ -298,12 +302,12 @@ function pick(key: string | null, close: () => void) {
     background: none;
     color: var(--neutrals-500);
     cursor: pointer;
-    opacity: 0;
 
-    .pd-switch__row:hover &,
-    .pd-switch__row--deleted &,
-    &:focus-visible {
-      opacity: 1;
+    // where nothing can hover the action always shows
+    @media (hover: hover) {
+      .pd-switch__row:not(:hover, :focus-within, .pd-switch__row--deleted) & {
+        opacity: 0;
+      }
     }
 
     &:hover {

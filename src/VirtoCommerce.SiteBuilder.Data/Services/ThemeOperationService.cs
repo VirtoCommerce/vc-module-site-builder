@@ -75,10 +75,10 @@ public class ThemeOperationService(
         ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var storeRequest = new SiteBuilderStoreRequest { StoreId = request.StoreId };
-        // a template is a theme file and the delete a write: both permissions, for the store
-        var refused = await authorizationService.CheckStoreOperationAsync(user, storeRequest, Update)
-                      ?? await authorizationService.CheckStoreOperationAsync(user, storeRequest, Templates)
-                      ?? await storeRequestValidator.CheckOperationRequestAsync(storeRequest, request.BindingErrors, cancellationToken);
+        // a template is a theme file and the delete a write: both permissions on top of builder:read for the store
+        var refused = await CheckRequestAsync(storeRequest, request.BindingErrors, user, cancellationToken)
+                      ?? await authorizationService.CheckStoreOperationAsync(user, storeRequest, Update)
+                      ?? await authorizationService.CheckStoreOperationAsync(user, storeRequest, Templates);
         if (refused != null)
         {
             return refused.As<ThemeTemplateDeleteResult>();
@@ -147,7 +147,17 @@ public class ThemeOperationService(
         var historyKept = true;
         foreach (var draft in publication.Drafts)
         {
-            var change = preview.AddObject(ThemeFile, draft.Path, draft.ETag).AddField(Status, Draft, Published);
+            var change = preview.AddObject(ThemeFile, draft.Path, draft.ETag);
+            if (draft.Deleted)
+            {
+                change.AddField(Status, Published, Removed);
+                preview.Warnings.Add($"{draft.Path}: the publication removes the template from the live site.");
+            }
+            else
+            {
+                change.AddField(Status, Draft, Published);
+            }
+
             if (historyKept)
             {
                 historyKept = await AddAuthorAsync(storeId, change, preview, cancellationToken);

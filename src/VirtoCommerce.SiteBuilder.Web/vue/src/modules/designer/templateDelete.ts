@@ -1,5 +1,6 @@
 import { isRecord } from "./json";
 import { isTemplateKey } from "./templates";
+import { hasThemeDraft, isNewThemeDraft, type ThemeStatus } from "./themePublication";
 
 // Deleting an alternate template: the server puts a deletion marker in the template's draft, which the theme's next publication puts
 // live and a Discard takes back. A rule or a page that names the template keeps it.
@@ -27,6 +28,13 @@ export interface TemplateDeletion {
 
 /** Only an alternate template: the storefront has product, category and page whatever the theme holds. */
 export const isDeletableTemplate = (key: string) => isTemplateKey(key) && key.includes(".");
+
+/** A template never published has no copy left to bring back; one with a draft loses its unpublished changes. */
+export function deleteConfirmation(status: ThemeStatus | undefined, theme: string, path: string) {
+  if (isNewThemeDraft(status, theme, path)) return "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_NEW";
+  if (hasThemeDraft(status, theme, path)) return "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_CHANGES";
+  return "SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE";
+}
 
 export function deleteTemplateUrl(storeId: string, key: string, eTag?: string) {
   const query = new URLSearchParams({ storeId, key });
@@ -63,7 +71,7 @@ export function parseDeletion(body: unknown, key: string): TemplateDeletion {
 /** The references a notification lists; the rest are counted in one more line. */
 export const LISTED_REFERENCES = 10;
 
-/** One line per reference, the rules first, as the dialog lists them: at most `max`, and a line that counts the others. */
+/** The rules first, then the pages: at most `max` lines, and one more that counts the others. */
 export function describeReferences(
   references: TemplateReference[],
   t: (key: string, values?: Record<string, unknown>) => string,
@@ -72,11 +80,11 @@ export function describeReferences(
   const rules = references.filter((x) => x.kind === "rule");
   const pages = references.filter((x) => x.kind === "page");
   const lines = [
-    ...rules.map((x) => t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_REF_RULE", { number: x.position ?? x.id, type: x.name ?? "" })),
+    ...rules.map((x) => t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_REF_RULE", { number: x.position ?? x.id })),
     ...pages.map((x) =>
       t(x.published ? "SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_REF_PAGE" : "SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_REF_PAGE_DRAFT", {
         name: x.name ?? x.id,
-        permalink: x.permalink ?? "",
+        permalink: [x.permalink, x.cultureName].filter(Boolean).join(", "),
       }),
     ),
   ];

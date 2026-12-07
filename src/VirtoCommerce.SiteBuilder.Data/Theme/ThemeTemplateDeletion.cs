@@ -11,13 +11,12 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 /// </summary>
 public static class ThemeTemplateDeletion
 {
-    /// <summary>No page document has the key, so a tombstone is never read as a template.</summary>
+    /// <summary>No page document has the key, so an alternate template's draft that holds it is a deletion and nothing else.</summary>
     public const string TombstoneKey = "$deleted";
 
-    /// <summary>The draft of a deleted template.</summary>
     public const string Tombstone = """{"$deleted":true}""";
 
-    /// <summary>A tombstone is written as one short line, so a longer file is not read whole to tell.</summary>
+    /// <summary>A tombstone is written as one short line, so a longer file is not parsed to tell.</summary>
     public const int MaxTombstoneLength = 64;
 
     /// <summary>The references an error lists; the rest are counted in one more line.</summary>
@@ -43,8 +42,12 @@ public static class ThemeTemplateDeletion
         }
     }
 
-    /// <summary>A template the theme may delete: an alternate one, such as "product.with-video".</summary>
     public static bool IsDeletable(string key) => key != null && ThemeStorage.IsTemplateKey(key) && !PageTypes.Contains(key, StringComparer.Ordinal);
+
+    /// <summary>Only an alternate template is deleted: in product, category or page a tombstone is content, a document with no sections.</summary>
+    /// <param name="file">The path relative to the theme folder.</param>
+    public static bool IsDeletion(string file, string content) =>
+        IsDeletable(ThemeTemplateMainSections.GetTemplateKey(file)) && IsTombstone(content);
 
     /// <summary>
     /// The rules that pick the template, as the storefront reads them: the storefront's default rules for a page type the file has no list for,
@@ -86,7 +89,6 @@ public static class ThemeTemplateDeletion
         return result;
     }
 
-    /// <summary>One line per reference, at most <see cref="ListedReferences"/>, and a line that counts the others.</summary>
     public static IReadOnlyList<string> DescribeListed(IList<ThemeTemplateReference> references)
     {
         var lines = references.Take(ListedReferences).Select(Describe).ToList();
@@ -98,7 +100,6 @@ public static class ThemeTemplateDeletion
         return lines;
     }
 
-    /// <summary>One line per reference, for an error or a log.</summary>
     public static string Describe(ThemeTemplateReference reference)
     {
         if (reference.Kind == ThemeTemplateReference.RuleKind)

@@ -152,7 +152,7 @@ public class PreviewTools(
         bool draftTheme, CancellationToken cancellationToken)
     {
         var templates = (await ThemeTemplates.ListAsync(contentQueryService, user, storeId, cancellationToken))
-            .Where(x => x.Published || (draftTheme && x.HasDraft))
+            .Where(x => draftTheme ? !x.Deleted && (x.Published || x.HasDraft) : x.Published)
             .Select(x => x.Key)
             .Concat(ThemeTemplates.BuiltIn)
             .ToHashSet(StringComparer.Ordinal);

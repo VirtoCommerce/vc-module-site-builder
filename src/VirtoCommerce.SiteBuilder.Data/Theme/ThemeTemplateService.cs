@@ -42,7 +42,7 @@ public class ThemeTemplateService(
 
         if (result.References.Count == 0)
         {
-            await PublishChangedEventAsync(result.Path, cancellationToken);
+            await PublishChangedEventAsync(result, cancellationToken);
         }
 
         return result;
@@ -142,13 +142,14 @@ public class ThemeTemplateService(
         }
     }
 
-    protected virtual Task PublishChangedEventAsync(string path, CancellationToken cancellationToken)
+    /// <summary>A template never published is gone with its draft.</summary>
+    protected virtual Task PublishChangedEventAsync(ThemeTemplateDeleteResult result, CancellationToken cancellationToken)
     {
         var file = AbstractTypeFactory<FileEntity>.TryCreateInstance();
-        file.Path = path;
+        file.Path = result.Path;
         file.Type = ContentConstants.ContentTypes.Themes;
 
         return eventPublisher.Publish(new SiteBuilderContentChangedEvent(ContentConstants.ContentTypes.Themes,
-            [new GenericChangedEntry<FileEntity>(file, EntryState.Modified)]), cancellationToken);
+            [new GenericChangedEntry<FileEntity>(file, result.Published ? EntryState.Modified : EntryState.Deleted)]), cancellationToken);
     }
 }

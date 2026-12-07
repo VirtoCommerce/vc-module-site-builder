@@ -95,7 +95,7 @@ They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words
 - **Languages.** Turn a landing page into a Multilanguage Page, link and unlink language versions, create the missing ones and fill them with translations bound to the version of the source they were made from.
 - **Content gaps.** Missing and outdated translations and pages without an SEO title or description, as findings with evidence and a fix.
 - **Bulk changes.** One change of a section on every page that matches a filter, and translations of many pages, run as background jobs.
-- **Templates and theme.** Create and edit templates, reorder, enable and disable template rules, edit the header, footer and brand, and generate the light and dark palette from brand colors with a contrast check.
+- **Templates and theme.** Create, edit and delete templates, reorder, enable and disable template rules, edit the header, footer and brand, and generate the light and dark palette from brand colors with a contrast check.
 - **Before publishing.** What a publication would put live, who changed each part, what would refuse it, and who would see it, from the dry run of the publication itself.
 - **Safe changes.** Every change has a dry run. Publishing a page or the theme, and changing what a published page shows or who sees it, wait for a second person's approval. Restoring a version and discarding a draft ask the user to confirm.
 

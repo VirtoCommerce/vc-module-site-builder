@@ -8,7 +8,6 @@ import type { ThemeStatus } from "./themePublication";
 export const draftedTemplateKeys = (status: ThemeStatus | undefined): string[] =>
   [...new Set((status?.drafts ?? []).map((x) => templateKeyOf(x)).filter((x): x is string => !!x))].sort(byCodeUnit);
 
-/** Templates whose draft deletes them: listed until the publication removes them, and a Discard brings them back. */
 export const deletedTemplateKeys = (status: ThemeStatus | undefined): string[] =>
   [...new Set((status?.deletedDrafts ?? []).map((x) => templateKeyOf(x)).filter((x): x is string => !!x))].sort(byCodeUnit);
 
@@ -63,9 +62,18 @@ export function savedThemeFilesReader<T>(
   return Object.assign(read, { forget, keysOf });
 }
 
-/** Every template, drafted or not: the switcher shows the name each one's settings hold. */
+/** Every template, drafted or not: the switcher shows the name each one's settings hold, a deleted one's as published. */
 export const savedTemplatesReader = () =>
-  savedThemeFilesReader<PageDocument>(draftedTemplateKeys, (doc) => ({ settings: doc.settings, content: doc.content }), { withoutDraft: true });
+  savedThemeFilesReader<PageDocument>(
+    (status) => draftedTemplateKeys(status).filter((key) => !deletedTemplateKeys(status).includes(key)),
+    (doc) => ({ settings: doc.settings, content: doc.content }),
+    { withoutDraft: true },
+  );
+
+/** The templates the theme's publication keeps: a deleted one is gone from the draft. */
+export function withoutDeleted(templates: Record<string, PageDocument>, deleted: string[]): Record<string, PageDocument> {
+  return deleted.some((key) => key in templates) ? Object.fromEntries(Object.entries(templates).filter(([key]) => !deleted.includes(key))) : templates;
+}
 
 export function draftTemplates(
   saved: Record<string, PageDocument> | undefined,

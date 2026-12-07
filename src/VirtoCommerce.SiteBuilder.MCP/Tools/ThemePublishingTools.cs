@@ -15,6 +15,7 @@ using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
+using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Tools;
@@ -43,7 +44,8 @@ public class ThemePublishingTools(
         "custom section type what changes against its live version and the pages that place it, expected_versions and catalog_hash " +
         "(the storefront catalog the theme is checked against), or, when the theme cannot be published (such as with a palette below " +
         "WCAG 2.2 AA), an error naming why. It also warns of a custom section type live now whose file is gone, which the publication " +
-        "removes, naming the pages that place it. Then call it without dryRun and with those expected_versions and that catalog_hash as " +
+        "removes, naming the pages that place it, and of each template a draft deletes, which the publication removes from the live " +
+        "site. Then call it without dryRun and with those expected_versions and that catalog_hash as " +
         "expected_catalog_hash: the publication waits for a second person's approval and publishes exactly the drafts that were " +
         "reviewed, against the catalog that was reviewed; if a draft or the catalog changes in between, it is refused and nothing is " +
         "published. To publish a single page use publish_page.")]
@@ -150,7 +152,8 @@ public class ThemePublishingTools(
     {
         foreach (var draft in preview?.Objects ?? [])
         {
-            change.AddChange(draft.ObjectId, "draft", "published");
+            var status = draft.Fields.FirstOrDefault(x => x.Name == ChangePreview.Status);
+            change.AddChange(draft.ObjectId, status?.From, status?.To);
             change.ExpectedVersions[draft.ObjectId] = draft.ETag;
             change.Drafts.Add(ToDraftRow(draft, dryRun ? await DescribeSectionTypeAsync(user, storeId, draft, change, cancellationToken) : null));
         }

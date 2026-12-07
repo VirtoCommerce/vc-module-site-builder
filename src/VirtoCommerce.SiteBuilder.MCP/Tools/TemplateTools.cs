@@ -209,14 +209,14 @@ public class TemplateTools(
         "A template never published has no other copy, so its deletion cannot be undone. product, category and page cannot be " +
         "deleted. A template that a template rule or a page names is not deleted: the dry run lists them in errors; give those rules " +
         "(edit_template_rules) and pages (edit_page_draft, set_page_settings template; a published page then publish_page) another " +
-        "template first. Call it with dryRun first and show the user its warnings: the confirmation names only the call's " +
-        "arguments. The user confirms the deletion in the chat; a client that cannot ask refuses it, and the user deletes the " +
-        "template in the designer instead. Returns the deletion, with the template's path.")]
+        "template first. Call it with dryRun first, show the user its warnings (the confirmation names only the call's " +
+        "arguments), and delete with the version_token it returns. The user confirms the deletion in the chat; a client that " +
+        "cannot ask refuses it, and the user deletes the template in the designer instead. Returns the deletion, with the template's path.")]
     public async Task<ThemeFileChange> DeleteTemplate(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
         [Description("The template to delete, for example 'product.bicycles'.")] string template_key,
-        [Description("Optional: version_token of the template as search_templates (template_key) returned it; a template changed since is not deleted.")] string version_token = null,
+        [Description("version_token of the template as delete_template with dryRun or search_templates (template_key) returned it; a call without it is refused, and a template changed since is not deleted.")] string version_token = null,
         [Description("true to check the deletion and return what refuses it and what it deletes, without deleting.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
@@ -294,9 +294,15 @@ public class TemplateTools(
 
     private async Task DeleteAsync(ThemeFileChange change, ClaimsPrincipal user, string key, string versionToken, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(versionToken))
+        {
+            throw new McpException($"Template '{key}' was not deleted: pass version_token, as delete_template with dryRun or search_templates " +
+                $"(template_key '{key}') returns it, so that the version reviewed is the one deleted.");
+        }
+
         var result = await themeOperationService.DeleteTemplateAsync(
             new ThemeTemplateDeleteRequest { StoreId = change.StoreId, Key = key, ETag = versionToken }, user, cancellationToken);
-        if (result.Status == SiteBuilderOperationStatus.Invalid && result.Errors?.Count > 0)
+        if (result.Status == SiteBuilderOperationStatus.Invalid && result.Value?.References.Count > 0)
         {
             throw new McpException($"{result.Error} Named by: {string.Join("; ", result.Errors)}.");
         }
@@ -558,7 +564,6 @@ public sealed class TemplateRow
 
     public bool HasDraft { get; init; }
 
-    // Only when the theme draft deletes the template.
     public bool? Deleted { get; init; }
 
     public IList<string> Rules { get; init; } = [];

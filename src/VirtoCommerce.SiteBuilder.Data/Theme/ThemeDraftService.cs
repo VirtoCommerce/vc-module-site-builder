@@ -188,12 +188,13 @@ public class ThemeDraftService(
     /// <summary>A template whose draft deletes it reads as no file: a save over it writes the template again.</summary>
     protected virtual async Task<string> ReadEditedAsync(ThemeDraft draft)
     {
-        if (ThemeTemplateDeletion.IsTombstone(draft.Content))
+        var file = draft.Storage.GetLivePath(draft.File);
+        if (ThemeTemplateDeletion.IsDeletion(file, draft.Content))
         {
             return null;
         }
 
-        return draft.Content ?? await draft.Storage.ReadAsync(draft.Storage.GetLivePath(draft.File));
+        return draft.Content ?? await draft.Storage.ReadAsync(file);
     }
 
     /// <summary>The content sent being there already is a retried save, and passes.</summary>
@@ -218,9 +219,7 @@ public class ThemeDraftService(
         }
 
         var expected = eTags.TryGetValue(path, out var eTag) ? eTag?.Trim() : null;
-        // the version the designer read: a draft that deletes a template reads as no file
-        var content = ThemeTemplateDeletion.IsTombstone(draft.Content) ? null : draft.Content;
-        var current = status == DraftDiscardStatus.Discarded ? SiteBuilderContentVersion.CreateForThemeFile(storeId, path, content) : null;
+        var current = status == DraftDiscardStatus.Discarded ? SiteBuilderContentVersion.CreateForThemeFile(storeId, path, draft.Content) : null;
         if (!string.Equals(current, expected, StringComparison.Ordinal))
         {
             throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.DraftChangedMessage);

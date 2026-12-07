@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deleteTemplateUrl, describeReferences, isDeletableTemplate, parseDeletion, parseReferences } from "../src/modules/designer/templateDelete";
+import { deleteConfirmation, deleteTemplateUrl, describeReferences, isDeletableTemplate, parseDeletion, parseReferences } from "../src/modules/designer/templateDelete";
 import { deletedTemplateKeys } from "../src/modules/designer/templateDrafts";
 
 const query = (url: string) => Object.fromEntries(new URL(url, "https://admin.example").searchParams);
@@ -49,21 +49,21 @@ test("parseDeletion: a published template unless the answer says otherwise", () 
   assert.deepEqual(parseDeletion(undefined, "product.x"), { key: "product.x", path: "", published: true });
 });
 
-test("describeReferences lists the rules first, then the pages, a draft-only page said so", () => {
+test("describeReferences lists the rules first, then the pages, with their language, a draft-only page said so", () => {
   const t = (key: string, values?: Record<string, unknown>) => `${key.split(".").pop()} ${JSON.stringify(values)}`;
 
   assert.deepEqual(
     describeReferences(
       [
-        { kind: "page", id: "g1", name: "Sale", permalink: "/sale", published: false },
+        { kind: "page", id: "g1", name: "Sale", permalink: "/sale", cultureName: "de-DE", published: false },
         { kind: "rule", id: "bikes", name: "product", position: 2 },
         { kind: "page", id: "g2", permalink: "/home", published: true },
       ],
       t,
     ),
     [
-      'DELETE_REF_RULE {"number":2,"type":"product"}',
-      'DELETE_REF_PAGE_DRAFT {"name":"Sale","permalink":"/sale"}',
+      'DELETE_REF_RULE {"number":2}',
+      'DELETE_REF_PAGE_DRAFT {"name":"Sale","permalink":"/sale, de-DE"}',
       'DELETE_REF_PAGE {"name":"g2","permalink":"/home"}',
     ],
   );
@@ -91,4 +91,16 @@ test("describeReferences lists at most ten references and counts the others in o
   assert.match(lines[0], /^DELETE_REF_RULE/);
   assert.equal(lines[10], 'DELETE_REF_MORE {"count":91}');
   assert.equal(describeReferences(pages.slice(0, 10), t).length, 10);
+});
+
+test("deleteConfirmation: a template never published cannot come back; one with a draft loses its unpublished changes", () => {
+  const path = "default/templates/product.x.json";
+  const file = "templates/product.x.json";
+  const status = (drafts: string[], newDrafts: string[] = []) => ({ publication: 3, drafts, newDrafts });
+  const asked = (value: Parameters<typeof deleteConfirmation>[0]) => deleteConfirmation(value, "default", path).split(".").pop();
+
+  assert.equal(asked(status([file], [file])), "CONFIRM_DELETE_NEW");
+  assert.equal(asked(status([file])), "CONFIRM_DELETE_CHANGES");
+  assert.equal(asked(status(["templates/product.y.json"])), "CONFIRM_DELETE");
+  assert.equal(asked(undefined), "CONFIRM_DELETE");
 });

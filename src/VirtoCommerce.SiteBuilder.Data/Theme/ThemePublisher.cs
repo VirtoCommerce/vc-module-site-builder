@@ -270,12 +270,10 @@ public class ThemePublisher(
                 .Concat(await templatePageReferenceService.FindAsync(storeId, key, cancellationToken))
                 .ToList();
 
-            var file = ThemeStorage.GetTemplateFile(key);
-            errors.AddRange(references.Take(ThemeTemplateDeletion.ListedReferences).Select(x =>
-                $"{file}: the draft deletes the template, but {ThemeTemplateDeletion.Describe(x)} still names it"));
-            if (references.Count > ThemeTemplateDeletion.ListedReferences)
+            if (references.Count > 0)
             {
-                errors.Add($"{file}: and {references.Count - ThemeTemplateDeletion.ListedReferences} more rules and pages still name it");
+                errors.Add($"{ThemeStorage.GetTemplateFile(key)}: the draft deletes the template, but these still name it: " +
+                           string.Join("; ", ThemeTemplateDeletion.DescribeListed(references)));
             }
         }
 
@@ -455,7 +453,7 @@ public class ThemePublisher(
             $"{file}: '{failure.Pair}' has a contrast of {failure.Ratio:0.##}:1 ({failure.Text} {failure.TextColor} on {failure.Background} {failure.BackgroundColor}), less than the {failure.MinimumRatio:0.##}:1 WCAG 2.2 AA asks for");
     }
 
-    /// <summary>Each draft by its path with the theme folder, at the version the designer reads it at.</summary>
+    /// <summary>Each draft by its path with the theme folder, at the version of the draft as it is stored.</summary>
     protected virtual IList<ThemeFileVersion> GetDraftVersions(string storeId, IThemeStorage storage, ThemeSource source)
     {
         return source.Drafts
@@ -464,6 +462,7 @@ public class ThemePublisher(
                 var version = AbstractTypeFactory<ThemeFileVersion>.TryCreateInstance();
                 version.Path = storage.GetPath(x.Key);
                 version.ETag = SiteBuilderContentVersion.CreateForThemeFile(storeId, version.Path, x.Value);
+                version.Deleted = ThemeTemplateDeletion.IsDeletion(x.Key, x.Value);
 
                 return version;
             })
@@ -642,7 +641,7 @@ public class ThemePublisher(
         var deleted = new List<string>();
         foreach (var file in drafts.Where(x => GetTemplateKey(x) != null))
         {
-            if (ThemeTemplateDeletion.IsTombstone(await storage.ReadAsync(storage.GetDraftPath(file))))
+            if (ThemeTemplateDeletion.IsDeletion(file, await storage.ReadAsync(storage.GetDraftPath(file))))
             {
                 deleted.Add(file);
             }
@@ -650,9 +649,6 @@ public class ThemePublisher(
 
         return deleted;
     }
-
-    /// <summary>The draft of a template that deletes it: publishing it removes the live file.</summary>
-    protected virtual bool IsDeletion(string file, string content) => GetTemplateKey(file) != null && ThemeTemplateDeletion.IsTombstone(content);
 
     protected virtual async Task<JToken> ReadThemeFileAsync(IThemeStorage storage, ThemeSource source, string file, bool includeDrafts)
     {
@@ -663,9 +659,9 @@ public class ThemePublisher(
         }
 
         // a deleted template is left out of the source, and its draft goes live as the removal of the live file
-        if (ThemeTemplateDeletion.IsTombstone(draft) && GetTemplateKey(file) is { } deleted)
+        if (ThemeTemplateDeletion.IsDeletion(file, draft))
         {
-            source.DeletedTemplates.Add(deleted);
+            source.DeletedTemplates.Add(GetTemplateKey(file));
             return null;
         }
 
@@ -706,7 +702,7 @@ public class ThemePublisher(
         {
             cancellationToken.ThrowIfCancellationRequested();
             replaced.Add(new LiveFile(file, await storage.ReadAsync(file)));
-            if (IsDeletion(file, content))
+            if (ThemeTemplateDeletion.IsDeletion(file, content))
             {
                 await storage.RemoveAsync([file]);
             }
@@ -754,7 +750,7 @@ public class ThemePublisher(
         }
     }
 
-    /// <summary>A draft left behind holds what is live, so a failure does not fail the publication.</summary>
+    /// <summary>A draft left behind changes nothing when it is published again, so a failure does not fail the publication.</summary>
     protected virtual async Task RemoveDraftsAsync(string storeId, IThemeStorage storage, ICollection<string> files)
     {
         if (files.Count == 0)
@@ -768,7 +764,7 @@ public class ThemePublisher(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Could not remove the published drafts of theme {Theme} (store {StoreId}); they hold what is live.",
+            logger.LogWarning(ex, "Could not remove the published drafts of theme {Theme} (store {StoreId}); publishing them again changes nothing.",
                 storage.ThemeName, storeId);
         }
     }
@@ -781,7 +777,7 @@ public class ThemePublisher(
                 var file = AbstractTypeFactory<PublishedThemeFile>.TryCreateInstance();
                 file.Path = storage.GetPath(x.Key);
                 // a removed file has no content for the history to keep
-                file.Content = IsDeletion(x.Key, x.Value) ? null : x.Value;
+                file.Content = ThemeTemplateDeletion.IsDeletion(x.Key, x.Value) ? null : x.Value;
 
                 return file;
             })
