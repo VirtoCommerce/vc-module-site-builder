@@ -171,6 +171,8 @@ public sealed class TemplateToolsTests : IAsyncDisposable
         var result = await _context.CallAsync(Designer(), "edit_template", new { store_id = StoreA, template_key = "category.sale", copy_of = "category" });
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("has no template 'category' to copy", result.Error, StringComparison.Ordinal);
+        Assert.Null(_context.ReadThemeFile(StoreA, "templates/category.sale.json", draft: true));
     }
 
     [Fact]

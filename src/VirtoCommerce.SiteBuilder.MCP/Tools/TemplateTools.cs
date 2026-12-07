@@ -21,7 +21,6 @@ using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
-using Formatting = Newtonsoft.Json.Formatting;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Tools;
 
