@@ -318,6 +318,48 @@ describe("Version history while the page has unsaved changes", () => {
     expect(restore.attributes("disabled")).toBe("true");
     expect(restore.attributes("title")).toBe("You have unsaved changes. Save or discard them to restore an earlier version.");
   });
+
+  it("drops only the unsaved changes when the panel's banner discards them, keeping the saved draft", async () => {
+    const reload = vi.fn(async () => undefined);
+    const Panel = defineComponent({
+      name: "VersionHistory",
+      props: { dirty: Boolean },
+      emits: ["discard-unsaved"],
+      setup: (_, { expose }) => {
+        expose({ reload });
+        return () => null;
+      },
+    });
+    const platform = fakePlatform()
+      .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
+      .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
+      .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
+      .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("GET", "/api/site-builder/history/status", { status: "enabled" })
+      .on("POST", "/api/site-builder/designer/discard", {})
+      .install();
+    blade.param.value = "g1";
+    const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [await routerAt("/")], stubs: { VcBlade: false, VersionHistory: Panel } } });
+    await flushPromises();
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    await wrapper.find('[role="toolbar"] [data-test-id="history"]').trigger("click");
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+    await flushPromises();
+    popup.showConfirmation.mockClear();
+
+    wrapper.findComponent(Panel).vm.$emit("discard-unsaved");
+    await flushPromises();
+
+    expect(popup.showConfirmation.mock.calls.map(([message]) => message)).toEqual([
+      "Discard your unsaved changes? The page goes back to how it was last saved.",
+    ]);
+    expect(wrapper.findComponent(DiscardDialog).exists()).toBe(false);
+    expect(platform.to("/api/site-builder/designer/discard", "POST")).toHaveLength(0);
+    expect(wrapper.findComponent(Panel).props("dirty")).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("a page the AI assistant saves", () => {

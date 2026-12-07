@@ -430,6 +430,7 @@
           @restore="restoreVersion"
           @save="save"
           @discard="discardChanges"
+          @discard-unsaved="discardUnsaved"
         />
       </div>
       <div
@@ -1513,7 +1514,11 @@ async function loadTheme(storeId: string) {
 
 async function discardChanges() {
   if (hasDraft.value) discarding.value = discardChoices.value;
-  else if (await showConfirmation(t("SITE_BUILDER.DESIGNER.CONFIRM_DISCARD_UNSAVED"))) await discardDrafts({ page: false, theme: [] });
+  else await discardUnsaved();
+}
+
+async function discardUnsaved() {
+  if (await showConfirmation(t("SITE_BUILDER.DESIGNER.CONFIRM_DISCARD_UNSAVED"))) await discardDrafts({ page: false, theme: [] });
 }
 
 async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] }) {

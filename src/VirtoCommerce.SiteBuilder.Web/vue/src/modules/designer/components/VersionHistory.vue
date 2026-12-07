@@ -39,9 +39,9 @@
           variant="danger"
           icon="lucide-rotate-ccw"
           :disabled="busy"
-          @click="emit('discard')"
+          @click="emit('discard-unsaved')"
         >
-          {{ $t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD") }}
+          {{ $t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_CONFIRM") }}
         </VcButton>
       </div>
     </VcBanner>
@@ -190,7 +190,7 @@ const props = defineProps<{
   previewable?: (version: HistoryVersion) => boolean;
   restoreRefused?: (version: HistoryVersion) => string | undefined;
 }>();
-const emit = defineEmits<{ close: []; preview: [version: HistoryVersion | null]; restore: [version: HistoryVersion]; save: []; discard: [] }>();
+const emit = defineEmits<{ close: []; preview: [version: HistoryVersion | null]; restore: [version: HistoryVersion]; save: []; discard: []; "discard-unsaved": [] }>();
 
 const { locale } = useI18n({ useScope: "global" });
 const versions = ref<HistoryVersion[]>([]);
