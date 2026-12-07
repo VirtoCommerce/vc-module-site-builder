@@ -87,6 +87,8 @@ export interface Schemas {
   templates?: Record<string, TemplateEntry>;
 }
 
+export const SCHEMA_KINDS = ["sections", "blocks", "shared", "objects"] as const satisfies readonly (keyof Schemas)[];
+
 export type Selection = { kind: "page"; key: string } | { kind: "section"; id: string } | { kind: "block"; sectionId: string; id: string };
 
 export interface TemplateEntry {

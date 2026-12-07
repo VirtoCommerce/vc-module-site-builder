@@ -626,6 +626,7 @@ import {
   renderMessage,
   rulesPick,
   selectionFrom,
+  type Catalog,
   type ColorScheme,
   type DraftMessage,
   type Loaded,
@@ -691,7 +692,8 @@ import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "../designer/types";
 import { deletedTemplateKeys, draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted } from "../designer/templateDrafts";
 import { deleteConfirmation, describeReferences } from "../designer/templateDelete";
-import { isCustomSectionPart, keptCustomSections, namedSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
+import { isCustomSectionPart, keptCustomSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
+import { localizedSchemas } from "../designer/schemaLabels";
 import TemplateSwitcher from "../designer/components/TemplateSwitcher.vue";
 import EntityPicker from "../designer/components/EntityPicker.vue";
 import RulesPanel from "../designer/components/RulesPanel.vue";
@@ -889,6 +891,10 @@ const colorScheme = ref<ColorScheme>("light");
 
 let versionView: { draft: DraftMessage; render: RenderMessage } | undefined;
 
+function showCatalog(schemaCatalog: Catalog) {
+  designer.schemas.value = designerSchemas(schemaCatalog);
+}
+
 const previewAs = usePreviewUser({
   send: (message) => bridge.send(message),
   onFailed: (user) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: user?.name ?? "" })),
@@ -906,7 +912,7 @@ const bridge = usePreviewBridge({
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
     };
-    designer.schemas.value = designerSchemas(loaded.catalog);
+    showCatalog(loaded.catalog);
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.
   prepare: async (loaded) => {
@@ -946,10 +952,10 @@ const bridge = usePreviewBridge({
 });
 
 function designerSchemas(storefrontCatalog: Schemas): Schemas {
-  const sections = namedSections(keptCustomSections(storefrontCatalog.sections), locale.value, designer.languages.value.default ?? "");
+  const localized = localizedSchemas({ ...storefrontCatalog, sections: keptCustomSections(storefrontCatalog.sections) }, locale.value, designer.languages.value.default ?? "");
   return {
-    ...storefrontCatalog,
-    sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...sections },
+    ...localized,
+    sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...localized.sections },
   };
 }
 
@@ -1033,6 +1039,7 @@ function toggleInspector() {
 }
 
 watch(colorScheme, (scheme) => bridge.send({ type: "colorScheme", scheme }));
+watch(locale, () => bridge.loaded.value && showCatalog(bridge.loaded.value.catalog));
 
 // Inline and !important on the blade's element: the shells pin a maximized blade with !important rules, and VcBlade passes no style through.
 const designerRoot = ref<HTMLElement>();
