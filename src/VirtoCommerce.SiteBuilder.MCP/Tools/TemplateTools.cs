@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using Newtonsoft.Json.Linq;
 using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.MCP.Core.Extensions;
@@ -14,7 +15,6 @@ using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
-using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
@@ -264,8 +264,8 @@ public class TemplateTools(
         string copyOf, CancellationToken cancellationToken)
     {
         var main = ThemeTemplateMainSections.GetMainSection(key);
-        var catalog = await schemaCatalogService.GetCatalogWithCustomSectionsAsync(customSectionService, storeId, [main], cancellationToken);
-        var content = ThemeTemplateSections.GetBuiltInDocument(catalog, type)?.ToString(Formatting.None);
+        var schemas = await editSourcesFactory.Create(user, storeId).GetSchemasAsync([main], cancellationToken);
+        var content = ThemeTemplateSections.GetBuiltInDocument(schemas == null ? null : JObject.Parse(schemas.ToJsonString()), type)?.ToString(Formatting.None);
         if (!string.IsNullOrWhiteSpace(copyOf))
         {
             content = await ReadCopySourceAsync(user, storeId, key, type, templates, copyOf, content, cancellationToken);
@@ -284,8 +284,7 @@ public class TemplateTools(
 
         if (!editor.Sections.OfType<JsonObject>().Any(x => GetItemType(x) == main))
         {
-            var schemas = catalog == null ? null : (JsonObject)JsonNode.Parse(catalog.ToString(Formatting.None));
-            editor.Sections.Add(SchemaDefaults.NewItem(schemas, main, block: false, CollectIds(editor.Sections)));
+            editor.Sections.Add(SchemaDefaults.CreateItem(schemas, main, block: false, CollectIds(editor.Sections)));
         }
 
         if (type == "page" && editor.Settings["layout"] == null)

@@ -158,7 +158,7 @@ public sealed class TemplateToolsTests : IAsyncDisposable
 
         var saved = JsonNode.Parse(_context.ReadThemeFile(StoreA, $"templates/{key}.json", draft: true)!)!;
         Assert.Null(saved["version"]);
-        Assert.Equal("Built in", saved["settings"]!["name"]!.GetValue<string>());
+        Assert.Null(saved["settings"]!["name"]);
         Assert.Equal(["product-info", "product-reviews", "text"], saved["content"]!.AsArray().Select(x => x!["type"]!.GetValue<string>()));
         Assert.Equal(["product-properties", "product-variations"], saved["content"]![0]!["blocks"]!.AsArray().Select(x => x!["type"]!.GetValue<string>()));
     }
