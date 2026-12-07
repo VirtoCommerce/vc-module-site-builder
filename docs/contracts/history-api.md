@@ -113,8 +113,10 @@ Restore and `GET` of a version take the `versionId` the list returned.
 The designer discards what it shows in one request ([Discard](#discard)). A database page's unpublished changes alone
 are discarded with `POST api/site-builder-pages/grouped/{groupId}/discard` (`builder:update`; 400 for a page never
 published), which records the published content as one version, "Discarded unpublished changes". A theme file's draft
-alone is discarded with `POST api/site-builder/discard-draft`, recorded the same way; its path is checked as the
-designer's Discard checks it (400 outside the store's theme folder or for a file the builder does not save).
+alone is discarded with `POST api/site-builder/discard-draft` (204), recorded the same way; a theme file never published
+loses its draft too, and the file with it, as in the designer's [Discard](#discard), and nothing is recorded for it. Its
+path is checked as the designer's Discard checks it (400 outside the store's theme folder or for a file the builder does
+not save).
 
 ## Save
 
@@ -234,8 +236,10 @@ interface DesignerDiscard {
   checked before anything is deleted. A Discard takes no versions: it is how the designer gets past a 412, reading the
   files again afterwards.
 - Under the store's theme lock the theme drafts are deleted first and the page's last. A theme file never published
-  keeps its draft, which is its only copy, but for a custom section type's: its draft goes, and the type with it. A
-  database page never published is refused (400) and the theme drafts are put back. A file page's draft is its work
-  branch on the git flow, else its blob draft.
+  loses its draft as well, which is its only copy, so the file goes with it, and a custom section type is removed.
+  `theme/status` names such files in `newDrafts` ([endpoints](theme-snapshot.md#endpoints)), so the designer can say
+  that discarding one deletes it. A database page never published is refused (400) and the theme drafts are put back. A
+  file page's draft is its work branch on the git flow, else its blob draft.
 - After the lock, one version, "Discarded unpublished changes", records the published content of the database page and
-  of each theme file whose draft went, named as a Save is; nothing is recorded when no draft went.
+  of each theme file whose draft went, named as a Save is; nothing is recorded for a file never published, which has no
+  published content, nor when no draft went.

@@ -1,4 +1,4 @@
-import { computed, reactive, ref, shallowRef, watch } from "vue";
+import { computed, reactive, readonly, ref, shallowRef, watch } from "vue";
 import { useManualRefHistory } from "@vueuse/core";
 import { debounce } from "lodash-es";
 import type { Field, Item, ItemSchema, PageDocument, Schemas, SectionGroup, Selection } from "./types";
@@ -27,7 +27,7 @@ import { hasThemeDraft, isNewThemeDraft, templateStatus, type ThemeStatus } from
 import { CatalogPendingError, type DesignerDiscardPage, type DesignerSaveFile, type DesignerSavePage } from "./designerSave";
 import { resolutionsOf, type ConflictPicks } from "./saveConflict";
 import { customSectionGap, customSectionPath, draftedCustomSectionTypes, isCustomSectionPart } from "./customSections";
-import type { DiscardThemePart } from "./discard";
+import type { DiscardPart, DiscardThemePart } from "./discard";
 
 const EMPTY_SCHEMAS: Schemas = { sections: {}, blocks: {}, shared: {}, objects: {} };
 export interface PageRow {
@@ -60,6 +60,8 @@ export function useDesigner() {
   const can = (capability: Capability) => !!handshake.value?.capabilities.includes(capability);
   const selection = ref<Selection | null>(null);
   const hovered = ref<string | null>(null);
+  // The tree's sections that show their blocks; kept here so that adding a section can open its blocks.
+  const expanded = reactive(new Set<string>());
 
   const eTag = ref<string>();
   const themeETags = ref<Record<string, string>>({});
@@ -112,6 +114,12 @@ export function useDesigner() {
     return typeof limit === "number" && doc.value.content.filter((x) => x.type === type).length >= limit;
   };
   const blockSchema = (type?: string): ItemSchema | undefined => (type ? blockSchemaOf(schemas.value, type) : undefined);
+  // A hidden type is not offered, though the section may already hold blocks of it.
+  const blockTypes = (section: Item) =>
+    (sectionSchema(section.type)?.blocks ?? [])
+      .map((type) => ({ type, schema: blockSchema(type) ?? { name: type } }))
+      .filter((x) => !x.schema.hidden);
+  const canHoldBlocks = (section: Item) => !isComponentRef(section) && (blockTypes(section).length > 0 || !!section.blocks?.length);
 
   const templateKey = computed(() => (file.value?.type === "themes" ? templateKeyOf(file.value.path) : undefined));
   const pageType = computed(() => (templateKey.value ? pageTypeOf(templateKey.value) : undefined));
@@ -260,11 +268,14 @@ export function useDesigner() {
     const content = [...doc.value.content];
     content.splice(group ? groupEnd(group) : pageEnd(), 0, section);
     setContent(content);
+    if (canHoldBlocks(section)) expanded.add(section.id);
     selection.value = { kind: "section", id: section.id };
   }
 
   function addBlock(sectionId: string, type: string) {
-    const block = newItem(type, "block", schemas.value);
+    const section = findSection(sectionId);
+    if (!section) return;
+    const block = settled(newItem(type, "block", schemas.value), section);
     updateSection(sectionId, (x) => ({ ...x, blocks: [...(x.blocks ?? []), block] }));
     selection.value = { kind: "block", sectionId, id: block.id };
   }
@@ -366,6 +377,18 @@ export function useDesigner() {
   );
   function toggleChecked(id: string) {
     checked.value = checked.value.includes(id) ? checked.value.filter((x) => x !== id) : [...checked.value, id];
+  }
+
+  function toggleExpanded(id: string) {
+    if (!expanded.delete(id)) expanded.add(id);
+  }
+
+  function expand(id: string) {
+    expanded.add(id);
+  }
+
+  function select(sel: Selection | null) {
+    selection.value = sel;
   }
 
   function removeChecked(): string | undefined {
@@ -513,6 +536,7 @@ export function useDesigner() {
 
   function reset(next: PageDocument, groups: Partial<Record<SectionGroup, Item[]>> = currentGroups()) {
     record.cancel();
+    expanded.clear();
     doc.value = groupsLoaded.value ? withGroups(next, groups) : next;
     savedJson.value = JSON.stringify(pageOnly(doc.value));
     savedGroupsJson.value = { header: JSON.stringify(groupItems(doc.value, "header")), footer: JSON.stringify(groupItems(doc.value, "footer")) };
@@ -600,23 +624,32 @@ export function useDesigner() {
   }
 
   const themeStatus = ref<ThemeStatus>();
+  /** The theme's custom section types, known before the preview names its catalog. */
+  const customSectionTypes = shallowRef<readonly string[]>();
   const sectionGap = (type: string) =>
-    customSectionGap(type, { sections: schemas.value === EMPTY_SCHEMAS ? undefined : schemas.value.sections, status: themeStatus.value });
+    customSectionGap(type, {
+      sections: schemas.value === EMPTY_SCHEMAS ? undefined : schemas.value.sections,
+      status: themeStatus.value,
+      types: customSectionTypes.value,
+    });
   const themeFileOpen = computed(() => file.value?.type === "themes");
-  // A custom section type never published goes too: discarding it is how a type an agent made is deleted.
+  const themePartPath = (themeName: string, part: DiscardThemePart) => (isCustomSectionPart(part) ? customSectionPath(themeName, part) : THEME_FILES[part](themeName));
   const discardable = computed<{ page: boolean; theme: DiscardThemePart[] }>(() => ({
-    page: !!status.value.hasChanges && (themeFileOpen.value ? !isNewThemeDraft(themeStatus.value, file.value!.theme, file.value!.path) : !!status.value.published),
+    page: !!status.value.hasChanges && (themeFileOpen.value || !!status.value.published),
     theme:
       theme.value && !shared.value
-        ? [
-            ...THEME_PARTS.filter((part) => {
-              const path = THEME_FILES[part](theme.value!);
-              return hasThemeDraft(themeStatus.value, theme.value!, path) && !isNewThemeDraft(themeStatus.value, theme.value!, path);
-            }),
-            ...draftedCustomSectionTypes(themeStatus.value),
-          ]
+        ? [...THEME_PARTS.filter((part) => hasThemeDraft(themeStatus.value, theme.value!, THEME_FILES[part](theme.value!))), ...draftedCustomSectionTypes(themeStatus.value)]
         : [],
   }));
+  const neverPublished = computed<DiscardPart[]>(() => {
+    const page = file.value;
+    const themeName = theme.value;
+    const isNew = (owner: string, path: string) => isNewThemeDraft(themeStatus.value, owner, path);
+    return [
+      ...(discardable.value.page && themeFileOpen.value && isNew(page!.theme, page!.path) ? (["page"] as const) : []),
+      ...(themeName ? discardable.value.theme.filter((part) => isNew(themeName, themePartPath(themeName, part))) : []),
+    ];
+  });
 
   async function refreshThemeStatus() {
     if (!storeId.value) return;
@@ -645,7 +678,7 @@ export function useDesigner() {
     const files = themeName
       ? discardable.value.theme
           .filter((part) => choice.theme.includes(part))
-          .map((part) => (isCustomSectionPart(part) ? customSectionPath(themeName, part) : THEME_FILES[part](themeName)))
+          .map((part) => themePartPath(themeName, part))
       : [];
     let pagePart: DesignerDiscardPage | undefined;
     if (choice.page && discardable.value.page) {
@@ -828,6 +861,7 @@ export function useDesigner() {
     groupsPreview,
     groupSectionTypes,
     hovered,
+    expanded: readonly(expanded),
     sectionLabels,
     dirty,
     changedParts,
@@ -859,6 +893,8 @@ export function useDesigner() {
     sectionSchema,
     sectionGap,
     blockSchema,
+    canHoldBlocks,
+    blockTypes,
     sectionTypes,
     pageRows,
     selectedSection,
@@ -869,8 +905,10 @@ export function useDesigner() {
     shared,
     themeFileOpen,
     themeStatus,
+    customSectionTypes,
     refreshThemeStatus,
     discardable,
+    neverPublished,
     discardDrafts,
     preview,
     setField,
@@ -887,6 +925,9 @@ export function useDesigner() {
     checked,
     selecting,
     toggleChecked,
+    toggleExpanded,
+    expand,
+    select,
     removeChecked,
     saveCheckedAsShared,
     open,

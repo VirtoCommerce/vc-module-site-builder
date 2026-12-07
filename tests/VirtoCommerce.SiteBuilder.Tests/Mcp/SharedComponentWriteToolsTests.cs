@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Moq;
@@ -138,6 +139,15 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ACreateWithSections_OnAStoreWhoseStorefrontSentNoSchemaCatalog_WarnsThatTheyStartWithoutTheirDefaults()
+    {
+        var change = (await _context.CallAsync(Creator(), "create_shared_component",
+            new { store_id = StoreA, name = "Banner", sections = new[] { new { type = "faq" } }, dryRun = true })).EnsureSucceeded().Read<SharedComponentChange>();
+
+        Assert.Contains(change.Warnings, x => x.StartsWith($"The storefront of store '{StoreA}' has not sent its schema catalog", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task ACreateWithMoreThanAHundredSections_IsRefused()
     {
         var sections = Enumerable.Range(0, 101).Select(_ => new { type = "text" }).ToArray();
@@ -205,6 +215,95 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
 
         Assert.False(change.DryRun);
         Assert.Contains("Free returns", _contents["sc-a"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASectionAdded_KeepsTheTextOfTheStoresDefaultLanguage()
+    {
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
+
+        (await _context.CallAsync(Reviser(), "change_shared_component", await ReviewAsync(Revise(new { op = "add_section", type = "greeting" })), Approved))
+            .EnsureSucceeded();
+
+        Assert.Equal("Hallo", JsonNode.Parse(_contents["sc-a"])["content"][1]["title"].GetValue<string>());
+    }
+
+    [Fact]
+    public async Task ADryRunThatAddsASection_PinsTheSchemasAndTheLanguageItIsMadeFrom()
+    {
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
+
+        var versions = (IDictionary<string, string>)(await ReviewAsync(Revise(new { op = "add_section", type = "greeting" })))["expected_versions"];
+
+        Assert.Equal(["schemas", "shared_component:sc-a", "store_language"], versions.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("de-DE", versions["store_language"]);
+    }
+
+    [Fact]
+    public async Task AnApprovedAdd_AfterTheSchemasChanged_IsRefused_AndSavesNothing()
+    {
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
+        var call = await ReviewAsync(Revise(new { op = "add_section", type = "greeting" }));
+        await _context.SaveCatalogAsync(StoreA, """
+            { "sections": { "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hi", "de-DE": "Servus" } } ] } } }
+            """);
+
+        var result = await _context.CallAsync(Reviser(), "change_shared_component", call, Approved);
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("changed since the dry run", result.Error, StringComparison.Ordinal);
+        Assert.Equal(Content, _contents["sc-a"]);
+    }
+
+    [Fact]
+    public async Task AnApprovedAdd_AfterACustomSectionTypeItDoesNotAddChanged_IsSaved()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json", StatsSectionType);
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-quotes.json", StatsSectionType);
+        var call = await ReviewAsync(Revise(new { op = "add_section", type = "custom-stats" }));
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-quotes.json",
+            StatsSectionType.Replace("\"translatable\": true", "\"translatable\": true, \"default\": \"Our quotes\"", StringComparison.Ordinal));
+
+        (await _context.CallAsync(Reviser(), "change_shared_component", call, Approved)).EnsureSucceeded();
+
+        Assert.Equal("custom-stats", JsonNode.Parse(_contents["sc-a"])["content"][1]["type"].GetValue<string>());
+    }
+
+    [Fact]
+    public async Task AnApprovedAdd_AfterACustomSectionTypeItAddsChanged_IsRefused_AndSavesNothing()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json", StatsSectionType);
+        var call = await ReviewAsync(Revise(new { op = "add_section", type = "custom-stats" }));
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json",
+            StatsSectionType.Replace("\"translatable\": true", "\"translatable\": true, \"default\": \"Our year\"", StringComparison.Ordinal));
+
+        var result = await _context.CallAsync(Reviser(), "change_shared_component", call, Approved);
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("changed since the dry run", result.Error, StringComparison.Ordinal);
+        Assert.Equal(Content, _contents["sc-a"]);
+    }
+
+    [Fact]
+    public async Task AContentChangeThatAddsASection_OnAStoreWhoseStorefrontSentNoSchemaCatalog_WarnsThatItStartsWithoutItsDefaults()
+    {
+        var change = (await _context.CallAsync(Reviser(), "change_shared_component",
+            new { shared_component_id = "sc-a", operations = new[] { new { op = "add_section", type = "faq" } }, dryRun = true })).EnsureSucceeded().Read<SharedComponentChange>();
+
+        Assert.Contains(change.Warnings, x => x.StartsWith($"The storefront of store '{StoreA}' has not sent its schema catalog", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AContentChangeThatAddsASection_OnAStoreWithASchemaCatalog_HasNoSchemaCatalogWarning()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var change = (await _context.CallAsync(Reviser(), "change_shared_component",
+            new { shared_component_id = "sc-a", operations = new[] { new { op = "add_section", type = "text" } }, dryRun = true })).EnsureSucceeded().Read<SharedComponentChange>();
+
+        Assert.DoesNotContain(change.Warnings, x => x.Contains("schema catalog", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -286,6 +385,24 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
 
         Assert.Equal(McpToolCallOutcome.Forbidden, result.Outcome);
         Assert.Empty(_renamed);
+    }
+
+    [Fact]
+    public async Task AnAddToAComponent_NeedsBuilderReadInItsStore_WhileARenameDoesNot()
+    {
+        var reviser = McpTestUser.Create("store-b-reviser")
+            .WithScopedPermission(Permissions.Read, StoreScope, StoreA)
+            .WithScopedPermission(Permissions.SharedComponentsRead, StoreScope, StoreB)
+            .WithPermissions(Permissions.SharedComponentsUpdate);
+
+        var add = await _context.CallAsync(reviser, "change_shared_component",
+            new { shared_component_id = "sc-b", operations = new[] { new { op = "add_section", type = "text" } }, dryRun = true });
+        var rename = await _context.CallAsync(reviser, "change_shared_component", new { shared_component_id = "sc-b", name = "Top bar" });
+
+        Assert.Equal(McpToolCallOutcome.Forbidden, add.Outcome);
+        Assert.Contains($"Your {Permissions.Read} permission does not cover store '{StoreB}'", add.Error, StringComparison.Ordinal);
+        rename.EnsureSucceeded();
+        Assert.Equal(["Top bar"], _renamed);
     }
 
     [Fact]

@@ -142,6 +142,7 @@
             :current="designer.templateKey.value ?? null"
             :page="homeTitle"
             :keys="templateKeyList"
+            :template-names="templateNames"
             :rule-count="(key) => rulesFor(rules.rules.value, key).length"
             :disabled="!!designer.busy.value"
             :notice="templateKeysNotice"
@@ -184,7 +185,7 @@
               variant="secondary"
               icon="lucide-rotate-ccw"
               :disabled="unsaved || !!designer.busy.value"
-              :title="unsaved ? $t('SITE_BUILDER.DESIGNER.HISTORY.SAVE_FIRST') : undefined"
+              :title="unsaved ? $t('SITE_BUILDER.DESIGNER.HISTORY.UNSAVED') : undefined"
               @click="restoreVersion(previewing)"
             >
               {{ $t("SITE_BUILDER.DESIGNER.HISTORY.RESTORE") }}
@@ -427,6 +428,7 @@
           @close="closeHistory"
           @preview="previewVersion"
           @restore="restoreVersion"
+          @save="save"
           @discard="discardChanges"
         />
       </div>
@@ -439,6 +441,7 @@
           :type="designer.pageType.value!"
           :template-key="designer.templateKey.value"
           :keys="templateKeyList"
+          :template-names="templateNames"
           :catalog="catalog"
           :theme="themeName"
           :previewed="previewed"
@@ -548,9 +551,9 @@
             v-model="creating.name"
             :label="$t('SITE_BUILDER.DESIGNER.TEMPLATES.NAME')"
             :hint="newKey ? $t('SITE_BUILDER.DESIGNER.TEMPLATES.SAVED_AS', { path: templatePath(themeName ?? '', newKey) }) : undefined"
-            :error="newKeyTaken"
-            :error-message="newKeyTaken ? $t('SITE_BUILDER.DESIGNER.TEMPLATES.EXISTS') : undefined"
-            :maxlength="64"
+            :error="!!newKeyError"
+            :error-message="newKeyError"
+            :maxlength="128"
             required
             @keydown.enter="createTemplate"
           />
@@ -587,7 +590,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, h, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, h, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef, toValue, watch, watchEffect } from "vue";
 import { useEventListener, useLocalStorage, useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -671,7 +674,7 @@ import {
   type SharedComponent,
 } from "../designer/api";
 import { humanize, itemTitle, newItem } from "../designer/schema";
-import { PAGE_CONTENT, alternateKey, alternateName, entityUrl, pageTypeOf, startingTemplate, templateEntry, templatePath, type PageType } from "../designer/templates";
+import { PAGE_CONTENT, alternateKey, alternateName, entityUrl, pageTypeOf, startingTemplate, templateEntry, templateNamesOf, templatePath, type PageType } from "../designer/templates";
 import { rulesFor } from "../designer/rules";
 import { useTemplateRules } from "../designer/templateRules";
 import {
@@ -689,8 +692,8 @@ import {
 import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, SectionGroup, Selection } from "../designer/types";
-import { draftTemplates, savedTemplatesReader } from "../designer/templateDrafts";
-import { customSectionTypeOf, keptCustomSections, namedSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
+import { draftTemplates, draftedTemplateKeys, savedTemplatesReader } from "../designer/templateDrafts";
+import { isCustomSectionPart, keptCustomSections, namedSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
 import TemplateSwitcher from "../designer/components/TemplateSwitcher.vue";
 import EntityPicker from "../designer/components/EntityPicker.vue";
 import RulesPanel from "../designer/components/RulesPanel.vue";
@@ -704,7 +707,7 @@ import { useThemeLook } from "../designer/useThemeLook";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { LOOK_FILES } from "../designer/themeLook";
 import { PERMISSIONS, refusedParts } from "../designer/permissions";
-import { discardOptions, removedSectionTypes, type DiscardOption, type DiscardThemePart } from "../designer/discard";
+import { discardOptions, removedParts, type DiscardOption, type DiscardThemePart } from "../designer/discard";
 import DiscardDialog from "../designer/components/DiscardDialog.vue";
 import SaveConflictDialog from "../designer/components/SaveConflictDialog.vue";
 import { SaveConflictError, overwriteVersions, type ConflictRow, type SaveConflict } from "../designer/saveConflict";
@@ -773,7 +776,7 @@ const TYPE_TITLES: Record<PageType, string> = {
   category: "SITE_BUILDER.DESIGNER.TEMPLATES.CATEGORY_TITLE",
   page: "SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_TITLE",
 };
-const templateName = (key: string) => (key.includes(".") ? alternateName(key) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
+const templateName = (key: string) => (key.includes(".") ? alternateName(key, templateNames.value) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
 const homeTitle = ref<string>();
 const title = computed(() => {
   const key = designer.templateKey.value;
@@ -880,7 +883,10 @@ function draft(groups = designer.groupsPreview.value): DraftMessage {
   });
 }
 
-const savedTemplates = shallowRef<Record<string, PageDocument>>();
+// Every template as read: the preview takes them while one has a draft.
+const themeTemplates = shallowRef<{ files: Record<string, PageDocument>; drafted: boolean }>();
+const savedTemplates = computed(() => (themeTemplates.value?.drafted ? themeTemplates.value.files : undefined));
+const templateNames = computed(() => templateNamesOf(themeTemplates.value?.files));
 const savedCustomSections = shallowRef<Record<string, CustomSectionType>>();
 
 const colorScheme = ref<ColorScheme>("light");
@@ -1553,8 +1559,6 @@ async function restoreSiteVersion(version: HistoryVersion, items: string[]) {
   }
 }
 
-// A draft never published is the only copy, so only drafts with a published version can be thrown away, but for a custom
-// section type's: discarding it deletes the type, which the dialog says.
 const discardChoices = computed(() =>
   discardOptions({
     page: designer.discardable.value.page,
@@ -1562,7 +1566,8 @@ const discardChoices = computed(() =>
     template: designer.themeFileOpen.value,
     hasAccess,
     sectionName: (type) => designer.sectionSchema(type)?.name,
-    neverPublished: (designer.themeStatus.value?.newDrafts ?? []).map(customSectionTypeOf).filter((x) => x !== undefined),
+    pageName: designer.templateKey.value?.includes(".") ? templateName(designer.templateKey.value) : undefined,
+    neverPublished: designer.neverPublished.value,
   }),
 );
 const hasDraft = computed(() => discardChoices.value.some((x) => x.allowed));
@@ -1577,12 +1582,13 @@ async function discardChanges() {
   else if (await showConfirmation(t("SITE_BUILDER.DESIGNER.CONFIRM_DISCARD_UNSAVED"))) await discardDrafts({ page: false, theme: [] });
 }
 
-/** Reads the page, the theme's look and its rules again, as they are saved. */
-async function reloadAll() {
+/** Reads the page, the theme's look and its rules again, as they are saved, and the template list when it changed. */
+async function reloadAll({ templateKeys = false } = {}) {
   const storeId = designer.storeId.value;
   await Promise.all([
     storeId && themeName.value ? loadTheme(storeId).catch(() => undefined) : look.revert(),
     rules.loaded.value ? rules.reload().catch(() => undefined) : undefined,
+    templateKeys ? loadTemplateKeys() : undefined,
   ]);
   await reopen();
 }
@@ -1590,15 +1596,19 @@ async function reloadAll() {
 async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] }) {
   discarding.value = undefined;
   const drafts = choice.page || choice.theme.length > 0;
-  const removedTypes = removedSectionTypes(discardChoices.value, choice.theme).map((x) => x.part);
+  const removed = removedParts(discardChoices.value, [...(choice.page ? (["page"] as const) : []), ...choice.theme]).map((x) => x.part);
+  const removedTemplate = removed.includes("page") ? designer.templateKey.value : undefined;
   let failed = false;
   try {
-    if (drafts && (await designer.discardDrafts(choice))) readSavedCustomSections.forget(removedTypes);
+    if (drafts && (await designer.discardDrafts(choice))) {
+      readSavedCustomSections.forget(removed.filter(isCustomSectionPart));
+      if (removedTemplate) readSavedTemplates.forget([removedTemplate]);
+    }
     if (choice.page) notifyPagesChanged();
   } catch {
     failed = true;
   }
-  await reloadAll();
+  await reloadAll({ templateKeys: !!removedTemplate });
   if (failed) notification.error(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_FAILED"));
   else if (drafts) notification.success(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARDED"));
 }
@@ -1613,9 +1623,13 @@ const themePublish = computed(() =>
 
 const publishTitle = computed(() => {
   const status = designer.status.value;
-  if (status.pending && !status.awaitingMerge) return "SITE_BUILDER.DESIGNER.PUBLISHING";
-  return status.awaitingMerge && status.hasChanges ? "SITE_BUILDER.DESIGNER.RETRY_PUBLISH" : "SITE_BUILDER.DESIGNER.PUBLISH";
+  if (status.pending && !status.awaitingMerge) return t("SITE_BUILDER.DESIGNER.PUBLISHING");
+  return t(status.awaitingMerge && status.hasChanges ? "SITE_BUILDER.DESIGNER.RETRY_PUBLISH" : "SITE_BUILDER.DESIGNER.PUBLISH");
 });
+// The blade toolbar keeps the item it was first given, so a label that changes is passed as a ref.
+const saveTitle = computed(() => t(designer.busy.value === "saving" ? "SITE_BUILDER.DESIGNER.SAVING" : "SITE_BUILDER.DESIGNER.SAVE"));
+const themePublishTitle = computed(() => t(themePublish.value.label.key, { count: themePublish.value.label.count }));
+const fullViewTitle = computed(() => t(fullView.value ? "SITE_BUILDER.DESIGNER.EXIT_FULL_VIEW" : "SITE_BUILDER.DESIGNER.FULL_VIEW"));
 
 const sitePanel = ref(false);
 const gitHubBanner = useGitHubMissingBanner(() => designer.storeId.value, () => enableHistory());
@@ -1651,7 +1665,7 @@ function enableHistory() {
 const toolbar = computed<IBladeToolbar[]>(() => [
   {
     id: "save",
-    title: t(designer.busy.value === "saving" ? "SITE_BUILDER.DESIGNER.SAVING" : "SITE_BUILDER.DESIGNER.SAVE"),
+    title: saveTitle,
     icon: "lucide-save",
     disabled: !unsaved.value || !!designer.busy.value,
     shortcut: hotkey.mod.s,
@@ -1673,7 +1687,7 @@ const toolbar = computed<IBladeToolbar[]>(() => [
   },
   {
     id: "publish",
-    title: t(publishTitle.value),
+    title: publishTitle,
     icon: "lucide-upload",
     isVisible: publishShown.value.page,
     disabled: !designer.canPublish.value,
@@ -1681,7 +1695,7 @@ const toolbar = computed<IBladeToolbar[]>(() => [
   },
   {
     id: "publish-theme",
-    title: t(themePublish.value.label.key, { count: themePublish.value.label.count }),
+    title: themePublishTitle,
     icon: "lucide-palette",
     isVisible: publishShown.value.theme,
     disabled: themePublish.value.disabled,
@@ -1745,8 +1759,8 @@ const toolbar = computed<IBladeToolbar[]>(() => [
   },
   {
     id: "full-view",
-    title: t(fullView.value ? "SITE_BUILDER.DESIGNER.EXIT_FULL_VIEW" : "SITE_BUILDER.DESIGNER.FULL_VIEW"),
-    icon: fullView.value ? "lucide-minimize-2" : "lucide-maximize-2",
+    title: fullViewTitle,
+    icon: () => (fullView.value ? "lucide-minimize-2" : "lucide-maximize-2"),
     isVisible: designerShown.value,
     clickHandler: () => (fullView.value = !fullView.value),
   },
@@ -1760,7 +1774,8 @@ const barActions = computed(() =>
       let variant: "primary" | "secondary" | "ghost" = "ghost";
       if (item.id === "save") variant = "primary";
       else if (item.id === "publish" || item.id === "publish-theme") variant = "secondary";
-      return { ...item, variant, label: named ? item.title : undefined };
+      const text = toValue(item.title);
+      return { ...item, title: text, icon: toValue(item.icon), variant, label: named ? text : undefined };
     }),
 );
 
@@ -1895,8 +1910,9 @@ watch([() => designer.themeStatus.value, themeName], async ([status, theme]) => 
   const request = ++themeFilesRead;
   const storeId = designer.storeId.value;
   if (!status || !theme || !storeId) {
-    savedTemplates.value = undefined;
+    themeTemplates.value = undefined;
     savedCustomSections.value = undefined;
+    designer.customSectionTypes.value = undefined;
     customSectionsNotice.value = undefined;
     return;
   }
@@ -1911,7 +1927,7 @@ watch([() => designer.themeStatus.value, themeName], async ([status, theme]) => 
           live: (key) => findLiveTemplate(storeId, templatePath(theme, key)),
         })
           .then((templates) => {
-            if (request === themeFilesRead) savedTemplates.value = templates;
+            if (request === themeFilesRead) themeTemplates.value = templates && { files: templates, drafted: draftedTemplateKeys(status).length > 0 };
           })
           .catch(() => undefined),
     readSavedCustomSections(scope, status, {
@@ -1922,6 +1938,7 @@ watch([() => designer.themeStatus.value, themeName], async ([status, theme]) => 
       .then((types) => {
         if (request !== themeFilesRead) return;
         savedCustomSections.value = types;
+        designer.customSectionTypes.value = readSavedCustomSections.keysOf(scope, status);
         customSectionsNotice.value = undefined;
       })
       .catch((e) => {
@@ -2041,6 +2058,10 @@ async function openTemplate(source: FilePage): Promise<"template" | "page" | "fa
 const creating = ref<{ type: PageType; name: string }>();
 const newKey = computed(() => (creating.value ? alternateKey(creating.value.type, creating.value.name) : undefined));
 const newKeyTaken = computed(() => !!newKey.value && templateKeyList.value.includes(newKey.value));
+const newKeyError = computed(() => {
+  if (newKeyTaken.value) return t("SITE_BUILDER.DESIGNER.TEMPLATES.EXISTS");
+  return creating.value?.name.trim() && !newKey.value ? t("SITE_BUILDER.DESIGNER.TEMPLATES.NAME_WITHOUT_KEY") : undefined;
+});
 const startCreate = (type: PageType) => (creating.value = { type, name: "" });
 const creatingNow = ref(false);
 async function createTemplate() {

@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using Moq;
+using Newtonsoft.Json.Linq;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
@@ -276,6 +279,21 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
             warning, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("custom-Agent-Test")]
+    [InlineData("custom-agent-test-")]
+    public async Task AddingASectionOfATypeThatIsNoValidCustomSectionTypeName_WarnsThatThePageShowsNothingInItsPlace(string type)
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type }], dryRun: true);
+
+        var warning = Assert.Single(edit.Warnings, x => x.Contains($"('{type}')", StringComparison.Ordinal));
+        Assert.Contains($"places sections whose types are not valid custom section type names ('{type}'): it can still be published, but the " +
+            "storefront shows nothing in their place", warning, StringComparison.Ordinal);
+        Assert.DoesNotContain(edit.Warnings, x => x.Contains("has no section type", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task AddingASectionOfAPublishedCustomSectionType_HasNoSectionTypeWarning()
     {
@@ -285,6 +303,201 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
         var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "custom-stats" }]);
 
         Assert.DoesNotContain(edit.Warnings, x => x.Contains("custom-stats", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ASectionOfACustomSectionType_StartsFromTheDefaultsOfItsSchema()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json", StatsSectionType.Replace("\"translatable\": true", "\"translatable\": true, \"default\": \"Our year\"",
+            StringComparison.Ordinal));
+
+        await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "custom-stats" }]);
+
+        var added = JsonNode.Parse((await _context.LoadDraftAsync("a1")).Content)["content"][2];
+        Assert.Equal("Our year", SiteBuilderPageItems.GetString(added["title"]));
+    }
+
+    [Fact]
+    public async Task ATextPerLanguageDefault_IsTheTextOfThePagesLanguage()
+    {
+        _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "en-US");
+
+        await EditAsync(Editor(), "d1", await _context.DraftVersionAsync("d1"), [new { op = "add_section", type = "greeting" }]);
+
+        var added = JsonNode.Parse(await _context.DraftContentAsync("d1"))["content"][2];
+        Assert.Equal("Hallo", SiteBuilderPageItems.GetString(added["title"]));
+    }
+
+    [Fact]
+    public async Task ADefaultBlockOfACustomSectionType_StartsFromTheDefaultsOfItsSchema()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json", StatsSectionType.Replace("\"translatable\": true", "\"translatable\": true, \"default\": \"Our year\"",
+            StringComparison.Ordinal));
+        await _context.SaveCatalogAsync(StoreA, """
+            { "sections": { "stats-row": { "blocks": ["custom-stats"], "default": { "blocks": [ { "type": "custom-stats" } ] } } } }
+            """);
+
+        await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "stats-row" }]);
+
+        var block = JsonNode.Parse((await _context.LoadDraftAsync("a1")).Content)["content"][2]["blocks"][0];
+        Assert.Equal("Our year", SiteBuilderPageItems.GetString(block["title"]));
+    }
+
+    [Theory]
+    [InlineData("""{ "sections": { "faq": {} }, "blocks": null }""")]
+    [InlineData("""{ "sections": { "faq": { "default": true } } }""")]
+    public async Task AnAdd_OnACatalogWithAKindOfNoSchemas_OrADefaultThatIsNoObject_IsSaved(string catalog)
+    {
+        await _context.SeedThemeAsync(StoreA);
+        await _context.SaveCatalogAsync(StoreA, catalog);
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "faq" }]);
+
+        Assert.Equal("faq", edit.Sections.Last().Type);
+    }
+
+    [Fact]
+    public async Task AnAdd_OnAStoreWhoseStorefrontSentNoSchemaCatalog_WarnsThatTheNewItemsStartWithoutTheirDefaults()
+    {
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "faq" }], dryRun: true);
+
+        Assert.Equal($"The storefront of store '{StoreA}' has not sent its schema catalog yet, so the new sections and blocks start without their defaults " +
+            "and default blocks. Open the store once in the designer (its preview sends the catalog), then replace them: remove the sections and blocks " +
+            "this call added and add them again.", Assert.Single(edit.Warnings));
+    }
+
+    [Fact]
+    public async Task AValueOfANewSection_ThatTheMissingSchemaCatalogLeftWithoutItsPlace_IsRefusedWithTheCatalogAsItsCause()
+    {
+        var token = await _context.DraftVersionAsync("a1");
+        object[] newBlockText = [new { op = "add_section", type = "announcement-bar", settings = new Dictionary<string, object> { ["blocks.0.text"] = "Sale" } }];
+        object[] oldBlockText = [new { op = "add_section", type = "faq" }, new { op = "set_section_settings", section_id = "hero", settings = new Dictionary<string, object> { ["blocks.0.text"] = "Sale" } }];
+
+        var refused = await _context.CallAsync(Editor(), Tool, new { page_id = "a1", version_token = token, operations = newBlockText, dryRun = true });
+        var refusedOnAnOldSection = await _context.CallAsync(Editor(), Tool, new { page_id = "a1", version_token = token, operations = oldBlockText, dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, refused.Outcome);
+        Assert.Equal("Operation 1 (add_section): There is no block '0' for 'blocks.0.text'. The storefront has not sent the store's schema catalog yet, " +
+            "so the new section has none of the defaults and default blocks of its type. Open the store once in the designer (its preview sends the " +
+            "catalog), then repeat the call. Nothing was changed.", refused.Error);
+        Assert.Equal(McpToolCallOutcome.Failed, refusedOnAnOldSection.Outcome);
+        Assert.DoesNotContain("schema catalog", refusedOnAnOldSection.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnEditThatAddsNothing_OrAnAddOnAStoreWithASchemaCatalog_HasNoSchemaCatalogWarning()
+    {
+        var token = await _context.DraftVersionAsync("a1");
+        var edit = await EditAsync(Editor(), "a1", token, [SetTitle("Summer")], dryRun: true);
+        await _context.SeedThemeAsync(StoreA);
+        var add = await EditAsync(Editor(), "a1", token, [new { op = "add_section", type = "text" }], dryRun: true);
+
+        Assert.DoesNotContain(edit.Warnings.Concat(add.Warnings), x => x.Contains("schema catalog", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnAdd_OfATypeTheSchemaCatalogLacks_WarnsThatItStartsWithoutDefaults_AndNamesNoOtherType()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"),
+            [new { op = "add_section", type = "faq" }, new { op = "add_section", type = "text" }, new { op = "add_section", type = "custom-stats" }], dryRun: true);
+
+        Assert.Equal($"The schema catalog of store '{StoreA}' has no section type 'faq', so the ones this call added start without defaults.",
+            Assert.Single(edit.Warnings, x => x.Contains("schema catalog", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task AnAdd_OfATypeTheSchemaCatalogLacks_QuotesTheTypeOnOneLine()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"), [new { op = "add_section", type = "it's\nfaq" }], dryRun: true);
+
+        Assert.Contains("has no section type 'it''s faq', so", Assert.Single(edit.Warnings, x => x.Contains("schema catalog", StringComparison.Ordinal)),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnAddedSection_OfATypeTheCatalogHoldsOnlyAsABlock_IsNamedAsLackingASchema()
+    {
+        await _context.SaveCatalogAsync(StoreA, """{ "sections": { "text": {} }, "blocks": { "note": {} } }""");
+
+        var edit = await EditAsync(Editor(), "a1", await _context.DraftVersionAsync("a1"),
+            [new { op = "add_section", type = "note" }, new { op = "add_section", type = "text" }], dryRun: true);
+
+        Assert.Equal($"The schema catalog of store '{StoreA}' has no section type 'note', so the ones this call added start without defaults.",
+            Assert.Single(edit.Warnings, x => x.Contains("schema catalog", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task AnAdd_ReadsTheThemesCustomSectionTypes_OnlyWhenItAddsOne()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "custom-sections/custom-stats.json", StatsSectionType);
+        var token = await _context.DraftVersionAsync("a1");
+
+        await EditAsync(Editor(), "a1", token, [new { op = "add_section", type = "text" }], dryRun: true);
+        _context.CustomSections.Verify(x => x.GetTypesAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IDictionary<string, JToken>>(),
+            It.IsAny<ICollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+        await EditAsync(Editor(), "a1", token, [new { op = "add_section", type = "custom-stats" }], dryRun: true);
+
+        _context.CustomSections.Verify(x => x.GetTypesAsync(StoreA, null, null, new[] { "custom-stats" }, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ATextInThePagesLanguage_ForOneText_IsSet()
+    {
+        _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
+
+        await EditAsync(Editor(), "d1", await _context.DraftVersionAsync("d1"), [SetTitle("Frühling", language: "de-DE")]);
+
+        Assert.Equal("Frühling", SiteBuilderPageItems.GetString(JsonNode.Parse(await _context.DraftContentAsync("d1"))["content"][0]["title"]));
+    }
+
+    [Fact]
+    public async Task ATextInAnotherLanguageThanThePages_ForOneText_IsRefused()
+    {
+        _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
+
+        var result = await _context.CallAsync(Editor(), Tool,
+            new { page_id = "d1", version_token = await _context.DraftVersionAsync("d1"), operations = new[] { SetTitle("Printemps", language: "fr-FR") } });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("must be de-DE", result.Error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("title", """{ "en-US": "Spring", "de-DE": "Frühling" }""")]
+    [InlineData("button", """{ "text": { "en-US": "Shop", "de-DE": "Kaufen" } }""")]
+    [InlineData("columns", """[ { "title": { "en-US": "Fast", "de-DE": "Schnell" } } ]""")]
+    public async Task ATextPerLanguage_InThePagesLanguage_ForOneText_IsRefused(string setting, string value)
+    {
+        _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
+
+        var result = await _context.CallAsync(Editor(), Tool, new
+        {
+            page_id = "d1",
+            version_token = await _context.DraftVersionAsync("d1"),
+            operations = new[] { new { op = "set_section_settings", section_id = "hero", language = "de-DE", settings = new Dictionary<string, JsonNode> { [setting] = JsonNode.Parse(value) } } },
+        });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains($"'{setting}' takes one text", result.Error, StringComparison.Ordinal);
+        Assert.Equal(Content, await _context.DraftContentAsync("d1"));
+    }
+
+    [Fact]
+    public async Task ANullInThePagesLanguage_ForOneText_RemovesTheSetting()
+    {
+        _context.SeedDraft("d1", StoreA, Content, language: "de-DE");
+
+        await EditAsync(Editor(), "d1", await _context.DraftVersionAsync("d1"), [SetTitle(null, language: "de-DE")]);
+
+        Assert.False(JsonNode.Parse(await _context.DraftContentAsync("d1"))["content"][0].AsObject().ContainsKey("title"));
     }
 
     [Fact]
@@ -306,5 +519,6 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
 
     private static object SetTemplate(string template) => new { op = "set_page_settings", settings = new { template } };
 
-    private static object SetTitle(string title) => new { op = "set_section_settings", section_id = "hero", settings = new { title } };
+    private static object SetTitle(string title, string language = null) =>
+        new { op = "set_section_settings", section_id = "hero", language, settings = new { title } };
 }

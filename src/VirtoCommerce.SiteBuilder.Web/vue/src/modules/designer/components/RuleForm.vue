@@ -176,6 +176,7 @@ const props = defineProps<{
   names: Map<string, string>;
   conditions: ConditionDescriptor[];
   properties: ProductFacts["properties"];
+  templateNames?: Readonly<Record<string, string>>;
 }>();
 const emit = defineEmits<{ save: [rule: TemplateRule]; cancel: [] }>();
 
@@ -186,7 +187,7 @@ const when = ref<Record<string, unknown>>(JSON.parse(JSON.stringify(props.rule.w
 const templateOptions = computed(() =>
   [...new Set([props.type, ...props.keys, props.rule.template].filter(Boolean))].map((key) => ({
     value: key,
-    label: key.includes(".") ? alternateName(key) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"),
+    label: key.includes(".") ? alternateName(key, props.templateNames) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"),
   })),
 );
 

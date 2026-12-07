@@ -505,8 +505,10 @@ public class DesignerOperationServiceTests
         Assert.Collection(result.Preview.Objects,
             page => Assert.Equal((ModuleConstants.ChangePreview.Page, "g1", Edited, Published), (page.ObjectType, page.ObjectId, page.Fields.Single().From, page.Fields.Single().To)),
             header => Assert.Equal((ModuleConstants.ChangePreview.ThemeFile, Header, HeaderFile, "live header"),
-                (header.ObjectType, header.ObjectId, header.Fields.Single().From, header.Fields.Single().To)));
-        Assert.Equal([$"{Rules} has never been published: it keeps its draft."], result.Preview.Warnings);
+                (header.ObjectType, header.ObjectId, header.Fields.Single().From, header.Fields.Single().To)),
+            rules => Assert.Equal((ModuleConstants.ChangePreview.ThemeFile, Rules, RulesFile, null),
+                (rules.ObjectType, rules.ObjectId, rules.Fields.Single().From, rules.Fields.Single().To)));
+        Assert.Empty(result.Preview.Warnings);
         Assert.Equal(files, _live.Files);
         Assert.Equal(["p1", "p2"], (await _pages.GetByIdAsync("g1")).Pages.Select(x => x.Id));
         Assert.Empty(_live.Events);

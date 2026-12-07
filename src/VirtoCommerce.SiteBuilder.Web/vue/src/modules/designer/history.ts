@@ -1,7 +1,7 @@
 import type { PageVersion } from "./api";
 import type { SectionGroup } from "./types";
 
-export type ThemePart = "rules" | SectionGroup | "brand" | "palette" | "darkPalette";
+export type ThemePart = "rules" | SectionGroup | "brand" | "palette" | "darkPalette" | "settingsData";
 
 export type HistoryFile = "page" | ThemePart;
 
@@ -14,6 +14,7 @@ export const THEME_FILES: Readonly<Record<ThemePart, (theme: string) => string>>
   brand: (theme) => `${theme}/config/brand.json`,
   palette: (theme) => `${theme}/config/palette.json`,
   darkPalette: (theme) => `${theme}/config/palette.dark.json`,
+  settingsData: (theme) => `${theme}/config/settings_data.json`,
 };
 
 export const THEME_PARTS = Object.keys(THEME_FILES) as ThemePart[];
@@ -34,6 +35,7 @@ export const PART_LABELS: Readonly<Record<HistoryFile, string>> = {
   brand: "SITE_BUILDER.DESIGNER.THEME.BRAND",
   palette: "SITE_BUILDER.DESIGNER.THEME.LIGHT_COLORS",
   darkPalette: "SITE_BUILDER.DESIGNER.THEME.DARK_COLORS",
+  settingsData: "SITE_BUILDER.DESIGNER.THEME.SETTINGS_DATA",
 };
 
 export const partLabel = (part: HistoryFile, template: boolean) => (part === "page" && template ? "SITE_BUILDER.DESIGNER.GROUPS.TEMPLATE" : PART_LABELS[part]);

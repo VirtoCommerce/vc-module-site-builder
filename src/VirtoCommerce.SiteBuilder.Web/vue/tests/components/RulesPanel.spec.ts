@@ -51,7 +51,15 @@ beforeEach(() => {
 });
 
 async function mountPanel(
-  props: { conditions?: ConditionDescriptor[]; picked?: RulesPick; previewed?: NamedEntity; templateKey?: string; file?: unknown; readonly?: boolean } = {},
+  props: {
+    conditions?: ConditionDescriptor[];
+    picked?: RulesPick;
+    previewed?: NamedEntity;
+    templateKey?: string;
+    file?: unknown;
+    readonly?: boolean;
+    templateNames?: Record<string, string>;
+  } = {},
 ) {
   if (props.file) platform.on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({ "default/config/template_rules.json": props.file }));
   const rules = useTemplateRules();
@@ -70,6 +78,7 @@ async function mountPanel(
       previewed: props.previewed,
       conditions: "conditions" in props ? props.conditions : CONDITIONS,
       readonly: props.readonly,
+      templateNames: props.templateNames,
     },
   });
   await flushPromises();
@@ -115,6 +124,20 @@ describe("RulesPanel", () => {
     const { products } = await mountPanel({ file: { version: 1, product: [{ template: "product.printer", when: { productType: "Printer" } }] } });
 
     expect(products()).toEqual([{ id: "product-0", template: "product.printer", when: { productType: "Printer" } }]);
+  });
+
+  it("names each template as its file names it, in the list, the heading and the form", async () => {
+    const { wrapper } = await mountPanel({ templateNames: { "product.printer": "Office printers" } });
+
+    expect(wrapper.find(".pd-rules__heading").text()).toBe("Applies to: Office printers");
+    expect(rows(wrapper)[0].find(".pd-rules__text").text()).toBe("Products in Printers and below→Office printers");
+    await button(wrapper, "Add rule").trigger("click");
+    await flushPromises();
+    expect(wrapper.findComponent({ name: "RuleForm" }).findComponent({ name: "VcSelect" }).props("options")).toEqual([
+      { value: "product", label: "Default" },
+      { value: "product.printer", label: "Office printers" },
+      { value: "product.bundle", label: "Bundle" },
+    ]);
   });
 
   it("adds a rule through the form built from the announced conditions: the conditions set, the empty ones left out", async () => {
