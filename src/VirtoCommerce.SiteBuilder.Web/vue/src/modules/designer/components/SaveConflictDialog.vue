@@ -54,6 +54,7 @@
                     :name="pickKey(row)"
                     value="theirs"
                     :checked="picks[pickKey(row)] === 'theirs'"
+                    :disabled="removedByThem(row)"
                     @change="pick(row, 'theirs')"
                   />
                   {{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.KEEP_THEIRS", { action: actionText(row.change.theirs) }) }}
@@ -133,7 +134,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcButton, VcPopup } from "@vc-shell/framework/ui";
 import type { MergeSide } from "../designerSave";
-import { allPicked, canMerge, conflictRows, pickKey, rowName, type ConflictPicks, type ConflictRow, type MergeChange, type SaveConflict } from "../saveConflict";
+import { allPicked, canMerge, conflictRows, conflictVersions, pickKey, rowName, type ConflictPicks, type ConflictRow, type MergeChange, type SaveConflict } from "../saveConflict";
 
 const props = defineProps<{
   conflict: SaveConflict;
@@ -150,14 +151,23 @@ const rows = computed(() => conflictRows(props.conflict));
 const mergeable = computed(() => canMerge(props.conflict));
 const picks = ref<ConflictPicks>({});
 const savedAgain = ref(false);
-// Someone saved once more: the picks were made against an older version of theirs.
+const versionsOf = (conflict: SaveConflict) => JSON.stringify(conflictVersions(conflict));
+// Picks made against an older version of theirs are not sent at a newer one.
 watch(
   () => props.conflict,
-  () => {
-    picks.value = {};
-    savedAgain.value = true;
+  (conflict, previous) => {
+    if (versionsOf(conflict) !== versionsOf(previous)) {
+      picks.value = {};
+      savedAgain.value = true;
+      return;
+    }
+    const keys = new Set(rows.value.conflicts.map(pickKey));
+    picks.value = Object.fromEntries(Object.entries(picks.value).filter(([key]) => keys.has(key)));
   },
 );
+
+// Their removal is taken by loading their version: a Save cannot delete the file.
+const removedByThem = (row: ConflictRow) => row.change.kind === "document" && row.change.theirs === "removed";
 
 const pick = (row: ConflictRow, side: MergeSide) => (picks.value = { ...picks.value, [pickKey(row)]: side });
 

@@ -142,7 +142,7 @@ interface DesignerSave {
 interface Merge {
   /** the content the edit started from: with it a 412 tells what each side changed, and a merge is possible */
   baseContent?: string;
-  /** for a merge: the side each part both sides changed takes, by its key */
+  /** for a merge: the side each part both sides changed takes, by its key; any other value is refused (400) */
   resolutions?: Record<string, "mine" | "theirs">;
 }
 ```
@@ -167,7 +167,8 @@ interface Merge {
   `api/site-builder/save`, `api/site-builder/discard-draft`) take the same lock. A write through the content module's own
   endpoints does not.
 - **Concurrent edits.** A Save refused because the database page or a theme file was saved by someone else since it was
-  read answers 412 with a `SaveConflict` body (only `error` for a page kept as a file):
+  read answers 412 with a `SaveConflict` body (`error` alone when nothing it can compare is stale, as for a page kept as
+  a file):
 
   ```ts
   interface SaveConflict {

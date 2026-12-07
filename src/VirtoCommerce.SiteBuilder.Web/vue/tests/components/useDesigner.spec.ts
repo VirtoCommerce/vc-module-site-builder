@@ -325,6 +325,23 @@ describe("useDesigner: editing and saving", () => {
     expect([overwrite.page.eTag, overwrite.themeFiles[0].eTag]).toEqual(['"v5"', '"h5"']);
   });
 
+  it("in a merge, sends a base only for what the conflict named", async () => {
+    await openDatabasePage();
+    const told = { error: "Someone else saved the page", page: { id: "g1", eTag: '"v5"', content: "{}", changes: [] }, themeFiles: [] };
+    platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v6"', merged: true });
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+
+    await designer.save([], { merge: {}, versions: conflictVersions(told) });
+
+    const body = saves()[0].body as { page: { eTag: string; baseContent?: string }; themeFiles: { baseContent?: string }[] };
+    expect(body.page.eTag).toBe('"v5"');
+    expect(body.page.baseContent).toBeDefined();
+    expect(body.themeFiles[0].baseContent).toBeUndefined();
+  });
+
   it("sends each theme file with the version it was read at, and the next Save with the version returned", async () => {
     const header = "default/sections/header-group.json";
     const footer = "default/sections/footer-group.json";

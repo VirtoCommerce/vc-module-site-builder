@@ -363,7 +363,7 @@
           "MOVED": "movido"
         }
       },
-      "ASSISTANT_CHANGED": "El asistente de IA cambió esta página. Sus cambios sin guardar se conservan: guarde para combinarlos con los cambios del asistente.",
+      "ASSISTANT_CHANGED": "El asistente de IA cambió esta página. Tus cambios sin guardar se conservan: guarda para combinarlos con los cambios del asistente.",
       "CATALOG_PENDING": "Los cambios del tema se guardan cuando se ha cargado la vista previa de la tienda: indica los esquemas con los que se comprueban.",
       "SAVE_FAILED": "No se pudo guardar la página.",
       "SAVE_FORBIDDEN": "No tienes permiso para guardar: {parts}. No se guardó nada.",

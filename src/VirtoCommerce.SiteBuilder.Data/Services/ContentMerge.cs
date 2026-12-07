@@ -194,14 +194,19 @@ public static class ContentMerge
     private static List<string> MergeOrder(List<string> baseOrder, List<string> mine, List<string> theirs, HashSet<string> kept, MergeContext context)
     {
         var skeleton = OrderSkeleton(baseOrder, mine, theirs, context);
-        var result = skeleton.Where(kept.Contains).Distinct(StringComparer.Ordinal).ToList();
-        var placed = result.ToHashSet(StringComparer.Ordinal);
+        var result = new LinkedList<string>(skeleton.Where(kept.Contains).Distinct(StringComparer.Ordinal));
+        var placed = new Dictionary<string, LinkedListNode<string>>(StringComparer.Ordinal);
+        for (var node = result.First; node != null; node = node.Next)
+        {
+            placed[node.Value] = node;
+        }
+
         foreach (var source in new[] { mine, theirs, baseOrder })
         {
             AddMissing(result, placed, source, kept);
         }
 
-        return result;
+        return [.. result];
     }
 
     /// <summary>The order the merged sections follow, before the sections it lacks are put in.</summary>
@@ -240,27 +245,39 @@ public static class ContentMerge
         Theirs = theirsMoved ? ContentMergeActions.Moved : null,
     };
 
-    private static void AddMissing(List<string> result, HashSet<string> placed, List<string> source, HashSet<string> kept)
+    private static void AddMissing(LinkedList<string> result, Dictionary<string, LinkedListNode<string>> placed, List<string> source, HashSet<string> kept)
     {
-        for (var i = 0; i < source.Count; i++)
+        LinkedListNode<string> previous = null;
+        var leading = new List<string>();
+        foreach (var id in source)
         {
-            if (kept.Contains(source[i]) && placed.Add(source[i]))
+            if (placed.TryGetValue(id, out var node))
             {
-                result.Insert(InsertionIndex(result, placed, source, i), source[i]);
+                foreach (var lead in leading)
+                {
+                    placed[lead] = result.AddBefore(node, lead);
+                }
+
+                leading.Clear();
+                previous = node;
+            }
+            else if (kept.Contains(id))
+            {
+                if (previous == null)
+                {
+                    leading.Add(id);
+                }
+                else
+                {
+                    previous = placed[id] = result.AddAfter(previous, id);
+                }
             }
         }
-    }
 
-    private static int InsertionIndex(List<string> result, HashSet<string> placed, List<string> source, int index)
-    {
-        var before = source.Take(index).LastOrDefault(placed.Contains);
-        if (before != null)
+        foreach (var lead in leading)
         {
-            return result.IndexOf(before) + 1;
+            placed[lead] = result.AddLast(lead);
         }
-
-        var after = source.Skip(index + 1).FirstOrDefault(placed.Contains);
-        return after != null ? result.IndexOf(after) : result.Count;
     }
 
     private static bool Moved(List<string> baseOrder, List<string> side) => !CommonOrder(side, baseOrder, baseOrder).SequenceEqual(CommonOrder(baseOrder, side, baseOrder), StringComparer.Ordinal);

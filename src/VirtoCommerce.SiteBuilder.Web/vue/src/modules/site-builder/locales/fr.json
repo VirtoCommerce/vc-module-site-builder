@@ -352,7 +352,7 @@
         "MERGE": "Fusionner",
         "MERGED": "Vos modifications ont été fusionnées avec l'autre version et enregistrées.",
         "AUTO_MERGED": "Quelqu'un d'autre a enregistré ceci entre-temps. Vos modifications ont été fusionnées avec l'autre version et enregistrées. L'autre personne a modifié : {parts}",
-        "MORE": "et {count} de plus",
+        "MORE": "et {count} autres",
         "PAGE_SETTING": "Paramètre de la page : {name}",
         "ORDER": "Ordre des sections",
         "WHOLE_FILE": "Le fichier entier",

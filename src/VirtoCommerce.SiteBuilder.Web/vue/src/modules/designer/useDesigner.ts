@@ -730,8 +730,15 @@ export function useDesigner() {
       for (const x of files) x.eTag = versions.themeFiles[x.path] ?? x.eTag;
     }
     if (merge) {
-      if (page) page.resolutions = resolutionsOf(merge, "page");
-      for (const x of files) x.resolutions = resolutionsOf(merge, x.path);
+      // An object the conflict did not name is saved as it is: the base the designer rebuilds would tell changes nobody made.
+      if (page) {
+        page.resolutions = resolutionsOf(merge, "page");
+        if (!versions?.page) page.base = undefined;
+      }
+      for (const x of files) {
+        x.resolutions = resolutionsOf(merge, x.path);
+        if (!versions?.themeFiles[x.path]) x.base = undefined;
+      }
     }
   }
 

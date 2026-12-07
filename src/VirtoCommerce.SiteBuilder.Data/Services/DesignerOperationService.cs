@@ -90,7 +90,7 @@ public class DesignerOperationService(
         var merged = toSave != request;
         if (merged)
         {
-            (files, refusedChanges) = await CheckDesignerChangesAsync(contentRequest, toSave, group, user, cancellationToken);
+            (files, refusedChanges) = await CheckMergedChangesAsync(contentRequest, toSave, group, user, cancellationToken);
             if (refusedChanges != null)
             {
                 return refusedChanges.As<DesignerSaveResult>();
@@ -173,9 +173,19 @@ public class DesignerOperationService(
         return result;
     }
 
-    /// <summary>
-    /// The files of the save, its page and the versions it sends; a merged save is checked again as it is merged. The theme itself is checked after them.
-    /// </summary>
+    private async Task<(List<SiteBuilderContentFile> Files, SiteBuilderOperationResult Refused)> CheckMergedChangesAsync(
+        SiteBuilderContentRequest contentRequest, DesignerSaveOperationRequest merged, GroupedSiteBuilderPage group, ClaimsPrincipal user,
+        CancellationToken cancellationToken)
+    {
+        if (await designerSaveValidator.CheckOperationRequestAsync(merged.Changes, cancellationToken) is { } invalid)
+        {
+            return (null, invalid);
+        }
+
+        return await CheckDesignerChangesAsync(contentRequest, merged, group, user, cancellationToken);
+    }
+
+    /// <summary>The files of the save, its page and the versions it sends; the theme itself is checked after them.</summary>
     private async Task<(List<SiteBuilderContentFile> Files, SiteBuilderOperationResult Refused)> CheckDesignerChangesAsync(
         SiteBuilderContentRequest contentRequest, DesignerSaveOperationRequest request, GroupedSiteBuilderPage group, ClaimsPrincipal user,
         CancellationToken cancellationToken)

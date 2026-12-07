@@ -59,6 +59,25 @@ describe("SaveConflictDialog", () => {
     expect(button(wrapper, "conflict-merge").attributes("disabled")).toBeDefined();
   });
 
+  it("keeps the picks, and says nothing, when the conflict is told again at the same versions", async () => {
+    const wrapper = mountDialog();
+    await wrapper.find("input[value=theirs]").trigger("change");
+
+    await wrapper.setProps({ conflict: { ...CONFLICT } });
+
+    expect(wrapper.find("[data-test=conflict-saved-again]").exists()).toBe(false);
+    expect(button(wrapper, "conflict-merge").attributes("disabled")).toBeUndefined();
+  });
+
+  it("does not offer their side of a file they removed: loading their version takes it", () => {
+    const wrapper = mountDialog({
+      page: undefined,
+      themeFiles: [{ id: HEADER, eTag: '"h2"', changes: [{ key: "document", kind: "document", mine: "changed", theirs: "removed", conflict: true }] }],
+    });
+
+    expect(wrapper.find("input[value=theirs]").attributes("disabled")).toBeDefined();
+  });
+
   it("offers only a Save over the other version or loading it when the changes cannot be compared", async () => {
     const wrapper = mountDialog({ page: { id: "g1", eTag: '"v2"' }, themeFiles: [] });
 

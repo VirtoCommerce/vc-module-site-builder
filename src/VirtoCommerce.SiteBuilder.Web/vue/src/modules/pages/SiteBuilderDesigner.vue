@@ -1183,8 +1183,8 @@ function mergedMessage(told?: SaveConflict): string {
   const theirs = told ? conflictRows(told).theirs.map((row) => rowName(told, row, conflictLabels(told))) : [];
   if (!theirs.length) return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.MERGED");
   const more = theirs.length - MERGED_LISTED;
-  const listed = more > 0 ? [...theirs.slice(0, MERGED_LISTED), t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.MORE", { count: more })] : theirs;
-  return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.AUTO_MERGED", { parts: listed.join(", ") });
+  const listed = theirs.slice(0, MERGED_LISTED).join(", ") + (more > 0 ? ` ${t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.MORE", { count: more })}` : "");
+  return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.AUTO_MERGED", { parts: listed });
 }
 
 async function loadTheirVersion() {
@@ -1193,7 +1193,7 @@ async function loadTheirVersion() {
   await reloadAll({ parts });
 }
 
-/** Only what was saved meanwhile is read again, so that unsaved edits to the rest stay. */
+/** What was saved meanwhile is read again; the look and the rules keep their unsaved edits when they were not. */
 function staleParts(conflict: SaveConflict): SavedPart[] {
   const files = conflict.themeFiles.map((x): SavedPart => {
     const part = themePartOf(x.id);
