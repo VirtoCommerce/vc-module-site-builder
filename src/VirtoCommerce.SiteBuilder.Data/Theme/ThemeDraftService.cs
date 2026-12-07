@@ -226,7 +226,7 @@ public class ThemeDraftService(
         }
     }
 
-    /// <summary>A draft of a file never published goes as well, and the file with it.</summary>
+    /// <summary>Every draft is discarded; for a file never published, the draft is its only copy, so the file is deleted.</summary>
     protected virtual DraftDiscardStatus GetDiscardStatus(ThemeDraft draft, string publishedContent) =>
         draft.Content == null ? DraftDiscardStatus.NoDraft : DraftDiscardStatus.Discarded;
 

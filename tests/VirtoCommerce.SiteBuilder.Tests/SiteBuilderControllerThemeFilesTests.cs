@@ -590,7 +590,7 @@ public class SiteBuilderControllerThemeFilesTests
         Assert.Equal("draft", _live.Files[Theme($"{Path}-draft")]);
     }
 
-    private sealed class KeepsNeverPublishedDrafts(IThemeStorageFactory themeStorageFactory, IDistributedLock distributedLock, IEventPublisher eventPublisher)
+    internal sealed class KeepsNeverPublishedDrafts(IThemeStorageFactory themeStorageFactory, IDistributedLock distributedLock, IEventPublisher eventPublisher)
         : ThemeDraftService(themeStorageFactory, distributedLock, eventPublisher, NullLogger<ThemeDraftService>.Instance)
     {
         protected override DraftDiscardStatus GetDiscardStatus(ThemeDraft draft, string publishedContent) =>

@@ -322,7 +322,7 @@ export async function saveDesigner(
   return ((await res.json().catch(() => ({}))) ?? {}) as DesignerSaveResult;
 }
 
-/** A file never published keeps its draft, its only copy. */
+/** A theme file never published is deleted with its draft, its only copy. */
 export async function discardDesigner(storeId: string, discard: { page?: DesignerDiscardPage; themeFiles: string[] }) {
   await call(designerDiscardUrl(storeId), {
     method: "POST",
