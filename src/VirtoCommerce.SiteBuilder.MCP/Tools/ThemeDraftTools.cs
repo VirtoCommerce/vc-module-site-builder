@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -34,8 +35,15 @@ public class ThemeDraftTools(
     public const string FooterPart = "footer";
     public const string BrandPart = "brand";
     public const string PalettePart = "palette";
+    public const string StylesPart = "styles";
+
+    private const string PartNames = "header, footer, brand, palette or styles";
+
+    private static readonly string[] Parts = [HeaderPart, FooterPart, BrandPart, PalettePart, StylesPart];
 
     private const int MaxOperations = 100;
+
+    private static readonly JsonSerializerOptions FontOptions = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     private static readonly (string Field, string SettingsKey)[] BrandFields =
     [
@@ -54,15 +62,17 @@ public class ThemeDraftTools(
         "with the operations of edit_page_draft. brand: the logo, the logo for dark backgrounds and the favicon. palette: " +
         "generate the light and dark palette from one or two brand colors (primary_color, secondary_color), or set colors by " +
         "their token (light_colors, dark_colors); the answer lists the color pairs below the WCAG 2.2 AA contrast, which the " +
-        "theme cannot be published with. Call it with the part, dryRun and nothing else to read the part as it is: its sections " +
+        "theme cannot be published with. styles: the fonts (fonts), the fonts of the text and of the headings, the corner radii, the " +
+        "page's content width and spaces, the letter case of buttons, and the headings' weight, case and letter spacing by their token (style_tokens), and the shadow of blocks; page and block backgrounds " +
+        "are palette colors. Call it with the part, dryRun and nothing else to read the part as it is: its sections " +
         "and version_tokens, or its values. Customers see the change only when the theme is published (publish_theme). Returns " +
         "the changes; call it with dryRun first to show them. For templates use edit_template, for template rules edit_template_rules.")]
     public async Task<ThemeFileChange> EditThemeDraft(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
-        [Description("What to edit: header, footer, brand or palette.")] string part,
+        [Description("What to edit: " + PartNames + ".")] string part,
         [Description("The version token of the part's file, from version_tokens of the last answer; an edit of an older version is refused. " +
-            "header and footer: required. brand: optional, the token of the brand file. palette: optional, the token of either palette file " +
+            "header and footer: required. brand and styles: optional, the token of the part's file. palette: optional, the token of either palette file " +
             "(palette.json or palette.dark.json).")] string version_token = null,
         [Description("header and footer: the changes of sections and blocks, applied in order, as in edit_page_draft.")] PageEditOperation[] operations = null,
         [Description("brand: URL of the logo on light backgrounds; an empty text removes it.")] string logo_url = null,
@@ -72,6 +82,16 @@ public class ThemeDraftTools(
         [Description("palette: a second brand color, #rrggbb, for the generation; without it one is derived from primary_color.")] string secondary_color = null,
         [Description("palette: light colors to set by token, for example { \"color_primary_500\": \"#0a5f38\" }; null removes one, so the storefront's preset shows. Applied after a generation.")] Dictionary<string, string> light_colors = null,
         [Description("palette: dark colors to set by token, as light_colors.")] Dictionary<string, string> dark_colors = null,
+        [Description("styles: the theme's fonts, at most 4; they replace the list, and an empty list removes them.")] ThemeFontInput[] fonts = null,
+        [Description("styles: values by token, for example { \"vc_base_font_family\": \"Roboto\", \"vc_radius\": \"4px\" }; a font token " +
+            "takes a family of fonts; null removes one, so the storefront's design shows. A design other than classic may set the radii of " +
+            "some components itself, which vc_radius does not change. Read the part first (dryRun and nothing else): the answer's " +
+            "style_token_types lists every token with its type and level. Prefer the basic ones; an advanced token changes a single " +
+            "component or a step of a scale. Types: font; weight 100 to 900, by 100; font-style normal or italic; text-transform none, " +
+            "uppercase, lowercase or capitalize; letter-spacing 0, or -0.2em to 0.2em; length 0, or up to 64px or 4rem; size 8px to " +
+            "160px, or 0.5rem to 10rem; width 640px to 2560px, or 40rem to 160rem; color a palette token such as color_body_bg. An " +
+            "unknown token or a value of another type is refused with the rule.")] Dictionary<string, string> style_tokens = null,
+        [Description("styles: none removes the shadow of every block, strong doubles its opacity; an empty text gives the design's own back.")] string shadow = null,
         [Description("true to check the edit and return what it would change, without saving it.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
@@ -83,7 +103,8 @@ public class ThemeDraftTools(
         await authorizationService.EnsureStoreAllowedAsync(context.User, store_id);
 
         var name = part?.Trim().ToLowerInvariant();
-        CheckArguments(name, new PartArguments(operations, logo_url, secondary_logo_url, favicon_url, primary_color, secondary_color, light_colors, dark_colors));
+        CheckArguments(name, new PartArguments(operations, logo_url, secondary_logo_url, favicon_url, primary_color, secondary_color, light_colors, dark_colors,
+            new StyleArguments(fonts, style_tokens, shadow)));
         var change = new ThemeFileChange { Action = "edit_theme_draft", ObjectType = "theme-part", StoreId = store_id };
         var request = new PartRequest(context.User, store_id, operations, cancellationToken);
         var edits = name switch
@@ -96,7 +117,8 @@ public class ThemeDraftTools(
                 ["faviconUrl"] = favicon_url,
             }, version_token, change),
             PalettePart => await EditPaletteAsync(request, primary_color, secondary_color, light_colors, dark_colors, version_token, change),
-            _ => throw new McpException("part must be header, footer, brand or palette."),
+            StylesPart => await EditStylesAsync(request, new StyleArguments(fonts, style_tokens, shadow), version_token, change),
+            _ => throw new McpException($"part must be {PartNames}."),
         };
 
         if (edits == null)
@@ -246,6 +268,70 @@ public class ThemeDraftTools(
         ];
     }
 
+    private async Task<IList<ThemeFileEdit>> EditStylesAsync(PartRequest request, StyleArguments arguments, string versionToken, ThemeFileChange change)
+    {
+        var path = await ThemeFiles.GetPathAsync(themeStorageFactory, request.StoreId, ThemeStorage.StylesFile);
+        var current = await ThemeFiles.ReadAsync(designerOperationService, request.User, request.StoreId, path, request.CancellationToken);
+        Describe(change, path, "The styles", current);
+        CheckVersion(versionToken, current, StylesPart);
+
+        var styles = ParseObject(current.Content) ?? [];
+        change.Values = styles;
+        var catalog = await ThemeFiles.GetCatalogAsync(schemaCatalogService, request.StoreId, request.CancellationToken);
+        var tokens = catalog?[ThemeStyles.CatalogTokensKey] as JsonObject;
+        if (!arguments.HasValues)
+        {
+            change.StyleTokenTypes = (JsonObject)tokens?.DeepClone();
+            return null;
+        }
+
+        if (tokens == null)
+        {
+            throw new McpException("The storefront has not announced its style tokens, so nothing was saved. Either it was never opened in the designer " +
+                "(its preview sends them), or its version does not support the theme's styles.");
+        }
+
+        SetStyles(styles, arguments);
+
+        return [new ThemeFileEdit(path, current, styles.ToJsonString(PageDocumentEditor.WriteOptions))];
+    }
+
+    private static void SetStyles(JsonObject styles, StyleArguments arguments)
+    {
+        if (arguments.Fonts != null)
+        {
+            SetOrRemove(styles, ThemeStyles.Fonts, arguments.Fonts.Length == 0 ? null : JsonSerializer.SerializeToNode(arguments.Fonts, FontOptions));
+        }
+
+        if (arguments.Tokens != null)
+        {
+            var tokens = styles[ThemeStyles.Tokens]?.DeepClone() as JsonObject ?? [];
+            foreach (var (token, value) in arguments.Tokens)
+            {
+                SetOrRemove(tokens, token, value == null ? null : JsonValue.Create(value.Trim()));
+            }
+
+            SetOrRemove(styles, ThemeStyles.Tokens, tokens.Count == 0 ? null : tokens);
+        }
+
+        if (arguments.Shadow != null)
+        {
+            SetOrRemove(styles, ThemeStyles.Shadow, string.IsNullOrWhiteSpace(arguments.Shadow) ? null : JsonValue.Create(arguments.Shadow.Trim()));
+        }
+    }
+
+    private static void SetOrRemove(JsonObject target, string key, JsonNode value)
+    {
+        if (value == null)
+        {
+            target.Remove(key);
+        }
+        else
+        {
+            target[key] = value;
+        }
+    }
+
     private (Dictionary<string, string> Light, Dictionary<string, string> Dark) Generate(string primary, string secondary, ThemePaletteTokens tokens)
     {
         if (!PaletteColor.TryParse(primary, out _))
@@ -341,9 +427,9 @@ public class ThemeDraftTools(
 
     private static void CheckArguments(string part, PartArguments arguments)
     {
-        if (part is not (HeaderPart or FooterPart or BrandPart or PalettePart))
+        if (!Parts.Contains(part))
         {
-            throw new McpException("part must be header, footer, brand or palette.");
+            throw new McpException($"part must be {PartNames}.");
         }
 
         var misplaced = FindMisplaced(part, arguments);
@@ -369,6 +455,11 @@ public class ThemeDraftTools(
         if (part != PalettePart && arguments.HasPaletteValues)
         {
             misplaced.Add("primary_color, secondary_color, light_colors, dark_colors");
+        }
+
+        if (part != StylesPart && arguments.Styles.HasValues)
+        {
+            misplaced.Add("fonts, style_tokens, shadow");
         }
 
         return misplaced;
@@ -418,13 +509,18 @@ public class ThemeDraftTools(
     }
 
     private sealed record PartArguments(PageEditOperation[] Operations, string LogoUrl, string SecondaryLogoUrl, string FaviconUrl, string PrimaryColor,
-        string SecondaryColor, Dictionary<string, string> LightColors, Dictionary<string, string> DarkColors)
+        string SecondaryColor, Dictionary<string, string> LightColors, Dictionary<string, string> DarkColors, StyleArguments Styles)
     {
         public bool HasOperations => Operations?.Length > 0;
 
         public bool HasBrandValues => (LogoUrl ?? SecondaryLogoUrl ?? FaviconUrl) != null;
 
         public bool HasPaletteValues => (PrimaryColor ?? SecondaryColor) != null || LightColors != null || DarkColors != null;
+    }
+
+    private sealed record StyleArguments(ThemeFontInput[] Fonts, Dictionary<string, string> Tokens, string Shadow)
+    {
+        public bool HasValues => Fonts != null || Tokens != null || Shadow != null;
     }
 
     private sealed record PartRequest(ClaimsPrincipal User, string StoreId, PageEditOperation[] Operations, CancellationToken CancellationToken);

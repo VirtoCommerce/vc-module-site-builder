@@ -37,6 +37,7 @@ test("one table names every theme part's file, in the order the history, Discard
       ["palette", "dark/config/palette.json"],
       ["darkPalette", "dark/config/palette.dark.json"],
       ["settingsData", "dark/config/settings_data.json"],
+      ["styles", "dark/config/styles.json"],
     ],
   );
   assert.equal(partLabel("page", false), "SITE_BUILDER.DESIGNER.HISTORY.PAGE");
@@ -63,7 +64,7 @@ test("with the Theme tab loaded, the history covers the brand and both palettes,
       ["darkPalette", "theme:default/config/palette.dark.json"],
     ],
   );
-  assert.deepEqual(THEME_ONLY_FILES, ["rules", "brand", "palette", "darkPalette", "settingsData"]);
+  assert.deepEqual(THEME_ONLY_FILES, ["rules", "brand", "palette", "darkPalette", "settingsData", "styles"]);
 });
 
 test("a template is a theme file of the history, with its rules", () => {

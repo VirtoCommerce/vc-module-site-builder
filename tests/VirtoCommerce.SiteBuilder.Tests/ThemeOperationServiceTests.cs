@@ -225,6 +225,69 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_StylesDraft_GoesLiveOrIsRefusedWithTheReason()
+    {
+        const string styles = "default/config/styles.json";
+        await SeedThemeAsync();
+        _storage.Files[Theme(styles + "-draft")] = """{ "tokens": { "vc_radius": "4px;}" } }""";
+
+        var refused = await Service().PublishAsync(Publish(), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, refused.Status);
+        Assert.StartsWith("config/styles.json: 'vc_radius'", Assert.Single(refused.Errors));
+        AssertNothingPublished();
+
+        _storage.Files[Theme(styles + "-draft")] = """{ "tokens": { "vc_radius": "4px" } }""";
+
+        Assert.True((await Service().PublishAsync(Publish(), User, Ct)).Succeeded);
+        Assert.Contains("4px", _storage.Files[Theme(styles)]);
+        Assert.False(_storage.Files.ContainsKey(Theme(styles + "-draft")));
+        Assert.Contains("\"styles\":{\"tokens\":{\"vc_radius\":\"4px\"}}", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
+    public async Task PublishAsync_LiveStylesThatFail_StayLive_WhateverElseIsPublished_AndTheDryRunSaysSo()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
+
+        var dryRun = await Service().PublishAsync(DryRun(), User, Ct);
+        var result = await Service().PublishAsync(Publish(), User, Ct);
+
+        Assert.True(dryRun.Succeeded, dryRun.Error);
+        Assert.Contains(dryRun.Preview.Warnings, x => x.StartsWith("The live styles fail their checks and stay as they are: config/styles.json: ", StringComparison.Ordinal));
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
+    public async Task PublishFirstAsync_LiveStylesThatFail_GoOutAsTheyAre()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
+
+        await Publisher().PublishFirstAsync(StoreId, Ct);
+
+        Assert.Contains("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
+    public async Task PublishFirstAsync_StylesThatAreNotJson_AreLeftOut_AndTheThemeIsPublished()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme("default/config/styles.json")] = "{ \"fonts\": [";
+
+        await Publisher().PublishFirstAsync(StoreId, Ct);
+
+        Assert.True(_storage.Files.ContainsKey(Theme(Pointer)));
+        Assert.DoesNotContain("\"styles\"", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    // the address of an asset library the store had before
+    private const string FailingStyles =
+        """{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://old.example/acme.woff2" } ] } ] }""";
+
+    [Fact]
     public async Task PublishAsync_HeaderDraftWithColorsThatFailInTheDarkPalette_IsRefusedWithTheSection()
     {
         await SeedThemeAsync();

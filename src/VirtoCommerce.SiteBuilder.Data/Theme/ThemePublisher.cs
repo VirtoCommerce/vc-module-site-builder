@@ -98,6 +98,14 @@ public class ThemePublisher(
             }
         }
 
+        if (!source.Drafts.ContainsKey(ThemeStorage.StylesFile))
+        {
+            foreach (var error in ValidateStyles(source, catalog))
+            {
+                result.Warnings.Add($"The live styles fail their checks and stay as they are: {error}");
+            }
+        }
+
         return result;
     }
 
@@ -261,9 +269,10 @@ public class ThemePublisher(
         var errors = GuardThemeSource(source, themeCatalog)
             .Concat(themeValidator.Validate(source, catalog));
 
-        // A palette is refused when it is published: a live palette that fails stays live whatever else is published, as it is in the
-        // snapshot of the live files.
+        // A palette and styles are refused when they are published: live ones that fail stay live whatever else is published, as they are
+        // in the snapshot of the live files.
         return (includeDrafts && HasPaletteDraft(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
+            .Concat(includeDrafts && source.Drafts.ContainsKey(ThemeStorage.StylesFile) ? ValidateStyles(source, catalog) : [])
             .Concat(includeDrafts ? ValidateSectionColors(source) : [])
             .ToList();
     }
@@ -297,15 +306,16 @@ public class ThemePublisher(
 
     /// <summary>
     /// The snapshot of the live files answers the storefront before a first publication, and a failure keeps the storefront from any theme:
-    /// a custom section type that is not JSON, fails against the current catalog or the content guard, or uses the kit when there is none, is
-    /// left out, as a shared component is, and so are the largest types until the rest fit the size and the count the snapshot carries.
+    /// custom section types and styles that are not JSON are left out, and so is a type that fails against the current catalog or the
+    /// content guard, or uses the kit when there is none, as a shared component is, and so are the largest types until the rest fit the
+    /// size and the count the snapshot carries.
     /// </summary>
     protected virtual void LeaveOutFailingCustomSections(string storeId, ThemeSource source, JObject catalog)
     {
-        foreach (var file in source.InvalidFiles.Where(x => ThemeCustomSections.GetCustomSectionType(x) != null).ToList())
+        foreach (var file in source.InvalidFiles.Where(x => x == ThemeStorage.StylesFile || ThemeCustomSections.GetCustomSectionType(x) != null).ToList())
         {
             source.InvalidFiles.Remove(file);
-            logger.LogWarning("The first theme publication of store {StoreId} leaves out the custom section type of {File}: not valid JSON", storeId, file);
+            logger.LogWarning("The first theme publication of store {StoreId} leaves out {File}: not valid JSON", storeId, file);
         }
 
         var types = source.CustomSections.Keys.ToList();
@@ -342,6 +352,13 @@ public class ThemePublisher(
             logger.LogWarning("The first theme publication of store {StoreId} leaves out the custom section type {Type}: {Reason}", storeId, type, reason);
         }
     }
+
+    /// <summary>
+    /// The styles are checked when they are published: the designer has fields for a part of them only, and the asset library may have
+    /// moved since. The storefront loads no file from elsewhere.
+    /// </summary>
+    protected virtual IList<string> ValidateStyles(ThemeSource source, JObject catalog) =>
+        contentGuard.GuardThemeFile(ThemeStorage.StylesFile, source.Styles, catalog).Errors;
 
     /// <summary>
     /// The colors a section sets for itself must meet WCAG 2.2 AA in both palettes, as a token may be light in one and dark in the other.
@@ -640,6 +657,7 @@ public class ThemePublisher(
         ThemeStorage.SettingsDataFile => (source, content) => source.SettingsData = content,
         ThemeStorage.PaletteFile => (source, content) => source.Palette = content,
         ThemeStorage.DarkPaletteFile => (source, content) => source.PaletteDark = content,
+        ThemeStorage.StylesFile => (source, content) => source.Styles = content,
         _ => throw new InvalidOperationException($"The theme part '{file}' has no place in the theme source."),
     };
 

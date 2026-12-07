@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { effectScope } from "vue";
+import { effectScope, ref } from "vue";
 import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
-import { PickAssetKey } from "../../src/modules/designer/types";
+import { PaletteTokensKey, PickAssetKey } from "../../src/modules/designer/types";
 import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/modules/designer/paletteContrast";
+import type { StyleTokens } from "../../src/modules/designer/themeStyles";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
 import { fakePlatform, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
+import { VcSelect } from "./support/vcShellUi";
 
 const STORE = "B2B-store";
 const TOKENS = { light: ["color_primary_500", "color_neutral_50"], dark: ["color_primary_500"] };
@@ -96,5 +98,142 @@ describe("ThemePanel: brand images", () => {
     await flushPromises();
 
     expect(pickAsset.mock.calls.map(([types]) => types)).toEqual([["image/*"], ["image/*"], ["image/*"]]);
+  });
+});
+
+describe("ThemePanel: styles", () => {
+  const STYLE_TOKENS: StyleTokens = {
+    vc_base_font_family: { type: "font", level: "basic" },
+    vc_heading_text_transform: { type: "text-transform", level: "basic" },
+    vc_radius: { type: "length", level: "basic" },
+    vc_frame_bg_color: { type: "color", level: "basic" },
+    vc_chip_radius: { type: "length", level: "advanced" },
+  };
+
+  async function mountStyles(styles: unknown, provide: Record<symbol, unknown> = {}) {
+    platform.on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({ "default/config/styles.json": styles }));
+    const look = scope.run(() => useThemeLook())!;
+    await look.load(STORE, "default");
+    const wrapper = mount(ThemePanel, { props: { look, storeId: STORE, paletteTokens: TOKENS, styleTokens: STYLE_TOKENS }, global: { provide } });
+    await settle();
+    return { wrapper, look };
+  }
+
+  it("has a field for each basic token and none for the advanced ones, and says an agent can change more", async () => {
+    const { wrapper } = await mountStyles({ tokens: { vc_chip_radius: "2px" } });
+
+    expect(wrapper.findAll("[data-style-token]").map((x) => x.attributes("data-style-token"))).toEqual([
+      "vc_base_font_family",
+      "vc_heading_text_transform",
+      "vc_radius",
+      "vc_frame_bg_color",
+    ]);
+    expect(wrapper.find("[data-styles-agent-hint]").exists()).toBe(true);
+    expect(wrapper.find("[data-styles-agent-count]").exists()).toBe(true);
+  });
+
+  it("an edited value goes into the draft as it is typed, with px for a bare number, and waits for Save", async () => {
+    const { wrapper, look } = await mountStyles(undefined);
+    const input = wrapper.find('[data-style-token="vc_radius"] input');
+
+    await input.setValue("12");
+
+    expect((input.element as HTMLInputElement).value).toBe("12");
+    expect(look.draft.value?.styles).toEqual({ tokens: { vc_radius: "12px" } });
+    expect(look.dirty.value).toBe(true);
+    expect(look.pending().map((x) => [x.part, x.file.path])).toEqual([["styles", "default/config/styles.json"]]);
+
+    await input.trigger("blur");
+    expect((input.element as HTMLInputElement).value).toBe("12px");
+  });
+
+  it("a value the storefront has no style for can be cleared, which a save would refuse", async () => {
+    const { wrapper, look } = await mountStyles({ tokens: { vc_gone: "3px", vc_radius: "4px" } });
+    const field = wrapper.find('[data-style-token="vc_gone"]');
+
+    expect(field.text()).toContain("vc_gone · not a style of this storefront");
+    expect(wrapper.find("[data-styles-agent-count]").exists()).toBe(false);
+
+    await field.find("input").setValue("");
+
+    expect(look.pending().map((x) => x.file.content)).toEqual([{ tokens: { vc_radius: "4px" } }]);
+  });
+
+  it("a color token offers the palette's tokens with the chosen one's color, and a choice goes into the draft", async () => {
+    const palette = ref({ tokens: ["color_primary_500", "color_neutral_50"], colors: { color_primary_500: "#f99e24" } });
+    const { wrapper, look } = await mountStyles({ tokens: { vc_frame_bg_color: "color_primary_500" } }, { [PaletteTokensKey as symbol]: palette });
+    const field = wrapper.find('[data-style-token="vc_frame_bg_color"]');
+    const select = field.findComponent(VcSelect);
+
+    expect((select.props("options") as { value: string }[]).map((x) => x.value)).toEqual(["color_primary_500", "color_neutral_50"]);
+    expect(field.find(".pd-styles__swatch").attributes("style")).toMatch(/background: (rgb\(249, 158, 36\)|#f99e24)/);
+
+    select.vm.$emit("update:modelValue", "color_neutral_50");
+    expect(look.look.value.styles.tokens?.vc_frame_bg_color).toBe("color_neutral_50");
+  });
+
+  it("adds a Google font, which the font fields then offer, and removes it", async () => {
+    const { wrapper, look } = await mountStyles(undefined);
+
+    await wrapper.find("[data-font-family] input").setValue("Open Sans");
+    await wrapper.find("[data-font-add]").trigger("click");
+    expect(look.look.value.styles.fonts).toEqual([{ source: "google", family: "Open Sans", weights: [400, 700] }]);
+    expect(wrapper.find('[data-style-token="vc_base_font_family"]').findComponent(VcSelect).props("options")).toContainEqual({ value: "Open Sans", label: "Open Sans" });
+
+    await wrapper.find("[data-font-remove]").trigger("click");
+    expect(look.draft.value?.styles).toBeNull();
+  });
+
+  it("a fifth family can't be added, a family the theme has can", async () => {
+    const fonts = ["Roboto", "Lato", "Inter", "Oswald"].map((family) => ({ source: "google", family }));
+    const { wrapper } = await mountStyles({ fonts });
+    const add = () => wrapper.find("[data-font-add]").element as HTMLButtonElement;
+
+    await wrapper.find("[data-font-family] input").setValue("Open Sans");
+    expect(add().disabled).toBe(true);
+    expect(wrapper.text()).toContain("A theme has at most 4 fonts.");
+
+    await wrapper.find("[data-font-family] input").setValue("Lato");
+    expect(add().disabled).toBe(false);
+    expect(wrapper.text()).not.toContain("A theme has at most 4 fonts.");
+  });
+
+  it("says the styles wait for the preview, and that a storefront which announces none does not support them", async () => {
+    const { wrapper } = await mountStyles(undefined);
+
+    await wrapper.setProps({ styleTokens: undefined });
+    expect(wrapper.text()).toContain("The styles come from the storefront preview and show once it has loaded.");
+
+    await wrapper.setProps({ styleTokens: {} });
+    expect(wrapper.text()).toContain("This storefront's version does not support the theme's styles.");
+    expect(wrapper.text()).not.toContain("The styles come from the storefront preview");
+  });
+
+  it("a ninth file of a font can't be selected, a file of a weight and style it has can", async () => {
+    const files = [100, 200, 300, 400, 500, 600, 700, 800].map((weight) => ({ url: `https://cdn.test/${weight}.woff2`, weight }));
+    const { wrapper } = await mountStyles({ fonts: [{ source: "file", family: "Acme", files }] }, { [PickAssetKey]: vi.fn() });
+    const add = () => wrapper.find("[data-font-add]").element as HTMLButtonElement;
+
+    await wrapper.find('[data-font-source="file"]').trigger("click");
+    await wrapper.find("[data-font-family] input").setValue("Acme");
+    expect(add().disabled).toBe(false);
+    expect(wrapper.text()).not.toContain("A font has at most 8 files.");
+
+    await wrapper.findAll("button").find((x) => x.text() === "900")!.trigger("click");
+    expect(add().disabled).toBe(true);
+    expect(wrapper.text()).toContain("A font has at most 8 files.");
+  });
+
+  it("adds a font file from the asset library", async () => {
+    const pick = vi.fn().mockResolvedValue("https://cdn.test/acme.woff2");
+    const { wrapper, look } = await mountStyles(undefined, { [PickAssetKey]: pick });
+
+    await wrapper.find('[data-font-source="file"]').trigger("click");
+    await wrapper.find("[data-font-family] input").setValue("Acme");
+    await wrapper.find("[data-font-add]").trigger("click");
+    await settle();
+
+    expect(pick).toHaveBeenCalledWith([".woff2", ".woff", ".ttf", ".otf"]);
+    expect(look.look.value.styles.fonts).toEqual([{ source: "file", family: "Acme", files: [{ url: "https://cdn.test/acme.woff2", weight: 400 }] }]);
   });
 });

@@ -4,7 +4,7 @@ This control picks one of the store's link lists by its name. The list shows eve
 
 ![Menu control](images/menu.png){: width="300" }
 
-The value is the link list's name. A name that the store does not have is listed as it is, so it can be replaced. When white-labeling replaces the menu, the field says so.
+The value is the link list's name. A name that the store does not have is listed as it is, so it can be replaced. When white-labeling replaces the menu, the field says so. The links themselves are edited in **Content**, or by an AI agent: see [Fonts, styles and menus](../theme-styles.md#menus).
 
 | Property | Type   | Description                                      |
 | -------- | ------ | ------------------------------------------------ |

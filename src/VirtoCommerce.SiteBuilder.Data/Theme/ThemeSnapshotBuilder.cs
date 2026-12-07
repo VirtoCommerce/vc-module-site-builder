@@ -74,6 +74,7 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
         snapshot.Footer = GetSectionGroup(ThemeCustomSections.WithoutPlacements(source.Footer, catalog, source.CustomSections.Keys));
         snapshot.Brand = GetBrand(source.Brand, source.SettingsData);
         snapshot.Palette = GetPalette(source.Palette, source.PaletteDark);
+        snapshot.Styles = GetStyles(source.Styles);
         snapshot.CustomSections = GetCustomSections(source.CustomSections);
         snapshot.AssetsBaseUrl = customSectionUrlPolicy.GetAssetsBaseUrl();
         snapshot.Menus = GetMenus(catalog, snapshot.Header, snapshot.Footer);
@@ -310,6 +311,8 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
 
         return palette;
     }
+
+    protected virtual JObject GetStyles(JToken styles) => ThemeStyles.Read(styles);
 
     protected virtual IList<string> GetMenus(JObject catalog, params JObject[] sectionGroups)
     {

@@ -14,6 +14,8 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Moq;
 using Newtonsoft.Json;
+using VirtoCommerce.ContentModule.Core.Model;
+using VirtoCommerce.ContentModule.Core.Services;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.MCP.Testing;
@@ -50,6 +52,8 @@ internal sealed class McpTestContext : IAsyncDisposable
     public const string StoreC = "store-c";
     public const string StoreScope = nameof(StoreSelectedScope);
     public const string AssetRead = "platform:asset:read";
+    public const string ContentRead = "content:read";
+    public const string ContentUpdate = "content:update";
 
     private string _boundStoreId;
     private McpToolHarness _harness;
@@ -109,6 +113,13 @@ internal sealed class McpTestContext : IAsyncDisposable
     public Mock<IStoreSearchService> StoreSearch { get; } = new();
 
     public Mock<ISettingsManager> Settings { get; } = new();
+
+    public FakeMenuLinkLists LinkLists { get; } = new();
+
+    public FakeAssetLibrary AssetLibrary { get; } = new();
+
+    // The MCP module's options as the platform's configuration binds them.
+    public McpOptions McpOptions { get; } = new();
 
     public Mock<IMemberSearchService> Members { get; } = new();
 
@@ -408,6 +419,12 @@ internal sealed class McpTestContext : IAsyncDisposable
 
         services
             .AddSingleton<IStoreService>(Stores)
+            .AddSingleton<VirtoCommerce.AssetsModule.Core.Assets.IBlobStorageProvider>(AssetLibrary)
+            .AddSingleton<VirtoCommerce.AssetsModule.Core.Assets.IBlobUrlResolver>(AssetLibrary)
+            .AddSingleton<IDistributedLock>(Lock)
+            .AddSingleton(Options.Create(McpOptions))
+            .AddSingleton(LinkLists.Service.Object)
+            .AddSingleton(LinkLists.Search.Object)
             .AddSingleton(StoreSearch.Object)
             .AddSingleton(Settings.Object)
             .AddSingleton(Members.Object);
@@ -483,7 +500,7 @@ internal sealed class McpTestContext : IAsyncDisposable
             TestServices.CustomSectionValidator(), TemplatePageReferences.Object);
 
     public Task<string> SeedCatalogAsync(string storeId, string[] sections, string paletteTokens = null, string kit = null, string templates = null,
-        string shared = null)
+        string shared = null, string styleTokens = null)
     {
         var catalog = new Newtonsoft.Json.Linq.JObject
         {
@@ -503,6 +520,11 @@ internal sealed class McpTestContext : IAsyncDisposable
         if (templates != null)
         {
             catalog["templates"] = Newtonsoft.Json.Linq.JObject.Parse(templates);
+        }
+
+        if (styleTokens != null)
+        {
+            catalog["styleTokens"] = Newtonsoft.Json.Linq.JObject.Parse(styleTokens);
         }
 
         if (shared != null)
@@ -562,14 +584,14 @@ internal sealed class McpTestContext : IAsyncDisposable
         }
         """;
 
-    public async Task<string> SeedThemeAsync(string storeId, string kit = null)
+    public async Task<string> SeedThemeAsync(string storeId, string kit = null, string styleTokens = null)
     {
         var tokens = new Newtonsoft.Json.Linq.JObject
         {
             ["light"] = new Newtonsoft.Json.Linq.JArray(StorefrontPaletteTokens.Light),
             ["dark"] = new Newtonsoft.Json.Linq.JArray(StorefrontPaletteTokens.Dark),
         };
-        var catalog = await SeedCatalogAsync(storeId, ThemeSections, tokens.ToString(), kit);
+        var catalog = await SeedCatalogAsync(storeId, ThemeSections, tokens.ToString(), kit, styleTokens: styleTokens);
         SeedThemeFile(storeId, "templates/product.json", ProductTemplate);
 
         return catalog;
@@ -645,6 +667,63 @@ internal sealed class McpTestContext : IAsyncDisposable
         options.SerializerSettings.NullValueHandling = NullValueHandling.Ignore;
         return options;
     }
+}
+
+internal sealed class FakeMenuLinkLists
+{
+    public List<MenuLinkList> Saved { get; } = [];
+
+    public int Saves { get; private set; }
+
+    public Mock<IMenuLinkListService> Service { get; } = new();
+
+    public Mock<IMenuLinkListSearchService> Search { get; } = new();
+
+    public FakeMenuLinkLists()
+    {
+        Search
+            .Setup(x => x.SearchAsync(It.IsAny<MenuLinkListSearchCriteria>(), It.IsAny<bool>()))
+            .ReturnsAsync((MenuLinkListSearchCriteria criteria, bool clone) =>
+            {
+                var found = Saved.Where(x => x.StoreId == criteria.StoreId).ToList();
+                return new MenuLinkListSearchResult
+                {
+                    TotalCount = found.Count,
+                    Results = found.Skip(criteria.Skip).Take(criteria.Take).Select(x => clone ? (MenuLinkList)x.Clone() : x).ToList(),
+                };
+            });
+        Service
+            .Setup(x => x.SaveChangesAsync(It.IsAny<IList<MenuLinkList>>()))
+            .Callback((IList<MenuLinkList> lists) =>
+            {
+                Saves++;
+                foreach (var list in lists)
+                {
+                    list.Id ??= $"list-{Saved.Count + 1}";
+                    Saved.RemoveAll(x => x.Id == list.Id);
+                    Saved.Add(list);
+                }
+            })
+            .Returns(Task.CompletedTask);
+    }
+
+    public MenuLinkList Seed(string storeId, string name, string language, params (string Title, string Url)[] links)
+    {
+        var list = new MenuLinkList
+        {
+            Id = $"list-{Saved.Count + 1}",
+            StoreId = storeId,
+            Name = name,
+            Language = language,
+            MenuLinks = links.Select((x, i) => new MenuLink { Id = $"{name}-{language}-{i}", Title = x.Title, Url = x.Url, Priority = links.Length - i }).ToList(),
+        };
+        Saved.Add(list);
+
+        return list;
+    }
+
+    public MenuLinkList Get(string storeId, string name, string language) =>
+        Saved.SingleOrDefault(x => x.StoreId == storeId && x.Name == name && x.Language == language);
 }
 
 internal sealed class RecordingJobDispatcher : IMcpJobDispatcher

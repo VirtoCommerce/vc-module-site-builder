@@ -17,7 +17,7 @@ import {
 import { menuOptions, storeMenusUrl } from "../src/modules/designer/storeMenus";
 import { brandField, isOverridden, itemField, menuField } from "../src/modules/designer/whiteLabeling";
 
-const look = (part: Partial<ThemeLook> = {}): ThemeLook => ({ brand: {}, light: {}, dark: {}, ...part });
+const look = (part: Partial<ThemeLook> = {}): ThemeLook => ({ brand: {}, light: {}, dark: {}, styles: {}, ...part });
 
 test("the brand is the brand file's; a theme without one starts from the logos of its settings file", () => {
   const logos = { logo_image: "/l.svg", logo_inverted_image: "/d.svg", favicon_image: " ", other: "x" };
@@ -53,25 +53,30 @@ test("Save writes the files of the parts changed: the brand without its empty fi
     { part: "dark", file: { path: "default/config/palette.dark.json", content: { color_primary_500: "#222222" } } },
   ]);
   assert.deepEqual(lookFiles("default", look({ brand: saved.brand }), saved), [{ part: "light", file: { path: "default/config/palette.json", content: {} } }]);
-  assert.deepEqual(LOOK_FILES, { brand: "brand", light: "palette", dark: "darkPalette" });
+  assert.deepEqual(lookFiles("default", look({ ...saved, styles: { tokens: { vc_radius: "4px" }, fonts: [] } }), saved), [
+    { part: "styles", file: { path: "default/config/styles.json", content: { tokens: { vc_radius: "4px" } } } },
+  ]);
+  assert.deepEqual(LOOK_FILES, { brand: "brand", light: "palette", dark: "darkPalette", styles: "styles" });
   assert.deepEqual(brandFile({ logoUrl: "", secondaryLogoUrl: " /d.svg" }), { secondaryLogoUrl: "/d.svg" });
 });
 
 test("the preview gets a brand with a logo, a palette only with light colors, its dark part only with dark ones", () => {
-  assert.deepEqual(lookDraft(look({ brand: { logoUrl: "/a.svg", faviconUrl: "" } })), { brand: { logoUrl: "/a.svg" }, palette: null });
-  assert.deepEqual(lookDraft(look({ light: { a: "#111111" } })), { palette: { light: { a: "#111111" } } });
+  assert.deepEqual(lookDraft(look({ brand: { logoUrl: "/a.svg", faviconUrl: "" } })), { brand: { logoUrl: "/a.svg" }, palette: null, styles: null });
+  assert.deepEqual(lookDraft(look({ light: { a: "#111111" } })), { palette: { light: { a: "#111111" } }, styles: null });
   assert.deepEqual(lookDraft(look({ light: { a: "#111111" }, dark: { a: "#222222" } })), {
     palette: { light: { a: "#111111" }, dark: { a: "#222222" } },
+    styles: null,
   });
+  assert.deepEqual(lookDraft(look({ styles: { shadow: "none" } })).styles, { shadow: "none" });
   // A dark palette without a light one is not published, so the preview shows none either.
-  assert.deepEqual(lookDraft(look({ dark: { a: "#222222" } })), { palette: null });
+  assert.deepEqual(lookDraft(look({ dark: { a: "#222222" } })), { palette: null, styles: null });
 });
 
 test("a theme without a brand leaves the published one in the preview; without light colors it has no palette", () => {
   // An empty brand would hide the published logo of a store without white-labeling.
-  assert.deepEqual(lookDraft(look()), { palette: null });
-  assert.deepEqual(lookDraft(look({ brand: { logoUrl: " ", secondaryLogoUrl: "" } })), { palette: null });
-  assert.deepEqual(lookDraft(look(), true), { brand: {}, palette: null });
+  assert.deepEqual(lookDraft(look()), { palette: null, styles: null });
+  assert.deepEqual(lookDraft(look({ brand: { logoUrl: " ", secondaryLogoUrl: "" } })), { palette: null, styles: null });
+  assert.deepEqual(lookDraft(look(), true), { brand: {}, palette: null, styles: null });
 });
 
 test("tokens read as words, in families by their name without the shade", () => {

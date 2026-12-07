@@ -216,6 +216,28 @@
         </div>
       </div>
     </details>
+
+    <details class="pd-theme__group">
+      <summary>
+        <VcIcon
+          icon="lucide-type"
+          size="s"
+          class="pd-theme__icon"
+        />
+        <span>{{ $t("SITE_BUILDER.DESIGNER.THEME.STYLES") }}</span>
+        <VcIcon
+          icon="lucide-chevron-down"
+          size="s"
+          class="pd-theme__chevron"
+        />
+      </summary>
+      <StylesPanel
+        v-if="!look.loadError.value"
+        class="pd-theme__fields"
+        :look="look"
+        :style-tokens="styleTokens"
+      />
+    </details>
   </div>
 </template>
 
@@ -230,12 +252,15 @@ import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens } from "../previewM
 import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel } from "../themeLook";
 import { brandField, isOverridden } from "../whiteLabeling";
 import { assetTypes } from "../assetTypes";
+import type { StyleTokens } from "../themeStyles";
 import ImageField from "./ImageField.vue";
+import StylesPanel from "./StylesPanel.vue";
 
 const props = defineProps<{
   look: ThemeLookState;
   storeId?: string;
   paletteTokens?: PaletteTokens;
+  styleTokens?: StyleTokens;
   overridden?: string[];
 }>();
 

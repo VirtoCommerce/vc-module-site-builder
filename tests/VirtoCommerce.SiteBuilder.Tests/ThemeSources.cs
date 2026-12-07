@@ -25,7 +25,8 @@ internal static class ThemeSources
         JToken settingsData = null,
         JToken palette = null,
         JToken paletteDark = null,
-        JToken rules = null) => new()
+        JToken rules = null,
+        JToken styles = null) => new()
         {
             ThemeName = "default",
             Templates = templates ?? new Dictionary<string, JToken>(),
@@ -36,6 +37,7 @@ internal static class ThemeSources
             Palette = palette,
             PaletteDark = paletteDark,
             Rules = rules,
+            Styles = styles,
         };
 
     public static ThemeSource WithSharedComponent()

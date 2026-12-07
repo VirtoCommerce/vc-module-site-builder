@@ -63,6 +63,7 @@ test("a protocol 2 loaded gives the catalog without the handshake's own fields, 
   assert.deepEqual(loaded.conditions.map((x) => x.name), ["inCategory"]);
   assert.deepEqual(loaded.builtInTemplates, ["product", "product.b2c"]);
   assert.deepEqual(loaded.paletteTokens, { light: ["color-primary-500"], dark: ["color-primary-500"] });
+  assert.deepEqual(loaded.styleTokens, {});
   assert.deepEqual(Object.keys(loaded.catalog).sort(), ["blocks", "hash", "objects", "paletteTokens", "sections", "settingsSchema", "shared", "templates"]);
   assert.equal(loaded.catalog.hash, "0badc0de");
   assert.deepEqual(loaded.catalog.sections, loadedData().sections);
@@ -75,6 +76,11 @@ test("a stored catalog is the one an earlier loaded uploaded, without the handsh
   assert.equal(parseStoredCatalog(stored)?.hash, "0badc0de");
   for (const data of [undefined, {}, [], "catalog", { ...stored, objects: undefined }, { ...stored, sections: [] }, { ...stored, templates: "product" }, { ...stored, hash: 1 }])
     assert.equal(parseStoredCatalog(data), undefined, JSON.stringify(data));
+});
+
+test("the style tokens are those the storefront announces with a type and a level", () => {
+  const styleTokens = { vc_radius: { type: "length", level: "basic" }, vc_gap: { type: 5 } };
+  assert.deepEqual((parseLoaded(loadedData({ styleTokens })) as Loaded).styleTokens, { vc_radius: { type: "length", level: "basic" } });
 });
 
 test("a storefront that does not list its built-in templates, or lists them in another shape, has none", () => {
@@ -290,6 +296,9 @@ test("the draft carries the brand and the palette the Theme tab has, whatever th
   const brand = { logoUrl: "/logo.svg" };
   const palette = { light: { color_primary_500: "#f99e24" } };
   assert.deepEqual(draftMessage({ look: { brand, palette }, capabilities: [] }), { type: "draft", theme: { brand, palette } });
+  const styles = { shadow: "none" };
+  assert.deepEqual(draftMessage({ look: { styles }, capabilities: [] }), { type: "draft", theme: { styles } });
+  assert.deepEqual(draftMessage({ look: { styles: null }, capabilities: [] }), { type: "draft", theme: { styles: null } });
   // A null palette means the theme has none, so the storefront's preset shows.
   assert.deepEqual(draftMessage({ look: { brand, palette: null }, capabilities: [] }), { type: "draft", theme: { brand, palette: null } });
   // A palette left out (the Theme tab not loaded) or no brand means the published one stays, so its logo still shows.

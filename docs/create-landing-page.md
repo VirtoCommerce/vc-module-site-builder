@@ -49,7 +49,7 @@ The designer shows the storefront in a frame, at the store's address followed by
 ![A landing page in the designer](media/site-builder-designer.png){: style="display: block; margin: 0 auto;" }
 
 * **Sections** lists the page's sections between the header and the footer. **Add section** adds one; selecting a section opens its settings on the right, with **Content** and **Settings** tabs. Sections can be copied, pasted, hidden and reordered.
-* The header and footer are edited in the same list. **Theme** edits the theme settings, logos and palettes; **Shared** lists the Shared Components to place on the page.
+* The header and footer are edited in the same list. **Theme** edits the theme settings, logos, palettes, [fonts and styles](theme-styles.md); **Shared** lists the Shared Components to place on the page.
 * **Save** keeps the changes as a draft, which the preview shows. **Publish** puts the draft live, **Preview** opens it on the storefront, and **Version history** restores an earlier version.
 
 Read more: [Multilanguage Pages](multilanguage-pages.md), [Version history](version-history.md).

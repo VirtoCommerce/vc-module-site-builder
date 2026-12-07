@@ -14,7 +14,7 @@ import { fakePlatform, status, themeETag, themeFileAnswer, type FakePlatform, ty
 const STORE = "B2B-store";
 const LOCKED = "SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED";
 
-const HANDSHAKE: Handshake = { hash: "catalog-hash-1", capabilities: ["groups"], conditions: [], builtInTemplates: [], paletteTokens: { light: [], dark: [] } };
+const HANDSHAKE: Handshake = { hash: "catalog-hash-1", capabilities: ["groups"], conditions: [], builtInTemplates: [], paletteTokens: { light: [], dark: [] }, styleTokens: {} };
 
 const title = { id: "title", type: "string", label: "Title", translatable: true };
 const SCHEMAS: Schemas = {
@@ -485,6 +485,14 @@ describe("useDesigner: editing and saving", () => {
     await designer.discardDrafts({ page: false, theme: ["brand", "settingsData"] });
 
     expect(platform.to("/api/site-builder/designer/discard")[0].body).toEqual({ themeFiles: ["default/config/brand.json", "default/config/settings_data.json"] });
+  });
+
+  it("offers the styles' draft like the other theme parts, one never published too", async () => {
+    themeStatus = { publication: 3, drafts: ["config/styles.json"], newDrafts: ["config/styles.json"] };
+    await openDatabasePage();
+
+    expect(designer.discardable.value).toEqual({ page: false, theme: ["styles"] });
+    expect(designer.neverPublished.value).toEqual(["styles"]);
   });
 
   it("offers each custom section type with a draft, one never published too, and discards it as its theme file", async () => {
@@ -1012,6 +1020,23 @@ describe("api: theme files and what may not exist", () => {
 
     look.setBrand("logoUrl", "/new.svg");
     expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/brand.json"]);
+  });
+
+  it("shows the styles of the theme's file in the preview and never saves them; null when the theme has none", async () => {
+    const styles = { tokens: { vc_radius: "4px" } };
+    themeFiles["default/config/styles.json"] = styles;
+    const look = scope.run(() => useThemeLook())!;
+
+    await look.load(STORE, "default");
+    look.setColor("light", "color_primary_500", "#000000");
+
+    expect(look.draft.value?.styles).toEqual(styles);
+    expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/palette.json"]);
+
+    delete themeFiles["default/config/styles.json"];
+    await look.load(STORE, "default");
+
+    expect(look.draft.value?.styles).toBeNull();
   });
 
   it("reads no settings file for a theme with a brand file; a refusal is the server's, not a theme without a brand", async () => {

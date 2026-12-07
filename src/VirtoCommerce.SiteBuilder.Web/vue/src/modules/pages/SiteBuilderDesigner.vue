@@ -84,6 +84,7 @@
           :look="look"
           :store-id="designer.storeId.value"
           :palette-tokens="designer.handshake.value?.paletteTokens"
+          :style-tokens="designer.handshake.value?.styleTokens"
           :overridden="whiteLabeled"
         />
         <SharedPanel
@@ -942,6 +943,7 @@ const bridge = usePreviewBridge({
       conditions: loaded.conditions,
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
+      styleTokens: loaded.styleTokens,
     };
     showCatalog(loaded.catalog);
   },

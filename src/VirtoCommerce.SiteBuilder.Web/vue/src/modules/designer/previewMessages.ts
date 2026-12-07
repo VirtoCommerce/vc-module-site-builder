@@ -5,6 +5,7 @@ import { rulesOf, type TemplateRules } from "./rules";
 import { PAGE_TYPES, type PageType } from "./templates";
 import type { Brand, Palette } from "./themeLook";
 import type { CustomSectionType } from "./customSections";
+import { readStyleTokens, type StyleTokens, type ThemeStyles } from "./themeStyles";
 
 export const PREVIEW_PROTOCOL = 2;
 
@@ -31,6 +32,8 @@ export interface Handshake {
   conditions: ConditionDescriptor[];
   builtInTemplates: string[];
   paletteTokens: PaletteTokens;
+  /** Empty for a storefront without theme styles. */
+  styleTokens: StyleTokens;
 }
 
 export interface Loaded extends Handshake {
@@ -54,6 +57,8 @@ export interface ThemeDraft {
   brand?: Brand;
   /** null: the theme has no palette, so the storefront's preset shows. */
   palette?: Palette | null;
+  /** The theme's styles; null: the theme sets none, so the design's own show. */
+  styles?: ThemeStyles | null;
   customSections?: Record<string, CustomSectionType>;
   /** The asset library's base, which the storefront takes while its published snapshot has none. */
   assetsBaseUrl?: string;
@@ -157,6 +162,7 @@ export function parseLoaded(data: unknown): Loaded | "unsupported" | undefined {
     conditions: known,
     builtInTemplates: isTextList(builtInTemplates) ? builtInTemplates : [],
     paletteTokens: { light: tokens.light, dark: tokens.dark },
+    styleTokens: readStyleTokens(catalog.styleTokens),
   };
 }
 
@@ -276,7 +282,7 @@ export interface DraftInput {
   rules?: TemplateRules;
   groups?: Partial<Record<SectionGroup, Item[]>>;
   templates?: Record<string, PageDocument>;
-  look?: { brand?: Brand; palette?: Palette | null };
+  look?: { brand?: Brand; palette?: Palette | null; styles?: ThemeStyles | null };
   customSections?: Record<string, CustomSectionType>;
   assetsBaseUrl?: string;
   capabilities: string[];
@@ -294,6 +300,7 @@ export function draftMessage(input: DraftInput): DraftMessage {
       ...(groups?.footer ? { footer: { content: groups.footer } } : {}),
       ...(input.look?.brand ? { brand: input.look.brand } : {}),
       ...(input.look?.palette !== undefined ? { palette: input.look.palette } : {}),
+      ...(input.look?.styles !== undefined ? { styles: input.look.styles } : {}),
       ...(input.customSections ? { customSections: input.customSections } : {}),
       ...(input.assetsBaseUrl ? { assetsBaseUrl: input.assetsBaseUrl } : {}),
     },
