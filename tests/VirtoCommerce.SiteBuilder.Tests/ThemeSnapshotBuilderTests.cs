@@ -16,7 +16,7 @@ public class ThemeSnapshotBuilderTests
     private readonly ThemeSnapshotBuilder _builder = TestServices.ThemeSnapshotBuilder(assetsUrl: null);
 
     [Fact]
-    public void Build_Styles_AreInTheSnapshotAsTheFileHasThem_AndLeftOutWhenItSetsNothing()
+    public void Build_Styles_AreInTheSnapshot_AndLeftOutWhenItSetsNothing()
     {
         var styles = JObject.Parse("""{ "tokens": { "vc_radius": "4px" }, "shadow": "none" }""");
 

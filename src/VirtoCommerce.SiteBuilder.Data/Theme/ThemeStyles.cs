@@ -80,13 +80,38 @@ public static class ThemeStyles
         return errors.Select(x => $"{file}: {x}").ToList();
     }
 
-    /// <summary>The styles as the snapshot carries them.</summary>
+    /// <summary>
+    /// The styles as the snapshot carries them: the fonts, the tokens of a text value and a text shadow, also those that fail their
+    /// rules, as a palette's colors do; anything else is left out.
+    /// </summary>
     [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
         Justification = "null means the theme sets no styles, so the snapshot has none and the storefront keeps its design.")]
-    public static JObject Read(JToken styles) =>
-        styles is JObject root && (root[Fonts] is JArray { Count: > 0 } || root[Tokens] is JObject { Count: > 0 } || root[Shadow] != null)
-            ? (JObject)root.DeepClone()
-            : null;
+    public static JObject Read(JToken styles)
+    {
+        if (styles is not JObject root)
+        {
+            return null;
+        }
+
+        var result = new JObject();
+        if (root[Fonts] is JArray { Count: > 0 } fonts)
+        {
+            result[Fonts] = fonts.DeepClone();
+        }
+
+        var tokens = (root[Tokens] as JObject)?.Properties().Where(x => x.Value.Type == JTokenType.String).ToList();
+        if (tokens?.Count > 0)
+        {
+            result[Tokens] = new JObject(tokens.Select(x => x.DeepClone()));
+        }
+
+        if (GetText(root[Shadow]) is { } shadow)
+        {
+            result[Shadow] = shadow;
+        }
+
+        return result.Count > 0 ? result : null;
+    }
 
     private static HashSet<string> ValidateFonts(JToken fonts, Func<string, bool> isAssetUrl, List<string> errors)
     {
@@ -133,9 +158,10 @@ public static class ThemeStyles
         {
             case GoogleSource:
                 CheckKeys(font, family, [Source, Family, Weights, Italic], errors);
-                if (font[Weights] != null && !(font[Weights] is JArray { Count: > 0 } weights && weights.All(IsWeight)))
+                if (font[Weights] != null && !(font[Weights] is JArray { Count: > 0 } weights && weights.All(IsWeight) &&
+                    weights.Distinct(JToken.EqualityComparer).Count() == weights.Count))
                 {
-                    errors.Add($"the weights of '{family}' must be a list of 100 to 900, by 100");
+                    errors.Add($"the weights of '{family}' must be a list of 100 to 900, by 100, each once");
                 }
 
                 if (font[Italic] is { Type: not JTokenType.Boolean })

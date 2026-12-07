@@ -14,7 +14,7 @@ public sealed class ThemeFontInput
     public string Family { get; set; }
 
     [JsonPropertyName("weights")]
-    [Description("google: the weights to load, 100 to 900; the family must have them all, or none loads. 400 when left out.")]
+    [Description("google: the weights to load, 100 to 900 by 100, each once; the family must have them all, or none loads. 400 when left out.")]
     public int[] Weights { get; set; }
 
     [JsonPropertyName("italic")]

@@ -13,7 +13,7 @@ import { fakePlatform, status, themeETag, themeFileAnswer, type FakePlatform, ty
 const STORE = "B2B-store";
 const LOCKED = "SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED";
 
-const HANDSHAKE: Handshake = { hash: "catalog-hash-1", capabilities: ["groups"], conditions: [], builtInTemplates: [], paletteTokens: { light: [], dark: [] } };
+const HANDSHAKE: Handshake = { hash: "catalog-hash-1", capabilities: ["groups"], conditions: [], builtInTemplates: [], paletteTokens: { light: [], dark: [] }, styleTokens: {} };
 
 const title = { id: "title", type: "string", label: "Title", translatable: true };
 const SCHEMAS: Schemas = {

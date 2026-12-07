@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { before, type TestContext } from "node:test";
@@ -32,7 +32,8 @@ function resolveTo(...addresses: string[]) {
 }
 
 async function savePng(t: TestContext) {
-  const folder = await mkdtemp(join(tmpdir(), "file-hook-"));
+  // macOS gives the temporary folder through a link, which the question would name
+  const folder = await realpath(await mkdtemp(join(tmpdir(), "file-hook-")));
   t.after(() => rm(folder, { recursive: true, force: true }));
   await writeFile(join(folder, "logo.png"), png);
   return folder;
@@ -57,19 +58,38 @@ test("a file whose extension upload_asset does not take is refused before it is 
 
   const folder = await savePng(t);
   await assert.rejects(hook.rewrite(call({ file_path: "logo.png", file_name: "logo.svg" }, folder)), /file_name logo\.svg is not a JPEG/);
+});
 
+// Windows makes a link only with Developer Mode or as an administrator
+test("a link is read as the file it points to, whose extension must pass too", { skip: process.platform === "win32" }, async (t) => {
+  const folder = await savePng(t);
   await writeFile(join(folder, "id_rsa"), "secret");
   await symlink(join(folder, "id_rsa"), join(folder, "brand.png"));
   await assert.rejects(hook.rewrite(call({ file_path: "brand.png" }, folder)), /a link to .*id_rsa, is not a JPEG/);
+});
+
+test("a network or device path is refused on Windows, and is a local path elsewhere", () => {
+  for (const path of ["\\\\host\\share\\logo.png", "//host/share/logo.png", "\\\\?\\UNC\\host\\share\\logo.png", "\\\\.\\pipe\\logo.png"]) {
+    assert.equal(hook.isUncOrDevicePath(path, "win32"), true, path);
+    assert.equal(hook.isUncOrDevicePath(path, "linux"), false, path);
+  }
+
+  assert.equal(hook.isUncOrDevicePath("C:\\brand\\logo.png", "win32"), false);
+});
+
+test("a network path is refused before it is opened", { skip: process.platform !== "win32" }, async () => {
+  await assert.rejects(hook.rewrite(call({ file_path: "//host/share/logo.png" })), /file_path \\\\host\\share\\logo\.png is a network or device path/);
 });
 
 test("a file_url of this computer, a local network or a cloud's metadata address is refused before it is downloaded", async () => {
   const cases: [string, string[]][] = [
     ["http://127.0.0.1/logo.png", []],
     ["http://[::1]/logo.png", []],
+    ["http://[::ffff:7f00:1]/logo.png", []],
     ["https://cdn.example.com/logo.png", ["10.0.0.5"]],
     ["https://cdn.example.com/logo.png", ["93.184.216.34", "192.168.1.20"]],
     ["https://cdn.example.com/logo.png", ["::ffff:169.254.169.254"]],
+    ["https://cdn.example.com/logo.png", ["::ffff:7f00:1"]],
     ["https://cdn.example.com/logo.png", ["64:ff9b::a00:5"]],
     ["https://cdn.example.com/logo.png", ["2002:a9fe:a9fe::1"]],
   ];
@@ -87,6 +107,13 @@ test("a NAT64 address of a public one is downloaded", async () => {
 
   assert.equal(result.input.file, png.toString("base64"));
   assert.equal(result.input.file_name, "logo.png");
+});
+
+test("a name that does not decode is kept as the address has it", async () => {
+  const { fetchFile } = recordingFetch(new Response(png));
+  const result = await hook.rewrite(call({ file_url: "https://cdn.example.com/logo%.png" }), fetchFile, null, resolveTo("93.184.216.34"));
+
+  assert.equal(result.input.file_name, "logo%.png");
 });
 
 test("a redirect to a local address is refused, and that address is not downloaded", async () => {

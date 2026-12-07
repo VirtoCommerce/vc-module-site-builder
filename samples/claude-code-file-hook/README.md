@@ -15,11 +15,13 @@ home folder.
 
 The hook refuses a call, with a reason the model sees, when the file's name or the `file_name` sent does not end in an
 extension `upload_asset` takes (`jpg`, `jpeg`, `png`, `gif`, `webp`, `ico`, `woff2`, `woff`, `ttf`, `otf`: the hook
-reads no other file), the file is missing, the address is not `http` or `https`, the address or one it redirects to is
-not public (this computer, a local network, a cloud's metadata address such as `169.254.169.254`; a host name is checked
-by every address it resolves to), the address answers with an error, the file is over 10 MB or over the platform's limit
-([Request size](#request-size)), or the call names a file and its content both. The platform checks the file's type
-itself: an image or a font, by its first bytes.
+reads no other file), the file is missing, the path is a network or device one on Windows (`\\host\share`,
+`//host/share`, `\\?\UNC\…`, `\\.\pipe\…`: Windows would connect with the user's sign-in before the user is asked), the
+address is not `http` or `https`, the address or one it redirects to is not public (this computer, a local network, a
+cloud's metadata address such as `169.254.169.254`; a host name is checked by every address it resolves to), the
+address answers with an error, the file is over 10 MB or over the platform's limit ([Request size](#request-size)), or
+the call names a file and its content both. The platform checks the file's type itself: an image or a font, by its first
+bytes.
 
 A call the hook rewrites asks the user first, with the file's path or address, its type and its size, for example
 `Send /home/me/brand/logo.png (PNG, 84 KB) as logo.png to mcp__virto__upload_asset?`: it sends a file of the user's
@@ -73,3 +75,5 @@ to the same number.
    the user's files. The script itself only checks that the tool's name ends in `__upload_asset`.
 
 4. In Claude Code, `/hooks` lists the hook.
+
+The hook's tests are in `src/VirtoCommerce.SiteBuilder.Web/vue/tests/fileHook.test.ts`.

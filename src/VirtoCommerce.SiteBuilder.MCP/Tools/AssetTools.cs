@@ -102,9 +102,10 @@ public class AssetTools(
         "is refused, it can carry scripts. At most 10 MB, and no more than max_file_bytes in one call: about 765 KB with the platform's " +
         "default 1 MB MCP:MaxRequestBodySize. The file goes to the store's library, '/stores/{store_id}/Page Builder', or a folder " +
         "in it, where the designer's Assets Library shows it. It never writes over a file: the same name with the same content " +
-        "changes nothing, and other content under a name already taken is kept under that name with a hash of the content. It " +
-        "changes no page and no theme, and needs no approval: customers see the file once a page or the theme names its url and is " +
-        "published, or at once when published content already names a missing file of that name. The answer's url is the link to " +
+        "changes nothing, and other content under a name already taken, or under the name of a missing file that a page or a Shared " +
+        "Component names, is kept under that name with a hash of the content. It changes no page and no theme, and needs no " +
+        "approval: customers see the file once a page or the theme names its url and is published, or at once when the live theme, a file " +
+        "page or another store's page already names a missing file of that name. The answer's url is the link to " +
         "pass as logo_url, secondary_logo_url or favicon_url, as a font file's url in the styles, or as an image setting of a section. " +
         "With the client's file hook (Site Builder's README), give the file's local path as file_path, or its public web address as " +
         "file_url, which the hook downloads on the user's computer; otherwise send its bytes in base64 as file. The platform downloads " +
@@ -118,10 +119,10 @@ public class AssetTools(
             "file_path, the file's own name when left out.")] string file_name = null,
         [Description("The file's bytes in base64. Left out when file_path or file_url is given.")][McpSensitive] byte[] file = null,
         [Description("The file's path on the user's computer, for the client's file hook, which reads the file and sends its bytes " +
-            "as file. Without the hook, send file instead.")] string file_path = null,
+            "as file. Without the hook, send file instead.")][McpSensitive] string file_path = null,
         [Description("The file's public http or https address, for the client's file hook, which downloads it on the user's computer " +
             "and sends its bytes as file; it refuses an address of the computer or a local network. The platform downloads nothing. " +
-            "Without the hook, send file instead.")] string file_url = null,
+            "Without the hook, send file instead.")][McpSensitive] string file_url = null,
         [Description("A folder in the store's library, such as brand or fonts; omit it for the library's own folder. Latin letters, " +
             "digits, '-' and '_', with '/' between folders.")] string folder = null,
         bool dryRun = false)
@@ -198,7 +199,6 @@ public sealed class AssetUpload : McpChangePreview
     [JsonPropertyName("folder_url")]
     public string FolderUrl { get; set; }
 
-    // The name the file is kept under.
     [JsonPropertyName("file_name")]
     public string FileName { get; set; }
 
@@ -206,7 +206,7 @@ public sealed class AssetUpload : McpChangePreview
     [JsonPropertyName("url")]
     public string Url { get; set; }
 
-    // By the file's first bytes: JPEG, PNG, GIF, WebP, ICO, WOFF2, WOFF, TTF or OTF.
+    // By the file's first bytes.
     [JsonPropertyName("type")]
     public string Type { get; set; }
 

@@ -1,6 +1,6 @@
 <template>
   <div class="pd-styles">
-    <VcHint v-if="!fields.length">{{ $t("SITE_BUILDER.DESIGNER.THEME.STYLES_PENDING") }}</VcHint>
+    <VcHint v-if="!fields.length">{{ $t(styleTokens ? "SITE_BUILDER.DESIGNER.THEME.STYLES_UNSUPPORTED" : "SITE_BUILDER.DESIGNER.THEME.STYLES_PENDING") }}</VcHint>
     <template v-else>
       <div class="pd-styles__box">
         <span class="pd-styles__title">{{ $t("SITE_BUILDER.DESIGNER.THEME.FONTS") }}</span>
@@ -78,10 +78,11 @@
         </div>
         <VcHint>{{ $t(newFont.source === "google" ? "SITE_BUILDER.DESIGNER.THEME.FONT_GOOGLE_HINT" : "SITE_BUILDER.DESIGNER.THEME.FONT_FILE_HINT") }}</VcHint>
         <VcHint v-if="fontsFull">{{ $t("SITE_BUILDER.DESIGNER.THEME.FONT_LIMIT", { max: MAX_FONTS }) }}</VcHint>
+        <VcHint v-if="filesFull">{{ $t("SITE_BUILDER.DESIGNER.THEME.FONT_FILE_LIMIT", { max: MAX_FONT_FILES }) }}</VcHint>
         <VcButton
           size="sm"
           variant="secondary"
-          :disabled="!familyValid || fontsFull || (newFont.source === 'file' && !pickAsset)"
+          :disabled="!familyValid || fontsFull || filesFull || (newFont.source === 'file' && !pickAsset)"
           data-font-add
           @click="add"
         >
@@ -101,7 +102,7 @@
         >
           <span
             class="pd-styles__swatch"
-            :style="{ background: look.look.value.light[values[field.token]] }"
+            :style="{ background: palette?.colors[values[field.token]] }"
           />
           <VcSelect
             :model-value="values[field.token]"
@@ -174,7 +175,6 @@
 import { computed, inject, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcButton, VcHint, VcInput, VcSelect } from "@vc-shell/framework/ui";
-import type { PaletteTokens } from "../previewMessages";
 import { humanize } from "../schema";
 import { tokenOptions, type TokenOption } from "../themeLook";
 import {
@@ -182,28 +182,29 @@ import {
   FONT_FILE_TYPES,
   FONT_WEIGHTS,
   MAX_FONTS,
+  MAX_FONT_FILES,
   SHADOWS,
   STYLE_CHOICES,
   basicTokens,
   normalizeStyleValue,
   otherTokenCount,
+  sameFace,
   styleRange,
   styleValueError,
   type StyleTokens,
   type ThemeFont,
 } from "../themeStyles";
-import { PickAssetKey } from "../types";
+import { PaletteTokensKey, PickAssetKey } from "../types";
 import type { ThemeLookState } from "../useThemeLook";
 
 interface StyleField {
   token: string;
   type: string;
   label: string;
-  /** None for a typed value. */
   options?: TokenOption[];
 }
 
-const props = defineProps<{ look: ThemeLookState; styleTokens?: StyleTokens; paletteTokens?: PaletteTokens }>();
+const props = defineProps<{ look: ThemeLookState; styleTokens?: StyleTokens }>();
 
 const THEME = "SITE_BUILDER.DESIGNER.THEME";
 const FONT_SOURCES = [
@@ -214,6 +215,7 @@ const DEFAULT_WEIGHTS = { google: [400, 700], file: [400] };
 
 const { t, te } = useI18n({ useScope: "global" });
 const pickAsset = inject(PickAssetKey, undefined);
+const palette = inject(PaletteTokensKey, undefined);
 
 const values = computed(() => props.look.look.value.styles.tokens ?? {});
 const fonts = computed(() => props.look.look.value.styles.fonts ?? []);
@@ -239,7 +241,7 @@ function tokenName(token: string) {
 
 function optionsOf(type: string, current?: string) {
   if (type === "font") return fonts.value.map(({ family }) => ({ value: family, label: family }));
-  if (type === "color") return tokenOptions(props.paletteTokens?.light ?? [], props.look.look.value.light, current);
+  if (type === "color") return tokenOptions(palette?.value.tokens ?? [], palette?.value.colors ?? {}, current);
   return STYLE_CHOICES[type]?.map((value) => ({ value, label: type === "text-transform" ? t(`${THEME}.LETTER_CASES.${value}`) : value }));
 }
 
@@ -267,6 +269,12 @@ const newFont = ref<{ source: ThemeFont["source"]; family: string; weights: numb
 });
 const familyValid = computed(() => FONT_FAMILY.test(newFont.value.family.trim()));
 const fontsFull = computed(() => fonts.value.length >= MAX_FONTS && !fonts.value.some((x) => x.family === newFont.value.family.trim()));
+const filesFull = computed(() => {
+  const { source, family, weights, italic } = newFont.value;
+  const font = fonts.value.find((x) => x.family === family.trim());
+  const face = { weight: weights[0], style: italic ? "italic" : undefined };
+  return source === "file" && font?.source === "file" && font.files.length >= MAX_FONT_FILES && !font.files.some((x) => sameFace(x, face));
+});
 
 function selectSource(source: ThemeFont["source"]) {
   newFont.value = { ...newFont.value, source, weights: DEFAULT_WEIGHTS[source] };

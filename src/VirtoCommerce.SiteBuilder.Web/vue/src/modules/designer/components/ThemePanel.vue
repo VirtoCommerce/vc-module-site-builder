@@ -236,7 +236,6 @@
         class="pd-theme__fields"
         :look="look"
         :style-tokens="styleTokens"
-        :palette-tokens="paletteTokens"
       />
     </details>
   </div>

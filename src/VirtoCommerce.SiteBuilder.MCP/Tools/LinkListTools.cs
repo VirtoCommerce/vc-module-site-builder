@@ -209,7 +209,7 @@ public sealed class LinkInput
     [Description("Text of the link.")]
     public string Title { get; set; }
 
-    [Description("Address: a path of the store such as '/catalog', or an http or https address.")]
+    [Description("Address: a path of the store such as '/catalog', an http or https address, or a mailto: or tel: link.")]
     public string Url { get; set; }
 
     [Description("Sub-links, one level; they are saved as the list named as this link's title. Omit it to leave that list as it is, pass an empty list to show none.")]

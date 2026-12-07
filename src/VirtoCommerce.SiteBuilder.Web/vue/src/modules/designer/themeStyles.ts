@@ -6,7 +6,6 @@ export interface StyleToken {
   level: string;
 }
 
-/** The style tokens the storefront takes, as it announces them. */
 export type StyleTokens = Record<string, StyleToken>;
 
 export interface GoogleFont {
@@ -32,9 +31,10 @@ export interface ThemeStyles {
 
 /** As the server's: a value or a font past these limits is refused on save. */
 export const MAX_FONTS = 4;
+export const MAX_FONT_FILES = 8;
 export const FONT_FILE_TYPES = [".woff2", ".woff", ".ttf", ".otf"];
 export const FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
-export const FONT_FAMILY = /^[A-Za-z0-9][A-Za-z0-9 ]{0,63}$/;
+export const FONT_FAMILY = /^[A-Za-z0-9](?:[A-Za-z0-9 ]{0,62}[A-Za-z0-9])?$/;
 export const SHADOWS = ["none", "strong"] as const;
 
 export const STYLE_CHOICES: Readonly<Record<string, readonly string[]>> = {
@@ -59,14 +59,14 @@ export const basicTokens = (tokens: StyleTokens): string[] => Object.keys(tokens
 
 const isFont = (x: unknown): x is ThemeFont => isRecord(x) && isText(x.family) && (x.source !== "file" || (Array.isArray(x.files) && x.files.every(isRecord)));
 
-/** What an agent or a person set is kept whole, also what the designer has no field for. */
+/** Values of the server's shapes are kept, also those the designer has no field for; others are left out. */
 export function readStyles(file: unknown): ThemeStyles {
   if (!isRecord(file)) return {};
-  const { fonts, tokens, ...rest } = file;
+  const { fonts, tokens, shadow } = file;
   return {
-    ...rest,
     ...(Array.isArray(fonts) ? { fonts: fonts.filter(isFont) } : {}),
     ...(isRecord(tokens) ? { tokens: Object.fromEntries(Object.entries(tokens).filter(([, value]) => isText(value))) as Record<string, string> } : {}),
+    ...(isText(shadow) ? { shadow } : {}),
   };
 }
 
@@ -88,12 +88,22 @@ export function setShadow({ shadow: _old, ...styles }: ThemeStyles, shadow: stri
   return shadow ? { ...styles, shadow } : styles;
 }
 
+interface Face {
+  weight?: number;
+  style?: string;
+}
+
+export const sameFace = (a: Face, b: Face) => (a.weight ?? 400) === (b.weight ?? 400) && (a.style ?? "normal") === (b.style ?? "normal");
+
+/** A file of a weight and style the font has replaces that file: the storefront would load both for one face. */
 export function addFont(styles: ThemeStyles, font: ThemeFont): ThemeStyles {
   const fonts = styles.fonts ?? [];
   const at = fonts.findIndex((x) => x.family === font.family);
   if (at < 0) return fonts.length < MAX_FONTS ? { ...styles, fonts: [...fonts, font] } : styles;
   const old = fonts[at];
-  const added = old.source === "file" && font.source === "file" ? { ...old, files: [...old.files, ...font.files] } : font;
+  const added =
+    old.source === "file" && font.source === "file" ? { ...old, files: [...old.files.filter((x) => !font.files.some((file) => sameFace(x, file))), ...font.files] } : font;
+  if (added.source === "file" && added.files.length > MAX_FONT_FILES) return styles;
   return { ...styles, fonts: fonts.map((x, i) => (i === at ? added : x)) };
 }
 

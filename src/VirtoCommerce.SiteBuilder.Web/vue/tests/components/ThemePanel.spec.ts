@@ -185,6 +185,32 @@ describe("ThemePanel: styles", () => {
     expect(wrapper.text()).not.toContain("A theme has at most 4 fonts.");
   });
 
+  it("says the styles wait for the preview, and that a storefront which announces none does not support them", async () => {
+    const { wrapper } = await mountStyles(undefined);
+
+    await wrapper.setProps({ styleTokens: undefined });
+    expect(wrapper.text()).toContain("The styles come from the storefront preview and show once it has loaded.");
+
+    await wrapper.setProps({ styleTokens: {} });
+    expect(wrapper.text()).toContain("This storefront's version does not support the theme's styles.");
+    expect(wrapper.text()).not.toContain("The styles come from the storefront preview");
+  });
+
+  it("a ninth file of a font can't be selected, a file of a weight and style it has can", async () => {
+    const files = [100, 200, 300, 400, 500, 600, 700, 800].map((weight) => ({ url: `https://cdn.test/${weight}.woff2`, weight }));
+    const { wrapper } = await mountStyles({ fonts: [{ source: "file", family: "Acme", files }] }, { [PickAssetKey]: vi.fn() });
+    const add = () => wrapper.find("[data-font-add]").element as HTMLButtonElement;
+
+    await wrapper.find('[data-font-source="file"]').trigger("click");
+    await wrapper.find("[data-font-family] input").setValue("Acme");
+    expect(add().disabled).toBe(false);
+    expect(wrapper.text()).not.toContain("A font has at most 8 files.");
+
+    await wrapper.findAll("button").find((x) => x.text() === "900")!.trigger("click");
+    expect(add().disabled).toBe(true);
+    expect(wrapper.text()).toContain("A font has at most 8 files.");
+  });
+
   it("adds a font file from the asset library", async () => {
     const pick = vi.fn().mockResolvedValue("https://cdn.test/acme.woff2");
     const { wrapper, look } = await mountStyles(undefined, { [PickAssetKey]: pick });

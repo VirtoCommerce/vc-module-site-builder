@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Moq;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Testing;
+using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using Xunit;
 using static VirtoCommerce.SiteBuilder.Tests.Mcp.McpTestContext;
@@ -21,6 +25,21 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
     private static readonly byte[] _woff2 = [.. "wOF2"u8, 0x00, 0x01, 0x00, 0x00, 7, 7];
 
     private readonly McpTestContext _context = new();
+
+    // Library paths that a page or a Shared Component of store-a names.
+    private readonly HashSet<string> _named = new(StringComparer.Ordinal);
+
+    public UploadAssetToolTests()
+    {
+        _context.AssetReferences
+            .Setup(x => x.SearchReferencesAsync(It.IsAny<SiteBuilderAssetReferencesSearchCriteria>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SiteBuilderAssetReferencesSearchCriteria criteria, CancellationToken _) => new SiteBuilderAssetReferencesSearchResult
+            {
+                Results = criteria.AssetUrls
+                    .Select(url => new SiteBuilderAssetReference { AssetUrl = url, ReferencesCount = criteria.StoreId == StoreA && _named.Contains(url) ? 1 : 0 })
+                    .ToList(),
+            });
+    }
 
     public ValueTask DisposeAsync() => _context.DisposeAsync();
 
@@ -143,6 +162,80 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
         var again = await UploadedAsync(new { store_id = StoreA, file_name = "logo.png", file = Convert.ToBase64String(_png) });
         Assert.Equal("unchanged", again.Outcome);
         Assert.Equal(upload.FileName, again.FileName);
+    }
+
+    [Fact]
+    public async Task AFreeNameThatAPageNames_IsKeptUnderANameWithItsHash_SoNoCustomerSeesTheFileYet()
+    {
+        _named.Add($"{Library}/brand/hero.png");
+
+        var upload = await UploadedAsync(new { store_id = StoreA, folder = "brand", file_name = "hero.png", file = Convert.ToBase64String(_png) });
+
+        Assert.Equal("added", upload.Outcome);
+        Assert.Matches("^hero-[0-9a-f]{8}\\.png$", upload.FileName);
+        Assert.DoesNotContain($"{Library}/brand/hero.png", _context.AssetLibrary.Files.Keys);
+        Assert.Equal(_png, _context.AssetLibrary.Files[$"{Library}/brand/{upload.FileName}"]);
+        Assert.Contains("A page or a Shared Component of the store names 'hero.png'", upload.Note);
+    }
+
+    [Fact]
+    public async Task ANameThatTheHashedNameAlsoHoldsOtherContentUnder_IsRefused()
+    {
+        _context.AssetLibrary.Files[$"{Library}/logo.png"] = _otherPng;
+        var hashed = (await UploadedAsync(new { store_id = StoreA, file_name = "logo.png", file = Convert.ToBase64String(_png) })).FileName;
+        _context.AssetLibrary.Files[$"{Library}/{hashed}"] = _otherPng;
+
+        var result = await UploadAsync(new { store_id = StoreA, file_name = "logo.png", file = Convert.ToBase64String(_png) });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains($"'logo.png' and '{hashed}' in '{Library}' are both taken", result.Error);
+    }
+
+    [Fact]
+    public async Task ANameThatAPageNames_WhoseHashedNameAPageNamesToo_IsRefused()
+    {
+        _named.Add($"{Library}/hero.png");
+        var hashed = (await UploadAsync(new { store_id = StoreA, file_name = "hero.png", file = Convert.ToBase64String(_png), dryRun = true }))
+            .EnsureSucceeded().Read<AssetUpload>().FileName;
+        _named.Add($"{Library}/{hashed}");
+
+        var result = await UploadAsync(new { store_id = StoreA, file_name = "hero.png", file = Convert.ToBase64String(_png) });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains($"'hero.png' and '{hashed}' in '{Library}' are both taken", result.Error);
+        Assert.Empty(_context.AssetLibrary.Files);
+    }
+
+    [Theory]
+    [InlineData("00010000AAAAAAAAAAAAAAAA", "acme.ttf", "TTF", true)]
+    [InlineData("74727565AAAAAAAAAAAAAAAA", "acme.ttf", "TTF", true)]
+    [InlineData("00010000AAAAAAAAAAAAAAAA", "acme.otf", "TTF", true)]
+    [InlineData("4F54544FAAAAAAAAAAAAAAAA", "acme.otf", "OTF", true)]
+    [InlineData("774F4646AAAAAAAAAAAAAAAA", "acme.woff", "WOFF", true)]
+    [InlineData("00000100AAAAAAAAAAAAAAAA", "favicon.ico", "ICO", false)]
+    [InlineData("474946383961AAAAAAAAAAAA", "logo.gif", "GIF", false)]
+    [InlineData("474946383761AAAAAAAAAAAA", "logo.gif", "GIF", false)]
+    [InlineData("52494646AAAAAAAA57454250", "logo.webp", "WebP", false)]
+    [InlineData("FFD8FFE0AAAAAAAAAAAAAAAA", "logo.jpg", "JPEG", false)]
+    public async Task EachTypeTaken_IsKnownByItsFirstBytes(string hex, string fileName, string type, bool isFont)
+    {
+        var upload = await UploadedAsync(new { store_id = StoreA, file_name = fileName, file = Convert.ToBase64String(Convert.FromHexString(hex)) });
+
+        Assert.Equal(type, upload.Type);
+        Assert.Equal(isFont, upload.IsFont);
+    }
+
+    [Theory]
+    [InlineData("../../x.png")]
+    [InlineData("a\\b\\x.png")]
+    [InlineData("C:\\a\\x.png")]
+    [InlineData("/stores/store-b/Page Builder/x.png")]
+    public async Task AFileNameWithAPath_KeepsOnlyItsName_InTheStoresLibrary(string fileName)
+    {
+        var upload = await UploadedAsync(new { store_id = StoreA, file_name = fileName, file = Convert.ToBase64String(_png) });
+
+        Assert.Equal("x.png", upload.FileName);
+        Assert.Equal([$"{Library}/x.png"], _context.AssetLibrary.Written);
     }
 
     [Fact]

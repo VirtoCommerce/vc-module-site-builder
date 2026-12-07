@@ -11,6 +11,8 @@ import {
   styleValueError,
   stylesFile,
   otherTokenCount,
+  type FileFont,
+  type ThemeStyles,
 } from "../src/modules/designer/themeStyles";
 
 const TOKENS = readStyleTokens({
@@ -34,14 +36,14 @@ test("an agent's values the designer has no fields for are kept and counted", ()
   assert.equal(otherTokenCount(edited, TOKENS), 1);
 });
 
-test("fonts and values of another shape are left out, the rest of the file is kept", () => {
+test("fonts and values of another shape are left out, and so are keys the server does not take", () => {
   const fonts = [{ source: "google", family: "Roboto", weights: 400 }, { source: "file", family: "Acme" }, { source: "file", family: "Acme", files: [null] }, { source: "google", family: 5 }, "Arial"];
-  assert.deepEqual(readStyles({ fonts, tokens: { vc_radius: 4, vc_gap: "8px" }, shadow: "none" }), {
+  assert.deepEqual(readStyles({ fonts, tokens: { vc_radius: 4, vc_gap: "8px" }, shadow: "none", radius: "4px" }), {
     fonts: [{ source: "google", family: "Roboto", weights: 400 }],
     tokens: { vc_gap: "8px" },
     shadow: "none",
   });
-  assert.deepEqual(readStyles({ fonts: {}, tokens: ["4px"] }), {});
+  assert.deepEqual(readStyles({ fonts: {}, tokens: ["4px"], shadow: true }), {});
 });
 
 test("a file of styles without its empty parts, so a theme whose styles are cleared has none", () => {
@@ -60,6 +62,19 @@ test("the same Google family replaces its font, files of one family gather in on
   ]);
   for (const family of ["B", "C", "D"]) styles = addFont(styles, { source: "google", family });
   assert.deepEqual(styles.fonts?.map((x) => x.family), ["Roboto", "Acme", "B", "C"]);
+});
+
+test("a file of a weight and style the font has replaces that file, and a ninth file is refused", () => {
+  const add = (styles: ThemeStyles, ...files: FileFont["files"]) => addFont(styles, { source: "file", family: "Acme", files });
+  const urls = (styles: ThemeStyles) => styles.fonts?.flatMap((x) => (x.source === "file" ? x.files.map((file) => file.url) : []));
+  let styles = add(readStyles(undefined), { url: "400", weight: 400 });
+  styles = add(styles, { url: "400i", weight: 400, style: "italic" });
+  styles = add(styles, { url: "regular" });
+  assert.deepEqual(urls(styles), ["400i", "regular"]);
+
+  styles = add(styles, ...[100, 200, 300, 500, 600, 700].map((weight) => ({ url: String(weight), weight })));
+  assert.equal(add(styles, { url: "800", weight: 800 }), styles);
+  assert.deepEqual(urls(add(styles, { url: "700b", weight: 700, style: "normal" })), ["400i", "regular", "100", "200", "300", "500", "600", "700b"]);
 });
 
 test("removing a font removes the tokens that name it, which a save would refuse", () => {

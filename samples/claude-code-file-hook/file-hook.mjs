@@ -18,7 +18,6 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 // refuse, such as a key or a settings file, never leaves the computer.
 const TYPES = { jpg: 'JPEG', jpeg: 'JPEG', png: 'PNG', gif: 'GIF', webp: 'WebP', ico: 'ICO', woff2: 'WOFF2', woff: 'WOFF', ttf: 'TTF', otf: 'OTF' };
 
-// How long a download may take.
 const DOWNLOAD_TIMEOUT_MS = 30_000;
 
 // How many redirects a download follows; each one is checked like the address itself.
@@ -52,7 +51,7 @@ const REQUEST_OVERHEAD_BYTES = 4 * 1024;
 
 // The input the tool gets instead of the model's, with the question the user answers before it goes, or null to leave the
 // call as it is. Throws an Error whose message tells the model why the call cannot go on.
-export async function rewrite(event, fetchFile = fetch, maxRequestBytes = MAX_REQUEST_BYTES, resolve = lookupAll) {
+export async function rewrite(event, fetchFile = fetch, maxRequestBytes = MAX_REQUEST_BYTES, resolveHost = lookupAll) {
   const tool = String(event?.tool_name ?? '');
   const input = event?.tool_input ?? {};
 
@@ -70,7 +69,7 @@ export async function rewrite(event, fetchFile = fetch, maxRequestBytes = MAX_RE
     throw new Error(`Send ${path != null ? 'file_path' : 'file_url'} or file, not both.`);
   }
 
-  const { bytes, name, source } = path != null ? await readLocal(path, event.cwd) : await download(url, fetchFile, resolve);
+  const { bytes, name, source } = path != null ? await readLocal(path, event.cwd) : await download(url, fetchFile, resolveHost);
   const fileName = rest.file_name ?? name;
   const type = getType(String(fileName), `file_name ${fileName}`);
   const file = bytes.toString('base64');
@@ -97,6 +96,11 @@ async function readLocal(file, cwd) {
     ? join(homedir(), file.slice(1))
     : resolve(cwd ?? process.cwd(), file);
 
+  if (isUncOrDevicePath(path)) {
+    throw new Error(`file_path ${path} is a network or device path, which the hook does not read: copy the file to this computer ` +
+      'and give that path.');
+  }
+
   getType(path, `file_path ${path}`);
 
   let real;
@@ -119,7 +123,13 @@ async function readLocal(file, cwd) {
   return { bytes: await readFile(real), name: basename(path), source: real === path ? path : `${path} (${real})` };
 }
 
-async function download(address, fetchFile, resolve) {
+// Windows opens \\host\share, also as //host/share or \\?\UNC\host\share, over the network with the user's sign-in, and
+// does so before the user is asked; \\.\ and \\?\ name devices and pipes. Elsewhere such a path is a local one.
+export function isUncOrDevicePath(path, platform = process.platform) {
+  return platform === 'win32' && /^[\\/]{2}/.test(path);
+}
+
+async function download(address, fetchFile, resolveHost) {
   let url;
   try {
     url = new URL(String(address));
@@ -129,7 +139,7 @@ async function download(address, fetchFile, resolve) {
 
   let response;
   for (let redirects = 0; ; redirects++) {
-    await checkPublic(url, address, resolve);
+    await checkPublic(url, address, resolveHost);
 
     try {
       response = await fetchFile(url, { redirect: 'manual', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
@@ -175,14 +185,14 @@ async function download(address, fetchFile, resolve) {
 
   return {
     bytes: Buffer.concat(chunks),
-    name: decodeURIComponent(basename(url.pathname)) || 'file',
+    name: decodeName(basename(url.pathname)) || 'file',
     source: url.href === new URL(String(address)).href ? url.href : `${address} (redirected to ${url.href})`,
   };
 }
 
 // A file_url, and every address it redirects to, must be a public http or https one: not this computer, not the local
 // network, not a cloud's metadata address. A host name is checked by every address it resolves to.
-async function checkPublic(url, address, resolve) {
+async function checkPublic(url, address, resolveHost) {
   const named = url.href === new URL(String(address)).href ? `file_url ${address}` : `file_url ${address} redirects to ${url.href}, which`;
 
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
@@ -195,7 +205,7 @@ async function checkPublic(url, address, resolve) {
     addresses = [host];
   } else {
     try {
-      addresses = await resolve(host);
+      addresses = await resolveHost(host);
     } catch (error) {
       throw new Error(`${named}: the host ${host} was not found (${error.code ?? error.message}).`);
     }
@@ -205,6 +215,15 @@ async function checkPublic(url, address, resolve) {
   if (local != null) {
     throw new Error(`${named} is not a public address: ${host === local ? host : `${host} is ${local}`}, of this computer or a ` +
       'local network. Give the file\'s public http or https address, or save the file and give its path as file_path.');
+  }
+}
+
+// A name with a stray '%' is kept as the address has it.
+function decodeName(name) {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
   }
 }
 

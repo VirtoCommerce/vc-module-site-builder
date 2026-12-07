@@ -6,17 +6,25 @@ using ModelContextProtocol;
 using VirtoCommerce.AssetsModule.Core.Assets;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.Platform.Core.Exceptions;
+using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
 /// <summary>
 /// A file an agent puts into a store's asset library, for the theme or a page: checked by its content, kept in the folder the
-/// designer's Assets Library opens, and never written over a file already there, so an upload changes nothing a customer sees.
+/// designer's Assets Library opens, and never written over a file, nor under a name that a page or a Shared Component of the store
+/// names, so an upload changes nothing a customer sees. What Site Builder does not index, the theme, file pages and other stores'
+/// pages, shows a missing file of that name at once.
 /// </summary>
-public class AssetUploads(IBlobStorageProvider blobStorageProvider, IBlobUrlResolver blobUrlResolver, IOptions<McpOptions> mcpOptions)
+public class AssetUploads(
+    IBlobStorageProvider blobStorageProvider,
+    IBlobUrlResolver blobUrlResolver,
+    ISiteBuilderAssetReferenceService assetReferenceService,
+    IOptions<McpOptions> mcpOptions)
 {
-    // The largest file taken, decoded: 10 MB.
+    // The decoded file, not its base64.
     public const int MaxFileBytes = 10 * 1024 * 1024;
 
     // What a call adds to the file's base64: the JSON-RPC envelope and the other arguments.
@@ -73,7 +81,7 @@ public class AssetUploads(IBlobStorageProvider blobStorageProvider, IBlobUrlReso
         var name = GetFileName(fileName);
         var kind = GetCheckedKind(file, name);
 
-        var (path, outcome) = await GetTargetAsync(folderUrl, name, file);
+        var (path, outcome, note) = await GetTargetAsync(storeId, folderUrl, name, file);
 
         if (!dryRun && outcome == Added)
         {
@@ -104,10 +112,9 @@ public class AssetUploads(IBlobStorageProvider blobStorageProvider, IBlobUrlReso
             upload.AddChange("file", null, upload.Url);
         }
 
-        if (upload.FileName != name)
+        if (note != null)
         {
-            upload.Note = $"A file named '{name}' in this folder holds other content, so this one is kept as '{upload.FileName}': an upload " +
-                "never writes over a file.";
+            upload.Note = note;
         }
         else if (name != fileName.Trim())
         {
@@ -222,31 +229,57 @@ public class AssetUploads(IBlobStorageProvider blobStorageProvider, IBlobUrlReso
         return kind;
     }
 
-    // The path the file is kept under, never one that holds other content: that name gets a hash of the content.
-    protected virtual async Task<(string Path, string Outcome)> GetTargetAsync(string folderUrl, string name, byte[] file)
+    // The path the file is kept under, never one that holds other content or that content names: that name gets a hash of the
+    // content, and the note says why.
+    protected virtual async Task<(string Path, string Outcome, string Note)> GetTargetAsync(string storeId, string folderUrl, string name, byte[] file)
     {
         var path = $"{folderUrl}/{name}";
-
-        return await GetStoredAsync(path, file) switch
+        var stored = await GetStoredAsync(path, file);
+        if (stored == true)
         {
-            null => (path, Added),
-            true => (path, Unchanged),
-            false => await GetHashedTargetAsync(folderUrl, name, file),
-        };
+            return (path, Unchanged, null);
+        }
+
+        if (stored == null && !await IsNamedAsync(storeId, path))
+        {
+            return (path, Added, null);
+        }
+
+        var (hashedPath, outcome) = await GetHashedTargetAsync(storeId, folderUrl, name, file);
+        var hashedName = Path.GetFileName(hashedPath);
+        var note = stored == false
+            ? $"A file named '{name}' in this folder holds other content, so this one is kept as '{hashedName}': an upload never writes over a file."
+            : $"A page or a Shared Component of the store names '{name}' of this folder, which holds no such file, so this one is kept as " +
+              $"'{hashedName}': an upload changes nothing a customer sees.";
+
+        return (hashedPath, outcome, note);
     }
 
-    private async Task<(string Path, string Outcome)> GetHashedTargetAsync(string folderUrl, string name, byte[] file)
+    private async Task<(string Path, string Outcome)> GetHashedTargetAsync(string storeId, string folderUrl, string name, byte[] file)
     {
         var hash = Convert.ToHexStringLower(SHA256.HashData(file))[..HashLength];
         var path = $"{folderUrl}/{Path.GetFileNameWithoutExtension(name)}-{hash}{Path.GetExtension(name)}";
+        var stored = await GetStoredAsync(path, file);
 
-        return await GetStoredAsync(path, file) switch
+        return stored switch
         {
-            null => (path, Added),
+            null when !await IsNamedAsync(storeId, path) => (path, Added),
             true => (path, Unchanged),
-            false => throw new McpException($"'{name}' and '{Path.GetFileName(path)}' in '{folderUrl}' both hold other files: upload it " +
-                "under another file_name."),
+            _ => throw new McpException($"'{name}' and '{Path.GetFileName(path)}' in '{folderUrl}' are both taken, by other files or by " +
+                "names a page or a Shared Component gives: upload it under another file_name."),
         };
+    }
+
+    // Whether a page or a Shared Component of the store, a draft or a published one, names the file.
+    private async Task<bool> IsNamedAsync(string storeId, string path)
+    {
+        var result = await assetReferenceService.SearchReferencesAsync(new SiteBuilderAssetReferencesSearchCriteria
+        {
+            StoreId = storeId,
+            AssetUrls = [path],
+        });
+
+        return result.Results.Any(x => x.ReferencesCount > 0);
     }
 
     // null when no file is there; whether the file there has this content otherwise.

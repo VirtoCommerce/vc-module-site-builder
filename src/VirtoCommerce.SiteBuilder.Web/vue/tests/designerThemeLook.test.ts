@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   LOOK_FILES,
-  LOOK_HISTORY,
   brandFile,
   lookDraft,
   lookFiles,
@@ -58,7 +57,6 @@ test("Save writes the files of the parts changed: the brand without its empty fi
     { part: "styles", file: { path: "default/config/styles.json", content: { tokens: { vc_radius: "4px" } } } },
   ]);
   assert.deepEqual(LOOK_FILES, { brand: "brand", light: "palette", dark: "darkPalette", styles: "styles" });
-  assert.deepEqual(LOOK_HISTORY, ["brand", "palette", "darkPalette", "styles"]);
   assert.deepEqual(brandFile({ logoUrl: "", secondaryLogoUrl: " /d.svg" }), { secondaryLogoUrl: "/d.svg" });
 });
 

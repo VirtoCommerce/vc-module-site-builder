@@ -3,7 +3,7 @@ import * as api from "./api";
 import type { PendingThemeFile } from "./designerSave";
 import { THEME_FILES } from "./history";
 import { clone, isRecord } from "./json";
-import { addFont, readStyles, removeFont, setShadow, setStyleToken, type StyleTokens, type ThemeFont } from "./themeStyles";
+import { addFont, readStyles, removeFont, setShadow, setStyleToken, type StyleTokens, type ThemeFont, type ThemeStyles } from "./themeStyles";
 import type { ColorScheme } from "./previewMessages";
 import { LOOK_FILES, brandFile, lookDraft, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
 import { undoStep, withGenerated, withStep, type GeneratedPalettes, type PaletteStep } from "./paletteContrast";
@@ -25,9 +25,7 @@ export function useThemeLook() {
   /** An empty brand in a brand file means no logos, so the published ones must not show. */
   const hasBrandFile = ref(false);
   const draft = computed(() =>
-    loaded.value
-      ? lookDraft(look.value, hasBrandFile.value || JSON.stringify(brandFile(look.value.brand)) !== JSON.stringify(brandFile(saved.value.brand)))
-      : undefined,
+    loaded.value ? lookDraft(look.value, hasBrandFile.value || JSON.stringify(brandFile(look.value.brand)) !== JSON.stringify(brandFile(saved.value.brand))) : undefined,
   );
 
   async function load(storeId: string, theme: string) {
@@ -65,11 +63,15 @@ export function useThemeLook() {
     look.value = { ...look.value, [scheme]: colors };
   }
 
+  function setStyles(change: (styles: ThemeStyles) => ThemeStyles) {
+    look.value = { ...look.value, styles: change(look.value.styles) };
+  }
+
   const styles = {
-    setToken: (token: string, value: string | null) => (look.value = { ...look.value, styles: setStyleToken(look.value.styles, token, value) }),
-    setShadow: (shadow: string | null) => (look.value = { ...look.value, styles: setShadow(look.value.styles, shadow) }),
-    addFont: (font: ThemeFont) => (look.value = { ...look.value, styles: addFont(look.value.styles, font) }),
-    removeFont: (family: string, tokens: StyleTokens) => (look.value = { ...look.value, styles: removeFont(look.value.styles, family, tokens) }),
+    setToken: (token: string, value: string | null) => setStyles((x) => setStyleToken(x, token, value)),
+    setShadow: (shadow: string | null) => setStyles((x) => setShadow(x, shadow)),
+    addFont: (font: ThemeFont) => setStyles((x) => addFont(x, font)),
+    removeFont: (family: string, tokens: StyleTokens) => setStyles((x) => removeFont(x, family, tokens)),
   };
 
   function applyGenerated(generated: GeneratedPalettes) {

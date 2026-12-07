@@ -117,6 +117,7 @@ public class ThemeStylesTests
     [InlineData("""{ "fonts": [ { "source": "google", "family": "Roboto " } ] }""", "a font's family")]
     [InlineData("""{ "fonts": [ { "source": "google", "family": " Roboto" } ] }""", "a font's family")]
     [InlineData("""{ "fonts": [ { "source": "google", "family": "Roboto", "weights": [450] } ] }""", "weights of 'Roboto'")]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "Roboto", "weights": [400, 700, 400] } ] }""", "weights of 'Roboto' must be a list of 100 to 900, by 100, each once")]
     [InlineData("""{ "fonts": [ { "source": "google", "family": "Roboto", "url": "https://x.example/a.css" } ] }""", "'url' does not apply to the font 'Roboto'")]
     [InlineData("""{ "fonts": [ { "source": "css", "family": "Roboto" } ] }""", "'source' of 'Roboto' must be google or file")]
     [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [] } ] }""", "'Acme' needs 1 to 8 files")]
@@ -166,5 +167,29 @@ public class ThemeStylesTests
     [InlineData("{}")]
     [InlineData("[]")]
     [InlineData("""{ "fonts": [], "tokens": {} }""")]
+    [InlineData("""{ "css": "body{}", "tokens": { "vc_radius": 4 }, "shadow": true }""")]
     public void AFileThatSetsNothing_GivesTheSnapshotNoStyles(string styles) => Assert.Null(ThemeStyles.Read(JToken.Parse(styles)));
+
+    [Fact]
+    public void TheSnapshot_GetsTheFontsTheTokensOfATextValueAndATextShadow_AlsoFailingOnes()
+    {
+        var styles = JToken.Parse("""
+            {
+              "fonts": [ { "source": "google", "family": "Roboto", "weights": [400, 400] } ],
+              "tokens": { "vc_radius": "99px", "vc_number": 4, "vc_object": { "a": "b" } },
+              "shadow": "huge",
+              "css": "body{}"
+            }
+            """);
+
+        var expected = JObject.Parse("""
+            {
+              "fonts": [ { "source": "google", "family": "Roboto", "weights": [400, 400] } ],
+              "tokens": { "vc_radius": "99px" },
+              "shadow": "huge"
+            }
+            """);
+
+        Assert.True(JToken.DeepEquals(expected, ThemeStyles.Read(styles)));
+    }
 }

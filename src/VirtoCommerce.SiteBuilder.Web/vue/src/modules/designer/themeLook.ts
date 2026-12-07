@@ -34,9 +34,6 @@ export type LookPart = keyof ThemeLook;
 
 export const LOOK_FILES: Readonly<Record<LookPart, ThemePart>> = { brand: "brand", light: "palette", dark: "darkPalette", styles: "styles" };
 
-/** The look's files a version restores. */
-export const LOOK_HISTORY: readonly ThemePart[] = Object.values(LOOK_FILES);
-
 const LOOK_PARTS = Object.keys(LOOK_FILES) as LookPart[];
 
 const SETTINGS_LOGOS: Record<BrandField, string> = {
