@@ -723,22 +723,20 @@ export function useDesigner() {
     });
   }
 
-  function applySaveOptions(page: DesignerSavePage | undefined, files: DesignerSaveFile[], options: SaveOptions) {
-    const { merge, versions } = options;
-    if (versions) {
-      if (page && "groupId" in page && versions.page) page.eTag = versions.page;
-      for (const x of files) x.eTag = versions.themeFiles[x.path] ?? x.eTag;
+  function applyVersions(page: DesignerSavePage | undefined, files: DesignerSaveFile[], versions: NonNullable<SaveOptions["versions"]>) {
+    if (page && "groupId" in page && versions.page) page.eTag = versions.page;
+    for (const x of files) x.eTag = versions.themeFiles[x.path] ?? x.eTag;
+  }
+
+  // An object the conflict did not name is saved as it is: the base the designer rebuilds would tell changes nobody made.
+  function applyMerge(page: DesignerSavePage | undefined, files: DesignerSaveFile[], merge: ConflictPicks, versions: SaveOptions["versions"]) {
+    if (page) {
+      page.resolutions = resolutionsOf(merge, "page");
+      if (!versions?.page) page.base = undefined;
     }
-    if (merge) {
-      // An object the conflict did not name is saved as it is: the base the designer rebuilds would tell changes nobody made.
-      if (page) {
-        page.resolutions = resolutionsOf(merge, "page");
-        if (!versions?.page) page.base = undefined;
-      }
-      for (const x of files) {
-        x.resolutions = resolutionsOf(merge, x.path);
-        if (!versions?.themeFiles[x.path]) x.base = undefined;
-      }
+    for (const x of files) {
+      x.resolutions = resolutionsOf(merge, x.path);
+      if (!versions?.themeFiles[x.path]) x.base = undefined;
     }
   }
 
@@ -772,7 +770,8 @@ export function useDesigner() {
     if (pageChanged && groupId.value && !eTag.value) throw new api.ApiError(428, "");
     const files = [...themeFiles.map((x) => ({ ...x })), ...groupFiles(groups)];
     const page = pageChanged ? pageToSave(sent, files) : undefined;
-    applySaveOptions(page, files, options);
+    if (options.versions) applyVersions(page, files, options.versions);
+    if (options.merge) applyMerge(page, files, options.merge, options.versions);
     // Checked before a shared component's content goes, so that a Save sends all or nothing.
     if (files.length && !handshake.value?.hash) throw new CatalogPendingError();
     busy.value = "saving";

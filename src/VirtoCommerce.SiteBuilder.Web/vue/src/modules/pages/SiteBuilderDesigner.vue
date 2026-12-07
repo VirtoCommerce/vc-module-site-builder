@@ -1155,21 +1155,22 @@ async function saveChanges(options: SaveOptions = {}, told?: SaveConflict) {
     }
     for (const part of parts) part.saved(versions[part.file.path]);
   } catch (e) {
-    if (e instanceof SaveConflictError) {
-      // Only once: a merge or a save over theirs refused again is left to the dialog.
-      if (!options.merge && !options.versions && mergesItself(e.conflict)) {
-        await saveChanges({ merge: {}, versions: conflictVersions(e.conflict) }, e.conflict);
-        return;
-      }
-      saveConflict.value = e.conflict;
-      return;
-    }
-    if (e instanceof ApiError && e.status === 403) return notifyForbidden(changed);
-    const messages: Record<number, string> = { 412: "SITE_BUILDER.DESIGNER.CONFLICT", 428: "SITE_BUILDER.DESIGNER.NO_VERSION" };
-    notifyFailure(t(messages[e instanceof ApiError ? e.status : 0] ?? "SITE_BUILDER.DESIGNER.SAVE_FAILED"), e);
+    await saveRefused(e, options, changed);
   } finally {
     merging.value = false;
   }
+}
+
+async function saveRefused(e: unknown, options: SaveOptions, changed: HistoryFile[]) {
+  if (e instanceof SaveConflictError) {
+    // Only once: a merge or a save over theirs refused again is left to the dialog.
+    if (!options.merge && !options.versions && mergesItself(e.conflict)) await saveChanges({ merge: {}, versions: conflictVersions(e.conflict) }, e.conflict);
+    else saveConflict.value = e.conflict;
+    return;
+  }
+  if (e instanceof ApiError && e.status === 403) return notifyForbidden(changed);
+  const messages: Record<number, string> = { 412: "SITE_BUILDER.DESIGNER.CONFLICT", 428: "SITE_BUILDER.DESIGNER.NO_VERSION" };
+  notifyFailure(t(messages[e instanceof ApiError ? e.status : 0] ?? "SITE_BUILDER.DESIGNER.SAVE_FAILED"), e);
 }
 
 /** Someone else saved since the page or a theme file was read: what each side changed, until the editor merges, saves over it or loads it. */
@@ -1641,13 +1642,13 @@ async function discardChanges() {
 type SavedPart = "page" | "look" | "rules";
 
 /** Reads the page, the theme's look and its rules again, as they are saved, or only the parts named, and the template list when it changed. */
-async function reloadAll({ templateKeys = false, parts = ["page", "look", "rules"] }: { templateKeys?: boolean; parts?: SavedPart[] } = {}) {
+async function reloadAll({ templateList = false, parts = ["page", "look", "rules"] }: { templateList?: boolean; parts?: SavedPart[] } = {}) {
   const storeId = designer.storeId.value;
   const lookAgain = () => (storeId && themeName.value ? loadTheme(storeId).catch(() => undefined) : look.revert());
   await Promise.all([
     parts.includes("look") ? lookAgain() : undefined,
     parts.includes("rules") && rules.loaded.value ? rules.reload().catch(() => undefined) : undefined,
-    templateKeys ? loadTemplateKeys() : undefined,
+    templateList ? loadTemplateKeys() : undefined,
   ]);
   if (parts.includes("page")) await reopen();
 }
@@ -1667,7 +1668,7 @@ async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] 
   } catch {
     failed = true;
   }
-  await reloadAll({ templateKeys: !!removedTemplate });
+  await reloadAll({ templateList: !!removedTemplate });
   if (failed) notification.error(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_FAILED"));
   else if (drafts) notification.success(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARDED"));
 }

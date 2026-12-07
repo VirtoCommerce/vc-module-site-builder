@@ -375,22 +375,10 @@ public class DesignerContentService(
 
         foreach (var file in result.Changes.ThemeFiles?.Where(x => x != null) ?? [])
         {
-            var current = await themeDraftService.ReadAsync(storeId, file.Path, cancellationToken);
-            var upToDate = current.ETag == file.ETag;
-            if (upToDate && !(merge && file.BaseContent != null))
-            {
-                continue;
-            }
-
-            var (content, stale) = Reconcile(file.Path, file.Content, file.BaseContent, file.Resolutions, current.Content, current.ETag, merge && upToDate);
+            var stale = await ReconcileThemeFileAsync(storeId, file, merge, result, cancellationToken);
             if (stale != null)
             {
                 conflict.ThemeFiles.Add(stale);
-            }
-            else
-            {
-                file.Content = content;
-                result.Merged = true;
             }
         }
 
@@ -415,6 +403,27 @@ public class DesignerContentService(
         if (stale == null)
         {
             page.Content = content;
+            result.Merged = true;
+        }
+
+        return stale;
+    }
+
+    /// <returns>The file as it is stored now when it stays stale; <c>null</c> when it is current or merged into <paramref name="file"/>.</returns>
+    private async Task<DesignerSaveConflictObject> ReconcileThemeFileAsync(string storeId, DesignerSaveFile file, bool merge, DesignerSaveMerge result,
+        CancellationToken cancellationToken)
+    {
+        var current = await themeDraftService.ReadAsync(storeId, file.Path, cancellationToken);
+        var upToDate = current.ETag == file.ETag;
+        if (upToDate && !(merge && file.BaseContent != null))
+        {
+            return null;
+        }
+
+        var (content, stale) = Reconcile(file.Path, file.Content, file.BaseContent, file.Resolutions, current.Content, current.ETag, merge && upToDate);
+        if (stale == null)
+        {
+            file.Content = content;
             result.Merged = true;
         }
 
