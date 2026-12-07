@@ -435,8 +435,10 @@
         "FONT_FILE_HINT": "资源库中的字体文件及其字重。要添加其他字重，请再次添加同一字体系列。",
         "FONT_ADD": "添加字体",
         "FONT_ADD_FILE": "选择字体文件",
+        "FONT_LIMIT": "一个主题最多有 {max} 种字体。",
         "STYLE_DEFAULT": "店面默认",
         "STYLE_RANGE": "{min}px 至 {max}px，或相应的 rem 值。",
+        "STYLE_UNKNOWN": "不是店面的样式",
         "SHADOW": "区块阴影",
         "STYLES_AGENT_HINT": "您可以通过连接到后台的 AI 代理 (MCP) 更改更多样式：单个组件、文字大小和间距。",
         "STYLES_AGENT_COUNT": "此处没有对应字段的设置（例如由代理设置）：{count}",
@@ -448,7 +450,7 @@
           "none": "按输入显示",
           "uppercase": "全部大写",
           "lowercase": "全部小写",
-          "capitalize": "首字母大写"
+          "capitalize": "每个单词首字母大写"
         },
         "STYLE_TOKENS": {
           "vc_base_font_family": "正文字体",

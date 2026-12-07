@@ -32,7 +32,7 @@ export interface Handshake {
   conditions: ConditionDescriptor[];
   builtInTemplates: string[];
   paletteTokens: PaletteTokens;
-  /** None for a storefront without theme styles. */
+  /** Empty for a storefront without theme styles. */
   styleTokens: StyleTokens;
 }
 
@@ -57,7 +57,7 @@ export interface ThemeDraft {
   brand?: Brand;
   /** null: the theme has no palette, so the storefront's preset shows. */
   palette?: Palette | null;
-  /** The fonts, radii and shadow an agent set; null: the theme has none, so the design's own show. */
+  /** The theme's styles; null: the theme sets none, so the design's own show. */
   styles?: ThemeStyles | null;
   customSections?: Record<string, CustomSectionType>;
   /** The asset library's base, which the storefront takes while its published snapshot has none. */

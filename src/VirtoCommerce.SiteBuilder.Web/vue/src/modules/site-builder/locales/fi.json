@@ -435,8 +435,10 @@
         "FONT_FILE_HINT": "Resurssikirjaston fonttitiedosto ja sen paksuus. Lisää sama perhe uudelleen toista paksuutta varten.",
         "FONT_ADD": "Lisää fontti",
         "FONT_ADD_FILE": "Valitse fonttitiedosto",
+        "FONT_LIMIT": "Teemassa voi olla enintään {max} fonttia.",
         "STYLE_DEFAULT": "Kuten kaupassa",
         "STYLE_RANGE": "{min}px–{max}px tai vastaava rem-yksikköinä.",
+        "STYLE_UNKNOWN": "ei kauppasivuston tyyleissä",
         "SHADOW": "Lohkojen varjo",
         "STYLES_AGENT_HINT": "Voit muuttaa lisää tyylejä back officeen yhdistetyn tekoälyagentin (MCP) kautta: yksittäisiä komponentteja, tekstikokoja ja välejä.",
         "STYLES_AGENT_COUNT": "Asetettu ilman kenttää täällä, esimerkiksi agentin toimesta: {count}",
@@ -448,7 +450,7 @@
           "none": "Kuten kirjoitettu",
           "uppercase": "Suuraakkoset",
           "lowercase": "Pienaakkoset",
-          "capitalize": "Iso alkukirjain"
+          "capitalize": "Sanojen alkukirjaimet isolla"
         },
         "STYLE_TOKENS": {
           "vc_base_font_family": "Tekstin fontti",

@@ -82,7 +82,7 @@ export function lookFiles(theme: string, look: ThemeLook, saved: ThemeLook): { p
 
 /**
  * An empty brand is left out so that the published one shows, unless it is the theme's own. A palette without light
- * colors is null, because a publication then keeps none.
+ * colors and styles without a value are null, because a publication then keeps none.
  */
 export function lookDraft(look: ThemeLook, emptyBrand = false): { brand?: Brand; palette: Palette | null; styles: ThemeStyles | null } {
   const brand = brandFile(look.brand);

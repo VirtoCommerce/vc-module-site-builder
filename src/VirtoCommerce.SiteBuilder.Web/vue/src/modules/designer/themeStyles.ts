@@ -30,7 +30,7 @@ export interface ThemeStyles {
   shadow?: string;
 }
 
-/** As the server's limits: a value or a font past them is refused on save. */
+/** As the server's: a value or a font past these limits is refused on save. */
 export const MAX_FONTS = 4;
 export const FONT_FILE_TYPES = [".woff2", ".woff", ".ttf", ".otf"];
 export const FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
@@ -57,8 +57,18 @@ export const readStyleTokens = (value: unknown): StyleTokens =>
 
 export const basicTokens = (tokens: StyleTokens): string[] => Object.keys(tokens).filter((token) => tokens[token].level === "basic");
 
+const isFont = (x: unknown): x is ThemeFont => isRecord(x) && isText(x.family) && (x.source !== "file" || (Array.isArray(x.files) && x.files.every(isRecord)));
+
 /** What an agent or a person set is kept whole, also what the designer has no field for. */
-export const readStyles = (file: unknown): ThemeStyles => (isRecord(file) ? (file as ThemeStyles) : {});
+export function readStyles(file: unknown): ThemeStyles {
+  if (!isRecord(file)) return {};
+  const { fonts, tokens, ...rest } = file;
+  return {
+    ...rest,
+    ...(Array.isArray(fonts) ? { fonts: fonts.filter(isFont) } : {}),
+    ...(isRecord(tokens) ? { tokens: Object.fromEntries(Object.entries(tokens).filter(([, value]) => isText(value))) as Record<string, string> } : {}),
+  };
+}
 
 export const stylesFile = ({ fonts, tokens, ...rest }: ThemeStyles): ThemeStyles => ({
   ...(fonts?.length ? { fonts } : {}),
@@ -67,7 +77,7 @@ export const stylesFile = ({ fonts, tokens, ...rest }: ThemeStyles): ThemeStyles
 });
 
 export const otherTokenCount = (styles: ThemeStyles, tokens: StyleTokens): number =>
-  Object.keys(styles.tokens ?? {}).filter((token) => tokens[token]?.level !== "basic").length;
+  Object.keys(styles.tokens ?? {}).filter((token) => tokens[token] && tokens[token].level !== "basic").length;
 
 export function setStyleToken(styles: ThemeStyles, token: string, value: string | null): ThemeStyles {
   const { [token]: _old, ...tokens } = styles.tokens ?? {};
@@ -98,7 +108,8 @@ export function removeFont(styles: ThemeStyles, family: string, tokens: StyleTok
 
 export function normalizeStyleValue(type: string, value: string): string {
   const text = value.trim();
-  return styleRange(type) && /^\d+(\.\d+)?$/.test(text) && Number(text) !== 0 ? `${text}px` : text;
+  if (!styleRange(type) || !/^\d+(\.\d+)?$/.test(text)) return text;
+  return Number(text) === 0 ? "0" : `${text}px`;
 }
 
 export function styleValueError(type: string, value: string): boolean {

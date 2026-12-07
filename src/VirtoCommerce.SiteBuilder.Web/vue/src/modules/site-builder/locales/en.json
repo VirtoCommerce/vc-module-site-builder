@@ -435,8 +435,10 @@
         "FONT_FILE_HINT": "A font file of the asset library, with its weight. Add the same family again for another weight.",
         "FONT_ADD": "Add font",
         "FONT_ADD_FILE": "Select a font file",
+        "FONT_LIMIT": "A theme has at most {max} fonts.",
         "STYLE_DEFAULT": "Storefront's own",
-        "STYLE_RANGE": "From {min}px to {max}px, or the same in rem.",
+        "STYLE_RANGE": "From {min}px to {max}px, or the equivalent in rem.",
+        "STYLE_UNKNOWN": "not a style of this storefront",
         "SHADOW": "Shadow of blocks",
         "STYLES_AGENT_HINT": "You can change more styles through an AI agent connected to the back office (MCP): single components, text sizes and spacing.",
         "STYLES_AGENT_COUNT": "Set without a field here, for example by an agent: {count}",
@@ -448,7 +450,7 @@
           "none": "As typed",
           "uppercase": "Uppercase",
           "lowercase": "Lowercase",
-          "capitalize": "Capitalized"
+          "capitalize": "Each word capitalized"
         },
         "STYLE_TOKENS": {
           "vc_base_font_family": "Text font",

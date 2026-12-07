@@ -68,6 +68,11 @@ test("a protocol 2 loaded gives the catalog without the handshake's own fields, 
   assert.deepEqual(loaded.catalog.sections, loadedData().sections);
 });
 
+test("the style tokens are those the storefront announces with a type and a level", () => {
+  const styleTokens = { vc_radius: { type: "length", level: "basic" }, vc_gap: { type: 5 } };
+  assert.deepEqual((parseLoaded(loadedData({ styleTokens })) as Loaded).styleTokens, { vc_radius: { type: "length", level: "basic" } });
+});
+
 test("a storefront that does not list its built-in templates, or lists them in another shape, has none", () => {
   for (const builtInTemplates of [undefined, "product.b2c", [1]])
     assert.deepEqual((parseLoaded(loadedData({ builtInTemplates })) as Loaded).builtInTemplates, [], JSON.stringify(builtInTemplates));

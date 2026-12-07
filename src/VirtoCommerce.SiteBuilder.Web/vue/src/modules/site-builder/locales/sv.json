@@ -435,8 +435,10 @@
         "FONT_FILE_HINT": "En typsnittsfil från resursbiblioteket med dess vikt. Lägg till samma familj igen för en annan vikt.",
         "FONT_ADD": "Lägg till typsnitt",
         "FONT_ADD_FILE": "Välj en typsnittsfil",
+        "FONT_LIMIT": "Ett tema kan ha högst {max} typsnitt.",
         "STYLE_DEFAULT": "Som i butiken",
         "STYLE_RANGE": "Från {min}px till {max}px, eller motsvarande i rem.",
+        "STYLE_UNKNOWN": "finns inte bland butikens stilar",
         "SHADOW": "Blockens skugga",
         "STYLES_AGENT_HINT": "Du kan ändra fler stilar via en AI-agent som är ansluten till back office (MCP): enskilda komponenter, textstorlekar och avstånd.",
         "STYLES_AGENT_COUNT": "Inställt utan fält här, till exempel av en agent: {count}",
@@ -448,7 +450,7 @@
           "none": "Som inskrivet",
           "uppercase": "Versaler",
           "lowercase": "Gemener",
-          "capitalize": "Inledande versal"
+          "capitalize": "Inledande versal i varje ord"
         },
         "STYLE_TOKENS": {
           "vc_base_font_family": "Typsnitt för text",

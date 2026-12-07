@@ -7,6 +7,7 @@ import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/module
 import type { StyleTokens } from "../../src/modules/designer/themeStyles";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
 import { fakePlatform, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
+import { VcSelect } from "./support/vcShellUi";
 
 const STORE = "B2B-store";
 const TOKENS = { light: ["color_primary_500", "color_neutral_50"], dark: ["color_primary_500"] };
@@ -131,16 +132,31 @@ describe("ThemePanel: styles", () => {
     expect(wrapper.find("[data-styles-agent-count]").exists()).toBe(true);
   });
 
-  it("an edited value goes into the draft and waits for Save, with px for a bare number", async () => {
+  it("an edited value goes into the draft as it is typed, with px for a bare number, and waits for Save", async () => {
     const { wrapper, look } = await mountStyles(undefined);
     const input = wrapper.find('[data-style-token="vc_radius"] input');
 
     await input.setValue("12");
-    await input.trigger("blur");
 
+    expect((input.element as HTMLInputElement).value).toBe("12");
     expect(look.draft.value?.styles).toEqual({ tokens: { vc_radius: "12px" } });
     expect(look.dirty.value).toBe(true);
     expect(look.pending().map((x) => [x.part, x.file.path])).toEqual([["styles", "default/config/styles.json"]]);
+
+    await input.trigger("blur");
+    expect((input.element as HTMLInputElement).value).toBe("12px");
+  });
+
+  it("a value the storefront has no style for can be cleared, which a save would refuse", async () => {
+    const { wrapper, look } = await mountStyles({ tokens: { vc_gone: "3px", vc_radius: "4px" } });
+    const field = wrapper.find('[data-style-token="vc_gone"]');
+
+    expect(field.text()).toContain("vc_gone · not a style of this storefront");
+    expect(wrapper.find("[data-styles-agent-count]").exists()).toBe(false);
+
+    await field.find("input").setValue("");
+
+    expect(look.pending().map((x) => x.file.content)).toEqual([{ tokens: { vc_radius: "4px" } }]);
   });
 
   it("adds a Google font, which the font fields then offer, and removes it", async () => {
@@ -149,9 +165,24 @@ describe("ThemePanel: styles", () => {
     await wrapper.find("[data-font-family] input").setValue("Open Sans");
     await wrapper.find("[data-font-add]").trigger("click");
     expect(look.look.value.styles.fonts).toEqual([{ source: "google", family: "Open Sans", weights: [400, 700] }]);
+    expect(wrapper.find('[data-style-token="vc_base_font_family"]').findComponent(VcSelect).props("options")).toContainEqual({ value: "Open Sans", label: "Open Sans" });
 
     await wrapper.find("[data-font-remove]").trigger("click");
     expect(look.draft.value?.styles).toBeNull();
+  });
+
+  it("a fifth family can't be added, a family the theme has can", async () => {
+    const fonts = ["Roboto", "Lato", "Inter", "Oswald"].map((family) => ({ source: "google", family }));
+    const { wrapper } = await mountStyles({ fonts });
+    const add = () => wrapper.find("[data-font-add]").element as HTMLButtonElement;
+
+    await wrapper.find("[data-font-family] input").setValue("Open Sans");
+    expect(add().disabled).toBe(true);
+    expect(wrapper.text()).toContain("A theme has at most 4 fonts.");
+
+    await wrapper.find("[data-font-family] input").setValue("Lato");
+    expect(add().disabled).toBe(false);
+    expect(wrapper.text()).not.toContain("A theme has at most 4 fonts.");
   });
 
   it("adds a font file from the asset library", async () => {

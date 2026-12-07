@@ -34,6 +34,16 @@ test("an agent's values the designer has no fields for are kept and counted", ()
   assert.equal(otherTokenCount(edited, TOKENS), 1);
 });
 
+test("fonts and values of another shape are left out, the rest of the file is kept", () => {
+  const fonts = [{ source: "google", family: "Roboto", weights: 400 }, { source: "file", family: "Acme" }, { source: "file", family: "Acme", files: [null] }, { source: "google", family: 5 }, "Arial"];
+  assert.deepEqual(readStyles({ fonts, tokens: { vc_radius: 4, vc_gap: "8px" }, shadow: "none" }), {
+    fonts: [{ source: "google", family: "Roboto", weights: 400 }],
+    tokens: { vc_gap: "8px" },
+    shadow: "none",
+  });
+  assert.deepEqual(readStyles({ fonts: {}, tokens: ["4px"] }), {});
+});
+
 test("a file of styles without its empty parts, so a theme whose styles are cleared has none", () => {
   assert.deepEqual(stylesFile(readStyles(undefined)), {});
   assert.deepEqual(stylesFile(setStyleToken(readStyles({ fonts: [], tokens: { vc_radius: "4px" } }), "vc_radius", null)), {});
@@ -60,6 +70,7 @@ test("removing a font removes the tokens that name it, which a save would refuse
 test("a bare number gets px; a value the server would refuse is an error", () => {
   assert.equal(normalizeStyleValue("length", " 12 "), "12px");
   assert.equal(normalizeStyleValue("length", "0"), "0");
+  assert.equal(normalizeStyleValue("length", "0.0"), "0");
   assert.equal(normalizeStyleValue("width", "1280"), "1280px");
   assert.equal(normalizeStyleValue("letter-spacing", "0.1"), "0.1");
   for (const [type, value] of [["length", "0"], ["length", "64px"], ["length", "0.5rem"], ["width", "640px"], ["width", "160rem"]] as const) assert.equal(styleValueError(type, value), false, value);
