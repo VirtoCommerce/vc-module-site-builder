@@ -21,13 +21,13 @@ export function parseThemeStatus(body: unknown): ThemeStatus {
 export const hasThemeDraft = (status: ThemeStatus | undefined, theme: string, path: string) =>
   !!status?.drafts.some((x) => `${theme}/${x}` === path);
 
-/** Such a draft is the file's only copy, so a Discard keeps it. */
+/** A draft with no published file: the draft is the file's only copy. */
 export const isNewThemeDraft = (status: ThemeStatus | undefined, theme: string, path: string) =>
   !!status?.newDrafts.some((x) => `${theme}/${x}` === path);
 
 export function templateStatus(status: ThemeStatus | undefined, theme: string, path: string): { published: boolean; hasChanges: boolean } {
   if (!status) return { published: true, hasChanges: false };
-  return { published: status.publication !== undefined, hasChanges: hasThemeDraft(status, theme, path) };
+  return { published: status.publication !== undefined && !isNewThemeDraft(status, theme, path), hasChanges: hasThemeDraft(status, theme, path) };
 }
 
 export function publishThemeUrl(storeId: string, catalogHash?: string) {

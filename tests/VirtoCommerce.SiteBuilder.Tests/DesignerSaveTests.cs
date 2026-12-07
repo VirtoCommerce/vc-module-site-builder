@@ -176,6 +176,42 @@ public class DesignerSaveTests
     }
 
     [Fact]
+    public async Task SaveDesignerChanges_PageVersionNotOneTheServerGives_ReturnsBadRequest()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = DatabasePage();
+        page.ETag = "\"v1\"";
+
+        var result = await Builder().SaveDesignerChanges("s1", Save(page, (Header, HeaderFile)), catalog);
+
+        Assert.Equal(SiteBuilderContentRules.VersionError, (string)PlatformJson.ParseBody(Assert.IsType<BadRequestObjectResult>(result.Result))["error"]);
+        AssertNothingWritten();
+    }
+
+    [Theory]
+    [InlineData("default/config/other.json", false, "\"default/config/other.json\" is in the theme's config folder")]
+    [InlineData("default/templates/product.json/", false, "has an empty or \".\" name")]
+    [InlineData("default/config/other.json", true, "\"default/config/other.json\" is in the theme's config folder")]
+    public async Task SaveDesignerChanges_PathRefusedWithAVersionNoReadReturns_AnswersThePathFirst(string path, bool onThePage, string error)
+    {
+        var catalog = await SaveCatalogAsync();
+        var request = Save(DatabasePage(), (path, "{}"));
+        if (onThePage)
+        {
+            request.Page.ETag = "\"v1\"";
+        }
+        else
+        {
+            request.ThemeFiles[0].ETag = "\"v1\"";
+        }
+
+        var result = await Builder().SaveDesignerChanges("s1", request, catalog);
+
+        Assert.Contains(error, (string)PlatformJson.ParseBody(Assert.IsType<BadRequestObjectResult>(result.Result))["error"]);
+        AssertNothingWritten();
+    }
+
+    [Fact]
     public async Task SaveDesignerChanges_ThemeFilesAtTheirVersions_SavesThemAndReturnsTheirNewVersions()
     {
         var catalog = await SaveCatalogAsync();
@@ -700,7 +736,7 @@ public class DesignerSaveTests
     }
 
     [Fact]
-    public async Task DiscardDesignerChanges_ThemeFileNeverPublished_KeepsItsDraft()
+    public async Task DiscardDesignerChanges_ThemeFileNeverPublished_DeletesItsDraftAndRecordsNothingForIt()
     {
         _live.Files[Theme(Header)] = "live header";
         _live.Files[Theme($"{Header}-draft")] = HeaderFile;
@@ -709,9 +745,10 @@ public class DesignerSaveTests
         var result = await Builder().DiscardDesignerChanges("s1", Discard(null, Header, Rules));
 
         Assert.IsType<OkObjectResult>(result.Result);
-        Assert.False(_live.Files.ContainsKey(Theme($"{Header}-draft")));
-        Assert.Equal(RulesFile, _live.Files[Theme($"{Rules}-draft")]);
-        Assert.Equal([$"theme:{Header}"], Assert.Single(_history.Records).Record.Entries.Select(x => x.Item.ToString()));
+        Assert.DoesNotContain(_live.Files.Keys, x => x.EndsWith("-draft"));
+        Assert.False(_live.Files.ContainsKey(Theme(Rules)));
+        Assert.Equal([($"theme:{Header}", "live header")],
+            Assert.Single(_history.Records).Record.Entries.Select(x => (x.Item.ToString(), x.Content)));
     }
 
     [Fact]
@@ -739,6 +776,20 @@ public class DesignerSaveTests
         Assert.Equal(HeaderFile, _live.Files[Theme($"{Header}-draft")]);
         Assert.Single((await _pages.GetByIdAsync("new")).Pages);
         Assert.Empty(_live.Events.OfType<SiteBuilderContentChangedEvent>());
+        Assert.Empty(_history.Records);
+    }
+
+    [Fact]
+    public async Task DiscardDesignerChanges_PageNeverPublished_PutsTheDraftOfAThemeFileNeverPublishedBack()
+    {
+        _pages.SeedGroup(new GroupedSiteBuilderPage { Id = "new", StoreId = "s1", Pages = [new SiteBuilderPage { Id = "d1", StoreId = "s1", Status = Draft }] });
+        _live.Files[Theme($"{Rules}-draft")] = RulesFile;
+
+        var result = await Builder().DiscardDesignerChanges("s1", Discard(new DesignerSavePage { GroupId = "new" }, Rules));
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Equal(RulesFile, _live.Files[Theme($"{Rules}-draft")]);
+        Assert.False(_live.Files.ContainsKey(Theme(Rules)));
         Assert.Empty(_history.Records);
     }
 

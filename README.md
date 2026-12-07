@@ -161,7 +161,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Content | `reset_language_overrides` | Language versions take the values of the Multilanguage Page again | `builder:update` | Approval bound to the reviewed versions; none with `unpublished_only` when no version is published |
 | Content | `publish_page`, `unpublish_page` | Publish a draft, or take a page off the storefront; in git the requester's own draft branch is shipped | `builder:publish` | Approval bound to the reviewed versions (of a database page: its draft and its settings) and, in git, the draft owner |
 | Content | `restore_version` | A saved version of a page or of theme files becomes the draft | `builder:update` and the part's permission | Confirmation, expected versions |
-| Content | `discard_draft` | Drop the draft of a page or of a theme file; a custom section type never published is removed | `builder:update` and the part's permission | Confirmation, expected versions |
+| Content | `discard_draft` | Drop the draft of a page or of a theme file; a theme file or custom section type never published is deleted | `builder:update` and the part's permission | Confirmation, expected versions |
 | Bulk | `set_translations` | Translations of many pages, bound to the source version | `builder:update` | Background job, dry run |
 | Bulk | `update_sections_bulk` | One change of a section on every page of a filter; the pages are fixed when the job is queued | `builder:update` | Background job, dry run |
 | Design | `edit_template` | Create a template as a copy, edit its sections and layout; the main section stays, and only sections the designer offers for the template go in | `builder:update`, `builder:templates` | Dry run, version token |

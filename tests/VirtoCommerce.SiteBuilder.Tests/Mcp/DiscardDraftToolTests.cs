@@ -198,17 +198,43 @@ public sealed class DiscardDraftToolTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AThemeFileNeverPublished_IsNotDiscarded()
+    public async Task AThemeFileNeverPublished_IsDeleted_AndTheDryRunSaysSo()
     {
         await _context.SeedThemeAsync(StoreA);
-        _context.SeedThemeFile(StoreA, "templates/product.new.json", ProductTemplate, draft: true);
+        _context.SeedThemeFile(StoreA, "config/brand.json", """{ "logo": "/logo.svg" }""", draft: true);
+        var brand = new Dictionary<string, object> { ["kind"] = "theme_file", ["store_id"] = StoreA, ["theme_file"] = "default/config/brand.json" };
 
-        var result = await _context.CallAsync(McpTestUser.Create("t").WithPermissions(Permissions.Read, Permissions.Update, Permissions.Templates), Tool,
-            new { kind = "theme_file", store_id = StoreA, theme_file = "default/templates/product.new.json" });
+        var review = await _context.CallAsync(ThemeEditor(), Tool, new Dictionary<string, object>(brand) { ["dryRun"] = true });
+        var result = await _context.CallAsync(ThemeEditor(), Tool, await _context.ReviewAsync(ThemeEditor(), Tool, brand));
+
+        Assert.Contains("'default/config/brand.json' was never published, so its draft is its only copy: the discard deletes the file for good",
+            Assert.Single(review.EnsureSucceeded().Read<SiteBuilderChange>().Warnings, x => x.Contains("never published", StringComparison.Ordinal)),
+            StringComparison.Ordinal);
+        Assert.False(result.EnsureSucceeded().Read<SiteBuilderChange>().DryRun);
+        Assert.Null(_context.ReadThemeFile(StoreA, "config/brand.json", draft: true));
+        Assert.Null(_context.ReadThemeFile(StoreA, "config/brand.json"));
+    }
+
+    [Fact]
+    public async Task AFileTheBuilderDoesNotSave_IsRefusedAsSuch()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var result = await _context.CallAsync(ThemeEditor(), Tool, new { kind = "theme_file", store_id = StoreA, theme_file = "default/config/settings.json", dryRun = true });
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
-        Assert.Contains("never published", result.Error, StringComparison.Ordinal);
-        Assert.NotNull(_context.ReadThemeFile(StoreA, "templates/product.new.json", draft: true));
+        Assert.Contains("\"default/config/settings.json\" is in the theme's config folder, which is deployed with the theme", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFileOutsideTheStoresThemeFolder_IsRefusedAsSuch()
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var result = await _context.CallAsync(ThemeEditor(), Tool, new { kind = "theme_file", store_id = StoreA, theme_file = "other/config/palette.json", dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("\"other/config/palette.json\" is not in the store's theme folder \"default\"", result.Error, StringComparison.Ordinal);
     }
 
     [Fact]

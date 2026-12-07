@@ -53,6 +53,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     private McpToolHarness _harness;
     private (DesignerContentService Designer, ThemeDraftService Themes) _designer;
     private ThemeStorageFactory _themeStorage;
+    private Mock<CustomSectionService> _customSections;
 
     // The platform sets these at startup; without them the handler and the bulk tools find no user id.
     static McpTestContext()
@@ -382,7 +383,7 @@ internal sealed class McpTestContext : IAsyncDisposable
             .AddSingleton<ISchemaCatalogService>(new SchemaCatalogService(ThemeStorage))
             .AddSingleton<IThemePaletteService>(new ThemePaletteService())
             .AddSingleton<ICustomSectionValidator>(TestServices.CustomSectionValidator())
-            .AddSingleton<ICustomSectionService>(new CustomSectionService(ThemeStorage, GetDesigner().Themes))
+            .AddSingleton<ICustomSectionService>(CustomSections.Object)
             .AddSingleton(Previews.Object)
             .AddSingleton<IThemeTemplateService>(new ThemeTemplateService(ThemeStorage, TemplatePageReferences.Object, Lock, Blobs))
             .AddSingleton<IThemeOperationService>(provider => new ThemeOperationService(provider.GetRequiredService<IAuthorizationService>(),
@@ -468,6 +469,9 @@ internal sealed class McpTestContext : IAsyncDisposable
 
     public ThemeStorageFactory ThemeStorage => _themeStorage ??= new ThemeStorageFactory(Stores, Blobs, Blobs, Blobs);
 
+    // The theme's custom section types as the tools read them, so a test can count the reads.
+    public Mock<CustomSectionService> CustomSections => _customSections ??= new(ThemeStorage, GetDesigner().Themes) { CallBase = true };
+
     private ThemePublisher CreateThemePublisher() =>
         new(ThemeStorage, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), Stores, new SchemaCatalogService(ThemeStorage), Lock, Blobs, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, TestServices.ContentGuard, new ThemePaletteService(),
@@ -490,10 +494,22 @@ internal sealed class McpTestContext : IAsyncDisposable
             catalog["kit"] = Newtonsoft.Json.Linq.JObject.Parse(kit);
         }
 
-        return new SchemaCatalogService(ThemeStorage).SaveAsync(storeId, catalog.ToString(), Xunit.TestContext.Current.CancellationToken);
+        return SaveCatalogAsync(storeId, catalog.ToString());
     }
 
+    public Task<string> SaveCatalogAsync(string storeId, string catalog) =>
+        new SchemaCatalogService(ThemeStorage).SaveAsync(storeId, catalog, Xunit.TestContext.Current.CancellationToken);
+
     public const string ProductTemplate = """{ "settings": {}, "content": [ { "id": "main", "type": "product-info" }, { "id": "reviews", "type": "product-reviews" } ] }""";
+
+    public async Task SeedGreetingAsync(string storeId, string storeLanguage)
+    {
+        (await Stores.GetAsync([storeId])).Single().DefaultLanguage = storeLanguage;
+        await SeedThemeAsync(storeId);
+        await SaveCatalogAsync(storeId, """
+            { "sections": { "greeting": { "settings": [ { "id": "title", "type": "string", "translatable": true, "default": { "en-US": "Hello", "de-DE": "Hallo" } } ] } } }
+            """);
+    }
 
     public static readonly string[] ThemeSections =
         ["product-info", "product-reviews", "category-listing", "page-content", "site-header", "site-footer", "announcement-bar", "text"];

@@ -35,10 +35,7 @@ public class TemplateTools(
     ISiteBuilderSectionScanner sectionScanner,
     IThemeStorageFactory themeStorageFactory,
     ISchemaCatalogService schemaCatalogService,
-    IGroupedPageService groupedPageService,
-    IGroupedPageContentService pageContentService,
-    ISiteBuilderSharedComponentService sharedComponentService,
-    ISiteBuilderSharedComponentContentService sharedComponentContentService,
+    PageEditSourcesFactory editSourcesFactory,
     IThemeTemplateService themeTemplateService)
 {
     private const int MaxOperations = 100;
@@ -338,9 +335,7 @@ public class TemplateTools(
     {
         if (operations?.Length > 0)
         {
-            var sources = new PageEditSources(authorizationService, groupedPageService, pageContentService, sharedComponentService,
-                sharedComponentContentService, user, storeId);
-            await editor.ApplyAsync(operations, sources, cancellationToken);
+            await editor.ApplyAsync(operations, editSourcesFactory.Create(user, storeId), cancellationToken);
         }
 
         if (layout != null)
@@ -371,7 +366,7 @@ public class TemplateTools(
             ?? throw new McpException($"Template '{key}' is not a template document, so it cannot be edited here. Open it in the designer.");
     }
 
-    // As the designer does, a copy drops its source's version.
+    // As the designer does, a copy drops its source's version; it drops its source's name too, which would list it as the source.
     private async Task<PageDocumentEditor> CreateAsync(ClaimsPrincipal user, string storeId, string key, string type, IList<ThemeTemplate> templates,
         string copyOf, CancellationToken cancellationToken)
     {
@@ -380,11 +375,17 @@ public class TemplateTools(
         {
             content = await ReadCopySourceAsync(user, storeId, key, type, templates, copyOf, content, cancellationToken);
         }
+        else if (!ThemeTemplates.BuiltIn.Contains(key))
+        {
+            throw new McpException($"The theme has no template '{key}'. To create it, pass copy_of, the {type} template to start from; to edit a " +
+                "template, pass a key search_templates lists.");
+        }
 
         var root = JsonNode.Parse(content) as JsonObject;
         root?.Remove("version");
         var editor = PageDocumentEditor.Read(root?.ToJsonString(), PageDocumentKind.Template)
             ?? throw new McpException($"Template '{copyOf}' is not a template document, so it cannot be copied here.");
+        editor.Settings.Remove("name");
 
         var main = ThemeTemplateMainSections.GetMainSection(key);
         if (!editor.Sections.OfType<JsonObject>().Any(x => GetItemType(x) == main))

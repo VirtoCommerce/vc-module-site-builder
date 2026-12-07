@@ -172,6 +172,7 @@ const props = defineProps<{
   deleted?: string[];
   /** May delete and bring back templates: builder:update and builder:templates. */
   mayDelete?: boolean;
+  templateNames?: Readonly<Record<string, string>>;
 }>();
 const emit = defineEmits<{ open: [key: string | null]; create: [type: PageType]; delete: [key: string]; restore: [key: string] }>();
 
@@ -189,7 +190,7 @@ const TYPE_ICONS: Record<PageType, string> = { product: "lucide-package", catego
 const isDeleted = (key: string) => !!props.deleted?.includes(key);
 const keysOf = (type: PageType) => [type, ...props.keys.filter((key) => key !== type && pageTypeOf(key) === type && !isDeleted(key))];
 const deletedOf = (type: PageType) => (props.deleted ?? []).filter((key) => pageTypeOf(key) === type && isDeletableTemplate(key));
-const nameOf = (key: string) => (key.includes(".") ? alternateName(key) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
+const nameOf = (key: string) => (key.includes(".") ? alternateName(key, props.templateNames) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
 
 function pick(key: string | null, close: () => void) {
   close();

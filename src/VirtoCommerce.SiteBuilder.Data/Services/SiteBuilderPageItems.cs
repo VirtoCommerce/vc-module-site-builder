@@ -89,15 +89,19 @@ public static partial class SiteBuilderPageItems
         }
 
         copy[IdKey] = NewId(GetItemType(item), used);
-        if (GetBlocks(copy) is { } blocks)
-        {
-            foreach (var block in blocks.OfType<JsonObject>())
-            {
-                block[IdKey] = NewId(GetItemType(block), used);
-            }
-        }
+        RenewBlockIds(copy, used);
 
         return copy;
+    }
+
+    // Every level of blocks, as a block may hold blocks of its own.
+    private static void RenewBlockIds(JsonObject item, ISet<string> used)
+    {
+        foreach (var block in GetBlocks(item)?.OfType<JsonObject>() ?? [])
+        {
+            block[IdKey] = NewId(GetItemType(block), used);
+            RenewBlockIds(block, used);
+        }
     }
 
     public static HashSet<string> CollectIds(JsonArray sections)
