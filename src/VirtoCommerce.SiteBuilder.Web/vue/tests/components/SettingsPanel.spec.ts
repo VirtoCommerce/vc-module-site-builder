@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent, effectScope, h, type PropType } from "vue";
 import SettingsPanel from "../../src/modules/designer/components/SettingsPanel.vue";
 import { useDesigner, type Designer } from "../../src/modules/designer/useDesigner";
+import type { FilePage } from "../../src/modules/designer/api";
 import type { Item, Schemas } from "../../src/modules/designer/types";
 import { fakePlatform, status } from "./support/fakePlatform";
 import { notification } from "./support/vcShell";
@@ -34,6 +35,8 @@ const SCHEMAS: Schemas = {
   objects: {},
 };
 
+const TEMPLATE: FilePage = { storeId: "B2B-store", theme: "default", type: "themes", path: "default/templates/product.json" };
+
 let designer: Designer;
 let scope: ReturnType<typeof effectScope>;
 
@@ -61,6 +64,33 @@ describe("SettingsPanel", () => {
 
     expect(wrapper.emitted("copy")).toHaveLength(1);
     expect(wrapper.find('[role="menu"]').exists()).toBe(false);
+  });
+
+  it("offers no duplicate or hiding of a template's section of a type the storefront lacks now, which is kept as it is, but offers them on a page", async () => {
+    designer.doc.value = { ...designer.doc.value, content: [{ id: "plugin-1", type: "sample-plugin-promo" }] };
+    designer.selection.value = { kind: "section", id: "plugin-1" };
+    const page = mountPanel();
+    await page.find('button[aria-label="More actions"]').trigger("click");
+    expect(page.findAll('[role="menuitem"]').map((x) => x.text())).toEqual(["Duplicate", "Copy", "Paste", "Hide", "Remove"]);
+
+    designer.file.value = TEMPLATE;
+    const template = mountPanel();
+    await template.find('button[aria-label="More actions"]').trigger("click");
+    expect(template.findAll('[role="menuitem"]').map((x) => x.text())).toEqual(["Copy", "Paste", "Remove"]);
+  });
+
+  it("offers no duplicate or hiding of a template's block of a type the storefront lacks now, nor a duplicate of its section", async () => {
+    designer.file.value = TEMPLATE;
+    designer.doc.value = { ...designer.doc.value, content: [{ id: "promo-1", type: "promo", blocks: [{ id: "badge-1", type: "sample-plugin-badge" }] }] };
+    designer.selection.value = { kind: "block", sectionId: "promo-1", id: "badge-1" };
+    const block = mountPanel();
+    await block.find('button[aria-label="More actions"]').trigger("click");
+    expect(block.findAll('[role="menuitem"]').map((x) => x.text())).toEqual(["Copy", "Paste", "Remove"]);
+
+    designer.selection.value = { kind: "section", id: "promo-1" };
+    const section = mountPanel();
+    await section.find('button[aria-label="More actions"]').trigger("click");
+    expect(section.findAll('[role="menuitem"]').map((x) => x.text())).toEqual(["Copy", "Paste", "Hide", "Remove"]);
   });
 
   it("titles a section by the default language's text, whichever language is edited", () => {

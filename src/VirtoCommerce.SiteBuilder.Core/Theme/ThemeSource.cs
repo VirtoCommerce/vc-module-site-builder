@@ -27,4 +27,10 @@ public class ThemeSource
     public IDictionary<string, string> Drafts { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     public IList<string> InvalidFiles { get; set; } = new List<string>();
+
+    /// <summary>
+    /// The live templates, header and footer of the files read, which the validator compares as the content guard leaves them: only those and
+    /// their <see cref="InvalidFiles"/> are set. Null keeps no item of a type the catalog lacks.
+    /// </summary>
+    public ThemeSource Live { get; set; }
 }

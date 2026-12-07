@@ -618,11 +618,13 @@ import {
   draftMessage,
   ensureCatalog,
   handshakeMessages,
+  parseStoredCatalog,
   renderMessage,
   rulesPick,
   selectionFrom,
   type ColorScheme,
   type DraftMessage,
+  type Loaded,
   type PageSubject,
   type RenderInput,
   type RenderMessage,
@@ -643,6 +645,7 @@ import {
   saveDesigner,
   storeMenus,
   filePageContent,
+  currentCatalog,
   hasCatalog,
   uploadCatalog,
   searchCategories,
@@ -678,7 +681,7 @@ import {
 } from "../designer/history";
 import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
-import type { Field, Item, PageDocument, SectionGroup, Selection } from "../designer/types";
+import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "../designer/types";
 import { draftTemplates, draftedTemplateKeys, savedTemplatesReader } from "../designer/templateDrafts";
 import { isCustomSectionPart, keptCustomSections, namedSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
 import TemplateSwitcher from "../designer/components/TemplateSwitcher.vue";
@@ -894,18 +897,11 @@ const bridge = usePreviewBridge({
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
     };
-    const sections = namedSections(keptCustomSections(loaded.catalog.sections), locale.value, designer.languages.value.default ?? "");
-    designer.schemas.value = {
-      ...loaded.catalog,
-      sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...sections },
-    };
+    designer.schemas.value = designerSchemas(loaded.catalog);
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.
   prepare: async (loaded) => {
-    const [hash] = await Promise.all([
-      designer.storeId.value ? ensureCatalog(designer.storeId.value, loaded.catalog, { has: hasCatalog, upload: uploadCatalog }) : undefined,
-      previewAs.refresh(),
-    ]);
+    const [hash] = await Promise.all([sendCatalog(loaded), previewAs.refresh()]);
     // A later `loaded` has a catalog of its own.
     if (bridge.loaded.value === loaded && designer.handshake.value) designer.handshake.value = { ...designer.handshake.value, hash };
   },
@@ -939,6 +935,42 @@ const bridge = usePreviewBridge({
     designer.selection.value = target;
   },
 });
+
+function designerSchemas(storefrontCatalog: Schemas): Schemas {
+  const sections = namedSections(keptCustomSections(storefrontCatalog.sections), locale.value, designer.languages.value.default ?? "");
+  return {
+    ...storefrontCatalog,
+    sections: { [PAGE_CONTENT]: { name: t("SITE_BUILDER.DESIGNER.TEMPLATES.PAGE_CONTENT"), icon: "lucide-file-text", targetTemplates: ["page", "page-template"] }, ...sections },
+  };
+}
+
+/** The storefront's hash of the store's current catalog as far as this open knows; one refused for want of permission counts, so it is not sent again. */
+let currentCatalogHash: string | undefined;
+let catalogSends: Promise<unknown> = Promise.resolve();
+// One send at a time, so the server's last write is the last `loaded`'s catalog.
+function sendCatalog(loaded: Loaded): Promise<string | undefined> {
+  const send = catalogSends.then(async () => {
+    if (!designer.storeId.value || bridge.loaded.value !== loaded) return undefined;
+    const current = currentCatalogHash;
+    const { hash, settled } = await ensureCatalog(designer.storeId.value, loaded.catalog, { has: hasCatalog, upload: uploadCatalog, current });
+    // The stored catalog read meanwhile names the current one; the send it queued replaces it.
+    if (settled && currentCatalogHash === current) currentCatalogHash = loaded.catalog.hash;
+    return hash;
+  });
+  catalogSends = send.catch(() => undefined);
+  return send;
+}
+
+// Until the preview names its catalog, the one stored last offers the sections and tells which types the storefront lacks; it may be older.
+async function loadStoredCatalog(storeId: string) {
+  const stored = parseStoredCatalog(await currentCatalog(storeId).catch(() => undefined));
+  if (!stored) return;
+  if (!designer.handshake.value) designer.schemas.value = designer.storedSchemas.value = designerSchemas(stored);
+  if (stored.hash === undefined) return;
+  currentCatalogHash = stored.hash;
+  // A preview that loaded first sent its catalog without knowing the current one.
+  if (bridge.loaded.value) await sendCatalog(bridge.loaded.value);
+}
 
 const lockedItem = (itemId: string) =>
   designer.doc.value.content.some((x) => (x.id === itemId || !!x.blocks?.some((b) => b.id === itemId)) && designer.isLocked(x.id));
@@ -1775,6 +1807,7 @@ onMounted(async () => {
   // The assets library picker works on this store.
   if (!unmounted) releaseStore = useUrlParams().holdStoreId(storeId);
   void previewAs.load(storeId);
+  void loadStoredCatalog(storeId);
   await Promise.all([
     open,
     storeTheme(storeId).then((name) => {
@@ -2033,7 +2066,7 @@ async function createAndOpenTemplate() {
       templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
       return;
     }
-    const doc = startingTemplate(target.type, base, templateEntry(designer.schemas.value, target.type).entry, designer.mainItem);
+    const doc = startingTemplate(target.type, base && designer.withoutNotInStorefront(base), templateEntry(designer.schemas.value, target.type).entry, designer.mainItem);
     const content = filePageContent({ ...doc, settings: { ...doc.settings, name: target.name.trim() } });
     await saveDesigner(storeId, { themeFiles: [{ path: file(key).path, eTag: created.eTag, content }] }, designer.handshake.value?.hash);
   } catch (e) {
