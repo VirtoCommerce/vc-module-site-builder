@@ -578,7 +578,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, h, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef, toValue, watch, watchEffect } from "vue";
+import { computed, h, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, watchEffect } from "vue";
 import { useEventListener, useLocalStorage, useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -1552,13 +1552,9 @@ const themePublish = computed(() =>
 
 const publishTitle = computed(() => {
   const status = designer.status.value;
-  if (status.pending && !status.awaitingMerge) return t("SITE_BUILDER.DESIGNER.PUBLISHING");
-  return t(status.awaitingMerge && status.hasChanges ? "SITE_BUILDER.DESIGNER.RETRY_PUBLISH" : "SITE_BUILDER.DESIGNER.PUBLISH");
+  if (status.pending && !status.awaitingMerge) return "SITE_BUILDER.DESIGNER.PUBLISHING";
+  return status.awaitingMerge && status.hasChanges ? "SITE_BUILDER.DESIGNER.RETRY_PUBLISH" : "SITE_BUILDER.DESIGNER.PUBLISH";
 });
-// The blade toolbar keeps the item it was first given, so a label that changes is passed as a ref.
-const saveTitle = computed(() => t(designer.busy.value === "saving" ? "SITE_BUILDER.DESIGNER.SAVING" : "SITE_BUILDER.DESIGNER.SAVE"));
-const themePublishTitle = computed(() => t(themePublish.value.label.key, { count: themePublish.value.label.count }));
-const fullViewTitle = computed(() => t(fullView.value ? "SITE_BUILDER.DESIGNER.EXIT_FULL_VIEW" : "SITE_BUILDER.DESIGNER.FULL_VIEW"));
 
 const sitePanel = ref(false);
 const gitHubBanner = useGitHubMissingBanner(() => designer.storeId.value, () => enableHistory());
@@ -1594,7 +1590,7 @@ function enableHistory() {
 const toolbar = computed<IBladeToolbar[]>(() => [
   {
     id: "save",
-    title: saveTitle,
+    title: t(designer.busy.value === "saving" ? "SITE_BUILDER.DESIGNER.SAVING" : "SITE_BUILDER.DESIGNER.SAVE"),
     icon: "lucide-save",
     disabled: !unsaved.value || !!designer.busy.value,
     shortcut: hotkey.mod.s,
@@ -1616,7 +1612,7 @@ const toolbar = computed<IBladeToolbar[]>(() => [
   },
   {
     id: "publish",
-    title: publishTitle,
+    title: t(publishTitle.value),
     icon: "lucide-upload",
     isVisible: publishShown.value.page,
     disabled: !designer.canPublish.value,
@@ -1624,7 +1620,7 @@ const toolbar = computed<IBladeToolbar[]>(() => [
   },
   {
     id: "publish-theme",
-    title: themePublishTitle,
+    title: t(themePublish.value.label.key, { count: themePublish.value.label.count }),
     icon: "lucide-palette",
     isVisible: publishShown.value.theme,
     disabled: themePublish.value.disabled,
@@ -1688,8 +1684,8 @@ const toolbar = computed<IBladeToolbar[]>(() => [
   },
   {
     id: "full-view",
-    title: fullViewTitle,
-    icon: () => (fullView.value ? "lucide-minimize-2" : "lucide-maximize-2"),
+    title: t(fullView.value ? "SITE_BUILDER.DESIGNER.EXIT_FULL_VIEW" : "SITE_BUILDER.DESIGNER.FULL_VIEW"),
+    icon: fullView.value ? "lucide-minimize-2" : "lucide-maximize-2",
     isVisible: designerShown.value,
     clickHandler: () => (fullView.value = !fullView.value),
   },
@@ -1703,8 +1699,7 @@ const barActions = computed(() =>
       let variant: "primary" | "secondary" | "ghost" = "ghost";
       if (item.id === "save") variant = "primary";
       else if (item.id === "publish" || item.id === "publish-theme") variant = "secondary";
-      const text = toValue(item.title);
-      return { ...item, title: text, icon: toValue(item.icon), variant, label: named ? text : undefined };
+      return { ...item, variant, label: named ? item.title : undefined };
     }),
 );
 
