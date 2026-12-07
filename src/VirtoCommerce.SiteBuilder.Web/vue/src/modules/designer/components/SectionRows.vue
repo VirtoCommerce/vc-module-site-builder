@@ -42,17 +42,17 @@
           />
         </span>
         <button
-          v-if="canHoldBlocks(section)"
+          v-if="designer.canHoldBlocks(section)"
           type="button"
           class="pd-tree__toggle"
-          :aria-expanded="expanded.has(section.id)"
+          :aria-expanded="designer.expanded.has(section.id)"
           :aria-label="$t('SITE_BUILDER.DESIGNER.BLOCKS')"
-          @click.stop="toggle(section.id)"
+          @click.stop="designer.toggleExpanded(section.id)"
         >
           <VcIcon
             icon="lucide-chevron-right"
             size="xs"
-            :class="{ 'pd-tree__chevron--open': expanded.has(section.id) }"
+            :class="{ 'pd-tree__chevron--open': designer.expanded.has(section.id) }"
           />
         </button>
         <VcIcon
@@ -60,23 +60,25 @@
           size="s"
           class="pd-tree__icon"
         />
-        <span
-          class="pd-tree__name"
-          :title="sectionName(section)"
-          >{{ sectionName(section) }}</span
-        >
-        <span
-          v-if="gapOf(section)"
-          class="pd-tree__badge pd-tree__badge--with-icon"
-          :class="gapOf(section) === 'missing' ? 'pd-tree__badge--missing' : 'pd-tree__badge--warning'"
-          :title="gapHint(section)"
-        >
-          <VcIcon
-            :icon="GAP_BADGES[gapOf(section)!].icon"
-            size="xs"
-          />
-          <span class="pd-tree__badge-label">{{ $t(GAP_BADGES[gapOf(section)!].label) }}</span>
-          <span class="tw-sr-only">{{ gapHint(section) }}</span>
+        <span class="pd-tree__label">
+          <span
+            class="pd-tree__name"
+            :title="sectionName(section)"
+            >{{ sectionName(section) }}</span
+          >
+          <span
+            v-if="gapOf(section)"
+            class="pd-tree__badge pd-tree__badge--with-icon"
+            :class="gapOf(section) === 'missing' ? 'pd-tree__badge--missing' : 'pd-tree__badge--warning'"
+            :title="gapHint(section)"
+          >
+            <VcIcon
+              :icon="GAP_BADGES[gapOf(section)!].icon"
+              size="xs"
+            />
+            <span class="pd-tree__badge-label">{{ $t(GAP_BADGES[gapOf(section)!].label) }}</span>
+            <span class="tw-sr-only">{{ gapHint(section) }}</span>
+          </span>
         </span>
         <span
           v-if="isComponentRef(section)"
@@ -105,7 +107,7 @@
       </div>
 
       <ul
-        v-if="canHoldBlocks(section) && expanded.has(section.id)"
+        v-if="designer.canHoldBlocks(section) && designer.expanded.has(section.id)"
         class="pd-tree__blocks"
       >
         <li
@@ -156,39 +158,27 @@
             </button>
           </div>
         </li>
-        <li>
-          <VcDropdown
-            :model-value="blockMenu === section.id"
-            :items="blockTypes(section)"
-            :floating="true"
-            placement="bottom-start"
-            @update:model-value="(open: boolean) => (blockMenu = open ? section.id : undefined)"
-            @item-click="(x: { type: string }) => addBlock(section.id, x.type)"
+        <li v-if="designer.blockTypes(section).length">
+          <AddBlock
+            v-slot="{ isActive, toggle, panelId }"
+            :designer="designer"
+            :section="section"
           >
-            <template #trigger="{ isActive, toggle: open }">
-              <button
-                type="button"
-                class="pd-tree__add pd-tree__add--block"
-                :aria-expanded="isActive"
-                @click="open"
-              >
-                <VcIcon
-                  icon="lucide-circle-plus"
-                  size="s"
-                />
-                {{ $t("SITE_BUILDER.DESIGNER.ADD_BLOCK") }}
-              </button>
-            </template>
-            <template #item="{ item }">
-              <span class="pd-tree__menu-item">
-                <VcIcon
-                  :icon="iconOf(item.schema)"
-                  size="s"
-                />
-                {{ item.schema.name ?? item.type }}
-              </span>
-            </template>
-          </VcDropdown>
+            <button
+              type="button"
+              class="pd-tree__add pd-tree__add--block"
+              aria-haspopup="menu"
+              :aria-expanded="isActive"
+              :aria-controls="panelId"
+              @click="toggle"
+            >
+              <VcIcon
+                icon="lucide-circle-plus"
+                size="s"
+              />
+              {{ $t("SITE_BUILDER.DESIGNER.ADD_BLOCK") }}
+            </button>
+          </AddBlock>
         </li>
       </ul>
     </li>
@@ -196,15 +186,16 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, reactive, ref, useTemplateRef, watch } from "vue";
+import { nextTick, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useSortable } from "@vueuse/integrations/useSortable";
-import { VcDropdown, VcIcon } from "@vc-shell/framework/ui";
+import { VcIcon } from "@vc-shell/framework/ui";
 import type { Item, Selection } from "../types";
 import type { Designer } from "../useDesigner";
 import { iconOf, itemTitle } from "../schema";
 import { isComponentRef } from "../document";
 import type { SectionGap } from "../customSections";
+import AddBlock from "./AddBlock.vue";
 
 const props = defineProps<{
   designer: Designer;
@@ -215,14 +206,11 @@ const props = defineProps<{
 const emit = defineEmits<{ hover: [sectionId: string | null] }>();
 
 const { t } = useI18n({ useScope: "global" });
-const blockMenu = ref<string>();
-const expanded = reactive(new Set<string>());
 
 const sectionName = (section: Item) =>
   isComponentRef(section)
     ? (props.designer.components.get(section.componentRef)?.name ?? t("SITE_BUILDER.DESIGNER.SHARED_COMPONENT"))
     : itemTitle(section, props.designer.sectionSchema(section.type), props.designer.languages.value.default);
-// A narrow tree shows only the icon, so each gap has its own.
 const GAP_BADGES: Record<SectionGap, { icon: string; label: string; hint: string }> = {
   missing: { icon: "lucide-circle-x", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING", hint: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING_HINT" },
   unpublished: { icon: "lucide-clock", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED", hint: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED_HINT" },
@@ -240,31 +228,15 @@ const isSelected = (id: string) => {
   const sel = props.designer.selection.value;
   return !!sel && sel.kind !== "page" && sel.id === id;
 };
-const canHoldBlocks = (section: Item) => !isComponentRef(section) && !!props.designer.sectionSchema(section.type)?.blocks?.length;
-const blockTypes = (section: Item) =>
-  (props.designer.sectionSchema(section.type)?.blocks ?? [])
-    .map((type) => ({ type, schema: props.designer.blockSchema(type) ?? { name: type } }))
-    .filter((x) => !x.schema.hidden && !blockTypeLocked(section, x));
-
-// The menu stays open on its own and would cover the rows below.
-function addBlock(sectionId: string, type: string) {
-  blockMenu.value = undefined;
-  props.designer.addBlock(sectionId, type);
-}
-
-function toggle(id: string) {
-  if (expanded.has(id)) expanded.delete(id);
-  else expanded.add(id);
-}
 
 function select(sel: Selection) {
-  props.designer.selection.value = sel;
+  props.designer.select(sel);
 }
 
 watch(
   () => props.designer.selection.value,
   (sel) => {
-    if (sel?.kind === "block" && props.sections.some((x) => x.id === sel.sectionId)) expanded.add(sel.sectionId);
+    if (sel?.kind === "block" && props.sections.some((x) => x.id === sel.sectionId)) props.designer.expand(sel.sectionId);
   },
 );
 

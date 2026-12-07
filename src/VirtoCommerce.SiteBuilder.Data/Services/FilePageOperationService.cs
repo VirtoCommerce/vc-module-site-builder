@@ -926,7 +926,7 @@ public class FilePageOperationService(
         return DiscardDraftInternalAsync(request, user, cancellationToken);
     }
 
-    /// <summary>Refused when nothing is published, as the draft is then the only copy.</summary>
+    /// <summary>Refused when nothing of a page or blog article is published, as its draft is then the only copy.</summary>
     private async Task<SiteBuilderOperationResult<FileDraftDiscard>> DiscardDraftInternalAsync(FileDraftDiscardOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
@@ -1038,7 +1038,7 @@ public class FilePageOperationService(
             return RefuseOnlyCopy();
         }
 
-        if (draft.Status == DraftDiscardStatus.Discarded)
+        if (draft.Status == DraftDiscardStatus.Discarded && draft.PublishedContent != null)
         {
             var record = ContentHistoryRecord.Create(ModuleConstants.GitHistory.DiscardedSummary, saveId, user);
             record.AddEntry(HistoryItem.ForThemeFile(path), draft.PublishedContent);

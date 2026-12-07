@@ -525,11 +525,12 @@ export async function productFacts(ctx: CatalogContext, id: string): Promise<Pro
   return { id: product.id, name: product.name, productType: product.productType, categories: [...categories.values()], properties };
 }
 
+/** Active pages only: a draft has no storefront address to preview a template at. */
 export async function searchPages(storeId: string, keyword?: string): Promise<{ name: string; permalink: string }[]> {
   const res = await call("/api/site-builder-pages/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ storeId, keyword: keyword?.trim() || undefined, skip: 0, take: 20 }),
+    body: JSON.stringify({ storeId, keyword: keyword?.trim() || undefined, lifecycle: "active", skip: 0, take: 20 }),
   });
   const results = ((await res.json()) as { results?: { name?: string; permalink?: string }[] }).results ?? [];
   return results.filter((x) => x.permalink).map((x) => ({ name: x.name || x.permalink!, permalink: `/${x.permalink!.replace(/^\/+/, "")}` }));

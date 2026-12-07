@@ -78,6 +78,17 @@ describe("SectionTree: names", () => {
 });
 
 describe("SectionTree: adding a section", () => {
+  it("expands an added section that can hold blocks and leaves the sections already there collapsed", async () => {
+    const wrapper = mountTree([{ id: "promo-1", type: "promo" }]);
+
+    designer.addSection("promo");
+    await nextTick();
+
+    const toggles = wrapper.findAll("button.pd-tree__toggle");
+    expect(toggles.map((x) => x.attributes("aria-expanded"))).toEqual(["false", "true"]);
+    expect(wrapper.findAll(".pd-tree__blocks")).toHaveLength(1);
+  });
+
   it("shows the designer's notice about the custom section types in the picker", async () => {
     designer.doc.value = { settings: { id: "settings", type: "settings" }, content: [] };
     const wrapper = mount(SectionTree, { props: { designer, customSectionsNotice: "Custom sections are shown as published." } });
@@ -191,5 +202,25 @@ describe("SectionTree: custom section types the storefront will not show", () =>
     await nextTick();
 
     expect(wrapper.findAll(".pd-tree__item .pd-tree__name").map((x) => x.attributes("title"))).toEqual(["Roastery in numbers", "Custom gone"]);
+  });
+
+  it("puts a section's badge under its name, so the badge takes none of the name's width", async () => {
+    designer.themeStatus.value = { publication: 3, drafts: [], newDrafts: [] };
+    const wrapper = mountTree([{ id: "gone-1", type: "custom-gone" }]);
+    await nextTick();
+
+    const label = wrapper.find(".pd-tree__row .pd-tree__label");
+    expect(label.findAll(":scope > *").map((x) => x.classes()[0])).toEqual(["pd-tree__name", "pd-tree__badge"]);
+  });
+
+  it("marks a section whose type is named custom- but breaks the naming rule as not found", async () => {
+    designer.themeStatus.value = { publication: 3, drafts: [], newDrafts: [] };
+    const wrapper = mountTree([
+      { id: "bad-1", type: "custom-Agent-Test" },
+      { id: "bad-2", type: "custom-agent-test-" },
+    ]);
+    await nextTick();
+
+    expect(wrapper.findAll(".pd-tree__item .pd-tree__badge-label").map((x) => x.text())).toEqual(["Not found", "Not found"]);
   });
 });

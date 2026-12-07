@@ -13,7 +13,8 @@ export interface CustomSectionType {
   css: string;
 }
 
-const TYPE = /^custom-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const TYPE_PREFIX = "custom-";
+const TYPE = new RegExp(`^${TYPE_PREFIX}[a-z0-9]+(?:-[a-z0-9]+)*$`);
 const TYPE_MAX_LENGTH = 64;
 
 /** A custom section type: its key always starts with `custom-`, which no other theme part does. */
@@ -31,10 +32,18 @@ export function customSectionTypeOf(path: string): CustomSectionPart | undefined
 /** Why the storefront will not show a section of a custom type: the theme lacks the type, or holds only a draft never published. */
 export type CustomSectionGap = "missing" | "unpublished";
 
-/** `sections` is the catalog the preview named, left out until it names one. */
-export function customSectionGap(type: string, theme: { sections?: Record<string, ItemSchema>; status?: ThemeStatus }): CustomSectionGap | undefined {
-  if (!isCustomSectionPart(type)) return undefined;
+/**
+ * `types` are the theme's custom types as it lists them, and `sections` the catalog the preview named; each is left
+ * out until known. A type that starts with `custom-` but breaks the naming rule is missing too: no type can have that name.
+ */
+export function customSectionGap(
+  type: string,
+  theme: { sections?: Record<string, ItemSchema>; status?: ThemeStatus; types?: readonly string[] },
+): CustomSectionGap | undefined {
+  if (!type.startsWith(TYPE_PREFIX)) return undefined;
+  if (!isCustomSectionPart(type)) return "missing";
   if (theme.status?.newDrafts.some((x) => customSectionTypeOf(x) === type)) return "unpublished";
+  if (theme.types && !theme.types.includes(type)) return "missing";
   return theme.sections && !(type in theme.sections) ? "missing" : undefined;
 }
 
@@ -43,7 +52,7 @@ export type SectionGap = CustomSectionGap | "notInStorefront";
 
 /** `sections` is the catalog known, left out until one is; a custom type is left to `customSectionGap`. */
 export const storefrontSectionGap = (type: string, sections: Record<string, ItemSchema> | undefined): SectionGap | undefined =>
-  !isCustomSectionPart(type) && sections && !(type in sections) ? "notInStorefront" : undefined;
+  !type.startsWith(TYPE_PREFIX) && sections && !(type in sections) ? "notInStorefront" : undefined;
 
 /** A block's type may be a section's, as the server looks it up: among the blocks, then among the sections. */
 export const storefrontBlockGap = (type: string, catalog: Pick<Schemas, "blocks" | "sections"> | undefined): SectionGap | undefined =>

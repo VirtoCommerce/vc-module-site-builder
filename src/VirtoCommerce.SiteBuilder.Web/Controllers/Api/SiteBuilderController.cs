@@ -601,7 +601,7 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
             return result.Succeeded ? Redirect(result.Value.Url) : result.ToRefusal();
         }
 
-        /// <summary>Refused when nothing is published, as the draft is then the only copy</summary>
+        /// <summary>Refused when nothing of a page or blog article is published, as its draft is then the only copy</summary>
         [HttpPost]
         [Route("discard-draft")]
         [Authorize(ModuleConstants.Security.Permissions.Update)]

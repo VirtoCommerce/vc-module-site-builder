@@ -7,6 +7,8 @@ namespace VirtoCommerce.SiteBuilder.Data.Validation;
 /// <summary>Shared, so that a path is checked the same way wherever a request names one.</summary>
 public static class SiteBuilderContentRules
 {
+    public const string VersionError = "The ETag must be the single strong ETag its read returned.";
+
     private const string EnvelopeError = nameof(EnvelopeError);
 
     public static IRuleBuilderOptions<T, string> ContentPath<T>(this IRuleBuilder<T, string> rule) =>
@@ -15,6 +17,8 @@ public static class SiteBuilderContentRules
             .WithMessage("A path is required.")
             .Must(SiteBuilderContentPaths.HasPathCharactersOnly)
             .WithMessage("Path \"{PropertyValue}\" contains \"\\\", \":\" or a control character.")
+            .Must(SiteBuilderContentPaths.HasNoEmptyOrDotNames)
+            .WithMessage("Path \"{PropertyValue}\" has an empty or \".\" name between slashes: write it without \"//\", \"./\" or a trailing \"/\".")
             .Must(SiteBuilderContentPaths.StaysInsideTheFolder)
             .WithMessage("Path \"{PropertyValue}\" must stay inside the store's content folder.")
             .Must(SiteBuilderContentPaths.HasPortableNames)
@@ -77,8 +81,9 @@ public static class SiteBuilderContentRules
             }
         });
 
+    [Obsolete("Not used by the designer's save, which checks a version after the paths, in DesignerOperationService. Use SiteBuilderContentVersion.IsWellFormed.")]
     public static IRuleBuilderOptions<T, string> ReadVersion<T>(this IRuleBuilder<T, string> rule, bool trim = false) =>
         rule
             .Must(eTag => string.IsNullOrWhiteSpace(eTag) || SiteBuilderContentVersion.IsWellFormed(trim ? eTag.Trim() : eTag))
-            .WithMessage("The ETag must be the single strong ETag its read returned.");
+            .WithMessage(VersionError);
 }
