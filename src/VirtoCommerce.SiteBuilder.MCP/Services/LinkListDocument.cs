@@ -126,10 +126,7 @@ public sealed record LinkListDocument(string Name, string Language, IList<LinkIn
             throw new McpException($"Every link list needs a name of up to {MaxTitleLength} characters.");
         }
 
-        var language = string.IsNullOrWhiteSpace(list.Language) ? defaultLanguage : list.Language.Trim();
-        language = languages.FirstOrDefault(x => x.EqualsIgnoreCase(language))
-            ?? throw new McpException($"The store has no language '{language}'. Its languages: {string.Join(", ", languages)}.");
-
+        var language = GetLanguage(list.Language, defaultLanguage, languages);
         if (list.Links is not { Length: > 0 })
         {
             throw new McpException($"'{name}' needs links: they replace the whole list. To delete a list, use Content → Link lists in the back office.");
@@ -147,6 +144,15 @@ public sealed record LinkListDocument(string Name, string Language, IList<LinkIn
         }
 
         return documents;
+    }
+
+    // The store's language as the store spells it; a list without one is in the store's default language.
+    private static string GetLanguage(string language, string defaultLanguage, ICollection<string> languages)
+    {
+        var wanted = string.IsNullOrWhiteSpace(language) ? defaultLanguage : language.Trim();
+
+        return languages.FirstOrDefault(x => x.EqualsIgnoreCase(wanted))
+            ?? throw new McpException($"The store has no language '{wanted}'. Its languages: {string.Join(", ", languages)}.");
     }
 
     private static LinkInput[] Check(string list, LinkInput[] links)

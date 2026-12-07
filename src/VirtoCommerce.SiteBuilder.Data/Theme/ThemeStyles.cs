@@ -266,19 +266,22 @@ public static class ThemeStyles
             return GetShapeError(token, content);
         }
 
-        if (announced[token] == null)
-        {
-            return GetUnknownTokenError(token);
-        }
+        return announced[token] == null
+            ? GetUnknownTokenError(token)
+            : GetValueError(token, GetTokenType(announced, token), content, families, paletteTokens);
+    }
 
+    // Why the value does not suit the token's type, else null.
+    private static string GetValueError(string token, string type, JToken content, HashSet<string> families, ISet<string> paletteTokens)
+    {
         var value = GetText(content);
-        return GetTokenType(announced, token) switch
+        return type switch
         {
             FontType => value != null && families.Contains(value) ? null : $"'{token}' names the font '{content}', which '{Fonts}' does not have",
             ColorType => paletteTokens?.Contains(value) != false && ThemePaletteValues.IsTokenName(value)
                 ? null
                 : $"'{token}' must be a palette token such as color_body_bg, not '{content}'",
-            var type => GetExpected(type, value) is { } expected ? $"'{token}' must be {expected}, not '{content}'" : null,
+            _ => GetExpected(type, value) is { } expected ? $"'{token}' must be {expected}, not '{content}'" : null,
         };
     }
 
