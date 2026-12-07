@@ -209,9 +209,10 @@ public class TemplateTools(
         "A template never published has no other copy, so its deletion cannot be undone. product, category and page cannot be " +
         "deleted. A template that a template rule or a page names is not deleted: the dry run lists them in errors; give those rules " +
         "(edit_template_rules) and pages (edit_page_draft, set_page_settings template; a published page then publish_page) another " +
-        "template first. Call it with dryRun first, show the user its warnings (the confirmation names only the call's " +
-        "arguments), and delete with the version_token it returns. The user confirms the deletion in the chat; a client that " +
-        "cannot ask refuses it, and the user deletes the template in the designer instead. Returns the deletion, with the template's path.")]
+        "template first. product.b2c is deleted whatever names it: the storefront has a product.b2c of its own. Call it with " +
+        "dryRun first, show the user its warnings (the confirmation names only the call's arguments), and delete with the " +
+        "version_token it returns. The user confirms the deletion in the chat; a client that cannot ask refuses it, and the " +
+        "user deletes the template in the designer instead. Returns the deletion, with the template's path.")]
     public async Task<ThemeFileChange> DeleteTemplate(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
@@ -272,6 +273,11 @@ public class TemplateTools(
             throw new McpException("Pass template_key, the template to delete, for example 'product.bicycles'.");
         }
 
+        if (!ThemeStorage.IsTemplateKey(key))
+        {
+            throw new McpException("template_key must be a template key: product, category or page with an alternate name, such as 'product.bicycles'.");
+        }
+
         if (!ThemeTemplateDeletion.IsDeletable(key))
         {
             throw new McpException(ThemeTemplateService.NotDeletableMessage);
@@ -308,7 +314,7 @@ public class TemplateTools(
         }
 
         ThemeFiles.EnsureSaved(result, change.ObjectName, Templates, change.StoreId,
-            $"Read it again with search_templates (template_key '{key}') and delete that version.");
+            $"Read it again with search_templates (template_key '{key}') and delete that version.", "deleted");
     }
 
     private static void ValidateEdit(string key, string type, PageEditOperation[] operations, string layout)
@@ -495,8 +501,7 @@ public class TemplateTools(
 
 public static class ThemeTemplates
 {
-    // The storefront has these whatever the theme holds, so a rule may pick them without a theme file.
-    public static readonly string[] BuiltIn = ["product", "product.b2c", "category", "page"];
+    public static readonly IReadOnlyList<string> BuiltIn = ThemeTemplateDeletion.BuiltIn;
 
     public static async Task<IList<ThemeTemplate>> ListAsync(ISiteBuilderContentQueryService contentQueryService, ClaimsPrincipal user, string storeId,
         CancellationToken cancellationToken)

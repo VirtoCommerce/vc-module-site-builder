@@ -50,9 +50,10 @@ public class SiteThemeStates(
             Available = true,
             Publication = status.Value.Publication,
             DraftFiles = status.Value.Drafts.Count,
-            Templates = templates.Count,
-            TemplatesWithDrafts = templates.Where(x => x.HasDraft).Select(x => x.Key).ToList(),
+            Templates = templates.Count(x => !x.Deleted),
+            TemplatesWithDrafts = templates.Where(x => x.HasDraft && !x.Deleted).Select(x => x.Key).ToList(),
             UnpublishedTemplates = templates.Where(x => !x.Published).Select(x => x.Key).ToList(),
+            DeletedTemplates = templates.Where(x => x.Deleted).Select(x => x.Key).ToList(),
         };
 
         if (status.Value.Publication == null)

@@ -7,6 +7,7 @@ using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.Platform.Core.Common;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.ChangePreview;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
@@ -22,6 +23,8 @@ public class ThemeOperationService(
     IThemeTemplateService themeTemplateService) : IThemeOperationService
 {
     private const string NoHistoryWarning = "The store keeps no content history, so who last changed the drafts is not known.";
+    private const string NotTemplateKeyError = "key must be a template key: product, category or page with an alternate name, such as 'product.with-video'.";
+    private const string TemplateVersionRequiredError = "Read the template with designer/theme-file and send its ETag before deleting it.";
 
     public virtual Task<SiteBuilderOperationResult<ThemePublicationPointer>> PublishAsync(ThemePublishOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default)
@@ -84,9 +87,24 @@ public class ThemeOperationService(
             return refused.As<ThemeTemplateDeleteResult>();
         }
 
+        if (request.Key == null || !ThemeStorage.IsTemplateKey(request.Key))
+        {
+            return SiteBuilderOperationResult.Invalid(NotTemplateKeyError).As<ThemeTemplateDeleteResult>();
+        }
+
         if (!ThemeTemplateDeletion.IsDeletable(request.Key))
         {
             return SiteBuilderOperationResult.Invalid(ThemeTemplateService.NotDeletableMessage).As<ThemeTemplateDeleteResult>();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ETag))
+        {
+            return SiteBuilderOperationResult.VersionRequired(TemplateVersionRequiredError).As<ThemeTemplateDeleteResult>();
+        }
+
+        if (!SiteBuilderContentVersion.IsWellFormed(request.ETag.Trim()))
+        {
+            return SiteBuilderOperationResult.Invalid(SiteBuilderContentRules.VersionError).As<ThemeTemplateDeleteResult>();
         }
 
         try
@@ -156,11 +174,10 @@ public class ThemeOperationService(
             else
             {
                 change.AddField(Status, Draft, Published);
-            }
-
-            if (historyKept)
-            {
-                historyKept = await AddAuthorAsync(storeId, change, preview, cancellationToken);
+                if (historyKept)
+                {
+                    historyKept = await AddAuthorAsync(storeId, change, preview, cancellationToken);
+                }
             }
         }
 

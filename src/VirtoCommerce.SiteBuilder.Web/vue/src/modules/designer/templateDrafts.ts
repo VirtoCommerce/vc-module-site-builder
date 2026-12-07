@@ -5,11 +5,12 @@ import type { ThemeStatus } from "./themePublication";
 
 // The storefront takes the draft's templates in place of all the published ones, so a draft has every template or none.
 
-export const draftedTemplateKeys = (status: ThemeStatus | undefined): string[] =>
-  [...new Set((status?.drafts ?? []).map((x) => templateKeyOf(x)).filter((x): x is string => !!x))].sort(byCodeUnit);
+const templateKeysOf = (paths: string[] | undefined): string[] =>
+  [...new Set((paths ?? []).map((x) => templateKeyOf(x)).filter((x): x is string => !!x))].sort(byCodeUnit);
 
-export const deletedTemplateKeys = (status: ThemeStatus | undefined): string[] =>
-  [...new Set((status?.deletedDrafts ?? []).map((x) => templateKeyOf(x)).filter((x): x is string => !!x))].sort(byCodeUnit);
+export const draftedTemplateKeys = (status: ThemeStatus | undefined): string[] => templateKeysOf(status?.drafts);
+
+export const deletedTemplateKeys = (status: ThemeStatus | undefined): string[] => templateKeysOf(status?.deletedDrafts);
 
 export interface ThemeFileSource<T> {
   keys: () => Promise<string[]>;
@@ -65,7 +66,10 @@ export function savedThemeFilesReader<T>(
 /** Every template, drafted or not: the switcher shows the name each one's settings hold, a deleted one's as published. */
 export const savedTemplatesReader = () =>
   savedThemeFilesReader<PageDocument>(
-    (status) => draftedTemplateKeys(status).filter((key) => !deletedTemplateKeys(status).includes(key)),
+    (status) => {
+      const deleted = deletedTemplateKeys(status);
+      return draftedTemplateKeys(status).filter((key) => !deleted.includes(key));
+    },
     (doc) => ({ settings: doc.settings, content: doc.content }),
     { withoutDraft: true },
   );

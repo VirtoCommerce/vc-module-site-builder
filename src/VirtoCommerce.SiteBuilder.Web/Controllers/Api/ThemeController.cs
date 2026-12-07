@@ -59,6 +59,7 @@ public class ThemeController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
     public async Task<ActionResult<ThemeTemplateDeleteResult>> DeleteTemplate([FromQuery] string storeId, [FromQuery] string key, [FromQuery] string eTag,
         CancellationToken cancellationToken = default)
     {

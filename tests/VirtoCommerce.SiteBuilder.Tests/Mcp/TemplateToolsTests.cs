@@ -475,7 +475,11 @@ public sealed class TemplateToolsTests : IAsyncDisposable
         await SeedAsync();
         _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
 
-        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video" },
+        var dryRun = (await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "product.video", dryRun = true }))
+            .EnsureSucceeded().Read<ThemeFileChange>();
+
+        var result = await _context.CallAsync(Designer(), "delete_template",
+            new { store_id = StoreA, template_key = "product.video", version_token = Assert.Single(dryRun.VersionTokens).Value },
             new McpToolCallOptions { DeclineConfirmation = true });
 
         Assert.Equal(McpToolCallOutcome.Declined, result.Outcome);
@@ -494,6 +498,17 @@ public sealed class TemplateToolsTests : IAsyncDisposable
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("Only an alternate template", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AKeyThatIsNoTemplateKey_IsRefusedAsSuch()
+    {
+        await SeedAsync();
+
+        var result = await _context.CallAsync(Designer(), "delete_template", new { store_id = StoreA, template_key = "Product.Video", dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("template_key must be a template key", result.Error, StringComparison.Ordinal);
     }
 
     [Fact]

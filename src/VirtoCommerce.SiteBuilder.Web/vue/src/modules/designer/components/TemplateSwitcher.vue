@@ -190,9 +190,8 @@ const TYPE_LABELS: Record<PageType, string> = {
 };
 const TYPE_ICONS: Record<PageType, string> = { product: "lucide-package", category: "lucide-layout-grid", page: "lucide-layout-template" };
 
-const isDeleted = (key: string) => !!props.deleted?.includes(key);
 /** The default is listed even without a file, because the site has a built-in one. */
-const keysOf = (type: PageType) => [type, ...props.keys.filter((key) => key !== type && pageTypeOf(key) === type && !isDeleted(key))];
+const keysOf = (type: PageType) => [type, ...props.keys.filter((key) => key !== type && pageTypeOf(key) === type)];
 const deletedOf = (type: PageType) => (props.deleted ?? []).filter((key) => pageTypeOf(key) === type && isDeletableTemplate(key));
 const nameOf = (key: string) => (key.includes(".") ? alternateName(key, props.templateNames) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
 

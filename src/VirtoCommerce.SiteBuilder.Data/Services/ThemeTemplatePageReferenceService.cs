@@ -36,7 +36,7 @@ public class ThemeTemplatePageReferenceService(Func<ISiteBuilderRepository> repo
             .ToListAsync(cancellationToken);
 
         var naming = versions
-            .Where(x => x.GroupId != null && NamesTemplate(x.PageContent, key))
+            .Where(x => NamesTemplate(x.PageContent, key))
             .GroupBy(x => x.GroupId, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(x => x.Key, x => x.Any(version => version.Status == Published), StringComparer.OrdinalIgnoreCase);
         if (naming.Count == 0)
@@ -73,6 +73,6 @@ public class ThemeTemplatePageReferenceService(Func<ISiteBuilderRepository> repo
         var settings = SiteBuilderPageDocument.Read(content)?.Settings;
 
         return settings?[TemplateSetting] is JsonValue value && value.TryGetValue<string>(out var template) &&
-               string.Equals(template.Trim(), key, StringComparison.Ordinal);
+               string.Equals(template, key, StringComparison.Ordinal);
     }
 }

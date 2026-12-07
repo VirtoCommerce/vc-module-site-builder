@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted, type ThemeFileSource } from "../src/modules/designer/templateDrafts";
+import { deletedTemplateKeys, draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted, type ThemeFileSource } from "../src/modules/designer/templateDrafts";
 import type { ThemeStatus } from "../src/modules/designer/themePublication";
 import type { Item, PageDocument } from "../src/modules/designer/types";
 
@@ -35,6 +35,17 @@ test("draftedTemplateKeys: the templates among the theme files with a draft", ()
   );
   assert.deepEqual(draftedTemplateKeys(status(["config/brand.json"])), []);
   assert.deepEqual(draftedTemplateKeys(undefined), []);
+});
+
+test("deletedTemplateKeys: the templates whose draft deletes them", () => {
+  const deleting: ThemeStatus = {
+    ...status(["templates/product.old.json", "templates/product.json", "templates/page.landing.json", "config/brand.json"]),
+    deletedDrafts: ["templates/page.landing.json", "templates/product.old.json", "config/brand.json"],
+  };
+
+  assert.deepEqual(deletedTemplateKeys(deleting), ["page.landing", "product.old"]);
+  assert.deepEqual(deletedTemplateKeys(status([])), []);
+  assert.deepEqual(deletedTemplateKeys(undefined), []);
 });
 
 test("no template with a draft: every template is still read, as published, for its name", async () => {

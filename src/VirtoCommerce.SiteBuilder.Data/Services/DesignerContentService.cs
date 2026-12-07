@@ -65,6 +65,7 @@ public class DesignerContentService(
             .SelectMany(x => contentGuard.GuardThemeFile(SiteBuilderContentPaths.GetPathInTheme(x.Key), x.Value, catalogs[SiteBuilderContentPaths.GetThemeName(x.Key)]).Errors)
             .Concat(customSectionResults.Values.SelectMany(ThemeCustomSections.GetErrors))
             .Concat(files.SelectMany(x => GetSectionGroupErrors(x.Key, x.Value, catalogs, customSections)))
+            .Concat(GetDeletionErrors(files))
             .ToList();
         if (errors.Count > 0)
         {
@@ -248,6 +249,22 @@ public class DesignerContentService(
             else if (state == ThemeTemplateMainSectionState.Hidden && current != ThemeTemplateMainSectionState.Hidden)
             {
                 errors.Add($"{file}: the template's main section '{mainSection}' cannot be hidden");
+            }
+        }
+
+        return errors;
+    }
+
+    /// <summary>A template is deleted with its own request, which checks the rules and pages that name it.</summary>
+    protected virtual IList<string> GetDeletionErrors(IDictionary<string, JToken> files)
+    {
+        var errors = new List<string>();
+        foreach (var (path, content) in files)
+        {
+            var file = SiteBuilderContentPaths.GetPathInTheme(path);
+            if (ThemeTemplateDeletion.IsDeletion(file, content?.ToString(Formatting.None)))
+            {
+                errors.Add($"{file}: a save cannot delete the template; delete it with DELETE theme/template");
             }
         }
 

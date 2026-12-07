@@ -1199,6 +1199,18 @@ public class DesignerSaveTests
     }
 
     [Fact]
+    public async Task SaveTemplates_DeletionMarkerInAnAlternateTemplate_ReturnsBadRequestAndWritesNothing()
+    {
+        const string alternate = "default/templates/product.with-video.json";
+
+        var result = await Builder().SaveTemplates("s1", null, ThemeFiles((alternate, ThemeTemplateDeletion.Tombstone)), draft: true);
+
+        const string error = "templates/product.with-video.json: a save cannot delete the template; delete it with DELETE theme/template";
+        Assert.Equal($$"""{"error":"The theme is not valid: {{error}}","errors":["{{error}}"]}""", PlatformJson.SerializeBody(Assert.IsType<BadRequestObjectResult>(result)));
+        Assert.False(_live.Files.ContainsKey(Theme($"{alternate}-draft")));
+    }
+
+    [Fact]
     public async Task SaveTemplates_DraftKeepingTheMainSectionTheDraftHidesAlready_SavesIt()
     {
         _live.Files[Theme(Template)] = TemplateOf(("product-info", false));

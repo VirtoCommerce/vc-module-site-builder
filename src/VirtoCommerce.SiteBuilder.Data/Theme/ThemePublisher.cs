@@ -189,7 +189,7 @@ public class ThemePublisher(
 
         var errors = ValidateThemeSource(source, validationCatalog, includeDrafts)
             .Concat(customSectionErrors)
-            .Concat(await ValidateDeletedTemplatesAsync(storeId, source, requestToken))
+            .Concat(await ValidateDeletedTemplatesAsync(storeId, source, cancellationToken))
             .ToList();
         if (errors.Count > 0)
         {
@@ -259,12 +259,12 @@ public class ThemePublisher(
 
     /// <summary>
     /// A template the publication deletes must be named by no rule it puts live and by no page of the store, as a page or a rule naming it would
-    /// get the default template without a word.
+    /// get the default template without a word; one the storefront has built in may stay named.
     /// </summary>
     protected virtual async Task<IList<string>> ValidateDeletedTemplatesAsync(string storeId, ThemeSource source, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
-        foreach (var key in source.DeletedTemplates.Order(StringComparer.Ordinal))
+        foreach (var key in source.DeletedTemplates.Where(x => !ThemeTemplateDeletion.IsBuiltIn(x)).Order(StringComparer.Ordinal))
         {
             var references = ThemeTemplateDeletion.FindRules(source.Rules, key)
                 .Concat(await templatePageReferenceService.FindAsync(storeId, key, cancellationToken))

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deleteConfirmation, deleteTemplateUrl, describeReferences, isDeletableTemplate, parseDeletion, parseReferences } from "../src/modules/designer/templateDelete";
-import { deletedTemplateKeys } from "../src/modules/designer/templateDrafts";
 
 const query = (url: string) => Object.fromEntries(new URL(url, "https://admin.example").searchParams);
 
@@ -24,7 +23,7 @@ test("parseReferences reads the rules and pages of a 409 answer and skips the re
   const body = {
     error: "in use",
     references: [
-      { kind: "rule", id: "bikes", name: "product", position: 2, published: false },
+      { kind: "rule", id: "bikes", pageType: "product", position: 2, published: false },
       { kind: "page", id: "g1", name: "Spring sale", permalink: "/spring", cultureName: "en-US", published: true },
       { kind: "shelf", id: "x" },
       { kind: "page" },
@@ -33,8 +32,8 @@ test("parseReferences reads the rules and pages of a 409 answer and skips the re
   };
 
   assert.deepEqual(parseReferences(body), [
-    { kind: "rule", id: "bikes", name: "product", position: 2, permalink: undefined, cultureName: undefined, published: false },
-    { kind: "page", id: "g1", name: "Spring sale", position: undefined, permalink: "/spring", cultureName: "en-US", published: true },
+    { kind: "rule", id: "bikes", pageType: "product", name: undefined, position: 2, permalink: undefined, cultureName: undefined, published: false },
+    { kind: "page", id: "g1", pageType: undefined, name: "Spring sale", position: undefined, permalink: "/spring", cultureName: "en-US", published: true },
   ]);
   assert.deepEqual(parseReferences({ error: "in use" }), []);
   assert.deepEqual(parseReferences(undefined), []);
@@ -56,7 +55,7 @@ test("describeReferences lists the rules first, then the pages, with their langu
     describeReferences(
       [
         { kind: "page", id: "g1", name: "Sale", permalink: "/sale", cultureName: "de-DE", published: false },
-        { kind: "rule", id: "bikes", name: "product", position: 2 },
+        { kind: "rule", id: "bikes", pageType: "product", position: 2 },
         { kind: "page", id: "g2", permalink: "/home", published: true },
       ],
       t,
@@ -69,23 +68,11 @@ test("describeReferences lists the rules first, then the pages, with their langu
   );
 });
 
-test("deletedTemplateKeys reads the keys of the templates whose draft deletes them", () => {
-  const status = {
-    drafts: ["templates/product.old.json", "templates/page.landing.json", "config/brand.json"],
-    newDrafts: [],
-    deletedDrafts: ["templates/page.landing.json", "templates/product.old.json", "config/brand.json"],
-  };
-
-  assert.deepEqual(deletedTemplateKeys(status), ["page.landing", "product.old"]);
-  assert.deepEqual(deletedTemplateKeys({ drafts: [], newDrafts: [] }), []);
-  assert.deepEqual(deletedTemplateKeys(undefined), []);
-});
-
 test("describeReferences lists at most ten references and counts the others in one more line", () => {
   const t = (key: string, values?: Record<string, unknown>) => `${key.split(".").pop()} ${JSON.stringify(values)}`;
   const pages = Array.from({ length: 100 }, (_, i) => ({ kind: "page" as const, id: `g${i}`, name: `P${i}`, permalink: `/p${i}`, published: true }));
 
-  const lines = describeReferences([{ kind: "rule", id: "bikes", name: "product", position: 1 }, ...pages], t);
+  const lines = describeReferences([{ kind: "rule", id: "bikes", pageType: "product", position: 1 }, ...pages], t);
 
   assert.equal(lines.length, 11);
   assert.match(lines[0], /^DELETE_REF_RULE/);

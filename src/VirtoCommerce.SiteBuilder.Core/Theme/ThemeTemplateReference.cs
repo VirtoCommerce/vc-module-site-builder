@@ -12,7 +12,10 @@ public class ThemeTemplateReference
     /// <summary>The rule's id, or the page's (its page group's) id.</summary>
     public string Id { get; set; }
 
-    /// <summary>The page type of a rule's list (product, category or page); the page's name for a page.</summary>
+    /// <summary>For a rule, the page type of its list: product, category or page.</summary>
+    public string PageType { get; set; }
+
+    /// <summary>For a page, its name.</summary>
     public string Name { get; set; }
 
     /// <summary>For a rule, its position in the list of its page type, counted from 1.</summary>

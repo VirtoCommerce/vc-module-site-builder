@@ -27,6 +27,8 @@ public class ThemeTemplateService(
             throw new ArgumentException(NotDeletableMessage, nameof(key));
         }
 
+        ArgumentException.ThrowIfNullOrWhiteSpace(eTag);
+
         return DeleteInternalAsync(storeId, key, eTag, cancellationToken);
     }
 
@@ -70,7 +72,7 @@ public class ThemeTemplateService(
         var draftFile = storage.GetDraftPath(file);
         var draft = await storage.ReadAsync(draftFile);
         var published = await storage.ExistsAsync(file);
-        if (ThemeTemplateDeletion.IsTombstone(draft) || (draft == null && !published))
+        if (ThemeTemplateDeletion.IsDeletion(file, draft) || (draft == null && !published))
         {
             throw new KeyNotFoundException($"The theme has no template '{key}'.");
         }
@@ -80,14 +82,11 @@ public class ThemeTemplateService(
         result.Path = storage.GetPath(file);
         result.Published = published;
 
-        if (!string.IsNullOrWhiteSpace(eTag))
+        // the version of the template as the designer reads it: its draft, else its live file
+        var current = draft ?? await storage.ReadAsync(file);
+        if (!string.Equals(SiteBuilderContentVersion.CreateForThemeFile(storeId, result.Path, current), eTag.Trim(), StringComparison.Ordinal))
         {
-            // the version of the template as the designer reads it: its draft, else its live file
-            var current = draft ?? await storage.ReadAsync(file);
-            if (!string.Equals(SiteBuilderContentVersion.CreateForThemeFile(storeId, result.Path, current), eTag.Trim(), StringComparison.Ordinal))
-            {
-                throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.ThemeFileMessage);
-            }
+            throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.ThemeFileMessage);
         }
 
         result.References = await FindReferencesAsync(storeId, storage, key, cancellationToken);
@@ -110,10 +109,15 @@ public class ThemeTemplateService(
         return result;
     }
 
-    /// <summary>The rules the next publication puts live, its draft or its live file, and the pages of the store.</summary>
+    /// <summary>The rules the next publication puts live, its draft or its live file, and the pages of the store; none for a built-in template.</summary>
     protected virtual async Task<IList<ThemeTemplateReference>> FindReferencesAsync(string storeId, IThemeStorage storage, string key,
         CancellationToken cancellationToken)
     {
+        if (ThemeTemplateDeletion.IsBuiltIn(key))
+        {
+            return [];
+        }
+
         var rulesFile = ThemeStorage.TemplateRulesFile;
         var rules = await storage.ReadAsync(storage.GetDraftPath(rulesFile)) ?? await storage.ReadAsync(rulesFile);
         var pages = await pageReferenceService.FindAsync(storeId, key, cancellationToken);

@@ -41,9 +41,11 @@ of `config/settings_data.json`: `logo_image`, `logo_inverted_image` and `favicon
 A deleted template's draft holds the deletion marker `{"$deleted":true}` in place of a document. Only an alternate
 template, such as `templates/product.with-video.json`, is deleted this way: in `product`, `category` or `page` the
 marker is content like any other, a document with no sections. The designer reads a deleted template as no file
-(`designer/theme-file` answers no `content`), so a save over it writes the template again. A publication removes the
-live file, and is refused while a template rule or a database page names the template; a Discard of the draft brings
-the template back. A template never published has no live file and goes with its draft at once.
+(`designer/theme-file` answers no `content`), so a save over it writes the template again; a save of the marker itself
+is refused, as a template is deleted with `DELETE api/site-builder/theme/template`. A publication removes the live file,
+and is refused while a template rule or a database page names the template, unless the storefront has the template
+built in (`product.b2c`), as they then get the storefront's own; a Discard of the draft brings the template back. A
+template never published has no live file and goes with its draft at once.
 
 ### Theme settings
 
@@ -590,7 +592,7 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 |---|---|---|
 | `POST api/site-builder/theme/publish?storeId&catalogHash` | `builder:publish` | `{ publication }`; 400 `{ error, errors }` when it names no catalog or the theme does not fit it |
 | `GET api/site-builder/theme/status?storeId` | `builder:read` | `{ publication, drafts, newDrafts, deletedDrafts }`: the current publication, left out before the first, the theme files with a draft by their path in the theme (`templates/product.json`, `config/template_rules.json`), those of them with no live file, whose Discard deletes the file, a custom section type's the type ([Discard](history-api.md#discard)), and those that delete a template ([Theme files](#theme-files)) |
-| `DELETE api/site-builder/theme/template?storeId&key&eTag` | `builder:read` for the store, `builder:update`, `builder:templates` | `{ key, path, published, references }`: deletes an alternate template in the theme's draft ([Theme files](#theme-files)); `eTag` is the version `designer/theme-file` answered, and without it the template is deleted whatever it holds. 400 for `product`, `category` or `page`; 404 when the theme has no such template or its draft deletes it already; 409 `{ error, errors, references[] }` while a template rule or a database page names it, and nothing is deleted; 412 when the template changed since `eTag` was read |
+| `DELETE api/site-builder/theme/template?storeId&key&eTag` | `builder:read` for the store, `builder:update`, `builder:templates` | `{ key, path, published, references }`: deletes an alternate template in the theme's draft ([Theme files](#theme-files)); `eTag` is the version `designer/theme-file` answered, and only that version is deleted. 400 for `product`, `category` or `page`, a key that is not a template key, or an `eTag` that is not one the read answered; 404 when the theme has no such template or its draft deletes it already; 409 `{ error, errors, references[] }` while a template rule (`{ kind: "rule", id, pageType, position }`) or a database page (`{ kind: "page", id, name, permalink, cultureName, published }`) names it, and nothing is deleted, unless the storefront has the template built in (`product.b2c`); 412 when the template changed since `eTag` was read; 428 without `eTag` |
 | `POST api/site-builder/save?storeId&theme&draft&catalogHash`, the files as the body | `builder:update`; `builder:templates` or `builder:theme` by theme file | 200; 400 `{ error, errors }` when a theme file does not fit the catalog it names; 400 `{ error }` for a live theme write, for a theme file outside the store's theme folder, for a file under `snapshots/` or `catalogs/`, or for any other file the [table](#theme-files) does not list; a live write of a page needs `builder:publish` |
 | `GET api/site-builder/designer/theme-file?storeId&path` | `builder:read` | `{ path, content?, eTag }`: a theme file as the designer edits it and its version, see [Save](history-api.md#save) |
 | `POST api/site-builder/designer/save?storeId&catalogHash` | see [Save](history-api.md#save) | the designer's Save: the page and the theme files as drafts, all or nothing, one version; 400 when theme files go without `catalogHash`; 412 when one was saved by someone else since it was read |

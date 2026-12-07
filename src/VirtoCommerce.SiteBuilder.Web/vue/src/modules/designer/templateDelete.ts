@@ -9,7 +9,9 @@ export interface TemplateReference {
   kind: "rule" | "page";
   /** the rule's id, or the page's */
   id: string;
-  /** the rule's page type, or the page's name */
+  /** the rule's page type */
+  pageType?: string;
+  /** the page's name */
   name?: string;
   /** a rule's number in its list, from 1 */
   position?: number;
@@ -44,7 +46,6 @@ export function deleteTemplateUrl(storeId: string, key: string, eTag?: string) {
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
 
-/** The references of a 409 answer, those that can be read. */
 export function parseReferences(body: unknown): TemplateReference[] {
   const list = isRecord(body) && Array.isArray(body.references) ? body.references : [];
   return list.flatMap((x): TemplateReference[] => {
@@ -53,6 +54,7 @@ export function parseReferences(body: unknown): TemplateReference[] {
       {
         kind: x.kind,
         id: x.id as string,
+        pageType: text(x.pageType),
         name: text(x.name),
         position: typeof x.position === "number" ? x.position : undefined,
         permalink: text(x.permalink),
@@ -68,10 +70,9 @@ export function parseDeletion(body: unknown, key: string): TemplateDeletion {
   return { key, path: text(value.path) ?? "", published: value.published !== false };
 }
 
-/** The references a notification lists; the rest are counted in one more line. */
 export const LISTED_REFERENCES = 10;
 
-/** The rules first, then the pages: at most `max` lines, and one more that counts the others. */
+/** Any number of pages may name a template, so a notification lists the first ones and counts the others. */
 export function describeReferences(
   references: TemplateReference[],
   t: (key: string, values?: Record<string, unknown>) => string,

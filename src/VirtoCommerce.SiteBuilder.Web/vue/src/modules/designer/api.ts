@@ -259,7 +259,6 @@ async function findLiveThemeFile(storeId: string, path: string): Promise<unknown
   return res && jsonOf(res);
 }
 
-/** A rule or a page names the template, so it was not deleted. */
 export class TemplateInUseError extends Error {
   constructor(readonly references: TemplateReference[]) {
     super("The template is in use");
