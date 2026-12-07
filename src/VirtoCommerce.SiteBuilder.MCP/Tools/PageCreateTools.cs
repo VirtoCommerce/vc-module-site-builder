@@ -9,6 +9,8 @@ using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
+using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
@@ -28,6 +30,7 @@ public class PageCreateTools(
     ISiteBuilderPageListService pageListService,
     IGroupedPageOperationService groupedPageOperationService,
     IMultilanguagePageOperationService multilanguagePageOperationService,
+    ISchemaCatalogService schemaCatalogService,
     SectionTypeFindings sectionTypeFindings,
     PageEditSourcesFactory editSourcesFactory)
 {
@@ -43,9 +46,11 @@ public class PageCreateTools(
     [McpPermission(Read)]
     [Authorize(Create)]
     [Description("Create a database page as a draft; customers see it only after it is published (publish_page). kind " +
-        "'landing_page' (default) creates a Landing Page in store_id: empty, or a copy of another page (copy_of_page_id: " +
+        "'landing_page' (default) creates a Landing Page in store_id: blank, or a copy of another page (copy_of_page_id: " +
         "a page used as a template, with its sections, audience and dates), and with sections added or changed right " +
-        "away by the operations of edit_page_draft. kind 'language_version' adds the missing language of a " +
+        "away by the operations of edit_page_draft. Where the store's storefront has the breadcrumbs and page-heading sections, a " +
+        "blank page starts with a breadcrumbs section, which positions count and which needs no second one; otherwise it starts " +
+        "with no sections. kind 'language_version' adds the missing language of a " +
         "Multilanguage Page, starting from its source language's content. kind 'multilanguage_page_copy' copies a " +
         "Multilanguage Page with every language version. Returns the new page's id, its settings and sections; read it " +
         "with search_site_pages (page_id) for its version_token before editing it with edit_page_draft. A page of any kind that " +
@@ -62,7 +67,7 @@ public class PageCreateTools(
         [Description("landing_page: language code of the page, for example en-US. language_version: the language to add, one of the store's languages.")] string language = null,
         [Description("landing_page: id of a page to copy (search_site_pages); its draft, or its published version when it has no draft, is copied.")] string copy_of_page_id = null,
         [Description("language_version and multilanguage_page_copy: id of the Multilanguage Page (the id of its row in search_site_pages).")] string multilanguage_page_id = null,
-        [Description("language_version: false to start the new language empty instead of from the source language's content.")] bool copy_content = true,
+        [Description("language_version: false to start the new language as a blank page instead of from the source language's content.")] bool copy_content = true,
         [Description("landing_page: changes to the page's sections and page settings, as the operations of edit_page_draft, applied in order to the new (or copied) page.")] PageEditOperation[] sections = null,
         [Description("true to check the page and return what would be created, without creating it.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
@@ -94,24 +99,15 @@ public class PageCreateTools(
             CultureName = arguments.Language,
             Visibility = true,
         };
-        var content = DefaultPageContent;
+        string content = null;
 
         if (!string.IsNullOrEmpty(arguments.CopyOfPageId))
         {
             content = await CopyFromSourcePageAsync(user, page, arguments, cancellationToken);
         }
 
-        if (string.IsNullOrWhiteSpace(page.StoreId))
-        {
-            throw new McpException("Pass store_id: the store of the new page.");
-        }
-
-        await authorizationService.EnsureAllowedAsync(user, page, page.StoreId);
-
-        if (string.IsNullOrWhiteSpace(page.Name))
-        {
-            throw new McpException("Pass name: the name of the new page.");
-        }
+        await EnsureCanCreateAsync(user, page);
+        content ??= await schemaCatalogService.GetNewPageContentAsync(page.StoreId, cancellationToken);
 
         var editor = PageDocumentEditor.Read(content);
         if (editor == null || editor.IsLegacyShape)
@@ -134,6 +130,21 @@ public class PageCreateTools(
         ThemeFiles.AddSchemaWarnings(change, editor, page.StoreId);
 
         return change;
+    }
+
+    private async Task EnsureCanCreateAsync(ClaimsPrincipal user, CreateGroupedPageRequest page)
+    {
+        if (string.IsNullOrWhiteSpace(page.StoreId))
+        {
+            throw new McpException("Pass store_id: the store of the new page.");
+        }
+
+        await authorizationService.EnsureAllowedAsync(user, page, page.StoreId);
+
+        if (string.IsNullOrWhiteSpace(page.Name))
+        {
+            throw new McpException("Pass name: the name of the new page.");
+        }
     }
 
     private async Task<string> CopyFromSourcePageAsync(ClaimsPrincipal user, CreateGroupedPageRequest page, LandingPageArguments arguments, CancellationToken cancellationToken)

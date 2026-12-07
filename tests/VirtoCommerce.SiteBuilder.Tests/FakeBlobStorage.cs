@@ -20,6 +20,9 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
 
     public List<string> Written { get; } = [];
 
+    // when a write last opened a file, as the providers report it; a file set by a test has none
+    public Dictionary<string, DateTime> Modified { get; } = new(StringComparer.Ordinal);
+
     public List<string> Read { get; } = [];
 
     // every path whose blob is looked up, as a read is first, there or not
@@ -58,6 +61,7 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
         public Task<Stream> OpenWriteAsync(string blobUrl)
         {
             var path = Key(blobUrl);
+            storage.Modified[path] = DateTime.UtcNow;
             storage.BeforeWrite?.Invoke(path);
 
             return Task.FromResult<Stream>(new CapturingStream(content =>
@@ -83,7 +87,13 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
         {
             storage.LookedUp.Add(Key(blobUrl));
 
-            return Task.FromResult(storage.Files.ContainsKey(Key(blobUrl)) ? new BlobInfo { Name = blobUrl, RelativeUrl = blobUrl } : null);
+            if (!storage.Files.ContainsKey(Key(blobUrl)))
+            {
+                return Task.FromResult<BlobInfo>(null);
+            }
+
+            DateTime? modified = storage.Modified.TryGetValue(Key(blobUrl), out var date) ? date : null;
+            return Task.FromResult(new BlobInfo { Name = blobUrl, RelativeUrl = blobUrl, ModifiedDate = modified });
         }
 
         public Task<Stream> OpenReadAsync(string blobUrl)

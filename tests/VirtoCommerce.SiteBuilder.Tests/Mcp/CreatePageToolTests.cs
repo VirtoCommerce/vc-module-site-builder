@@ -79,6 +79,21 @@ public sealed class CreatePageToolTests : IAsyncDisposable
         Assert.Equal(["hero-banner"], change.Sections.Select(x => x.Type));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALandingPage_HasItsBreadcrumbsAsASectionOnlyWhereTheCatalogHasTheSections(bool storefrontReady)
+    {
+        await _context.SeedCatalogAsync(StoreA, storefrontReady ? ["breadcrumbs", "page-heading"] : ["breadcrumbs"]);
+
+        var result = await _context.CallAsync(Author(), Tool, new { store_id = StoreA, name = "Spring sale", permalink = "/spring-sale", language = "en-US" });
+
+        var created = await _pages.GetByIdAsync(result.EnsureSucceeded().Read<SiteBuilderChange>().PageId);
+        var content = JsonNode.Parse((await _pages.LoadGroupContentAsync(created, cancellationToken: CancellationToken.None)).Content)!;
+        Assert.Equal(storefrontReady, content["settings"]!["hideBreadcrumbs"]?.GetValue<bool>() == true);
+        Assert.Equal(storefrontReady ? ["breadcrumbs"] : [], content["content"]!.AsArray().Select(x => x!["type"]!.GetValue<string>()));
+    }
+
     [Fact]
     public async Task ALandingPageWithoutALanguage_KeepsTheTextOfTheStoresDefaultLanguage()
     {

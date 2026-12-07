@@ -55,6 +55,19 @@ Roles keep working: the permissions are the same `builder:*` ones.
 
 Settings forced in configuration under `VirtoCommerce:Settings:Override` need a manual step: they are keyed by setting name, so rename `VirtoCommerce.PageBuilderModule.*` to `VirtoCommerce.SiteBuilder.*`.
 
+### Moving page settings to sections
+
+Pages keep their H1 and breadcrumbs in the page settings (`header`, `hideBreadcrumbs`): a page shows breadcrumbs unless its settings hide them, pages made in Site Builder included. A storefront with Site Builder draws the H1 and breadcrumbs only as sections, so these pages show neither until they are moved. A move turns the settings into a `page-heading` and a `breadcrumbs` section at the top of the page, so that the page looks as it did and the designer can edit them. It runs once per store, in a background job, and needs `builder:update` and `builder:publish`, and `builder:read` in the store. Open it with **Move page settings** above the store's page list.
+
+* **Before it.** The storefront needs the `page-heading` and `breadcrumbs` sections: update it, then open the designer once, which uploads the storefront's section catalog. Until then the move is refused. The check trusts the catalog the designer uploaded last, so update every storefront that shows the store first: one that is not updated shows no H1 or breadcrumbs after the move. Once the catalog has both sections, a new blank page is made as a move would leave it, with a `breadcrumbs` section and the breadcrumbs of its settings off, and the move leaves it alone. Move right after the update all the same: a page made before the designer uploads the catalog, or stored as a file, gets the breadcrumbs section too.
+* **Check.** A dry run that writes nothing and reports, page by page, what the move would change or skip and why.
+* **Move.** Changes the draft and the published version of every database page, each from its own content, and of every page and blog article stored as a file. The published versions change in place: nothing has to be published again. A page in the repository Site Builder created for the store is committed on the base branch and its live copy written. A page saved by someone in between is skipped; a second move picks it up and changes nothing else.
+* **Rollback.** Restores the pages of every move since the last completed rollback. A page edited after the move is left alone and reported. A rollback that failed or was interrupted can be run again.
+* **After it.** A version from before the move, restored from the history or imported, brings the old settings back, and the storefront shows that page without its H1 and breadcrumbs: run the move again.
+* **What it leaves alone.** Archived versions, unpublished drafts on editors' branches, pages in git with changes not live yet (such as a merge waiting for its publication, which the move would publish), file pages in a repository assigned by hand, all file pages while the store's repository cannot be used, and the theme's `content/templates/product.json`, which the storefront does not read. The report names them, except archived versions and pages that exist only on an editor's branch.
+
+The API is `api/site-builder/page-settings-migration`: `GET` for the state, `GET …/documents` for the report, `POST` to check (`dryRun=true`) or move, `POST …/rollback` to roll back.
+
 ## Getting started
 
 1. **Install** Site Builder in **Modules** of the back office, in place of Page Builder if it is installed. [Switching from Page Builder](#switching-from-page-builder) tells what carries over.

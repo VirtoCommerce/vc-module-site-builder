@@ -16,7 +16,8 @@ import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { ExposedPagesList, PagesList } from "../components";
 import { usePagesListToolbar } from "../composables/usePagesListToolbar";
-import { PageLifecycleFilters } from "../composables";
+import { useMigrationBanner } from "../composables/useMigrationBanner";
+import { PageLifecycleFilters, useUrlParams } from "../composables";
 
 import { VcBlade } from "@vc-shell/framework/ui";
 
@@ -37,4 +38,5 @@ const pagesListRef = useTemplateRef<ExposedPagesList>("pagesListRef");
 const bladeTitle = computed(() => t("SITE_BUILDER.PAGES.LIST.PENDING_TITLE"));
 
 const bladeToolbar = usePagesListToolbar(PageLifecycleFilters.Pending, pagesListRef);
+useMigrationBanner(useUrlParams().storeId);
 </script>

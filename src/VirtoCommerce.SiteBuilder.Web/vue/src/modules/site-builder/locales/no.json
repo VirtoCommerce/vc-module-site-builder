@@ -730,6 +730,88 @@
       "WIDGET_ON": "Historikk på",
       "WIDGET_OFF": "Sett opp historikk",
       "ALL_SITES": "Alle nettsteder"
+    },
+    "MIGRATION": {
+      "TITLE": "Flytt sideinnstillinger",
+      "BANNER": "Sider kan ha overskriften og brødsmulene i sideinnstillingene, også sider som er laget i Site Builder. Kontroller hvilke sider det gjelder, og flytt dem til seksjoner.",
+      "BANNER_FOUND": "Den siste kontrollen fant sider som har overskriften eller brødsmulene i sideinnstillingene. Flytt dem til seksjoner.",
+      "BANNER_UNFINISHED": "Den siste kontrollen eller flyttingen ble ikke fullført eller utelot noen sider, så noen sider kan fortsatt ha overskriften eller brødsmulene i sideinnstillingene. Kontroller på nytt.",
+      "INTRO": "Sider har overskriften og brødsmulene i sideinnstillingene: En side viser brødsmuler med mindre innstillingene skjuler dem, også sider som er laget i Site Builder. Dette verktøyet flytter dem til seksjoner som du kan redigere i designeren; sidene ser like ut i nettbutikken. Oppdater først hver nettbutikk som viser denne butikken: En nettbutikk som ikke er oppdatert, viser verken overskrift eller brødsmuler etter flyttingen. Begynn med «Kontroller»: Det endrer ingenting og viser hva en flytting ville endret.",
+      "CHECK": "Kontroller",
+      "MOVE": "Flytt sider",
+      "ROLLBACK": "Tilbakestill",
+      "CONFIRM_MOVE": "Vil du flytte overskriften og brødsmulene på sidene i denne butikken til seksjoner? Publiserte sider som kundene ser, og som endres med en gang: {published}. Du kan tilbakestille flyttingen.",
+      "CONFIRM_ROLLBACK": "Vil du tilbakestille flyttingen? Dokumenter som gjenopprettes: {changed}. Av disse publiserte sider som kundene ser, og som endres med en gang: {published}. Dokumenter som blir stående som de er: {left}.",
+      "NOTHING_TO_ROLL_BACK": "Det er ingenting å tilbakestille: Hvert flyttet dokument er endret siden flyttingen eller finnes ikke lenger.",
+      "NO_PERMISSION": "Du kan se migreringen, men ikke kjøre den. Manglende tillatelser: {permissions}.",
+      "STOREFRONT_NOT_READY": "Nettbutikken har ikke disse seksjonene ennå: {sections}. Oppdater nettbutikken, åpne designeren én gang slik at den blir kjent med de nye seksjonene, og prøv igjen.",
+      "LOAD_FAILED": "Kunne ikke laste inn statusen for migreringen.",
+      "CONNECTION_LOST": "Mistet forbindelsen, prøver på nytt. Dette er den siste kjente statusen.",
+      "OTHER_RUN": "Handlingen din ble ikke startet: En annen kjøring pågikk allerede. Den vises her.",
+      "NOT_STARTED": "Handlingen ble ikke startet: {error}",
+      "NO_CONNECTION": "Handlingen ble ikke startet: Fikk ikke kontakt med serveren. Kontroller forbindelsen og prøv igjen.",
+      "PRODUCT_TEMPLATE": "Temaet har filen content/templates/product.json. Den flyttes ikke, fordi nettbutikken ikke leser den. Hvis du vil ha denne produktmalen, må du bygge den opp på nytt i designeren.",
+      "CHANGED_PUBLISHED": "Av disse publiserte sider",
+      "PROGRESS": "Behandlet: {processed} av {total}.",
+      "PROGRESS_HINT": "Du kan lukke dette panelet: Kjøringen fortsetter.",
+      "ACTION": {
+        "CHECK": "Kontroll",
+        "MOVE": "Flytting",
+        "ROLLBACK": "Tilbakestilling"
+      },
+      "STATE": {
+        "QUEUED": "I kø",
+        "RUNNING": "Pågår",
+        "COMPLETED": "Fullført",
+        "FAILED": "Mislyktes",
+        "INTERRUPTED": "Avbrutt"
+      },
+      "RESULT": {
+        "NOTHING": "Det er ingenting å flytte.",
+        "CHECKED": "Kontrollen {date} fant sider å flytte. Flyttingen leser hver side på nytt, så resultatet kan avvike fra denne listen.",
+        "CHECKED_PARTLY": "Kontrollen fant ingenting som kan flyttes nå, men noen sider kunne ikke leses eller venter på å bli publisert. Kontroller på nytt senere.",
+        "MOVED": "Sidene er flyttet.",
+        "MOVED_PARTLY": "Sidene er flyttet, bortsett fra dokumentene som står først. Kontroller på nytt for å se hva som gjenstår.",
+        "ROLLED_BACK": "Flyttingen er tilbakestilt.",
+        "ROLLED_BACK_PARTLY": "Flyttingen er tilbakestilt, bortsett fra for dokumentene som står først.",
+        "FAILED": "Kjøringen mislyktes. Behandlet: {processed} av {total}.",
+        "INTERRUPTED": "Kjøringen ble avbrutt. Behandlet: {processed} av {total}."
+      },
+      "OUTCOME": {
+        "CHANGED_CHECK": "Blir endret",
+        "CHANGED_MOVE": "Endret",
+        "CHANGED_ROLLBACK": "Gjenopprettet",
+        "UNCHANGED": "Uendret",
+        "SKIPPED": "Hoppet over",
+        "FAILED": "Mislyktes"
+      },
+      "DOCUMENTS": {
+        "ALL": "Alle unntatt uendrede",
+        "VERSION": "Versjon",
+        "OUTCOME": "Resultat",
+        "DETAILS": "Detaljer",
+        "EMPTY": "Ingen dokumenter her.",
+        "LOAD_FAILED": "Kunne ikke laste inn dokumentene.",
+        "ADDED_BOTH": "Nye seksjoner: brødsmuler og overskrift.",
+        "ADDED_BREADCRUMBS": "Ny seksjon: brødsmuler.",
+        "ADDED_HEADING": "Ny seksjon: overskrift.",
+        "ADDED_NONE": "Ingen nye seksjoner, bare de gamle innstillingene fjernes."
+      },
+      "REASON": {
+        "EMPTY": "Siden har ikke noe innhold.",
+        "INVALID_JSON": "Innholdet på siden er ikke gyldig JSON.",
+        "UNKNOWN_FORMAT": "Innholdet på siden har et ukjent format.",
+        "HEADER_IS_NOT_TEXT": "Overskriften i sideinnstillingene er ikke tekst.",
+        "CHANGED_MEANWHILE": "Siden ble redigert under kjøringen. Kontroller på nytt for å få den med.",
+        "EDITED_SINCE": "Siden ble redigert etter flyttingen og blir derfor stående som den er.",
+        "DOCUMENT_GONE": "Siden finnes ikke lenger.",
+        "CUSTOMER_REPOSITORY": "Siden ligger i et manuelt tilkoblet repository som driftes av sin egen CI, så verktøyet endrer den ikke.",
+        "UNPUBLISHED_DRAFT": "En redaktør har et upublisert utkast av denne siden, og det flyttes ikke. Publiser utkastet, og kontroller deretter på nytt.",
+        "LIVE_BEHIND": "Siden har endringer i repositoriet som ikke er live ennå, så den flyttes ikke. Publiser siden, og kontroller deretter på nytt.",
+        "GIT_UNAVAILABLE": "Butikken har sidene sine i git, og repositoryet kan ikke brukes akkurat nå. Se over tilkoblingen til GitHub, og kontroller deretter på nytt.",
+        "WRITE_FAILED": "Siden kunne ikke lagres. Kontroller på nytt.",
+        "UNKNOWN": "Annen årsak: {code}."
+      }
     }
   }
 }

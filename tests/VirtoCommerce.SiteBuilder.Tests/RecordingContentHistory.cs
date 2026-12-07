@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,10 +17,16 @@ internal sealed class RecordingContentHistory : IContentHistory
     public Task<ContentHistoryStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default) =>
         Task.FromResult(ContentHistoryStatus.Enabled);
 
-    public Task RecordAsync(string storeId, ContentHistoryRecord record, CancellationToken cancellationToken = default)
+    public Func<CancellationToken, Task> BeforeRecord { get; set; }
+
+    public async Task RecordAsync(string storeId, ContentHistoryRecord record, CancellationToken cancellationToken = default)
     {
+        if (BeforeRecord != null)
+        {
+            await BeforeRecord(cancellationToken);
+        }
+
         Records.Add((storeId, record));
-        return Task.CompletedTask;
     }
 
     public Task<ContentVersionPage> ListAsync(string storeId, IList<HistoryItem> items, string cursor, int take, CancellationToken cancellationToken = default)

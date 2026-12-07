@@ -730,6 +730,88 @@
       "WIDGET_ON": "Historial activado",
       "WIDGET_OFF": "Configurar historial",
       "ALL_SITES": "Todos los sitios"
+    },
+    "MIGRATION": {
+      "TITLE": "Mover ajustes de página",
+      "BANNER": "Es posible que las páginas guarden su encabezado y sus migas de pan en la configuración de la página, incluidas las creadas en Site Builder. Compruebe cuáles lo hacen y muévalos a secciones.",
+      "BANNER_FOUND": "La última comprobación encontró páginas que guardan su encabezado o sus migas de pan en la configuración de la página. Muévalos a secciones.",
+      "BANNER_UNFINISHED": "La última comprobación o el último movimiento no terminó o dejó fuera algunas páginas, así que es posible que algunas páginas aún guarden su encabezado o sus migas de pan en la configuración de la página. Compruebe de nuevo.",
+      "INTRO": "Las páginas guardan su encabezado y sus migas de pan en la configuración de la página: una página muestra migas de pan salvo que su configuración las oculte, incluidas las creadas en Site Builder. Esta herramienta los mueve a secciones que puede editar en el diseñador; las páginas se ven igual en la tienda. Antes, actualice cada tienda que muestre esta tienda: una que no esté actualizada no muestra ni encabezado ni migas de pan después de mover. Empiece por «Comprobar»: no cambia nada y muestra lo que cambiaría al mover.",
+      "CHECK": "Comprobar",
+      "MOVE": "Mover páginas",
+      "ROLLBACK": "Revertir",
+      "CONFIRM_MOVE": "¿Mover a secciones el encabezado y las migas de pan de las páginas de esta tienda? Páginas publicadas que ven los clientes y que cambiarán de inmediato: {published}. Puede revertir el cambio.",
+      "CONFIRM_ROLLBACK": "¿Revertir el movimiento? Documentos que se restaurarán: {changed}. Entre ellos, páginas publicadas que ven los clientes y que cambiarán de inmediato: {published}. Documentos que quedarán como están: {left}.",
+      "NOTHING_TO_ROLL_BACK": "No hay nada que revertir: todos los documentos movidos se modificaron después o ya no existen.",
+      "NO_PERMISSION": "Puede ver la migración, pero no ejecutarla. Permisos que faltan: {permissions}.",
+      "STOREFRONT_NOT_READY": "La tienda aún no tiene estas secciones: {sections}. Actualice el frontal de la tienda, abra el diseñador una vez para que conozca las nuevas secciones y vuelva a intentarlo.",
+      "LOAD_FAILED": "No se pudo cargar el estado de la migración.",
+      "CONNECTION_LOST": "Se perdió la conexión; reintentando. Este es el último estado conocido.",
+      "OTHER_RUN": "Su acción no se inició: ya había otra ejecución en curso. Se muestra aquí.",
+      "NOT_STARTED": "La acción no se inició: {error}",
+      "NO_CONNECTION": "La acción no se inició: no se pudo contactar con el servidor. Compruebe la conexión e inténtelo de nuevo.",
+      "PRODUCT_TEMPLATE": "El tema tiene el archivo content/templates/product.json. No se mueve, porque la tienda no lo lee. Si quiere esta plantilla de producto, vuelva a crearla en el diseñador.",
+      "CHANGED_PUBLISHED": "De ellos, páginas publicadas",
+      "PROGRESS": "Procesados: {processed} de {total}.",
+      "PROGRESS_HINT": "Puede cerrar este panel: la ejecución continúa.",
+      "ACTION": {
+        "CHECK": "Comprobación",
+        "MOVE": "Movimiento",
+        "ROLLBACK": "Reversión"
+      },
+      "STATE": {
+        "QUEUED": "En cola",
+        "RUNNING": "En curso",
+        "COMPLETED": "Completado",
+        "FAILED": "Con error",
+        "INTERRUPTED": "Interrumpido"
+      },
+      "RESULT": {
+        "NOTHING": "No hay nada que mover.",
+        "CHECKED": "La comprobación del {date} encontró páginas que mover. Al mover se vuelve a leer cada página, por lo que el resultado puede diferir de esta lista.",
+        "CHECKED_PARTLY": "La comprobación no encontró nada que se pueda mover ahora, pero algunas páginas no se pudieron leer o esperan su publicación. Compruebe de nuevo más tarde.",
+        "MOVED": "Las páginas se han movido.",
+        "MOVED_PARTLY": "Las páginas se han movido, excepto los documentos que aparecen primero. Compruebe de nuevo para ver qué queda.",
+        "ROLLED_BACK": "El movimiento se ha revertido.",
+        "ROLLED_BACK_PARTLY": "El movimiento se ha revertido, excepto en los documentos que aparecen primero.",
+        "FAILED": "La ejecución falló. Procesados: {processed} de {total}.",
+        "INTERRUPTED": "La ejecución se interrumpió. Procesados: {processed} de {total}."
+      },
+      "OUTCOME": {
+        "CHANGED_CHECK": "Cambiará",
+        "CHANGED_MOVE": "Cambiado",
+        "CHANGED_ROLLBACK": "Restaurado",
+        "UNCHANGED": "Sin cambios",
+        "SKIPPED": "Omitido",
+        "FAILED": "Con error"
+      },
+      "DOCUMENTS": {
+        "ALL": "Todos excepto sin cambios",
+        "VERSION": "Versión",
+        "OUTCOME": "Resultado",
+        "DETAILS": "Detalles",
+        "EMPTY": "No hay documentos aquí.",
+        "LOAD_FAILED": "No se pudieron cargar los documentos.",
+        "ADDED_BOTH": "Secciones nuevas: migas de pan y encabezado.",
+        "ADDED_BREADCRUMBS": "Sección nueva: migas de pan.",
+        "ADDED_HEADING": "Sección nueva: encabezado.",
+        "ADDED_NONE": "Sin secciones nuevas; solo se eliminan los ajustes antiguos."
+      },
+      "REASON": {
+        "EMPTY": "La página no tiene contenido.",
+        "INVALID_JSON": "El contenido de la página no es un JSON válido.",
+        "UNKNOWN_FORMAT": "El contenido de la página tiene un formato desconocido.",
+        "HEADER_IS_NOT_TEXT": "El encabezado de la configuración de la página no es un texto.",
+        "CHANGED_MEANWHILE": "La página se editó durante la ejecución. Compruebe de nuevo para incluirla.",
+        "EDITED_SINCE": "La página se editó después del movimiento, por lo que queda como está.",
+        "DOCUMENT_GONE": "La página ya no existe.",
+        "CUSTOMER_REPOSITORY": "La página está en un repositorio conectado manualmente que despliega su propia CI, por lo que la herramienta no la modifica.",
+        "UNPUBLISHED_DRAFT": "Un editor tiene un borrador sin publicar de esta página, que no se mueve. Publique el borrador y compruebe de nuevo.",
+        "LIVE_BEHIND": "La página tiene cambios en el repositorio que aún no están publicados en vivo, por lo que no se mueve. Publique la página y compruebe de nuevo.",
+        "GIT_UNAVAILABLE": "La tienda guarda sus páginas en git y su repositorio no se puede usar ahora. Revise la conexión con GitHub y compruebe de nuevo.",
+        "WRITE_FAILED": "No se pudo guardar la página. Compruebe de nuevo.",
+        "UNKNOWN": "Otro motivo: {code}."
+      }
     }
   }
 }

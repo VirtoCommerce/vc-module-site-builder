@@ -9,6 +9,7 @@ import SiteBuilderSharedComponents from "./pages/SiteBuilderSharedComponents.vue
 import SiteBuilderDesigner from "./pages/SiteBuilderDesigner.vue";
 import SiteBuilderGit from "./pages/SiteBuilderGit.vue";
 import SiteBuilderGitHub from "./pages/SiteBuilderGitHub.vue";
+import SiteBuilderMigration from "./pages/SiteBuilderMigration.vue";
 import SiteBuilderPageDetails from "./site-builder/pages/SiteBuilderPageDetails.vue";
 import MultilanguagePageDetails from "./site-builder/pages/MultilanguagePageDetails.vue";
 import { definePermalinkRule } from "./site-builder/permalinkRule";
@@ -51,6 +52,7 @@ export default defineAppModule({
     SiteBuilderSharedComponents,
     SiteBuilderGit,
     SiteBuilderGitHub,
+    SiteBuilderMigration,
   },
   locales,
 });
