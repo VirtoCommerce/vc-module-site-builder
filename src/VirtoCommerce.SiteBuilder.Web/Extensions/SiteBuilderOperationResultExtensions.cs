@@ -24,7 +24,6 @@ public static class SiteBuilderOperationResultExtensions
         _ => throw new ArgumentOutOfRangeException(nameof(result), result.Status, null),
     };
 
-    /// <summary>A stale version: the details of the conflict when the operation tells them, else the error.</summary>
     private static ObjectResult ToPreconditionFailed(SiteBuilderOperationResult result) =>
         new(result.Details ?? result.Error) { StatusCode = StatusCodes.Status412PreconditionFailed };
 

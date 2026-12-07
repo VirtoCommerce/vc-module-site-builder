@@ -140,7 +140,7 @@ interface DesignerSave {
 }
 
 interface Merge {
-  /** the content at eTag, which the edit started from: with it a 412 tells what each side changed, and a merge is possible */
+  /** the content the edit started from: with it a 412 tells what each side changed, and a merge is possible */
   baseContent?: string;
   /** for a merge: the side each part both sides changed takes, by its key */
   resolutions?: Record<string, "mine" | "theirs">;
@@ -167,7 +167,7 @@ interface Merge {
   `api/site-builder/save`, `api/site-builder/discard-draft`) take the same lock. A write through the content module's own
   endpoints does not.
 - **Concurrent edits.** A Save refused because the database page or a theme file was saved by someone else since it was
-  read answers 412 with a `SaveConflict` body:
+  read answers 412 with a `SaveConflict` body (only `error` for a page kept as a file):
 
   ```ts
   interface SaveConflict {
@@ -197,10 +197,11 @@ interface Merge {
   section one side added goes after the one it follows there); another JSON object property by property; anything else
   as a whole. A part only one side changed takes that side; a part both changed alike is kept. A section or block stored
   without an id is named by its place, `<type><n>` and `<section id>-<type><n>`, as the designer names it when it opens the page.
-  A Save with `merge: true` reads what is stored, merges each stale object that sent `baseContent` and saves the merge
-  at the version stored now, checked as any Save is; it answers `merged: true`, and the designer opens the page again.
-  A part both changed without a resolution, or a stale object without `baseContent`, refuses the merge with the same 412.
-  Saving over the other version is a Save with the `eTag`s of the 412. A page kept as a file sends no version, so a
+  A Save with `merge: true` and the `eTag`s of the 412 merges each object that sends `baseContent` with the version at
+  that `eTag` and saves the merge there, checked as any Save is; it answers `merged: true`, and the designer opens the
+  page again. An object saved again since, a part both changed without a resolution, or a stale object without
+  `baseContent` refuses the merge with a new 412, counted from `baseContent`, so a side is only ever picked against a
+  version the caller was shown. Saving over the other version is the same Save without `merge`. A page kept as a file sends no version, so a
   designer Save of one is not compared.
 - Theme files stay in blob storage when the store's pages are in git; the site's history records the Save after the
   lock. The check is what keeps a stale Save out of the drafts and so out of the history: the history's commit moves

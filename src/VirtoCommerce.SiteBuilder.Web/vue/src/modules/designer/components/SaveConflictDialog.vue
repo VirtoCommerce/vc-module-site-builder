@@ -14,6 +14,14 @@
         >
           {{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.NO_DETAILS") }}
         </p>
+        <p
+          v-if="savedAgain"
+          role="status"
+          class="pd-conflict__note"
+          data-test="conflict-saved-again"
+        >
+          {{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.SAVED_AGAIN") }}
+        </p>
 
         <section v-if="rows.conflicts.length">
           <h4>{{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.BOTH") }}</h4>
@@ -25,7 +33,11 @@
               data-test="conflict-row"
             >
               <span class="pd-conflict__label">{{ describe(row) }}</span>
-              <span class="pd-conflict__sides">
+              <span
+                class="pd-conflict__sides"
+                role="radiogroup"
+                :aria-label="describe(row)"
+              >
                 <label>
                   <input
                     type="radio"
@@ -97,7 +109,7 @@
           {{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.RELOAD") }}
         </VcButton>
         <VcButton
-          variant="secondary"
+          variant="danger"
           :disabled="busy"
           data-test="conflict-overwrite"
           @click="emit('overwrite')"
@@ -121,7 +133,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcButton, VcPopup } from "@vc-shell/framework/ui";
 import type { MergeSide } from "../designerSave";
-import { allPicked, canMerge, conflictRows, pickKey, type ConflictPicks, type ConflictRow, type MergeChange, type SaveConflict } from "../saveConflict";
+import { allPicked, canMerge, conflictRows, pickKey, rowName, type ConflictPicks, type ConflictRow, type MergeChange, type SaveConflict } from "../saveConflict";
 
 const props = defineProps<{
   conflict: SaveConflict;
@@ -137,12 +149,13 @@ const { t } = useI18n({ useScope: "global" });
 const rows = computed(() => conflictRows(props.conflict));
 const mergeable = computed(() => canMerge(props.conflict));
 const picks = ref<ConflictPicks>({});
-// A conflict told again (someone saved once more) starts with no picks for the parts it no longer has.
+const savedAgain = ref(false);
+// Someone saved once more: the picks were made against an older version of theirs.
 watch(
   () => props.conflict,
   () => {
-    const keys = new Set(rows.value.conflicts.map(pickKey));
-    picks.value = Object.fromEntries(Object.entries(picks.value).filter(([key]) => keys.has(key)));
+    picks.value = {};
+    savedAgain.value = true;
   },
 );
 
@@ -150,12 +163,7 @@ const pick = (row: ConflictRow, side: MergeSide) => (picks.value = { ...picks.va
 
 const actionText = (action: MergeChange["mine"]) => (action ? t(`SITE_BUILDER.DESIGNER.SAVE_CONFLICT.ACTIONS.${action.toUpperCase()}`) : "");
 
-const objectCount = computed(() => new Set([...rows.value.conflicts, ...rows.value.mine, ...rows.value.theirs].map((x) => x.object)).size);
-
-function describe(row: ConflictRow) {
-  const part = props.partLabel(row);
-  return objectCount.value > 1 || row.object !== "page" ? `${props.objectLabel(row.object)}: ${part}` : part;
-}
+const describe = (row: ConflictRow) => rowName(props.conflict, row, props);
 </script>
 
 <style lang="scss" scoped>

@@ -33,6 +33,12 @@ test("items without an id are named by their place", () => {
   assert.deepEqual(doc.content[3].blocks!.map((x) => x.id), ["item4-item1"]);
 });
 
+test("blocks inside a block are left as stored, as the server leaves them", () => {
+  const doc = toDocument({ settings: {}, content: [{ type: "slider", blocks: [{ type: "row", blocks: [{ type: "text" }] }] }] });
+  assert.equal(doc.content[0].blocks![0].id, "slider1-row1");
+  assert.deepEqual(doc.content[0].blocks![0].blocks, [{ type: "text" }]);
+});
+
 test("shared references are recognized strictly", () => {
   assert.equal(isComponentRef({ id: "componentRefab12cd34", type: "componentRef", componentRef: "c1" }), true);
   assert.equal(isComponentRef({ id: "componentRefab12cd34", type: "componentRef", componentRef: " " }), false);

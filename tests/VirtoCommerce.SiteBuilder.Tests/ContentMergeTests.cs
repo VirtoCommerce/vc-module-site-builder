@@ -35,7 +35,7 @@ public class ContentMergeTests
 
         var unresolved = ContentMerge.Merge(Base, mine, theirs);
         var theirsPicked = ContentMerge.Merge(Base, mine, theirs, new Dictionary<string, string> { ["section:hero"] = "theirs" });
-        var minePicked = ContentMerge.Merge(Base, mine, theirs, new Dictionary<string, string> { ["section:hero"] = "MINE" });
+        var minePicked = ContentMerge.Merge(Base, mine, theirs, new Dictionary<string, string> { ["section:hero"] = "mine" });
 
         var conflict = Assert.Single(unresolved.Changes);
         Assert.True(conflict.Conflict);
@@ -202,7 +202,7 @@ public class ContentMergeTests
     [Fact]
     public void Merge_StoredSectionsWithoutIds_AreNamedByTheirPlaceOnEverySide()
     {
-        // the designer names them so when it opens the page, and another editor's save writes them so
+        // stored without ids; the designer's base names them by place
         const string stored = """{"settings":{},"content":[{"type":"hero","title":"Hello"},{"type":"text","body":"Old"}]}""";
         const string baseContent = """{"settings":{},"content":[{"id":"hero1","type":"hero","title":"Hello"},{"id":"text2","type":"text","body":"Old"}]}""";
         var mine = baseContent.Replace("\"Hello\"", "\"Mine\"");
@@ -240,6 +240,20 @@ public class ContentMergeTests
 
         Assert.Equal(("document", true), (Assert.Single(unresolved.Changes).Key, unresolved.HasConflicts));
         Assert.Equal("[3]", oneSide.Content);
+    }
+
+    [Fact]
+    public void Merge_DocumentRemovedMeanwhile_IsOneConflictForTheWholeDocument()
+    {
+        var mine = Base.Replace("\"Hello\"", "\"Mine\"");
+
+        var unresolved = ContentMerge.Merge(Base, mine, null);
+        var minePicked = ContentMerge.Merge(Base, mine, null, new Dictionary<string, string> { ["document"] = "mine" });
+
+        var change = Assert.Single(unresolved.Changes);
+        Assert.Equal(("document", "changed", "removed", true), (change.Key, change.Mine, change.Theirs, change.Conflict));
+        Assert.Null(unresolved.Content);
+        Assert.Equal(mine, minePicked.Content);
     }
 
     [Fact]

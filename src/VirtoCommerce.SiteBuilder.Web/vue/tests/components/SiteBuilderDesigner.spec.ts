@@ -8,6 +8,7 @@ import { VcBlade } from "@vc-shell/framework/ui";
 import SiteBuilderDesigner from "../../src/modules/pages/SiteBuilderDesigner.vue";
 import AssetsLibraryContent from "../../src/modules/asset-library/components/AssetsLibraryContent.vue";
 import DiscardDialog from "../../src/modules/designer/components/DiscardDialog.vue";
+import SaveConflictDialog from "../../src/modules/designer/components/SaveConflictDialog.vue";
 import SectionTree from "../../src/modules/designer/components/SectionTree.vue";
 import VersionHistory from "../../src/modules/designer/components/VersionHistory.vue";
 import { pagesChanged, useUrlParams } from "../../src/modules/site-builder/composables";
@@ -325,7 +326,7 @@ describe("a page the AI assistant saves", () => {
   const STATUS = "/api/site-builder-pages/grouped/publish-status/g1";
   const SAVE = "/api/site-builder/designer/save";
   const ASSISTANT_PAGE = { settings: { type: "settings" }, content: [{ id: "hero-1", type: "hero", title: "Spring sale" }] };
-  const NOTICE = "The AI assistant changed this page. Your unsaved edits are kept: copy what you need, then reopen the page to see its changes.";
+  const NOTICE = "The AI assistant changed this page. Your unsaved edits are kept: save to merge them with its changes.";
   let platform: FakePlatform;
   let served: { content: string; eTag: string };
   let agent: ReturnType<typeof fakeAgent>;
@@ -423,6 +424,58 @@ describe("a page the AI assistant saves", () => {
 
     expect(heroTitle(designer)).toBe("Spring sale");
     expect(platform.to(STATUS)).toHaveLength(2);
+  });
+});
+
+describe("a Save over a version someone else saved meanwhile", () => {
+  const SAVE = "/api/site-builder/designer/save";
+  let platform: FakePlatform;
+
+  async function saveMine(refusals: unknown[]) {
+    platform = fakePlatform()
+      .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
+      .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
+      .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
+      .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("POST", SAVE, () => {
+        const conflict = refusals.shift();
+        return conflict ? status(412, conflict) : { eTag: '"v3"', merged: true };
+      })
+      .install();
+    blade.param.value = "g1";
+    const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [await routerAt("/")], stubs: { VcBlade: false } } });
+    await flushPromises();
+    const designer = (wrapper.vm as unknown as { designer: Designer }).designer;
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => (x.id === "hero-1" ? { ...x, title: "Mine" } : x)) };
+    await flushPromises();
+    await wrapper.find('[role="toolbar"] [data-test-id="save"]').trigger("click");
+    await flushPromises();
+    return wrapper;
+  }
+
+  const told = (changes: unknown[]) => ({ error: "Saved meanwhile", page: { id: "g1", eTag: '"v2"', content: JSON.stringify(PAGE), changes }, themeFiles: [] });
+  const saves = () => platform.to(SAVE, "POST").map((x) => x.body as { merge?: boolean; page: { eTag: string } });
+
+  it("merges at once when nothing was changed by both, at the version told, and says what the other side changed", async () => {
+    const wrapper = await saveMine([told([{ key: "setting:layout", kind: "setting", id: "layout", theirs: "changed", conflict: false }])]);
+
+    expect(saves().map((x) => [x.merge, x.page.eTag])).toEqual([
+      [undefined, '"v1"'],
+      [true, '"v2"'],
+    ]);
+    expect(notification.success).toHaveBeenCalledWith(
+      "Someone else saved this meanwhile. Your changes were merged with theirs and saved. They changed: Page setting: Layout",
+    );
+    expect(wrapper.findComponent(SaveConflictDialog).exists()).toBe(false);
+  });
+
+  it("asks when both changed the same section", async () => {
+    const wrapper = await saveMine([told([{ key: "section:hero-1", kind: "section", id: "hero-1", type: "hero", mine: "changed", theirs: "changed", conflict: true }])]);
+
+    expect(saves()).toHaveLength(1);
+    expect(wrapper.findComponent(SaveConflictDialog).exists()).toBe(true);
   });
 });
 

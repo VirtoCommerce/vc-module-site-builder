@@ -7,14 +7,7 @@ using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
 /// <summary>
-/// Three-way merge of a page, a template, a header or footer, or another JSON file of the theme: the version both sides started from
-/// (base), the version being saved (mine) and the version saved meanwhile (theirs).
-/// <para>
-/// A document of sections (<c>{ settings, content }</c>, the legacy <c>[settings, ...sections]</c>, or a <c>{ type, name, content }</c> section group)
-/// is merged section by section, matched by id, each page setting on its own, and the order of the sections; any other JSON object property by
-/// property; anything else as a whole. A part only one side changed takes that side; a part both changed alike is kept; a part both changed
-/// differently is a conflict, which takes the side its resolution picks.
-/// </para>
+/// Three-way merge of a designer document: sections by id, settings and other properties by key, and the section order; anything else whole.
 /// </summary>
 public static class ContentMerge
 {
@@ -35,7 +28,7 @@ public static class ContentMerge
 
         if (IsSectionsMerge(parsed))
         {
-            merged = MergeSections(SectionDocument.Read(parsed.Base.Node), SectionDocument.Read(parsed.Mine.Node), SectionDocument.Read(parsed.Theirs.Node), context);
+            merged = MergeSections(SectionDocument.Read(parsed.Base), SectionDocument.Read(parsed.Mine), SectionDocument.Read(parsed.Theirs), context);
         }
         else if (IsObjectMerge(parsed))
         {
@@ -53,12 +46,16 @@ public static class ContentMerge
     }
 
     private static bool IsSectionsMerge((Parsed Base, Parsed Mine, Parsed Theirs) parsed) =>
-        parsed.Mine.Kind == DocumentKind.Sections && IsSectionsOrMissing(parsed.Theirs) && IsSectionsOrMissing(parsed.Base);
+        parsed.Mine.Kind == DocumentKind.Sections && IsSectionsOrMissing(parsed.Theirs) && IsSectionsOrMissing(parsed.Base) && !IsRemoved(parsed);
 
     private static bool IsSectionsOrMissing(Parsed parsed) => parsed.Kind is DocumentKind.Sections or DocumentKind.Missing;
 
     private static bool IsObjectMerge((Parsed Base, Parsed Mine, Parsed Theirs) parsed) =>
-        parsed.Mine.Node is JsonObject && IsObjectOrMissing(parsed.Theirs) && IsObjectOrMissing(parsed.Base);
+        parsed.Mine.Node is JsonObject && IsObjectOrMissing(parsed.Theirs) && IsObjectOrMissing(parsed.Base) && !IsRemoved(parsed);
+
+    /// <summary>A document removed meanwhile is a whole-document change: merged part by part, it would keep only the parts the saved side touched.</summary>
+    private static bool IsRemoved((Parsed Base, Parsed Mine, Parsed Theirs) parsed) =>
+        parsed.Theirs.Kind == DocumentKind.Missing && parsed.Base.Kind != DocumentKind.Missing;
 
     private static bool IsObjectOrMissing(Parsed parsed) => parsed.Kind is DocumentKind.Object || IsSectionsOrMissing(parsed);
 
@@ -66,11 +63,12 @@ public static class ContentMerge
     {
         var mineChanged = !SameDocument(parsed.Base, baseContent, parsed.Mine, mine);
         var theirsChanged = !SameDocument(parsed.Base, baseContent, parsed.Theirs, theirs);
+        var theirsAction = parsed.Theirs.Kind == DocumentKind.Missing ? ContentMergeActions.Removed : ContentMergeActions.Changed;
         if (!mineChanged)
         {
             if (theirsChanged)
             {
-                context.Changes.Add(new ContentMergeChange { Key = ContentMergeKinds.Document, Kind = ContentMergeKinds.Document, Theirs = ContentMergeActions.Changed });
+                context.Changes.Add(new ContentMergeChange { Key = ContentMergeKinds.Document, Kind = ContentMergeKinds.Document, Theirs = theirsAction });
             }
 
             return theirs;
@@ -80,11 +78,11 @@ public static class ContentMerge
         context.Changes.Add(change);
         if (!theirsChanged || SameDocument(parsed.Mine, mine, parsed.Theirs, theirs))
         {
-            change.Theirs = theirsChanged ? ContentMergeActions.Changed : null;
+            change.Theirs = theirsChanged ? theirsAction : null;
             return mine;
         }
 
-        change.Theirs = ContentMergeActions.Changed;
+        change.Theirs = theirsAction;
         change.Conflict = true;
         change.Resolution = context.Resolve(change.Key);
 
@@ -115,7 +113,7 @@ public static class ContentMerge
         return Write(root);
     }
 
-    /// <summary>Merges the parts by key; a part missing from the answer is removed. Keys keep the order of the saved side, then the other.</summary>
+    /// <summary>Keys keep the order of the saved side, then the other.</summary>
     private static Dictionary<string, JsonNode> MergeMap(string kind, IDictionary<string, JsonNode> baseParts, IDictionary<string, JsonNode> mine,
         IDictionary<string, JsonNode> theirs, MergeContext context)
     {
@@ -197,9 +195,10 @@ public static class ContentMerge
     {
         var skeleton = OrderSkeleton(baseOrder, mine, theirs, context);
         var result = skeleton.Where(kept.Contains).Distinct(StringComparer.Ordinal).ToList();
+        var placed = result.ToHashSet(StringComparer.Ordinal);
         foreach (var source in new[] { mine, theirs, baseOrder })
         {
-            AddMissing(result, source, kept);
+            AddMissing(result, placed, source, kept);
         }
 
         return result;
@@ -241,42 +240,29 @@ public static class ContentMerge
         Theirs = theirsMoved ? ContentMergeActions.Moved : null,
     };
 
-    /// <summary>Puts each section of <paramref name="source"/> that is kept and not yet in <paramref name="result"/> after the section it follows there.</summary>
-    private static void AddMissing(List<string> result, List<string> source, HashSet<string> kept)
+    private static void AddMissing(List<string> result, HashSet<string> placed, List<string> source, HashSet<string> kept)
     {
         for (var i = 0; i < source.Count; i++)
         {
-            if (kept.Contains(source[i]) && !result.Contains(source[i], StringComparer.Ordinal))
+            if (kept.Contains(source[i]) && placed.Add(source[i]))
             {
-                result.Insert(InsertionIndex(result, source, i), source[i]);
+                result.Insert(InsertionIndex(result, placed, source, i), source[i]);
             }
         }
     }
 
-    private static int InsertionIndex(List<string> result, List<string> source, int index)
+    private static int InsertionIndex(List<string> result, HashSet<string> placed, List<string> source, int index)
     {
-        for (var j = index - 1; j >= 0; j--)
+        var before = source.Take(index).LastOrDefault(placed.Contains);
+        if (before != null)
         {
-            var at = result.IndexOf(source[j]);
-            if (at >= 0)
-            {
-                return at + 1;
-            }
+            return result.IndexOf(before) + 1;
         }
 
-        for (var j = index + 1; j < source.Count; j++)
-        {
-            var at = result.IndexOf(source[j]);
-            if (at >= 0)
-            {
-                return at;
-            }
-        }
-
-        return result.Count;
+        var after = source.Skip(index + 1).FirstOrDefault(placed.Contains);
+        return after != null ? result.IndexOf(after) : result.Count;
     }
 
-    /// <summary>Whether the sections the side kept from the base are in another order than there.</summary>
     private static bool Moved(List<string> baseOrder, List<string> side) => !CommonOrder(side, baseOrder, baseOrder).SequenceEqual(CommonOrder(baseOrder, side, baseOrder), StringComparer.Ordinal);
 
     /// <summary>The ids of <paramref name="order"/> that are in <paramref name="other"/> and in the base, in the order of <paramref name="order"/>.</summary>
@@ -346,9 +332,9 @@ public static class ContentMerge
             return new Parsed(DocumentKind.Unreadable, null);
         }
 
-        if (SectionDocument.IsSections(node))
+        if (SiteBuilderPageDocument.Read(node) is { } page)
         {
-            return new Parsed(DocumentKind.Sections, node);
+            return new Parsed(DocumentKind.Sections, node, page);
         }
 
         return new Parsed(node is JsonObject ? DocumentKind.Object : DocumentKind.Other, node);
@@ -363,7 +349,7 @@ public static class ContentMerge
         Other,
     }
 
-    private sealed record Parsed(DocumentKind Kind, JsonNode Node);
+    private sealed record Parsed(DocumentKind Kind, JsonNode Node, SiteBuilderPageDocument Page = null);
 
     private readonly record struct Part(bool Exists, JsonNode Node)
     {
@@ -384,12 +370,7 @@ public static class ContentMerge
                 return null;
             }
 
-            if (string.Equals(side, ContentMergeSides.Mine, StringComparison.OrdinalIgnoreCase))
-            {
-                return ContentMergeSides.Mine;
-            }
-
-            return string.Equals(side, ContentMergeSides.Theirs, StringComparison.OrdinalIgnoreCase) ? ContentMergeSides.Theirs : null;
+            return side is ContentMergeSides.Mine or ContentMergeSides.Theirs ? side : null;
         }
     }
 
@@ -407,66 +388,49 @@ public static class ContentMerge
 
         public bool IsLegacyShape { get; private set; }
 
-        public static bool IsSections(JsonNode node) => IsContentObject(node) || IsLegacyArray(node);
-
-        private static bool IsContentObject(JsonNode node) => node is JsonObject root && root[ContentKey] is JsonArray;
-
-        private static bool IsLegacyArray(JsonNode node) => node is JsonArray legacy && legacy.Count > 0 && legacy[0] is JsonObject;
-
-        public static SectionDocument Read(JsonNode node)
+        public static SectionDocument Read(Parsed parsed)
         {
             var document = new SectionDocument();
-            if (node == null)
+            if (parsed.Page == null)
             {
                 return document;
             }
 
-            JsonObject settings;
-            JsonArray sections;
-            if (node is JsonArray legacy)
+            document.IsLegacyShape = parsed.Page.IsLegacyShape;
+            document.HasSettings = parsed.Page.IsLegacyShape;
+            if (parsed.Node is JsonObject root)
             {
-                document.IsLegacyShape = true;
-                document.HasSettings = true;
-                settings = (JsonObject)legacy[0];
-                sections = [.. legacy.Skip(1).Select(x => x?.DeepClone())];
-            }
-            else
-            {
-                var root = (JsonObject)node;
-                settings = root[SettingsKey] as JsonObject;
                 document.HasSettings = root.ContainsKey(SettingsKey);
-                sections = (JsonArray)root[ContentKey]!.DeepClone();
                 foreach (var (key, value) in root.Where(x => x.Key is not SettingsKey and not ContentKey))
                 {
                     document.Properties[key] = value;
                 }
             }
 
-            foreach (var (key, value) in settings ?? new JsonObject())
+            foreach (var (key, value) in parsed.Page.Settings)
             {
                 document.Settings[key] = value;
             }
 
-            document.Index(sections);
+            document.Index(parsed.Page.Sections);
             return document;
         }
 
-        /// <summary>
-        /// A section stored without an id is named by its place, on every side as the designer names it when it opens the page. A section sharing
-        /// its id with one before it is keyed by its occurrence, so that the merge keeps it.
-        /// </summary>
+        /// <summary>A section sharing its id with one before it is keyed by its occurrence, so that the merge keeps it.</summary>
         private void Index(JsonArray sections)
         {
-            AssignMissingIds(sections);
+            var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var section in sections.OfType<JsonObject>())
             {
                 var id = GetId(section);
                 var key = id;
-                for (var occurrence = 2; !Sections.TryAdd(key, section); occurrence++)
+                var occurrence = occurrences.GetValueOrDefault(id, 1);
+                while (!Sections.TryAdd(key, section))
                 {
-                    key = $"{id}#{occurrence}";
+                    key = $"{id}#{++occurrence}";
                 }
 
+                occurrences[id] = occurrence;
                 Order.Add(key);
             }
         }

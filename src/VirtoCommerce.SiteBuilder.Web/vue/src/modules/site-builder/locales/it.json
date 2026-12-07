@@ -339,6 +339,7 @@
         "TITLE": "Qualcun altro ha salvato delle modifiche",
         "INTRO": "Qualcun altro ha salvato mentre stavi modificando. Le tue modifiche non sono ancora salvate e nulla va perso: scegli come procedere.",
         "NO_DETAILS": "Queste modifiche non si possono confrontare parte per parte. Salva sopra l'altra versione o caricala.",
+        "SAVED_AGAIN": "Qualcuno ha salvato di nuovo nel frattempo: l'elenco è aggiornato.",
         "BOTH": "Modificato da entrambi: scegli la versione da tenere",
         "MINE_ONLY": "Modificato solo da te (mantenuto dall'unione)",
         "THEIRS_ONLY": "Modificato solo dall'altra persona (mantenuto dall'unione)",
@@ -350,6 +351,8 @@
         "OVERWRITE": "Salva sopra",
         "MERGE": "Unisci",
         "MERGED": "Le tue modifiche sono state unite all'altra versione e salvate.",
+        "AUTO_MERGED": "Qualcun altro ha salvato nel frattempo. Le tue modifiche sono state unite all'altra versione e salvate. L'altra persona ha modificato: {parts}",
+        "MORE": "e altri {count}",
         "PAGE_SETTING": "Impostazione della pagina: {name}",
         "ORDER": "Ordine delle sezioni",
         "WHOLE_FILE": "L'intero file",
@@ -360,7 +363,7 @@
           "MOVED": "spostato"
         }
       },
-      "ASSISTANT_CHANGED": "L’assistente IA ha modificato questa pagina. Le tue modifiche non salvate sono state mantenute: copia ciò che ti serve, poi riapri la pagina per vedere le sue modifiche.",
+      "ASSISTANT_CHANGED": "L’assistente IA ha modificato questa pagina. Le tue modifiche non salvate sono state mantenute: salva per unirle alle sue modifiche.",
       "CATALOG_PENDING": "Le modifiche al tema vengono salvate quando l'anteprima dello storefront è stata caricata: indica gli schemi con cui vengono verificate.",
       "SAVE_FAILED": "Impossibile salvare la pagina.",
       "SAVE_FORBIDDEN": "Non hai l'autorizzazione per salvare: {parts}. Non è stato salvato nulla.",

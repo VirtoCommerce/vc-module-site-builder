@@ -1,4 +1,5 @@
 import type { MergeSide } from "./designerSave";
+import { isRecord } from "./json";
 
 /** One part changed since the version both sides started from, as the server's merge tells it. */
 export interface MergeChange {
@@ -34,7 +35,6 @@ export class SaveConflictError extends Error {
   }
 }
 
-const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const text = (x: unknown) => (typeof x === "string" ? x : undefined);
 const ACTIONS = new Set(["added", "changed", "removed", "moved"]);
 const KINDS = new Set(["section", "setting", "order", "property", "document"]);
@@ -115,8 +115,22 @@ export function resolutionsOf(picks: ConflictPicks, object: string): Record<stri
 
 export const allPicked = (conflict: SaveConflict, picks: ConflictPicks) => conflictRows(conflict).conflicts.every((row) => !!picks[pickKey(row)]);
 
-/** The versions a Save over the other version sends: the page's and each stale theme file's, as stored now. */
-export function overwriteVersions(conflict: SaveConflict): { page?: string; themeFiles: Record<string, string> } {
+/** Nothing was changed by both sides, so a merge needs no picks and is saved without asking. */
+export const mergesItself = (conflict: SaveConflict) => canMerge(conflict) && !conflictRows(conflict).conflicts.length;
+
+export interface RowLabels {
+  partLabel: (row: ConflictRow) => string;
+  objectLabel: (object: string) => string;
+}
+
+/** A row names its object too, unless all rows are the page's. */
+export function rowName(conflict: SaveConflict, row: ConflictRow, { partLabel, objectLabel }: RowLabels): string {
+  const part = partLabel(row);
+  return row.object === "page" && conflict.themeFiles.every((x) => !x.changes?.length) ? part : `${objectLabel(row.object)}: ${part}`;
+}
+
+/** The versions the conflict told, as stored now: a Save over them or a merge at them sends these. */
+export function conflictVersions(conflict: SaveConflict): { page?: string; themeFiles: Record<string, string> } {
   return {
     ...(conflict.page ? { page: conflict.page.eTag } : {}),
     themeFiles: Object.fromEntries(conflict.themeFiles.map((x) => [x.id, x.eTag])),

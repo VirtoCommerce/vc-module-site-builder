@@ -4,8 +4,7 @@ using VirtoCommerce.SiteBuilder.Data.Services;
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
 /// <summary>
-/// What an edit refused for a stale version_token tells the agent besides the refusal: the version stored now and its sections, so that it can
-/// repeat the edit there. Someone else's change to a section the edit touches would be lost by repeating it blindly, so it is told to read those again.
+/// Someone else's change to a section the edit touches would be lost by repeating it blindly, so the agent is told to read those again.
 /// </summary>
 public static class StaleVersions
 {
@@ -13,7 +12,7 @@ public static class StaleVersions
 
     public static string Describe(string currentToken, JsonArray sections)
     {
-        var rows = sections?.OfType<JsonObject>().Select(x => $"{SiteBuilderPageItems.GetId(x)} ({SiteBuilderPageItems.GetItemType(x)})").ToList() ?? [];
+        var rows = sections?.OfType<JsonObject>().Select(SiteBuilderPageItems.Describe).ToList() ?? [];
         var listed = rows.Count > MaxListed ? $"{string.Join(", ", rows.Take(MaxListed))} and {rows.Count - MaxListed} more" : string.Join(", ", rows);
         var sectionsText = rows.Count == 0 ? "no sections" : $"the sections {listed}";
 

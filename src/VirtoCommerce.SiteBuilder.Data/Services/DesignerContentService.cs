@@ -376,19 +376,21 @@ public class DesignerContentService(
         foreach (var file in result.Changes.ThemeFiles?.Where(x => x != null) ?? [])
         {
             var current = await themeDraftService.ReadAsync(storeId, file.Path, cancellationToken);
-            if (current.ETag == file.ETag)
+            var upToDate = current.ETag == file.ETag;
+            if (upToDate && !(merge && file.BaseContent != null))
             {
                 continue;
             }
 
-            var (content, stale) = Reconcile(file.Path, file.Content, file.BaseContent, file.Resolutions, current.Content, current.ETag, merge);
+            var (content, stale) = Reconcile(file.Path, file.Content, file.BaseContent, file.Resolutions, current.Content, current.ETag, merge && upToDate);
             if (stale != null)
             {
                 conflict.ThemeFiles.Add(stale);
             }
             else
             {
-                (file.Content, file.ETag, result.Merged) = (content, current.ETag, true);
+                file.Content = content;
+                result.Merged = true;
             }
         }
 
@@ -403,15 +405,17 @@ public class DesignerContentService(
         CancellationToken cancellationToken)
     {
         var current = await groupedPageContentService.LoadGroupContentAsync(group, draft: true, cancellationToken);
-        if (current.ETag == page.ETag?.Trim())
+        var upToDate = current.ETag == page.ETag?.Trim();
+        if (upToDate && !(merge && page.BaseContent != null))
         {
             return null;
         }
 
-        var (content, stale) = Reconcile(group.Id, page.Content, page.BaseContent, page.Resolutions, current.Content, current.ETag, merge);
+        var (content, stale) = Reconcile(group.Id, page.Content, page.BaseContent, page.Resolutions, current.Content, current.ETag, merge && upToDate);
         if (stale == null)
         {
-            (page.Content, page.ETag, result.Merged) = (content, current.ETag, true);
+            page.Content = content;
+            result.Merged = true;
         }
 
         return stale;

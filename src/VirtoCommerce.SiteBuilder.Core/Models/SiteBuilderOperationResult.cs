@@ -23,7 +23,7 @@ public class SiteBuilderOperationResult
     /// </summary>
     public bool AffectsPublished { get; init; }
 
-    /// <summary>What a refusal tells besides <see cref="Error"/>, answered as its body: a <see cref="DesignerSaveConflict"/>; <c>null</c> for nothing more.</summary>
+    /// <summary>The body of a refusal besides <see cref="Error"/>; <c>null</c> for none.</summary>
     public object Details { get; init; }
 
     public static SiteBuilderOperationResult Success(bool affectsPublished = false) =>

@@ -38,10 +38,10 @@ export interface PageRow {
   position: "top" | "bottom";
 }
 
-/** How a Save answers a conflict the server told: merge with the picks of the dialog, or save over the versions stored now. */
+/** How a Save answers a conflict the server told: `versions` are the ones it told, which a Save writes over unless it merges with the picks of the dialog. */
 export interface SaveOptions {
   merge?: ConflictPicks;
-  overwrite?: { page?: string; themeFiles: Record<string, string> };
+  versions?: { page?: string; themeFiles: Record<string, string> };
 }
 
 /** Every edit replaces the parts it changes, so the undo history and the preview see it. */
@@ -705,7 +705,6 @@ export function useDesigner() {
     if (groupId.value) return { groupId: groupId.value, eTag: eTag.value!, content: fromDocument(sent), base: fromDocument(savedPage()) };
     if (themeFileOpen.value) {
       const path = file.value!.path;
-      // a template the theme does not have yet has no base
       const base = templateIsNew.value ? undefined : api.filePageContent(savedPage());
       files.unshift({ path, eTag: themeETags.value[path] ?? "", content: api.filePageContent(sent), ...(base === undefined ? {} : { base }) });
       return undefined;
@@ -724,12 +723,11 @@ export function useDesigner() {
     });
   }
 
-  /** `merge` sends the picks of the conflict dialog; `overwrite` the versions stored now, so that the save writes over them. */
   function applySaveOptions(page: DesignerSavePage | undefined, files: DesignerSaveFile[], options: SaveOptions) {
-    const { merge, overwrite } = options;
-    if (overwrite) {
-      if (page && "groupId" in page && overwrite.page) page.eTag = overwrite.page;
-      for (const x of files) x.eTag = overwrite.themeFiles[x.path] ?? x.eTag;
+    const { merge, versions } = options;
+    if (versions) {
+      if (page && "groupId" in page && versions.page) page.eTag = versions.page;
+      for (const x of files) x.eTag = versions.themeFiles[x.path] ?? x.eTag;
     }
     if (merge) {
       if (page) page.resolutions = resolutionsOf(merge, "page");

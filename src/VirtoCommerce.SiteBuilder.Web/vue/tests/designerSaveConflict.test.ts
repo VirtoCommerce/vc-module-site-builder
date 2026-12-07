@@ -5,7 +5,8 @@ import {
   allPicked,
   canMerge,
   conflictRows,
-  overwriteVersions,
+  conflictVersions,
+  mergesItself,
   parseSaveConflict,
   pickKey,
   resolutionsOf,
@@ -91,7 +92,16 @@ test("an object that sent no base cannot be merged, only saved over or loaded", 
 
   assert.equal(canMerge(conflict), false);
   assert.equal(canMerge(parseSaveConflict(JSON.stringify(CONFLICT))!), true);
-  assert.deepEqual(overwriteVersions(conflict), { page: '"v2"', themeFiles: { [HEADER]: '"h2"' } });
+  assert.deepEqual(conflictVersions(conflict), { page: '"v2"', themeFiles: { [HEADER]: '"h2"' } });
+});
+
+test("a conflict merges by itself only when nothing was changed by both and every object sent its base", () => {
+  const told = parseSaveConflict(JSON.stringify(CONFLICT))!;
+  const apart: SaveConflict = { ...told, page: { ...told.page!, changes: told.page!.changes!.filter((x) => !x.conflict) } };
+
+  assert.equal(mergesItself(told), false);
+  assert.equal(mergesItself(apart), true);
+  assert.equal(mergesItself({ ...apart, themeFiles: [{ id: HEADER, eTag: '"h2"' }] }), false);
 });
 
 test("the save body sends each part's base as JSON text with its picks, and asks for the merge", () => {

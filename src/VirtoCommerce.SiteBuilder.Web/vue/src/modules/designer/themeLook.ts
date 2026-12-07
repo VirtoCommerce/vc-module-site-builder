@@ -15,6 +15,12 @@ export type BrandField = keyof Brand;
 
 export const BRAND_FIELDS: BrandField[] = ["logoUrl", "secondaryLogoUrl", "faviconUrl"];
 
+export const BRAND_LABELS: Record<BrandField, { label: string; hint: string }> = {
+  logoUrl: { label: "SITE_BUILDER.DESIGNER.THEME.LOGO", hint: "SITE_BUILDER.DESIGNER.THEME.LOGO_HINT" },
+  secondaryLogoUrl: { label: "SITE_BUILDER.DESIGNER.THEME.SECONDARY_LOGO", hint: "SITE_BUILDER.DESIGNER.THEME.SECONDARY_LOGO_HINT" },
+  faviconUrl: { label: "SITE_BUILDER.DESIGNER.THEME.FAVICON", hint: "SITE_BUILDER.DESIGNER.THEME.FAVICON_HINT" },
+};
+
 /** A token left out keeps the storefront preset's color. */
 export interface Palette {
   light: Record<string, string>;

@@ -21,4 +21,16 @@ public class SiteBuilderPageItemsTests
         Assert.Equal(["slider1-2-text1", "keep"], sections[0]!["blocks"]!.AsArray().Select(SiteBuilderPageItems.GetId));
         Assert.Equal(["item4-item1"], sections[3]!["blocks"]!.AsArray().Select(SiteBuilderPageItems.GetId));
     }
+
+    [Fact]
+    public void AssignMissingIds_LeavesBlocksInsideABlockAsStored_AsTheDesignerDoes()
+    {
+        var sections = JsonNode.Parse("""[{"type":"slider","blocks":[{"type":"row","blocks":[{"type":"text"}]}]}]""")!.AsArray();
+
+        SiteBuilderPageItems.AssignMissingIds(sections);
+
+        var row = sections[0]!["blocks"]![0]!;
+        Assert.Equal("slider1-row1", SiteBuilderPageItems.GetId(row));
+        Assert.Null(SiteBuilderPageItems.GetId(row["blocks"]![0]));
+    }
 }

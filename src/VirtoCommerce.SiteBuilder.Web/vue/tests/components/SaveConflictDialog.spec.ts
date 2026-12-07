@@ -49,6 +49,16 @@ describe("SaveConflictDialog", () => {
     expect(wrapper.emitted("merge")).toEqual([[{ "page\nsection:hero": "theirs" }]]);
   });
 
+  it("drops the picks and says so when someone saved again while it was open", async () => {
+    const wrapper = mountDialog();
+    await wrapper.find("input[value=theirs]").trigger("change");
+
+    await wrapper.setProps({ conflict: { ...CONFLICT, page: { ...CONFLICT.page!, eTag: '"v3"' } } });
+
+    expect(wrapper.find("[data-test=conflict-saved-again]").exists()).toBe(true);
+    expect(button(wrapper, "conflict-merge").attributes("disabled")).toBeDefined();
+  });
+
   it("offers only a Save over the other version or loading it when the changes cannot be compared", async () => {
     const wrapper = mountDialog({ page: { id: "g1", eTag: '"v2"' }, themeFiles: [] });
 

@@ -48,7 +48,6 @@ function pageBody({ base, resolutions, ...page }: DesignerSavePage) {
   return { ...page, content: text(page.content), ...mergeArgs({ base, resolutions }) };
 }
 
-/** `merge` merges what was saved meanwhile, by each part's base content and the sides its resolutions pick. */
 export function designerSaveBody(save: { page?: DesignerSavePage; themeFiles: DesignerSaveFile[]; merge?: boolean }): DesignerSaveRequest {
   return {
     page: save.page && pageBody(save.page),

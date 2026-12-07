@@ -4,7 +4,7 @@ import { useDesigner, type Designer } from "../../src/modules/designer/useDesign
 import * as api from "../../src/modules/designer/api";
 import { ApiError, type FilePage } from "../../src/modules/designer/api";
 import { CatalogPendingError } from "../../src/modules/designer/designerSave";
-import { SaveConflictError, overwriteVersions } from "../../src/modules/designer/saveConflict";
+import { SaveConflictError, conflictVersions } from "../../src/modules/designer/saveConflict";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
 import { themePublishButton } from "../../src/modules/designer/themePublication";
 import type { Handshake } from "../../src/modules/designer/previewMessages";
@@ -282,7 +282,7 @@ describe("useDesigner: editing and saving", () => {
     expect(JSON.parse(body.themeFiles[0].content).content[0]).toMatchObject({ id: "siteheader1", announcement: "Mine" });
   });
 
-  it("answers a 412 that tells what was saved meanwhile with a SaveConflictError; a merge sends the picks, a Save over it the versions stored now", async () => {
+  it("answers a 412 that tells what was saved meanwhile with a SaveConflictError; a merge sends the picks at the versions told, a Save over it those versions", async () => {
     await openDatabasePage();
     const conflict = {
       error: "Someone else saved the page",
@@ -303,17 +303,23 @@ describe("useDesigner: editing and saving", () => {
     expect(designer.dirty.value).toBe(true);
 
     platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v6"', merged: true });
-    await designer.save([], { merge: { "page\nsection:hero-1": "theirs" } });
-    const merge = saves()[1].body as { merge: boolean; page: { eTag: string; resolutions: Record<string, string> }; themeFiles: { resolutions?: unknown }[] };
+    await designer.save([], { merge: { "page\nsection:hero-1": "theirs" }, versions: conflictVersions(told) });
+    const merge = saves()[1].body as {
+      merge: boolean;
+      page: { eTag: string; baseContent: string; resolutions: Record<string, string> };
+      themeFiles: { eTag: string; resolutions?: unknown }[];
+    };
     expect(merge.merge).toBe(true);
-    expect(merge.page).toMatchObject({ eTag: '"v1"', resolutions: { "section:hero-1": "theirs" } });
+    expect(merge.page).toMatchObject({ eTag: '"v5"', resolutions: { "section:hero-1": "theirs" } });
+    expect(JSON.parse(merge.page.baseContent)).toEqual(PAGE);
+    expect(merge.themeFiles[0]).toMatchObject({ eTag: '"h5"' });
     expect(merge.themeFiles[0].resolutions).toBeUndefined();
 
     designer.selection.value = { kind: "section", id: "hero-1" };
     designer.setField("title", "Over it");
     designer.selection.value = { kind: "section", id: "header-1" };
     designer.setField("announcement", "Over it too");
-    await designer.save([], { overwrite: overwriteVersions(told) });
+    await designer.save([], { versions: conflictVersions(told) });
     const overwrite = saves()[2].body as { merge?: boolean; page: { eTag: string }; themeFiles: { eTag: string }[] };
     expect(overwrite.merge).toBeUndefined();
     expect([overwrite.page.eTag, overwrite.themeFiles[0].eTag]).toEqual(['"v5"', '"h5"']);

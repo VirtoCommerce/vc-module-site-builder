@@ -339,6 +339,7 @@
         "TITLE": "Någon annan har sparat ändringar",
         "INTRO": "Någon annan sparade detta medan du redigerade. Dina ändringar är inte sparade än och inget går förlorat: välj hur du vill fortsätta.",
         "NO_DETAILS": "De här ändringarna kan inte jämföras del för del. Spara över den andra versionen eller läs in den.",
+        "SAVED_AGAIN": "Någon sparade igen under tiden: listan är uppdaterad.",
         "BOTH": "Ändrat av er båda: välj vilken version som ska behållas",
         "MINE_ONLY": "Bara du ändrade (behålls vid sammanslagning)",
         "THEIRS_ONLY": "Bara den andra ändrade (behålls vid sammanslagning)",
@@ -350,6 +351,8 @@
         "OVERWRITE": "Spara över",
         "MERGE": "Slå samman",
         "MERGED": "Dina ändringar slogs samman med den andra versionen och sparades.",
+        "AUTO_MERGED": "Någon annan sparade detta under tiden. Dina ändringar slogs samman med den andra versionen och sparades. Den andra ändrade: {parts}",
+        "MORE": "och {count} till",
         "PAGE_SETTING": "Sidinställning: {name}",
         "ORDER": "Sektionernas ordning",
         "WHOLE_FILE": "Hela filen",
@@ -360,7 +363,7 @@
           "MOVED": "flyttad"
         }
       },
-      "ASSISTANT_CHANGED": "AI-assistenten ändrade sidan. Dina osparade ändringar finns kvar: kopiera det du behöver och öppna sedan sidan igen för att se assistentens ändringar.",
+      "ASSISTANT_CHANGED": "AI-assistenten ändrade sidan. Dina osparade ändringar finns kvar: spara för att slå samman dem med assistentens ändringar.",
       "CATALOG_PENDING": "Temaändringar sparas när förhandsvisningen av butiken har laddats: den anger de scheman som de kontrolleras mot.",
       "SAVE_FAILED": "Sidan kunde inte sparas.",
       "SAVE_FORBIDDEN": "Du har inte behörighet att spara: {parts}. Inget sparades.",

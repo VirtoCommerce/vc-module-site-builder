@@ -339,6 +339,7 @@
         "TITLE": "Ktoś inny zapisał zmiany",
         "INTRO": "Ktoś inny zapisał to podczas Twojej edycji. Twoje zmiany nie są jeszcze zapisane i nic nie ginie: wybierz, co dalej.",
         "NO_DETAILS": "Tych zmian nie da się porównać część po części. Zapisz na drugiej wersji lub ją wczytaj.",
+        "SAVED_AGAIN": "W międzyczasie ktoś zapisał ponownie: lista została zaktualizowana.",
         "BOTH": "Zmienione przez was oboje: wybierz wersję do zachowania",
         "MINE_ONLY": "Zmienione tylko przez Ciebie (zachowane przy scalaniu)",
         "THEIRS_ONLY": "Zmienione tylko przez drugą osobę (zachowane przy scalaniu)",
@@ -350,6 +351,8 @@
         "OVERWRITE": "Zapisz na ich wersji",
         "MERGE": "Scal",
         "MERGED": "Twoje zmiany zostały scalone z drugą wersją i zapisane.",
+        "AUTO_MERGED": "W międzyczasie ktoś inny to zapisał. Twoje zmiany zostały scalone z drugą wersją i zapisane. Druga osoba zmieniła: {parts}",
+        "MORE": "i jeszcze {count}",
         "PAGE_SETTING": "Ustawienie strony: {name}",
         "ORDER": "Kolejność sekcji",
         "WHOLE_FILE": "Cały plik",
@@ -360,7 +363,7 @@
           "MOVED": "przeniesiono"
         }
       },
-      "ASSISTANT_CHANGED": "Asystent AI zmienił tę stronę. Twoje niezapisane zmiany zostały zachowane: skopiuj to, czego potrzebujesz, a następnie otwórz stronę ponownie, aby zobaczyć zmiany asystenta.",
+      "ASSISTANT_CHANGED": "Asystent AI zmienił tę stronę. Twoje niezapisane zmiany zostały zachowane: zapisz, aby scalić je ze zmianami asystenta.",
       "CATALOG_PENDING": "Zmiany motywu zostaną zapisane po załadowaniu podglądu sklepu: wskazuje on schematy, według których są sprawdzane.",
       "SAVE_FAILED": "Nie udało się zapisać strony.",
       "SAVE_FORBIDDEN": "Nie masz uprawnień do zapisania: {parts}. Nic nie zostało zapisane.",

@@ -339,6 +339,7 @@
         "TITLE": "Someone else saved changes",
         "INTRO": "Someone else saved this while you were editing it. Your changes are not saved yet and nothing is lost: choose how to go on.",
         "NO_DETAILS": "These changes can't be compared part by part. Save over the other version or load it.",
+        "SAVED_AGAIN": "Someone saved again meanwhile: the list is updated.",
         "BOTH": "Changed by both of you: pick the version to keep",
         "MINE_ONLY": "Only you changed (kept by a merge)",
         "THEIRS_ONLY": "Only they changed (kept by a merge)",
@@ -350,6 +351,8 @@
         "OVERWRITE": "Save over theirs",
         "MERGE": "Merge",
         "MERGED": "Your changes were merged with the other version and saved.",
+        "AUTO_MERGED": "Someone else saved this meanwhile. Your changes were merged with theirs and saved. They changed: {parts}",
+        "MORE": "and {count} more",
         "PAGE_SETTING": "Page setting: {name}",
         "ORDER": "Order of the sections",
         "WHOLE_FILE": "The whole file",
@@ -360,7 +363,7 @@
           "MOVED": "moved"
         }
       },
-      "ASSISTANT_CHANGED": "The AI assistant changed this page. Your unsaved edits are kept: copy what you need, then reopen the page to see its changes.",
+      "ASSISTANT_CHANGED": "The AI assistant changed this page. Your unsaved edits are kept: save to merge them with its changes.",
       "CATALOG_PENDING": "Theme changes are saved once the storefront preview has loaded: it names the schemas they are checked against.",
       "SAVE_FAILED": "The page couldn't be saved.",
       "SAVE_FORBIDDEN": "You don't have permission to save: {parts}. Nothing was saved.",

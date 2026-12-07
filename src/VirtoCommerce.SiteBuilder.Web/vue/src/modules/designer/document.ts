@@ -16,8 +16,8 @@ const hasId = (item: Item) => typeof item.id === "string" && !!item.id.trim();
 const idPart = (type: unknown) => (typeof type === "string" ? type.replace(/[^a-zA-Z0-9]/g, "") : "") || "item";
 
 /**
- * Items stored without an id are named by their place, as the server names them (SiteBuilderPageItems.AssignMissingIds): a merge of
- * what was saved meanwhile then matches them on every side.
+ * Sections and the blocks directly in them stored without an id are named by their place, as the server names them
+ * (SiteBuilderPageItems.AssignMissingIds): a merge of what was saved meanwhile then matches them on every side.
  */
 export function withPlaceIds(content: Item[]): Item[] {
   const used = new Set(content.flatMap((x) => [x, ...(x.blocks ?? [])]).filter(hasId).map((x) => x.id));
@@ -28,11 +28,11 @@ export function withPlaceIds(content: Item[]): Item[] {
     used.add(candidate);
     return candidate;
   };
-  const named = (item: Item, place: string): Item => {
-    const id = hasId(item) ? item.id : unique(place);
-    return { ...item, id, ...(item.blocks ? { blocks: item.blocks.map((block, j) => named(block, `${id}-${idPart(block.type)}${j + 1}`)) } : {}) };
-  };
-  return content.map((section, i) => named(section, `${idPart(section.type)}${i + 1}`));
+  const named = (item: Item, place: string): Item => ({ ...item, id: hasId(item) ? item.id : unique(place) });
+  return content.map((x, i) => {
+    const section = named(x, `${idPart(x.type)}${i + 1}`);
+    return section.blocks ? { ...section, blocks: section.blocks.map((block, j) => named(block, `${section.id}-${idPart(block.type)}${j + 1}`)) } : section;
+  });
 }
 
 export function fromDocument(doc: PageDocument): unknown {

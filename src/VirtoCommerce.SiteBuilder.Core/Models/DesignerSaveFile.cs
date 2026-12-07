@@ -10,8 +10,8 @@ public class DesignerSaveFile : ICloneable
     public string ETag { get; set; }
 
     /// <summary>
-    /// The content at <see cref="ETag"/>, which the save started from. With it, a save refused because the content was saved by someone else
-    /// meanwhile tells what each side changed, and a save with <see cref="DesignerSaveRequest.Merge"/> merges the two.
+    /// The content the edit started from. With it, a save refused because the content was saved by someone else meanwhile tells what each side
+    /// changed, and a save with <see cref="DesignerSaveRequest.Merge"/> merges the two.
     /// </summary>
     public string BaseContent { get; set; }
 

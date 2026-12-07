@@ -339,6 +339,7 @@
         "TITLE": "Quelqu'un d'autre a enregistré des modifications",
         "INTRO": "Quelqu'un d'autre a enregistré ceci pendant que vous le modifiiez. Vos modifications ne sont pas encore enregistrées et rien n'est perdu : choisissez comment continuer.",
         "NO_DETAILS": "Ces modifications ne peuvent pas être comparées partie par partie. Enregistrez par-dessus l'autre version ou chargez-la.",
+        "SAVED_AGAIN": "Quelqu'un a de nouveau enregistré entre-temps : la liste est mise à jour.",
         "BOTH": "Modifié par vous deux : choisissez la version à garder",
         "MINE_ONLY": "Modifié par vous seul (conservé par la fusion)",
         "THEIRS_ONLY": "Modifié par l'autre personne seule (conservé par la fusion)",
@@ -350,6 +351,8 @@
         "OVERWRITE": "Enregistrer par-dessus",
         "MERGE": "Fusionner",
         "MERGED": "Vos modifications ont été fusionnées avec l'autre version et enregistrées.",
+        "AUTO_MERGED": "Quelqu'un d'autre a enregistré ceci entre-temps. Vos modifications ont été fusionnées avec l'autre version et enregistrées. L'autre personne a modifié : {parts}",
+        "MORE": "et {count} de plus",
         "PAGE_SETTING": "Paramètre de la page : {name}",
         "ORDER": "Ordre des sections",
         "WHOLE_FILE": "Le fichier entier",
@@ -360,7 +363,7 @@
           "MOVED": "déplacé"
         }
       },
-      "ASSISTANT_CHANGED": "L'assistant IA a modifié cette page. Vos modifications non enregistrées sont conservées : copiez ce dont vous avez besoin, puis rouvrez la page pour voir ses modifications.",
+      "ASSISTANT_CHANGED": "L'assistant IA a modifié cette page. Vos modifications non enregistrées sont conservées : enregistrez pour les fusionner avec ses modifications.",
       "CATALOG_PENDING": "Les modifications du thème sont enregistrées une fois l'aperçu de la boutique chargé : il indique les schémas par rapport auxquels elles sont vérifiées.",
       "SAVE_FAILED": "La page n'a pas pu être enregistrée.",
       "SAVE_FORBIDDEN": "Vous n'avez pas l'autorisation d'enregistrer : {parts}. Rien n'a été enregistré.",

@@ -339,6 +339,7 @@
         "TITLE": "Noen andre har lagret endringer",
         "INTRO": "Noen andre lagret dette mens du redigerte. Endringene dine er ikke lagret ennå, og ingenting går tapt: velg hvordan du vil fortsette.",
         "NO_DETAILS": "Disse endringene kan ikke sammenlignes del for del. Lagre over den andre versjonen eller last den inn.",
+        "SAVED_AGAIN": "Noen lagret igjen i mellomtiden: listen er oppdatert.",
         "BOTH": "Endret av dere begge: velg hvilken versjon som skal beholdes",
         "MINE_ONLY": "Bare du endret (beholdes ved sammenslåing)",
         "THEIRS_ONLY": "Bare den andre endret (beholdes ved sammenslåing)",
@@ -350,6 +351,8 @@
         "OVERWRITE": "Lagre over",
         "MERGE": "Slå sammen",
         "MERGED": "Endringene dine ble slått sammen med den andre versjonen og lagret.",
+        "AUTO_MERGED": "Noen andre lagret dette i mellomtiden. Endringene dine ble slått sammen med den andre versjonen og lagret. Den andre endret: {parts}",
+        "MORE": "og {count} til",
         "PAGE_SETTING": "Sideinnstilling: {name}",
         "ORDER": "Rekkefølgen på seksjonene",
         "WHOLE_FILE": "Hele filen",
@@ -360,7 +363,7 @@
           "MOVED": "flyttet"
         }
       },
-      "ASSISTANT_CHANGED": "AI-assistenten endret denne siden. Endringene dine som ikke er lagret, beholdes: kopier det du trenger, og åpne siden på nytt for å se assistentens endringer.",
+      "ASSISTANT_CHANGED": "AI-assistenten endret denne siden. Endringene dine som ikke er lagret, beholdes: lagre for å slå dem sammen med assistentens endringer.",
       "CATALOG_PENDING": "Temaendringer lagres når forhåndsvisningen av nettbutikken er lastet inn: den angir skjemaene de kontrolleres mot.",
       "SAVE_FAILED": "Siden kunne ikke lagres.",
       "SAVE_FORBIDDEN": "Du har ikke tilgang til å lagre: {parts}. Ingenting ble lagret.",

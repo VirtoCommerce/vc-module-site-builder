@@ -20,10 +20,8 @@ public interface IDesignerContentService
     Task<DesignerSaveResult> SaveAsync(DesignerSaveCommand command, ClaimsPrincipal user, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Compares the database page and the theme files of a save with the versions stored now. With <paramref name="merge"/>, a stale one that sends its
-    /// base content is merged with the stored version (section by section) into <see cref="DesignerSaveMerge.Changes"/>, once every part both sides
-    /// changed has a resolution; anything else stale is answered in <see cref="DesignerSaveMerge.Conflict"/>. Writes nothing; <paramref name="changes"/>
-    /// stays as it is.
+    /// Compares the save with the versions stored now and, with <paramref name="merge"/>, merges each object that sends its base content at the
+    /// version stored now. Writes nothing; <paramref name="changes"/> stays as sent.
     /// </summary>
     /// <param name="group">The database page of the save, its access checked; <c>null</c> for none.</param>
     Task<DesignerSaveMerge> ReconcileAsync(string storeId, GroupedSiteBuilderPage group, DesignerSaveRequest changes, bool merge,
