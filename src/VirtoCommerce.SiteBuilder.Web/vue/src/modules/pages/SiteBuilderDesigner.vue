@@ -6,7 +6,7 @@
     :subtitle="subtitle"
     :toolbar-items="toolbar"
     :modified="unsaved"
-    :loading="(!!param && !group && !openFailed) || designer.busy.value === 'loading' || designer.busy.value === 'restoring'"
+    :loading="(!!param && !group && !openFailed) || designer.busy.value === 'loading' || designer.busy.value === 'restoring' || merging"
   >
     <div
       v-if="!designerShown"
@@ -25,6 +25,7 @@
       ref="designerRoot"
       class="pd"
       :class="{ 'pd--fullscreen': device === 'fullscreen', 'pd--full-view': fullView }"
+      :inert="merging"
     >
       <div class="pd__left">
         <p
@@ -522,6 +523,17 @@
     </VcPopup>
 
 
+    <SaveConflictDialog
+      v-if="saveConflict"
+      :conflict="saveConflict"
+      v-bind="conflictLabels(saveConflict)"
+      :busy="!!designer.busy.value"
+      @merge="(picks) => save({ merge: picks, versions: conflictVersions(saveConflict!) })"
+      @overwrite="save({ versions: conflictVersions(saveConflict!) })"
+      @reload="loadTheirVersion"
+      @close="saveConflict = undefined"
+    />
+
     <DiscardDialog
       v-if="discarding"
       :options="discarding"
@@ -674,12 +686,27 @@ import {
   type NamedEntity,
   type SharedComponent,
 } from "../designer/api";
-import { newItem } from "../designer/schema";
-import { PAGE_CONTENT, alternateKey, alternateName, entityUrl, pageTypeOf, startingTemplate, templateEntry, templateNamesOf, templatePath, type PageType } from "../designer/templates";
+import { humanize, itemTitle, newItem } from "../designer/schema";
+import {
+  PAGE_CONTENT,
+  PAGE_TYPES,
+  TYPE_LABELS,
+  alternateKey,
+  alternateName,
+  entityUrl,
+  pageTypeOf,
+  startingTemplate,
+  templateEntry,
+  templateNamesOf,
+  templatePath,
+  type PageType,
+} from "../designer/templates";
 import { rulesFor } from "../designer/rules";
 import { useTemplateRules } from "../designer/templateRules";
 import {
+  THEME_FILES,
   THEME_ONLY_FILES,
+  THEME_PARTS,
   fromGitVersion,
   historyItems,
   historyOffer,
@@ -706,10 +733,13 @@ import { useSharedComponentDesigner } from "../site-builder/composables/usePageD
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
 import { usePreviewUser } from "../designer/usePreviewUser";
-import { LOOK_FILES } from "../designer/themeLook";
+import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, tokenLabel, type BrandField } from "../designer/themeLook";
 import { PERMISSIONS, refusedParts } from "../designer/permissions";
 import { discardOptions, removedParts, type DiscardOption, type DiscardThemePart } from "../designer/discard";
 import DiscardDialog from "../designer/components/DiscardDialog.vue";
+import SaveConflictDialog from "../designer/components/SaveConflictDialog.vue";
+import { SaveConflictError, conflictRows, conflictVersions, mergesItself, rowName, type ConflictRow, type RowLabels, type SaveConflict } from "../designer/saveConflict";
+import type { SaveOptions } from "../designer/useDesigner";
 
 defineBlade({
   name: "SiteBuilderDesigner",
@@ -1136,9 +1166,9 @@ provide(PickAssetKey, (acceptedTypes) => {
   return new Promise((resolve) => (resolvePick = resolve));
 });
 
-const save = async () => {
+const save = async (options: SaveOptions = {}) => {
   try {
-    await saveChanges();
+    await saveChanges(options);
   } finally {
     await Promise.all([designer.refreshThemeStatus(), reloadHistory()]);
   }
@@ -1156,21 +1186,115 @@ function notifyFailure(heading: string, e: unknown) {
   else notification.error(h("div", [h("p", heading), h("ul", { style: ERROR_LIST_STYLE }, errors.map((x) => h("li", x)))]), { timeout: false });
 }
 
-async function saveChanges() {
+/** `told`: the conflict a merge without asking answers, so that the editor learns what the other side changed. */
+async function saveChanges(options: SaveOptions = {}, told?: SaveConflict) {
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
   const pageChanged = designer.dirty.value;
   const changed: HistoryFile[] = [...designer.changedParts.value, ...parts.map((x) => x.part)];
+  merging.value = !!options.merge;
   try {
-    const versions = await designer.save(parts.map((x) => x.file));
+    const versions = await designer.save(parts.map((x) => x.file), options);
     if (!versions) return;
-    for (const part of parts) part.saved(versions[part.file.path]);
+    saveConflict.value = undefined;
     if (pageChanged) notifyPagesChanged();
+    // A merge saved more than what is open here: the merged version is read back.
+    if (options.merge) {
+      await reloadAll();
+      notification.success(mergedMessage(told));
+      return;
+    }
+    for (const part of parts) part.saved(versions[part.file.path]);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 403) return notifyForbidden(changed);
-    const messages: Record<number, string> = { 412: "SITE_BUILDER.DESIGNER.CONFLICT", 428: "SITE_BUILDER.DESIGNER.NO_VERSION" };
-    notifyFailure(t(messages[e instanceof ApiError ? e.status : 0] ?? "SITE_BUILDER.DESIGNER.SAVE_FAILED"), e);
+    await saveRefused(e, options, changed);
+  } finally {
+    merging.value = false;
   }
+}
+
+async function saveRefused(e: unknown, options: SaveOptions, changed: HistoryFile[]) {
+  if (e instanceof SaveConflictError) {
+    // Only once: a merge or a save over theirs refused again is left to the dialog.
+    if (!options.merge && !options.versions && mergesItself(e.conflict)) await saveChanges({ merge: {}, versions: conflictVersions(e.conflict) }, e.conflict);
+    else saveConflict.value = e.conflict;
+    return;
+  }
+  if (e instanceof ApiError && e.status === 403) return notifyForbidden(changed);
+  const messages: Record<number, string> = { 412: "SITE_BUILDER.DESIGNER.CONFLICT", 428: "SITE_BUILDER.DESIGNER.NO_VERSION" };
+  notifyFailure(t(messages[e instanceof ApiError ? e.status : 0] ?? "SITE_BUILDER.DESIGNER.SAVE_FAILED"), e);
+}
+
+/** Someone else saved since the page or a theme file was read: what each side changed, until the editor merges, saves over it or loads it. */
+const saveConflict = ref<SaveConflict>();
+/** The merged version read back replaces what is open, so nothing may be edited or saved until it is: the blade's busy overlay stops only the pointer. */
+const merging = ref(false);
+
+const MERGED_LISTED = 5;
+
+function mergedMessage(told?: SaveConflict): string {
+  const theirs = told ? conflictRows(told).theirs.map((row) => rowName(told, row, conflictLabels(told))) : [];
+  if (!theirs.length) return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.MERGED");
+  const more = theirs.length - MERGED_LISTED;
+  const listed = theirs.slice(0, MERGED_LISTED).join(", ") + (more > 0 ? ` ${t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.MORE", { count: more })}` : "");
+  return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.AUTO_MERGED", { parts: listed });
+}
+
+async function loadTheirVersion() {
+  const parts = staleParts(saveConflict.value!);
+  saveConflict.value = undefined;
+  await reloadAll({ parts });
+}
+
+/** What was saved meanwhile is read again; the look and the rules keep their unsaved edits when they were not. */
+function staleParts(conflict: SaveConflict): SavedPart[] {
+  const files = conflict.themeFiles.map((x): SavedPart => {
+    const part = themePartOf(x.id);
+    if (part === "rules") return "rules";
+    return part && Object.values<HistoryFile>(LOOK_FILES).includes(part) ? "look" : "page";
+  });
+  return [...(conflict.page ? (["page"] as const) : []), ...files];
+}
+
+const conflictLabels = (conflict: SaveConflict): RowLabels => ({ partLabel: (row) => conflictPartLabel(conflict, row), objectLabel: conflictObjectLabel });
+
+const themePartOf = (path: string) => (themeName.value ? THEME_PARTS.find((x) => THEME_FILES[x](themeName.value!) === path) : undefined);
+
+function conflictItem(conflict: SaveConflict, row: ConflictRow): Item | undefined {
+  const id = row.change.id;
+  const open = designer.doc.value.content.find((x) => x.id === id);
+  if (open) return open;
+  const stored = row.object === "page" ? conflict.page : conflict.themeFiles.find((x) => x.id === row.object);
+  try {
+    return stored?.content ? toDocument(stored.content).content.find((x) => x.id === id) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function conflictPartLabel(conflict: SaveConflict, row: ConflictRow): string {
+  const { kind, id, type } = row.change;
+  if (kind === "order") return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.ORDER");
+  if (kind === "document") return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.WHOLE_FILE");
+  if (kind === "setting") return t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.PAGE_SETTING", { name: humanize(id ?? "") });
+  if (kind === "property") return propertyLabel(row.object, id ?? "");
+  const item = conflictItem(conflict, row);
+  const schema = designer.sectionSchema(item?.type ?? type);
+  return item ? itemTitle(item, schema) : (schema?.name ?? humanize(type ?? id ?? ""));
+}
+
+function propertyLabel(path: string, id: string): string {
+  const part = themePartOf(path);
+  if (part === "palette" || part === "darkPalette") return tokenLabel(id);
+  if (part === "brand" && BRAND_FIELDS.includes(id as BrandField)) return t(BRAND_LABELS[id as BrandField].label);
+  if (part === "rules" && PAGE_TYPES.includes(id as PageType)) return t(TYPE_LABELS[id as PageType]);
+  return humanize(id);
+}
+
+function conflictObjectLabel(object: string): string {
+  const template = designer.themeFileOpen.value;
+  if (object === "page" || object === designer.file.value?.path) return t(partLabel("page", template));
+  const part = themePartOf(object);
+  return part ? t(partLabel(part, template)) : object;
 }
 
 function notifyForbidden(changed: HistoryFile[]) {
@@ -1586,6 +1710,20 @@ async function discardUnsaved() {
   if (await showConfirmation(t("SITE_BUILDER.DESIGNER.CONFIRM_DISCARD_UNSAVED"))) await discardDrafts({ page: false, theme: [] });
 }
 
+type SavedPart = "page" | "look" | "rules";
+
+/** Reads the page, the theme's look and its rules again, as they are saved, or only the parts named, and the template list when it changed. */
+async function reloadAll({ templateList = false, parts = ["page", "look", "rules"] }: { templateList?: boolean; parts?: SavedPart[] } = {}) {
+  const storeId = designer.storeId.value;
+  const lookAgain = () => (storeId && themeName.value ? loadTheme(storeId).catch(() => undefined) : look.revert());
+  await Promise.all([
+    parts.includes("look") ? lookAgain() : undefined,
+    parts.includes("rules") && rules.loaded.value ? rules.reload().catch(() => undefined) : undefined,
+    templateList ? loadTemplateKeys() : undefined,
+  ]);
+  if (parts.includes("page")) await reopen();
+}
+
 async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] }) {
   discarding.value = undefined;
   const drafts = choice.page || choice.theme.length > 0;
@@ -1601,13 +1739,7 @@ async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] 
   } catch {
     failed = true;
   }
-  const storeId = designer.storeId.value;
-  await Promise.all([
-    storeId && themeName.value ? loadTheme(storeId).catch(() => undefined) : look.revert(),
-    rules.loaded.value ? rules.reload().catch(() => undefined) : undefined,
-    removedTemplate ? loadTemplateKeys() : undefined,
-  ]);
-  await reopen();
+  await reloadAll({ templateList: !!removedTemplate });
   if (failed) notification.error(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_FAILED"));
   else if (drafts) notification.success(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARDED"));
 }
@@ -1662,9 +1794,9 @@ const toolbar = computed<IBladeToolbar[]>(() => [
     id: "save",
     title: t(designer.busy.value === "saving" ? "SITE_BUILDER.DESIGNER.SAVING" : "SITE_BUILDER.DESIGNER.SAVE"),
     icon: "lucide-save",
-    disabled: !unsaved.value || !!designer.busy.value,
+    disabled: !unsaved.value || !!designer.busy.value || merging.value,
     shortcut: hotkey.mod.s,
-    clickHandler: save,
+    clickHandler: () => save(),
   },
   {
     id: "undo",
@@ -2160,6 +2292,7 @@ const newKeyError = computed(() => {
   return creating.value?.name.trim() && !newKey.value ? t("SITE_BUILDER.DESIGNER.TEMPLATES.NAME_WITHOUT_KEY") : undefined;
 });
 const startCreate = (type: PageType) => (creating.value = { type, name: "" });
+const listTemplateKey = (key: string) => (templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit));
 const creatingNow = ref(false);
 async function createTemplate() {
   if (creatingNow.value) return;
@@ -2181,18 +2314,20 @@ async function createAndOpenTemplate() {
     const [base, created] = await Promise.all([findFilePage(file(target.type)), loadThemeFile(storeId, file(key).path)]);
     // Someone created it meanwhile: the name is taken.
     if (created.content !== undefined) {
-      templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
+      listTemplateKey(key);
       return;
     }
     const doc = startingTemplate(target.type, base && designer.withoutNotInStorefront(base), templateEntry(designer.schemas.value, target.type).entry, designer.mainItem);
     const content = filePageContent({ ...doc, settings: { ...doc.settings, name: target.name.trim() } });
     await saveDesigner(storeId, { themeFiles: [{ path: file(key).path, eTag: created.eTag, content }] }, designer.handshake.value?.hash);
   } catch (e) {
-    notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.CREATE_FAILED"), e);
+    // Someone created it since the read: the save finds it.
+    if (e instanceof SaveConflictError) listTemplateKey(key);
+    else notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.CREATE_FAILED"), e);
     return;
   }
   creating.value = undefined;
-  templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
+  listTemplateKey(key);
   // The new template opens as saved, so there is nothing unsaved to ask about.
   look.revert();
   if (rules.dirty.value) await rules.load(storeId, themeName.value).catch(() => undefined);

@@ -312,6 +312,8 @@ public sealed class TemplateToolsTests : IAsyncDisposable
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("search_templates", result.Error, StringComparison.Ordinal);
+        Assert.Contains($"It is now at version_token '{await VersionOfAsync("product")}'", result.Error, StringComparison.Ordinal);
+        Assert.Contains("read them again and check them", result.Error, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -102,6 +102,8 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("changed since you read it", result.Error);
         Assert.Contains("search_site_pages", result.Error);
+        Assert.Contains($"It is now at version_token '{await _context.DraftVersionAsync("a1")}'", result.Error);
+        Assert.Contains("read them again and check them", result.Error);
     }
 
     [Fact]

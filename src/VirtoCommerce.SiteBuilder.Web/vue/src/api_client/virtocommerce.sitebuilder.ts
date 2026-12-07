@@ -5198,6 +5198,8 @@ export interface DesignerSaveFile {
     path?: string | undefined;
     content?: string | undefined;
     eTag?: string | undefined;
+    baseContent?: string | undefined;
+    resolutions?: { [key: string]: string; } | undefined;
 }
 
 export interface DesignerSavePage {
@@ -5206,16 +5208,20 @@ export interface DesignerSavePage {
     path?: string | undefined;
     type?: string | undefined;
     content?: string | undefined;
+    baseContent?: string | undefined;
+    resolutions?: { [key: string]: string; } | undefined;
 }
 
 export interface DesignerSaveRequest {
     page?: DesignerSavePage | undefined;
     themeFiles?: DesignerSaveFile[] | undefined;
+    merge?: boolean;
 }
 
 export interface DesignerSaveResult {
     eTag?: string | undefined;
     themeFiles?: ThemeFileVersion[] | undefined;
+    merged?: boolean;
     saveId?: string | undefined;
 }
 

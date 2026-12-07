@@ -6,6 +6,12 @@ import { humanize, newId } from "./schema";
 export type PageType = "product" | "category" | "page";
 export const PAGE_TYPES: PageType[] = ["product", "category", "page"];
 
+export const TYPE_LABELS: Record<PageType, string> = {
+  product: "SITE_BUILDER.DESIGNER.TEMPLATES.PRODUCT",
+  category: "SITE_BUILDER.DESIGNER.TEMPLATES.CATEGORY",
+  page: "SITE_BUILDER.DESIGNER.TEMPLATES.PAGE",
+};
+
 const KEY = /^(product|category|page)(\.[a-z0-9]+(?:-[a-z0-9]+)*)?$/;
 export const isTemplateKey = (key: string) => KEY.test(key);
 export const pageTypeOf = (key: string): PageType | undefined => (isTemplateKey(key) ? (key.split(".")[0] as PageType) : undefined);

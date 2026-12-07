@@ -66,8 +66,7 @@ public class DesignerOperationService(
     private async Task<SiteBuilderOperationResult<DesignerSaveResult>> SaveInternalAsync(DesignerSaveOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        var page = request.Changes?.Page;
-        var themeFiles = request.Changes?.ThemeFiles ?? [];
+        var (page, themeFiles) = PartsOf(request.Changes);
         var contentRequest = new SiteBuilderContentRequest { StoreId = request.StoreId, CatalogHash = request.CatalogHash };
         var (group, refused) = await CheckDesignerRequestAsync(contentRequest, themeFiles.Select(x => x?.Path), page?.GroupId, designerSaveValidator,
             request.Changes, user, cancellationToken);
@@ -76,18 +75,84 @@ public class DesignerOperationService(
             return refused.As<DesignerSaveResult>();
         }
 
-        if (!TryParseDesignerFiles(page, themeFiles, out var files, out var parseError))
-        {
-            return SiteBuilderOperationResult.Invalid(parseError).As<DesignerSaveResult>();
-        }
-
-        contentRequest.Files = files;
-        if (await CheckDesignerChangesAsync(contentRequest, request, group, page, user, cancellationToken) is { } refusedChanges)
+        var (files, refusedChanges) = await CheckDesignerChangesAsync(contentRequest, request, group, user, cancellationToken);
+        if (refusedChanges != null)
         {
             return refusedChanges.As<DesignerSaveResult>();
         }
 
-        return await CheckThemeFilesAndSaveAsync(request, group, files, themeFiles, user, cancellationToken);
+        var (toSave, unmerged) = await MergeChangesAsync(request, group, cancellationToken);
+        if (unmerged != null)
+        {
+            return unmerged;
+        }
+
+        var merged = toSave != request;
+        if (merged)
+        {
+            (files, refusedChanges) = await CheckMergedChangesAsync(contentRequest, toSave, group, user, cancellationToken);
+            if (refusedChanges != null)
+            {
+                return refusedChanges.As<DesignerSaveResult>();
+            }
+        }
+
+        var result = await CheckThemeFilesAndSaveAsync(toSave, group, files, PartsOf(toSave.Changes).ThemeFiles, user, cancellationToken);
+        return await AnswerSaveAsync(request, group, result, merged, cancellationToken);
+    }
+
+    private static (DesignerSavePage Page, IList<DesignerSaveFile> ThemeFiles) PartsOf(DesignerSaveRequest changes) => (changes?.Page, changes?.ThemeFiles ?? []);
+
+    private async Task<SiteBuilderOperationResult<DesignerSaveResult>> AnswerSaveAsync(DesignerSaveOperationRequest request, GroupedSiteBuilderPage group,
+        SiteBuilderOperationResult<DesignerSaveResult> result, bool merged, CancellationToken cancellationToken)
+    {
+        if (result.Status == SiteBuilderOperationStatus.Conflict)
+        {
+            return await TellSaveConflictAsync(request, group, result, cancellationToken);
+        }
+
+        if (merged && result.Value != null)
+        {
+            result.Value.Merged = true;
+        }
+
+        return result;
+    }
+
+    /// <summary>The request stays as sent, so that a save refused later tells what each side changed from it.</summary>
+    private async Task<(DesignerSaveOperationRequest ToSave, SiteBuilderOperationResult<DesignerSaveResult> Refused)> MergeChangesAsync(
+        DesignerSaveOperationRequest request, GroupedSiteBuilderPage group, CancellationToken cancellationToken)
+    {
+        if (!request.Changes.Merge)
+        {
+            return (request, null);
+        }
+
+        var reconciled = await designerContentService.ReconcileAsync(request.StoreId, group, request.Changes, merge: true, cancellationToken);
+        if (reconciled.Conflict != null)
+        {
+            return (null, SiteBuilderOperationResult.Conflict(reconciled.Conflict).As<DesignerSaveResult>());
+        }
+
+        if (!reconciled.Merged)
+        {
+            return (request, null);
+        }
+
+        var toSave = request.CloneTyped();
+        toSave.Changes = reconciled.Changes;
+        return (toSave, null);
+    }
+
+    /// <summary>Answers a stale save with what is stored now and, where a base was sent, what each side changed.</summary>
+    protected virtual async Task<SiteBuilderOperationResult<DesignerSaveResult>> TellSaveConflictAsync(DesignerSaveOperationRequest request,
+        GroupedSiteBuilderPage group, SiteBuilderOperationResult<DesignerSaveResult> refused, CancellationToken cancellationToken)
+    {
+        var reconciled = await designerContentService.ReconcileAsync(request.StoreId, group, request.Changes, request.Changes.Merge, cancellationToken);
+        var conflict = reconciled.Conflict ?? AbstractTypeFactory<DesignerSaveConflict>.TryCreateInstance();
+        conflict.Error ??= refused.Error;
+
+        return SiteBuilderOperationResult.Conflict(conflict).As<DesignerSaveResult>();
     }
 
     private async Task<SiteBuilderOperationResult<DesignerSaveResult>> CheckThemeFilesAndSaveAsync(DesignerSaveOperationRequest request,
@@ -108,12 +173,44 @@ public class DesignerOperationService(
         return result;
     }
 
-    /// <summary>The request with the files it saves, then the page; the theme files are checked after them.</summary>
-    private async Task<SiteBuilderOperationResult> CheckDesignerChangesAsync(SiteBuilderContentRequest contentRequest, DesignerSaveOperationRequest request,
-        GroupedSiteBuilderPage group, DesignerSavePage page, ClaimsPrincipal user, CancellationToken cancellationToken)
+    private async Task<(List<SiteBuilderContentFile> Files, SiteBuilderOperationResult Refused)> CheckMergedChangesAsync(
+        SiteBuilderContentRequest contentRequest, DesignerSaveOperationRequest merged, GroupedSiteBuilderPage group, ClaimsPrincipal user,
+        CancellationToken cancellationToken)
     {
-        return await requestValidator.CheckOperationRequestAsync(contentRequest, request.BindingErrors, cancellationToken)
-               ?? await CheckDesignerPageAsync(request.StoreId, group, page, user, cancellationToken);
+        if (await designerSaveValidator.CheckOperationRequestAsync(merged.Changes, cancellationToken) is { } invalid)
+        {
+            return (null, invalid);
+        }
+
+        return await CheckDesignerChangesAsync(contentRequest, merged, group, user, cancellationToken);
+    }
+
+    /// <summary>The theme itself is checked against the catalog after these, once the files are known to be the store's.</summary>
+    private async Task<(List<SiteBuilderContentFile> Files, SiteBuilderOperationResult Refused)> CheckDesignerChangesAsync(
+        SiteBuilderContentRequest contentRequest, DesignerSaveOperationRequest request, GroupedSiteBuilderPage group, ClaimsPrincipal user,
+        CancellationToken cancellationToken)
+    {
+        var (page, themeFiles) = PartsOf(request.Changes);
+        if (!TryParseDesignerFiles(page, themeFiles, out var files, out var parseError))
+        {
+            return (null, SiteBuilderOperationResult.Invalid(parseError));
+        }
+
+        contentRequest.Files = files;
+        var refused = await requestValidator.CheckOperationRequestAsync(contentRequest, request.BindingErrors, cancellationToken)
+                      ?? await CheckDesignerPageAsync(request.StoreId, group, page, user, cancellationToken)
+                      ?? CheckDesignerThemeFileVersions(themeFiles);
+        return (files, refused);
+    }
+
+    protected virtual SiteBuilderOperationResult CheckDesignerThemeFileVersions(IList<DesignerSaveFile> themeFiles)
+    {
+        if (themeFiles.Any(x => string.IsNullOrWhiteSpace(x.ETag)))
+        {
+            return SiteBuilderOperationResult.VersionRequired(ThemeFileVersionRequiredError);
+        }
+
+        return themeFiles.All(x => SiteBuilderContentVersion.IsWellFormed(x.ETag)) ? null : SiteBuilderOperationResult.Invalid(SiteBuilderContentRules.VersionError);
     }
 
     public virtual Task<SiteBuilderOperationResult<ContentSaveResult>> DiscardAsync(DesignerDiscardOperationRequest request, ClaimsPrincipal user,
@@ -290,16 +387,6 @@ public class DesignerOperationService(
     protected virtual async Task<SiteBuilderOperationResult<ThemeFilesValidationResult>> CheckDesignerThemeFilesAsync(string storeId,
         IList<DesignerSaveFile> themeFiles, IList<SiteBuilderContentFile> files, string catalogHash, CancellationToken cancellationToken)
     {
-        if (themeFiles.Any(x => string.IsNullOrWhiteSpace(x.ETag)))
-        {
-            return SiteBuilderOperationResult.VersionRequired(ThemeFileVersionRequiredError).As<ThemeFilesValidationResult>();
-        }
-
-        if (!themeFiles.All(x => SiteBuilderContentVersion.IsWellFormed(x.ETag)))
-        {
-            return SiteBuilderOperationResult.Invalid(SiteBuilderContentRules.VersionError).As<ThemeFilesValidationResult>();
-        }
-
         var themeSaveFiles = files.Where(IsThemeFile).ToList();
         if (themeSaveFiles.Count == 0)
         {
