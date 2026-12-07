@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { draftTemplates, draftedTemplateKeys, savedTemplatesReader, type ThemeFileSource } from "../src/modules/designer/templateDrafts";
+import { deletedTemplateKeys, draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted, type ThemeFileSource } from "../src/modules/designer/templateDrafts";
 import type { ThemeStatus } from "../src/modules/designer/themePublication";
 import type { Item, PageDocument } from "../src/modules/designer/types";
 
@@ -37,6 +37,17 @@ test("draftedTemplateKeys: the templates among the theme files with a draft", ()
   assert.deepEqual(draftedTemplateKeys(undefined), []);
 });
 
+test("deletedTemplateKeys: the templates whose draft deletes them", () => {
+  const deleting: ThemeStatus = {
+    ...status(["templates/product.old.json", "templates/product.json", "templates/page.landing.json", "config/brand.json"]),
+    deletedDrafts: ["templates/page.landing.json", "templates/product.old.json", "config/brand.json"],
+  };
+
+  assert.deepEqual(deletedTemplateKeys(deleting), ["page.landing", "product.old"]);
+  assert.deepEqual(deletedTemplateKeys(status([])), []);
+  assert.deepEqual(deletedTemplateKeys(undefined), []);
+});
+
 test("no template with a draft: every template is still read, as published, for its name", async () => {
   const { src, requests } = source({ product: doc("product-info"), "page.landing": doc("hero") });
   const read = savedTemplatesReader();
@@ -59,6 +70,23 @@ test("a draft never published (a new template) is in the draft, though not liste
   src.read = async (key) => (key === "product.printer" ? doc("product-info", "banner") : doc("product-info"));
   const templates = await savedTemplatesReader()("s/default", status(["templates/product.printer.json"], 1), src);
   assert.deepEqual(Object.keys(templates ?? {}).sort(), ["product", "product.printer"]);
+});
+
+test("a template the draft deletes is read as published, for its name", async () => {
+  const live = { ...doc("hero"), settings: { type: "settings", name: "Spring landing" } as Item };
+  const { src, requests } = source({ product: doc("product-info"), "page.landing": live });
+  src.read = async () => assert.fail("the deletion marker reads as no file");
+  const deleted: ThemeStatus = { publication: 3, drafts: ["templates/page.landing.json"], newDrafts: [], deletedDrafts: ["templates/page.landing.json"] };
+
+  assert.deepEqual(await savedTemplatesReader()("s/default", deleted, src), { product: doc("product-info"), "page.landing": live });
+  assert.deepEqual(requests.sort(), ["keys", "page.landing", "product"]);
+});
+
+test("withoutDeleted: what the publication keeps", () => {
+  const templates = { product: doc("product-info"), "page.landing": doc("hero") };
+  assert.deepEqual(withoutDeleted(templates, ["page.landing"]), { product: doc("product-info") });
+  assert.equal(withoutDeleted(templates, []), templates);
+  assert.equal(withoutDeleted(templates, ["product.gone"]), templates);
 });
 
 test("live templates are read once per publication, drafts on every read", async () => {

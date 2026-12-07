@@ -178,7 +178,7 @@ public class ThemeControllerTests
     {
         var controller = Controller(new FakeAuthorizationService(true));
 
-        Assert.Equal("""{"publication":3,"drafts":["sections/header-group.json"],"newDrafts":[]}""", PlatformJson.SerializeBody(await controller.GetStatus("s1", Ct)));
+        Assert.Equal("""{"publication":3,"drafts":["sections/header-group.json"],"newDrafts":[],"deletedDrafts":[]}""", PlatformJson.SerializeBody(await controller.GetStatus("s1", Ct)));
         Assert.Equal(["status s1"], _services.Calls);
     }
 
@@ -216,7 +216,8 @@ public class ThemeControllerTests
         var http = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "alice")], "test")) };
         http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
         return new ThemeController(
-            new ThemeOperationService(authorization, RequestValidators.Stores("s1"), _services, new NoContentHistory()),
+            new ThemeOperationService(authorization, RequestValidators.Stores("s1"), _services, new NoContentHistory(),
+                new Moq.Mock<IThemeTemplateService>(Moq.MockBehavior.Strict).Object),
             _services,
             _services,
             authorization,

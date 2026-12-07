@@ -193,8 +193,9 @@ interface DesignerDiscard {
 - Under the store's theme lock the theme drafts are deleted first and the page's last. A theme file never published
   loses its draft as well, which is its only copy, so the file goes with it, and a custom section type is removed.
   `theme/status` names such files in `newDrafts` ([endpoints](theme-snapshot.md#endpoints)), so the designer can say
-  that discarding one deletes it. A database page never published is refused (400) and the theme drafts are put back. A
-  file page's draft is its work branch on the git flow, else its blob draft.
+  that discarding one deletes it. Discarding the draft of a deleted template brings the template back
+  ([Theme files](theme-snapshot.md#theme-files)). A database page never published is refused (400) and the theme
+  drafts are put back. A file page's draft is its work branch on the git flow, else its blob draft.
 - After the lock, one version, "Discarded unpublished changes", records the published content of the database page and
   of each theme file whose draft went, named as a Save is; nothing is recorded for a file never published, which has no
   published content, nor when no draft went.

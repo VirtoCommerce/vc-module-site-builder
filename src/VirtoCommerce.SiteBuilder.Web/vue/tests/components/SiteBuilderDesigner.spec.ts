@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref, toValue } from "vue";
-import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
+import { flushPromises, mount, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { IBladeToolbar } from "@vc-shell/framework";
 import { VcBlade } from "@vc-shell/framework/ui";
@@ -14,8 +14,9 @@ import { pagesChanged, useUrlParams } from "../../src/modules/site-builder/compo
 import { PickAssetKey } from "../../src/modules/designer/types";
 import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
+import type { useTemplateRules } from "../../src/modules/designer/templateRules";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, popup } from "./support/vcShell";
-import { fakePlatform, status, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
+import { fakePlatform, status, themeETag, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
 
 const STORE = "B2B-store";
 const GROUP = "/api/site-builder-pages/grouped/g1";
@@ -556,20 +557,27 @@ describe("pasting from the clipboard", () => {
 
 describe("the template switcher", () => {
   const SEARCH = `/api/content/themes/${STORE}/search`;
+  let platform: FakePlatform;
   // Renders the menu as well as the trigger, as an open VcDropdown does.
   const VcDropdown = defineComponent({
     name: "VcDropdown",
     setup: (_, { slots }) => () => h("div", [slots.trigger?.({ isActive: true, toggle: () => undefined }), slots["items-container"]?.({ close: () => undefined })]),
   });
 
-  async function openWithTemplates(answer: unknown, stubs: Record<string, boolean> = {}, templates: Record<string, unknown> = {}) {
-    fakePlatform()
+  async function openWithTemplates(
+    answer: unknown,
+    stubs: Record<string, boolean> = {},
+    templates: Record<string, unknown> = {},
+    themeStatus: unknown = { publication: 3, drafts: [] },
+    drafts: Record<string, unknown> = templates,
+  ) {
+    platform = fakePlatform()
       .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
       .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
       .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
       .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
-      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
-      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer(drafts))
+      .on("GET", "/api/site-builder/theme/status", themeStatus)
       .on("GET", SEARCH, answer)
       .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) => templates[request.query.path] ?? status(404))
       .install();
@@ -598,6 +606,200 @@ describe("the template switcher", () => {
 
     expect(items(wrapper)).toContain("Принтеры и МФУ");
     expect(items(wrapper)).toContain("Big scanners");
+    expect(items(wrapper)).not.toContain("Printers");
+  });
+
+  it("names a template the draft deletes as its published file names it", async () => {
+    const path = "templates/product.printers.json";
+    const wrapper = await openWithTemplates(
+      [{ name: "product.printers.json" }],
+      {},
+      { [`default/${path}`]: { ...PAGE, settings: { type: "settings", name: "Принтеры и МФУ" } } },
+      { publication: 3, drafts: [path], deletedDrafts: [path] },
+      {},
+    );
+
+    expect(items(wrapper)).not.toContain("Принтеры и МФУ");
+    expect(wrapper.find(".pd-switch__item--deleted").text()).toContain("Принтеры и МФУ");
+    expect(wrapper.find(".pd-switch__row--deleted button").attributes("aria-label")).toContain("Принтеры и МФУ");
+  });
+
+  it("says the unsaved edits of the open template go with it when it is deleted", async () => {
+    popup.confirm = false;
+    const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { "default/templates/product.printers.json": PAGE });
+    const switcher = wrapper.findComponent({ name: "TemplateSwitcher" });
+    switcher.vm.$emit("open", "product.printers");
+    await flushPromises();
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+    await flushPromises();
+
+    switcher.vm.$emit("delete", "product.printers");
+    await flushPromises();
+
+    expect(popup.showConfirmation).toHaveBeenLastCalledWith(
+      "Delete the Printers template? The site keeps using it until you publish the theme, and you can bring it back until then. Your unsaved changes will be discarded too.",
+    );
+    expect(platform.to("/api/site-builder/theme/template", "DELETE")).toHaveLength(0);
+  });
+
+  describe("deleting a template", () => {
+    const PATH = "templates/product.printers.json";
+    const FILE = `default/${PATH}`;
+    const TEMPLATE = "/api/site-builder/theme/template";
+
+    const openPrinters = () => openWithTemplates([{ name: "product.printers.json" }], {}, { [FILE]: PAGE });
+    const switcher = (wrapper: VueWrapper) => wrapper.findComponent({ name: "TemplateSwitcher" });
+    const designerOf = (wrapper: VueWrapper) => (wrapper.vm as unknown as { designer: Designer }).designer;
+    async function emit(wrapper: VueWrapper, event: string, key: string) {
+      switcher(wrapper).vm.$emit(event, key);
+      await flushPromises();
+    }
+
+    it("deletes a published template with the version read before asking, and lists it as deleted until the theme is published", async () => {
+      const wrapper = await openPrinters();
+      let deleted = false;
+      platform
+        .on("DELETE", TEMPLATE, () => {
+          deleted = true;
+          return { key: "product.printers", path: FILE, published: true };
+        })
+        .on("GET", "/api/site-builder/theme/status", () => (deleted ? { publication: 3, drafts: [PATH], deletedDrafts: [PATH] } : { publication: 3, drafts: [] }));
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(platform.to(TEMPLATE, "DELETE").map((x) => x.query)).toEqual([{ storeId: STORE, key: "product.printers", eTag: themeETag(FILE) }]);
+      expect(notification.success).toHaveBeenCalledWith("The Printers template is deleted. It leaves the site when you publish the theme.");
+      expect(items(wrapper)).not.toContain("Printers");
+      expect(wrapper.find(".pd-switch__item--deleted").text()).toContain("Printers");
+    });
+
+    it("drops a template never published from the list at once", async () => {
+      const wrapper = await openPrinters();
+      platform.on("DELETE", TEMPLATE, { key: "product.printers", path: FILE, published: false });
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(notification.success).toHaveBeenCalledWith("The Printers template is deleted.");
+      expect(items(wrapper)).not.toContain("Printers");
+      expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(false);
+    });
+
+    it("deletes the open template with the version the editor shows, and opens the default one", async () => {
+      const wrapper = await openPrinters();
+      await emit(wrapper, "open", "product.printers");
+      // Saved elsewhere since it was opened.
+      platform
+        .on("GET", "/api/site-builder/designer/theme-file", (request: { query: Record<string, string> }) => ({
+          ...themeFileAnswer({ [FILE]: PAGE })(request as never),
+          eTag: '"theirs"',
+        }))
+        .on("DELETE", TEMPLATE, { key: "product.printers", path: FILE, published: true });
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(platform.to(TEMPLATE, "DELETE").map((x) => x.query.eTag)).toEqual([themeETag(FILE)]);
+      expect(designerOf(wrapper).templateKey.value).toBe("product");
+    });
+
+    it("lists the rules and pages that keep a template in use, and keeps it", async () => {
+      const wrapper = await openPrinters();
+      platform.on(
+        "DELETE",
+        TEMPLATE,
+        status(409, {
+          error: "The template is in use",
+          references: [
+            { kind: "page", id: "g2", name: "Spring sale", permalink: "/spring", cultureName: "en-US", published: true },
+            { kind: "rule", id: "r1", pageType: "product", position: 2 },
+          ],
+        }),
+      );
+
+      await emit(wrapper, "delete", "product.printers");
+
+      const [message, options] = notification.error.mock.lastCall!;
+      const shown = mount({ render: () => message });
+      expect(shown.find("p").text()).toBe("The Printers template can't be deleted while these use it:");
+      expect(shown.findAll("li").map((x) => x.text())).toEqual(["Template rule 2", "Page Spring sale (/spring, en-US)"]);
+      expect(options).toEqual({ timeout: false });
+      expect(items(wrapper)).toContain("Printers");
+    });
+
+    it("reads the open template again when it changed in the meantime, keeping the rule edits, and deletes the new version next", async () => {
+      const wrapper = await openPrinters();
+      await emit(wrapper, "open", "product.printers");
+      const designer = designerOf(wrapper);
+      const { rules } = wrapper.vm as unknown as { rules: ReturnType<typeof useTemplateRules> };
+      designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+      rules.rules.value = { ...rules.rules.value, product: [{ id: "printers", template: "product.printers" }] };
+      await flushPromises();
+      platform
+        .on("GET", "/api/site-builder/designer/theme-file", (request: { query: Record<string, string> }) => ({
+          ...themeFileAnswer({ [FILE]: { ...PAGE, content: [{ id: "hero-1", type: "hero", title: "Theirs" }] } })(request as never),
+          ...(request.query.path === FILE && { eTag: '"theirs"' }),
+        }))
+        .on("DELETE", TEMPLATE, status(412));
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(notification.error).toHaveBeenCalledWith(
+        "The Printers template changed in the meantime, so it wasn't deleted, and your unsaved changes to it were discarded. Delete it again to delete the new version.",
+      );
+      expect(designer.templateKey.value).toBe("product.printers");
+      expect(designer.doc.value.content[0]).toMatchObject({ title: "Theirs" });
+      expect(rules.dirty.value).toBe(true);
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(platform.to(TEMPLATE, "DELETE").map((x) => x.query.eTag)).toEqual([themeETag(FILE), '"theirs"']);
+    });
+
+    it("says a template that is not open changed in the meantime, and keeps the open one", async () => {
+      const wrapper = await openPrinters();
+      platform.on("DELETE", TEMPLATE, status(412));
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(notification.error).toHaveBeenCalledWith(
+        "The Printers template changed in the meantime, so it wasn't deleted. Delete it again to delete the new version.",
+      );
+      expect(designerOf(wrapper).templateKey.value).toBeUndefined();
+      expect(items(wrapper)).toContain("Printers");
+    });
+
+    it("brings a deleted template back by discarding its draft", async () => {
+      const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { [FILE]: PAGE }, { publication: 3, drafts: [PATH], deletedDrafts: [PATH] });
+      platform.on("POST", "/api/site-builder/designer/discard", "").on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] });
+
+      await emit(wrapper, "restore", "product.printers");
+
+      expect(platform.to("/api/site-builder/designer/discard", "POST").map((x) => x.body)).toEqual([{ themeFiles: [FILE] }]);
+      expect(notification.success).toHaveBeenCalledWith("The Printers template is back.");
+      expect(items(wrapper)).toContain("Printers");
+      expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(false);
+    });
+
+    it("opens the page, not a template the draft deletes, that the address names", async () => {
+      blade.query.value = { template: "product.printers" };
+
+      const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { [FILE]: PAGE }, { publication: 3, drafts: [PATH], deletedDrafts: [PATH] });
+
+      expect(designerOf(wrapper).templateKey.value).toBeUndefined();
+    });
+  });
+
+  it("drops a template the theme's publication removes, published from here or elsewhere", async () => {
+    const path = "templates/product.printers.json";
+    const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, {}, { publication: 3, drafts: [path], deletedDrafts: [path] });
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(true);
+    platform.on("GET", SEARCH, []).on("GET", "/api/site-builder/theme/status", { publication: 4, drafts: [] });
+
+    await designer.refreshThemeStatus();
+    await flushPromises();
+
+    expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(false);
     expect(items(wrapper)).not.toContain("Printers");
   });
 

@@ -93,7 +93,7 @@ They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words
 - **Languages.** Turn a landing page into a Multilanguage Page, link and unlink language versions, create the missing ones and fill them with translations bound to the version of the source they were made from.
 - **Content gaps.** Missing and outdated translations and pages without an SEO title or description, as findings with evidence and a fix.
 - **Bulk changes.** One change of a section on every page that matches a filter, and translations of many pages, run as background jobs.
-- **Templates and theme.** Create and edit templates, reorder, enable and disable template rules, edit the header, footer and brand, and generate the light and dark palette from brand colors with a contrast check.
+- **Templates and theme.** Create, edit and delete templates, reorder, enable and disable template rules, edit the header, footer and brand, and generate the light and dark palette from brand colors with a contrast check.
 - **Before publishing.** What a publication would put live, who changed each part, what would refuse it, and who would see it, from the dry run of the publication itself.
 - **Safe changes.** Every change has a dry run. Publishing a page or the theme, and changing what a published page shows or who sees it, wait for a second person's approval. Restoring a version and discarding a draft ask the user to confirm.
 
@@ -126,7 +126,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | `builder:update` | Editing page drafts, page settings, language links, translations, bulk changes, restoring versions and discarding drafts |
 | `builder:create` | `create_page`; with `builder:update`, `convert_page_to_multilanguage` |
 | `builder:publish` | `publish_page`, `unpublish_page` and `publish_theme`, as requests for approval |
-| `builder:templates` | With `builder:update`: `edit_template` and `edit_template_rules` |
+| `builder:templates` | With `builder:update`: `edit_template`, `delete_template` and `edit_template_rules` |
 | `builder:theme` | With `builder:update`: `edit_theme_draft`, `create_section_type` and `change_section_type` |
 | `builder:shared-components:read`, `:create`, `:update` | `search_shared_components`; with it, `create_shared_component` and `change_shared_component` |
 | `platform:asset:read` | `search_assets` |
@@ -163,6 +163,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Bulk | `set_translations` | Translations of many pages, bound to the source version | `builder:update` | Background job, dry run |
 | Bulk | `update_sections_bulk` | One change of a section on every page of a filter; the pages are fixed when the job is queued | `builder:update` | Background job, dry run |
 | Design | `edit_template` | Create a template as a copy, edit its sections and layout; the main section stays, and only sections the designer offers for the template go in | `builder:update`, `builder:templates` | Dry run, version token |
+| Design | `delete_template` | Delete an alternate template in the theme draft; refused while a rule or a page names it, unless the storefront has it built in (`product.b2c`); the live site keeps it until `publish_theme`, and `discard_draft` brings it back | `builder:update`, `builder:templates` | Confirmation (refused by a client that cannot ask), dry run with the references, version token |
 | Design | `edit_template_rules` | Add, change, reorder, enable or disable rules; a rule points to an existing template only | `builder:update`, `builder:templates` | Dry run, version token |
 | Design | `edit_theme_draft` | Header, footer, brand, and a palette generated from brand colors with a contrast check | `builder:update`, `builder:theme` | Dry run, version token |
 | Design | `create_section_type` | A custom section type: an HTML template, its CSS and its settings, which pages then place like any section | `builder:update`, `builder:theme` | Dry run with the errors and warnings |

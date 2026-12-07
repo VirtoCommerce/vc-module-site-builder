@@ -141,13 +141,17 @@
             v-if="switcherShown"
             :current="designer.templateKey.value ?? null"
             :page="homeTitle"
-            :keys="templateKeyList"
+            :keys="usableTemplateKeys"
             :template-names="templateNames"
             :rule-count="(key) => rulesFor(rules.rules.value, key).length"
             :disabled="!!designer.busy.value"
             :notice="templateKeysNotice"
+            :deleted="deletedTemplates"
+            :may-delete="mayDeleteTemplates"
             @open="switchTo"
             @create="startCreate"
+            @delete="deleteTemplateKey"
+            @restore="restoreTemplateKey"
           />
           <EntityPicker
             v-if="designer.pageType.value && catalog"
@@ -440,7 +444,7 @@
           :rules="rules"
           :type="designer.pageType.value!"
           :template-key="designer.templateKey.value"
-          :keys="templateKeyList"
+          :keys="usableTemplateKeys"
           :template-names="templateNames"
           :catalog="catalog"
           :theme="themeName"
@@ -659,6 +663,9 @@ import {
   findCustomSection,
   findLiveCustomSection,
   loadThemeFile,
+  deleteTemplate,
+  discardDesigner,
+  TemplateInUseError,
   ApiError,
   type CatalogContext,
   type FilePage,
@@ -682,7 +689,8 @@ import {
 import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "../designer/types";
-import { draftTemplates, draftedTemplateKeys, savedTemplatesReader } from "../designer/templateDrafts";
+import { deletedTemplateKeys, draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted } from "../designer/templateDrafts";
+import { deleteConfirmation, describeReferences } from "../designer/templateDelete";
 import { isCustomSectionPart, keptCustomSections, namedSections, savedCustomSectionsReader, type CustomSectionType } from "../designer/customSections";
 import TemplateSwitcher from "../designer/components/TemplateSwitcher.vue";
 import EntityPicker from "../designer/components/EntityPicker.vue";
@@ -872,7 +880,8 @@ function draft(groups = designer.groupsPreview.value): DraftMessage {
 
 // Every template as read: the preview takes them while one has a draft.
 const themeTemplates = shallowRef<{ files: Record<string, PageDocument>; drafted: boolean }>();
-const savedTemplates = computed(() => (themeTemplates.value?.drafted ? themeTemplates.value.files : undefined));
+const deletedTemplates = computed(() => deletedTemplateKeys(designer.themeStatus.value));
+const savedTemplates = computed(() => (themeTemplates.value?.drafted ? withoutDeleted(themeTemplates.value.files, deletedTemplates.value) : undefined));
 const templateNames = computed(() => templateNamesOf(themeTemplates.value?.files));
 const savedCustomSections = shallowRef<Record<string, CustomSectionType>>();
 
@@ -1833,7 +1842,7 @@ onMounted(async () => {
   homeTitle.value = home && !designer.templateKey.value ? title.value : undefined;
   // A shared component has no template: the address may hold the one of the designer it was opened from.
   const reloaded = target?.sharedComponentId ? undefined : templateInUrl();
-  if (reloaded && reloaded !== designer.templateKey.value && pageTypeOf(reloaded) && switcherShown.value) await switchTo(reloaded);
+  if (reloaded && reloaded !== designer.templateKey.value && pageTypeOf(reloaded) && !deletedTemplates.value.includes(reloaded) && switcherShown.value) await switchTo(reloaded);
   else if (designer.templateKey.value) await enterTemplate();
 });
 
@@ -1873,6 +1882,8 @@ watch(designer.templateKey, (key) => {
 let home: { groupId: string; storeId: string } | FilePage | undefined;
 const themeName = ref<string>();
 const templateKeyList = ref<string[]>([]);
+/** What a rule or a page may pick: a deleted template is gone with the next publication. */
+const usableTemplateKeys = computed(() => templateKeyList.value.filter((key) => !deletedTemplates.value.includes(key)));
 const templateKeysNotice = ref<string>();
 const readSavedTemplates = savedTemplatesReader();
 const readSavedCustomSections = savedCustomSectionsReader();
@@ -1882,7 +1893,10 @@ let themeFilesRead = 0;
 watch(
   () => [designer.storeId.value, designer.themeStatus.value] as const,
   ([storeId, status], [storeBefore, statusBefore]) => {
-    if (storeId === storeBefore && statusBefore && status?.publication !== statusBefore.publication) reloadPreview();
+    if (storeId !== storeBefore || !statusBefore || status?.publication === statusBefore.publication) return;
+    reloadPreview();
+    // A publication, from here or elsewhere, removes the templates its drafts delete.
+    if (!designer.shared.value) void loadTemplateKeys();
   },
 );
 watch([() => designer.themeStatus.value, themeName], async ([status, theme]) => {
@@ -2010,12 +2024,17 @@ async function switchTo(key: string | null) {
   const storeId = designer.storeId.value;
   if (!storeId || !themeName.value || (key === null && !home)) return;
   if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
+  await openKey(storeId, themeName.value, key);
+}
+
+/** Unsaved edits are dropped: the caller has asked. */
+async function openKey(storeId: string, theme: string, key: string | null) {
   look.revert();
-  if (rules.dirty.value) await rules.load(storeId, themeName.value).catch(() => undefined);
+  if (rules.dirty.value) await rules.load(storeId, theme).catch(() => undefined);
   historyOpen.value = false;
   endVersionPreview();
   reported.value = undefined;
-  const opened = key ? await openTemplate({ storeId, theme: themeName.value, type: "themes", path: templatePath(themeName.value, key) }) : await openHome();
+  const opened = key ? await openTemplate({ storeId, theme, type: "themes", path: templatePath(theme, key) }) : await openHome();
   if (opened === "template") await enterTemplate();
   else rulesOpen.value = false;
   reloadPreview();
@@ -2034,9 +2053,99 @@ async function openTemplate(source: FilePage): Promise<"template" | "page" | "fa
   return openHome();
 }
 
+const mayDeleteTemplates = hasAccess(PERMISSIONS.update) && mayEditTemplates;
+
+async function notifyDeleteRefused(key: string, name: string, e: unknown) {
+  if (e instanceof ApiError && e.status === 412) {
+    if (designer.templateKey.value !== key) {
+      notification.error(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED", { name }));
+      await designer.refreshThemeStatus();
+      return;
+    }
+    // Edits of the old version would fail every save. Only the template is read again, so look and rule edits stay,
+    // and the next delete sends the new version.
+    const message = designer.dirty.value ? "SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED_UNSAVED" : "SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_CHANGED";
+    notification.error(t(message, { name }));
+    await reopen().catch(() => undefined);
+  } else if (e instanceof TemplateInUseError) {
+    const lines = describeReferences(e.references, t);
+    notification.error(
+      h("div", [h("p", t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_IN_USE", { name })), h("ul", { style: ERROR_LIST_STYLE }, lines.map((x) => h("li", x)))]),
+      { timeout: false },
+    );
+  } else {
+    notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_FAILED", { name }), e);
+    if (e instanceof ApiError && e.status === 404) await Promise.all([designer.refreshThemeStatus(), loadTemplateKeys()]);
+  }
+}
+
+async function deleteTemplateKey(key: string) {
+  const storeId = designer.storeId.value;
+  const theme = themeName.value;
+  const type = pageTypeOf(key);
+  if (!storeId || !theme || !type || designer.busy.value) return;
+  // The switcher can open or leave the template while the versions are read.
+  const isOpen = () => designer.templateKey.value === key;
+  const name = templateName(key);
+  const path = templatePath(theme, key);
+  let version: string;
+  try {
+    // The version the editor shows, or else the one read before asking: a save after it refuses the deletion.
+    [version] = await Promise.all([
+      (isOpen() && designer.themeFileVersion(path)) || loadThemeFile(storeId, path).then((x) => x.eTag),
+      designer.refreshThemeStatus(),
+    ]);
+  } catch (e) {
+    notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETE_FAILED", { name }), e);
+    return;
+  }
+  // Deleted elsewhere: the refreshed switcher shows it so.
+  if (deletedTemplates.value.includes(key)) return;
+  // The default template opens in place of the open one, which drops every unsaved edit.
+  const dropsUnsaved = isOpen() && unsaved.value;
+  const question = t(deleteConfirmation(designer.themeStatus.value, theme, path), { name });
+  if (!(await showConfirmation(dropsUnsaved ? t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_UNSAVED", { question }) : question))) return;
+  let published: boolean;
+  designer.busy.value = "restoring";
+  try {
+    published = (await deleteTemplate(storeId, key, version)).published;
+  } catch (e) {
+    designer.busy.value = undefined;
+    await notifyDeleteRefused(key, name, e);
+    return;
+  }
+  designer.busy.value = undefined;
+  // A template never published is gone at once; a published one stays listed as deleted until the theme is published.
+  if (!published) {
+    templateKeyList.value = templateKeyList.value.filter((x) => x !== key);
+    readSavedTemplates.forget([key]);
+  }
+  notification.success(t(published ? "SITE_BUILDER.DESIGNER.TEMPLATES.DELETED_DRAFT" : "SITE_BUILDER.DESIGNER.TEMPLATES.DELETED_NOW", { name }));
+  if (isOpen()) await openKey(storeId, theme, type);
+  else await designer.refreshThemeStatus();
+}
+
+async function restoreTemplateKey(key: string) {
+  const storeId = designer.storeId.value;
+  const theme = themeName.value;
+  if (!storeId || !theme || designer.busy.value) return;
+  const name = templateName(key);
+  designer.busy.value = "restoring";
+  try {
+    await discardDesigner(storeId, { themeFiles: [templatePath(theme, key)] });
+  } catch (e) {
+    notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.RESTORE_FAILED", { name }), e);
+    return;
+  } finally {
+    designer.busy.value = undefined;
+  }
+  notification.success(t("SITE_BUILDER.DESIGNER.TEMPLATES.RESTORED", { name }));
+  await designer.refreshThemeStatus();
+}
+
 const creating = ref<{ type: PageType; name: string }>();
 const newKey = computed(() => (creating.value ? alternateKey(creating.value.type, creating.value.name) : undefined));
-const newKeyTaken = computed(() => !!newKey.value && templateKeyList.value.includes(newKey.value));
+const newKeyTaken = computed(() => !!newKey.value && usableTemplateKeys.value.includes(newKey.value));
 const newKeyError = computed(() => {
   if (newKeyTaken.value) return t("SITE_BUILDER.DESIGNER.TEMPLATES.EXISTS");
   return creating.value?.name.trim() && !newKey.value ? t("SITE_BUILDER.DESIGNER.TEMPLATES.NAME_WITHOUT_KEY") : undefined;
@@ -2113,8 +2222,10 @@ watchEffect(() => {
   } else if (page) {
     const chosen = designer.doc.value.settings.template;
     const r = rulesChoice.value?.pageType === "page" ? rulesChoice.value : undefined;
+    const own = typeof chosen === "string" && chosen ? chosen : undefined;
     let info = t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE_HINT");
-    if (typeof chosen === "string" && chosen) info = t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE_CHOSEN", { name: templateName(chosen) });
+    // The storefront leaves a template it does not have to the rules, so the preview tells what is in effect.
+    if (own && (!r || r.template === own)) info = t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE_CHOSEN", { name: templateName(own) });
     else if (r)
       info = t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE_IN_EFFECT", { name: templateName(r.template), why: whyOf(r) });
     fields.push({
@@ -2123,7 +2234,7 @@ watchEffect(() => {
       label: t("SITE_BUILDER.DESIGNER.TEMPLATES.TEMPLATE"),
       placeholder: t("SITE_BUILDER.DESIGNER.TEMPLATES.BY_RULES"),
       info,
-      options: ["page", ...templateKeyList.value.filter((key) => key !== "page" && pageTypeOf(key) === "page")].map((value) => ({ value, label: templateName(value) })),
+      options: ["page", ...usableTemplateKeys.value.filter((key) => key !== "page" && pageTypeOf(key) === "page")].map((value) => ({ value, label: templateName(value) })),
     });
   }
   designer.extraPageFields.value = fields;

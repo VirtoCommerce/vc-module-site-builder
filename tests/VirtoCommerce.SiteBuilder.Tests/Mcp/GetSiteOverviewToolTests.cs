@@ -9,6 +9,7 @@ using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.SiteBuilder.Core.GitContent;
 using VirtoCommerce.SiteBuilder.Core.History;
 using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using VirtoCommerce.StoreModule.Core.Model;
@@ -92,6 +93,20 @@ public sealed class GetSiteOverviewToolTests : IAsyncDisposable
         Assert.False(overview.History.Available);
         Assert.Contains("not set up", overview.History.Note, StringComparison.Ordinal);
         Assert.Equal("blob", overview.Publishing.State);
+    }
+
+    [Fact]
+    public async Task ATemplateTheDraftDeletes_IsListedAsDeleted_NotAsATemplateWithADraft()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ThemeTemplateDeletion.Tombstone, draft: true);
+
+        var overview = Assert.Single((await OverviewAsync(Reader(), new { store_id = StoreA })).Items);
+
+        Assert.Equal(1, overview.Theme.Templates);
+        Assert.Empty(overview.Theme.TemplatesWithDrafts);
+        Assert.Equal(["product.video"], overview.Theme.DeletedTemplates);
     }
 
     [Fact]

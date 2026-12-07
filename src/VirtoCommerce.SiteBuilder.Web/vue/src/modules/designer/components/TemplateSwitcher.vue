@@ -64,23 +64,79 @@
           :key="type"
         >
           <p class="pd-switch__group">{{ $t(TYPE_LABELS[type]) }}</p>
-          <button
+          <div
             v-for="key in keysOf(type)"
             :key="key"
-            type="button"
-            role="menuitemradio"
-            class="pd-switch__item"
-            :class="{ 'pd-switch__item--on': key === current }"
-            :aria-checked="key === current"
-            @click="pick(key, close)"
+            class="pd-switch__row"
           >
-            <VcIcon
-              :icon="TYPE_ICONS[type]"
-              size="s"
-            />
-            <span>{{ nameOf(key) }}</span>
-            <small v-if="ruleCount(key)">{{ $t("SITE_BUILDER.DESIGNER.TEMPLATES.RULE_COUNT", { count: ruleCount(key) }) }}</small>
-          </button>
+            <button
+              type="button"
+              role="menuitemradio"
+              class="pd-switch__item"
+              :class="{ 'pd-switch__item--on': key === current }"
+              :aria-checked="key === current"
+              @click="pick(key, close)"
+            >
+              <VcIcon
+                :icon="TYPE_ICONS[type]"
+                size="s"
+              />
+              <span>{{ nameOf(key) }}</span>
+              <small v-if="ruleCount(key)">{{ $t("SITE_BUILDER.DESIGNER.TEMPLATES.RULE_COUNT", { count: ruleCount(key) }) }}</small>
+            </button>
+            <button
+              v-if="mayDelete && isDeletableTemplate(key)"
+              type="button"
+              role="menuitem"
+              class="pd-switch__action"
+              :title="$t('SITE_BUILDER.DESIGNER.TEMPLATES.DELETE', { name: nameOf(key) })"
+              :aria-label="$t('SITE_BUILDER.DESIGNER.TEMPLATES.DELETE', { name: nameOf(key) })"
+              @click="
+                close();
+                emit('delete', key);
+              "
+            >
+              <VcIcon
+                icon="lucide-trash-2"
+                size="s"
+              />
+            </button>
+          </div>
+          <div
+            v-for="key in deletedOf(type)"
+            :key="`deleted:${key}`"
+            class="pd-switch__row pd-switch__row--deleted"
+          >
+            <span
+              role="menuitem"
+              aria-disabled="true"
+              class="pd-switch__item pd-switch__item--deleted"
+            >
+              <VcIcon
+                :icon="TYPE_ICONS[type]"
+                size="s"
+              />
+              <span>{{ nameOf(key) }}</span>
+              <small>{{ $t("SITE_BUILDER.DESIGNER.TEMPLATES.DELETED") }}</small>
+            </span>
+            <button
+              v-if="mayDelete"
+              type="button"
+              role="menuitem"
+              class="pd-switch__action"
+              :title="$t('SITE_BUILDER.DESIGNER.TEMPLATES.RESTORE', { name: nameOf(key) })"
+              :aria-label="$t('SITE_BUILDER.DESIGNER.TEMPLATES.RESTORE', { name: nameOf(key) })"
+              @click="
+                close();
+                emit('restore', key);
+              "
+            >
+              <VcIcon
+                icon="lucide-undo-2"
+                size="s"
+              />
+            </button>
+          </div>
           <button
             type="button"
             role="menuitem"
@@ -107,6 +163,7 @@ import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcDropdown, VcIcon } from "@vc-shell/framework/ui";
 import { PAGE_TYPES, alternateName, pageTypeOf, type PageType } from "../templates";
+import { isDeletableTemplate } from "../templateDelete";
 
 const props = defineProps<{
   current: string | null;
@@ -115,9 +172,13 @@ const props = defineProps<{
   ruleCount: (key: string) => number;
   disabled?: boolean;
   notice?: string;
+  /** Templates whose draft deletes them: they stay published until the theme is, and can be brought back. */
+  deleted?: string[];
+  /** May delete and bring back templates: builder:update and builder:templates. */
+  mayDelete?: boolean;
   templateNames?: Readonly<Record<string, string>>;
 }>();
-const emit = defineEmits<{ open: [key: string | null]; create: [type: PageType] }>();
+const emit = defineEmits<{ open: [key: string | null]; create: [type: PageType]; delete: [key: string]; restore: [key: string] }>();
 
 const { t } = useI18n({ useScope: "global" });
 const open = ref(false);
@@ -131,6 +192,7 @@ const TYPE_ICONS: Record<PageType, string> = { product: "lucide-package", catego
 
 /** The default is listed even without a file, because the site has a built-in one. */
 const keysOf = (type: PageType) => [type, ...props.keys.filter((key) => key !== type && pageTypeOf(key) === type)];
+const deletedOf = (type: PageType) => (props.deleted ?? []).filter((key) => pageTypeOf(key) === type && isDeletableTemplate(key));
 const nameOf = (key: string) => (key.includes(".") ? alternateName(key, props.templateNames) : t("SITE_BUILDER.DESIGNER.TEMPLATES.DEFAULT"));
 
 function pick(key: string | null, close: () => void) {
@@ -216,6 +278,43 @@ function pick(key: string | null, close: () => void) {
     text-transform: uppercase;
   }
 
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+
+    > .pd-switch__item {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__action {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--neutrals-500);
+    cursor: pointer;
+
+    // where nothing can hover the action always shows
+    @media (hover: hover) {
+      .pd-switch__row:not(:hover, :focus-within, .pd-switch__row--deleted) & {
+        opacity: 0;
+      }
+    }
+
+    &:hover {
+      background: var(--neutrals-100);
+      color: var(--neutrals-900);
+    }
+  }
+
   &__item {
     display: flex;
     align-items: center;
@@ -251,6 +350,17 @@ function pick(key: string | null, close: () => void) {
 
     &:hover {
       background: var(--neutrals-100);
+    }
+
+    &--deleted,
+    &--deleted:hover {
+      background: none;
+      color: var(--neutrals-500);
+      cursor: default;
+
+      span {
+        text-decoration: line-through;
+      }
     }
 
     &--on,
