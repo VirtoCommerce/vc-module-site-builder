@@ -151,18 +151,17 @@ const rows = computed(() => conflictRows(props.conflict));
 const mergeable = computed(() => canMerge(props.conflict));
 const picks = ref<ConflictPicks>({});
 const savedAgain = ref(false);
-const versionsOf = (conflict: SaveConflict) => JSON.stringify(conflictVersions(conflict));
-// Picks made against an older version of theirs are not sent at a newer one.
+const versionOf = (conflict: SaveConflict, object: string) => {
+  const versions = conflictVersions(conflict);
+  return object === "page" ? versions.page : versions.themeFiles[object];
+};
+// Picks made against an older version of theirs are not sent at a newer one; an object told again at the same version keeps them.
 watch(
   () => props.conflict,
   (conflict, previous) => {
-    if (versionsOf(conflict) !== versionsOf(previous)) {
-      picks.value = {};
-      savedAgain.value = true;
-      return;
-    }
-    const keys = new Set(rows.value.conflicts.map(pickKey));
-    picks.value = Object.fromEntries(Object.entries(picks.value).filter(([key]) => keys.has(key)));
+    const kept = new Set(rows.value.conflicts.filter((row) => versionOf(conflict, row.object) === versionOf(previous, row.object)).map(pickKey));
+    picks.value = Object.fromEntries(Object.entries(picks.value).filter(([key]) => kept.has(key)));
+    savedAgain.value = JSON.stringify(conflictVersions(conflict)) !== JSON.stringify(conflictVersions(previous));
   },
 );
 

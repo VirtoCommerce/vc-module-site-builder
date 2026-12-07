@@ -274,6 +274,9 @@ public class DesignerOperationServiceTests
         var result = await Operations().SaveAsync(request, _user, Ct);
 
         Assert.Equal((SiteBuilderOperationStatus.Conflict, SiteBuilderContentConflictException.DraftChangedMessage), (result.Status, result.Error));
+        var conflict = Assert.IsType<DesignerSaveConflict>(result.Details);
+        Assert.Equal((SiteBuilderContentConflictException.DraftChangedMessage, null), (conflict.Error, conflict.Page));
+        Assert.Empty(conflict.ThemeFiles);
         Assert.Equal(saved, _live.Files[Page("about.page-draft")]);
         Assert.Empty(_history.Records);
     }
@@ -425,12 +428,57 @@ public class DesignerOperationServiceTests
     }
 
     [Fact]
+    public async Task SaveAsync_MergeRefusedForAFileSavedAgain_AlsoNamesThePageItMerged()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        var theirsPage = MergeBase.Replace("\"B\"", "\"B theirs\"");
+        _pages.SeedContent("p1", theirsPage);
+        page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+        page.ETag = CurrentETag();
+        const string header = """{"content":[{"id":"h","type":"site-header","logo":"a.png"},{"id":"t","type":"text","body":"Hi"}]}""";
+        _live.Files[Theme($"{Header}-draft")] = header;
+        var file = new DesignerSaveFile { Path = Header, ETag = ETagOf(Header), BaseContent = header, Content = header.Replace("a.png", "b.png") };
+        var savedAgain = header.Replace("\"Hi\"", "\"Sale\"");
+        _live.Files[Theme($"{Header}-draft")] = savedAgain;
+        var changes = new DesignerSaveRequest { Page = page, ThemeFiles = [file], Merge = true };
+
+        var result = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+
+        var conflict = Assert.IsType<DesignerSaveConflict>(result.Details);
+        Assert.Equal((CurrentETag(), theirsPage), (conflict.Page.ETag, conflict.Page.Content));
+        Assert.Equal(["section:a", "section:b"], conflict.Page.Changes.Select(x => x.Key));
+        var stale = Assert.Single(conflict.ThemeFiles);
+        Assert.Equal(ETagOf(Header), stale.ETag);
+        Assert.Equal(["section:h", "section:t"], stale.Changes.Select(x => x.Key));
+        Assert.Equal((theirsPage, savedAgain), (CurrentContent(), _live.Files[Theme($"{Header}-draft")]));
+    }
+
+    [Fact]
+    public async Task SaveAsync_MergeThatTakesTheirInvalidSection_IsCheckedAgainAndRefused()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        var theirs = MergeBase.Replace("""{"id":"b","type":"text","body":"B"}""", """{"id":"b","body":"B theirs"}""");
+        _pages.SeedContent("p1", theirs);
+        page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+        page.ETag = CurrentETag();
+        var changes = Save(page);
+        changes.Merge = true;
+
+        var result = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+        Assert.Equal(theirs, CurrentContent());
+    }
+
+    [Fact]
     public async Task SaveAsync_MergeOfAFileOutsideTheStoresTheme_IsRefusedWithoutReadingIt()
     {
         var catalog = await SaveCatalogAsync();
         const string path = "other/sections/header-group.json";
-        _live.Files[Theme(path)] = HeaderFile;
-        var file = new DesignerSaveFile { Path = path, ETag = ETagOf(Header), BaseContent = HeaderFile, Content = HeaderFile };
+        _live.Files[Theme(path)] = HeaderFile.Replace("site-header", "theirs-header");
+        var file = new DesignerSaveFile { Path = path, ETag = ETagOf(Header), BaseContent = HeaderFile, Content = HeaderFile.Replace("site-header", "mine-header") };
 
         var result = await Operations().SaveAsync(SaveRequest(new DesignerSaveRequest { ThemeFiles = [file], Merge = true }, catalog), _user, Ct);
 

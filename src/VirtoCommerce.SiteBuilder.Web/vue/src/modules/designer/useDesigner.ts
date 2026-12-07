@@ -39,10 +39,8 @@ export interface PageRow {
 }
 
 /** How a Save answers a conflict the server told: `versions` are the ones it told, which a Save writes over unless it merges with the picks of the dialog. */
-export interface SaveOptions {
-  merge?: ConflictPicks;
-  versions?: { page?: string; themeFiles: Record<string, string> };
-}
+type SaveVersions = { page?: string; themeFiles: Record<string, string> };
+export type SaveOptions = { merge?: undefined; versions?: SaveVersions } | { merge: ConflictPicks; versions: SaveVersions };
 
 /** Every edit replaces the parts it changes, so the undo history and the preview see it. */
 export function useDesigner() {
@@ -723,20 +721,20 @@ export function useDesigner() {
     });
   }
 
-  function applyVersions(page: DesignerSavePage | undefined, files: DesignerSaveFile[], versions: NonNullable<SaveOptions["versions"]>) {
+  function applyVersions(page: DesignerSavePage | undefined, files: DesignerSaveFile[], versions: SaveVersions) {
     if (page && "groupId" in page && versions.page) page.eTag = versions.page;
     for (const x of files) x.eTag = versions.themeFiles[x.path] ?? x.eTag;
   }
 
   // An object the conflict did not name is saved as it is: the base the designer rebuilds would tell changes nobody made.
-  function applyMerge(page: DesignerSavePage | undefined, files: DesignerSaveFile[], merge: ConflictPicks, versions: SaveOptions["versions"]) {
+  function applyMerge(page: DesignerSavePage | undefined, files: DesignerSaveFile[], merge: ConflictPicks, versions: SaveVersions) {
     if (page) {
       page.resolutions = resolutionsOf(merge, "page");
-      if (!versions?.page) page.base = undefined;
+      if (!versions.page) page.base = undefined;
     }
     for (const x of files) {
       x.resolutions = resolutionsOf(merge, x.path);
-      if (!versions?.themeFiles[x.path]) x.base = undefined;
+      if (!versions.themeFiles[x.path]) x.base = undefined;
     }
   }
 

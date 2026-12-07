@@ -352,7 +352,7 @@
         "MERGE": "Unisci",
         "MERGED": "Le tue modifiche sono state unite all'altra versione e salvate.",
         "AUTO_MERGED": "Qualcun altro ha salvato nel frattempo. Le tue modifiche sono state unite all'altra versione e salvate. L'altra persona ha modificato: {parts}",
-        "MORE": "e altri {count}",
+        "MORE": "e ancora {count}",
         "PAGE_SETTING": "Impostazione della pagina: {name}",
         "ORDER": "Ordine delle sezioni",
         "WHOLE_FILE": "L'intero file",

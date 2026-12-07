@@ -251,7 +251,7 @@ public class TemplateTools(
         {
             throw new McpException($"Template '{key}' changed since you read it, or version_token is not its version. Read it again with " +
                 $"search_templates (template_key '{key}') and make the edit on that content with its version_token." +
-                (string.IsNullOrWhiteSpace(versionToken) ? string.Empty : StaleVersions.Describe(current.ETag, editor?.Sections)));
+                (editor == null ? string.Empty : StaleVersions.Describe(current.ETag, editor.Sections)));
         }
 
         return editor ?? throw new McpException($"Template '{key}' is not a template document, so it cannot be edited here. Open it in the designer.");

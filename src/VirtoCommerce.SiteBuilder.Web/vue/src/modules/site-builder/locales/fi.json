@@ -352,7 +352,7 @@
         "MERGE": "Yhdistä",
         "MERGED": "Muutoksesi yhdistettiin toiseen versioon ja tallennettiin.",
         "AUTO_MERGED": "Joku muu tallensi tämän välillä. Muutoksesi yhdistettiin toiseen versioon ja tallennettiin. Toinen muutti: {parts}",
-        "MORE": "ja {count} muuta",
+        "MORE": "ja {count} lisää",
         "PAGE_SETTING": "Sivun asetus: {name}",
         "ORDER": "Osioiden järjestys",
         "WHOLE_FILE": "Koko tiedosto",

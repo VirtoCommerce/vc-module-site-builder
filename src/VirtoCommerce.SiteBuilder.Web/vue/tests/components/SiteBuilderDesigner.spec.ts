@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, ref, toValue } from "vue";
+import { defineComponent, h, nextTick, ref, toValue } from "vue";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { IBladeToolbar } from "@vc-shell/framework";
@@ -431,7 +431,8 @@ describe("a Save over a version someone else saved meanwhile", () => {
   const SAVE = "/api/site-builder/designer/save";
   let platform: FakePlatform;
 
-  async function saveMine(refusals: unknown[]) {
+  async function saveMine(refusals: unknown[], onSave?: (wrapper: VueWrapper) => Promise<void>) {
+    let mounted: VueWrapper | undefined;
     platform = fakePlatform()
       .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
       .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
@@ -439,13 +440,15 @@ describe("a Save over a version someone else saved meanwhile", () => {
       .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
       .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
       .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
-      .on("POST", SAVE, () => {
+      .on("POST", SAVE, async () => {
+        if (mounted) await onSave?.(mounted);
         const conflict = refusals.shift();
         return conflict ? status(412, conflict) : { eTag: '"v3"', merged: true };
       })
       .install();
     blade.param.value = "g1";
     const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [await routerAt("/")], stubs: { VcBlade: false } } });
+    mounted = wrapper;
     await flushPromises();
     const designer = (wrapper.vm as unknown as { designer: Designer }).designer;
     designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => (x.id === "hero-1" ? { ...x, title: "Mine" } : x)) };
@@ -469,6 +472,17 @@ describe("a Save over a version someone else saved meanwhile", () => {
       "Someone else saved this meanwhile. Your changes were merged with theirs and saved. They changed: Page setting: Layout",
     );
     expect(wrapper.findComponent(SaveConflictDialog).exists()).toBe(false);
+  });
+
+  it("keeps the designer out of reach of the keyboard while the merge is on its way", async () => {
+    const inert: (string | undefined)[] = [];
+    const wrapper = await saveMine([told([{ key: "setting:layout", kind: "setting", id: "layout", theirs: "changed", conflict: false }])], async (at) => {
+      await nextTick();
+      inert.push(at.find(".pd").attributes("inert"));
+    });
+
+    expect(inert.map((x) => x === "true")).toEqual([false, true]);
+    expect(wrapper.find(".pd").attributes("inert")).not.toBe("true");
   });
 
   it("asks when both changed the same section", async () => {

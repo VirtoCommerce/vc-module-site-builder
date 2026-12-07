@@ -59,6 +59,17 @@ describe("SaveConflictDialog", () => {
     expect(button(wrapper, "conflict-merge").attributes("disabled")).toBeDefined();
   });
 
+  it("keeps the picks of the page when only another file was saved again", async () => {
+    const wrapper = mountDialog();
+    await wrapper.find("input[value=theirs]").trigger("change");
+
+    await wrapper.setProps({ conflict: { ...CONFLICT, themeFiles: [{ ...CONFLICT.themeFiles[0], eTag: '"h3"' }] } });
+    await button(wrapper, "conflict-merge").trigger("click");
+
+    expect(wrapper.find("[data-test=conflict-saved-again]").exists()).toBe(true);
+    expect(wrapper.emitted("merge")).toEqual([[{ "page\nsection:hero": "theirs" }]]);
+  });
+
   it("keeps the picks, and says nothing, when the conflict is told again at the same versions", async () => {
     const wrapper = mountDialog();
     await wrapper.find("input[value=theirs]").trigger("change");

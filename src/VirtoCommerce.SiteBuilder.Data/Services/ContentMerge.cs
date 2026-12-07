@@ -85,6 +85,11 @@ public static class ContentMerge
         change.Theirs = theirsAction;
         change.Conflict = true;
         change.Resolution = context.Resolve(change.Key);
+        if (theirsAction == ContentMergeActions.Removed && change.Resolution == ContentMergeSides.Theirs)
+        {
+            // A save cannot remove the document: their removal is taken by loading their version.
+            change.Resolution = null;
+        }
 
         return change.Resolution == ContentMergeSides.Theirs ? theirs : mine;
     }
@@ -113,7 +118,7 @@ public static class ContentMerge
         return Write(root);
     }
 
-    /// <summary>Keys keep the order of the saved side, then the other.</summary>
+    /// <summary>Keys keep the order of the saved side, then the other, so that the editor's own order wins.</summary>
     private static Dictionary<string, JsonNode> MergeMap(string kind, IDictionary<string, JsonNode> baseParts, IDictionary<string, JsonNode> mine,
         IDictionary<string, JsonNode> theirs, MergeContext context)
     {
@@ -245,6 +250,7 @@ public static class ContentMerge
         Theirs = theirsMoved ? ContentMergeActions.Moved : null,
     };
 
+    /// <summary>A section keeps its neighbour from <paramref name="source"/>: the leading ones, which follow none, go before the first placed one.</summary>
     private static void AddMissing(LinkedList<string> result, Dictionary<string, LinkedListNode<string>> placed, List<string> source, HashSet<string> kept)
     {
         LinkedListNode<string> previous = null;

@@ -148,7 +148,7 @@ public class DesignerOperationService(
     protected virtual async Task<SiteBuilderOperationResult<DesignerSaveResult>> TellSaveConflictAsync(DesignerSaveOperationRequest request,
         GroupedSiteBuilderPage group, SiteBuilderOperationResult<DesignerSaveResult> refused, CancellationToken cancellationToken)
     {
-        var reconciled = await designerContentService.ReconcileAsync(request.StoreId, group, request.Changes, merge: false, cancellationToken);
+        var reconciled = await designerContentService.ReconcileAsync(request.StoreId, group, request.Changes, request.Changes.Merge, cancellationToken);
         var conflict = reconciled.Conflict ?? AbstractTypeFactory<DesignerSaveConflict>.TryCreateInstance();
         conflict.Error ??= refused.Error;
 
@@ -185,7 +185,7 @@ public class DesignerOperationService(
         return await CheckDesignerChangesAsync(contentRequest, merged, group, user, cancellationToken);
     }
 
-    /// <summary>The files of the save, its page and the versions it sends; the theme itself is checked after them.</summary>
+    /// <summary>The theme itself is checked against the catalog after these, once the files are known to be the store's.</summary>
     private async Task<(List<SiteBuilderContentFile> Files, SiteBuilderOperationResult Refused)> CheckDesignerChangesAsync(
         SiteBuilderContentRequest contentRequest, DesignerSaveOperationRequest request, GroupedSiteBuilderPage group, ClaimsPrincipal user,
         CancellationToken cancellationToken)
@@ -199,11 +199,11 @@ public class DesignerOperationService(
         contentRequest.Files = files;
         var refused = await requestValidator.CheckOperationRequestAsync(contentRequest, request.BindingErrors, cancellationToken)
                       ?? await CheckDesignerPageAsync(request.StoreId, group, page, user, cancellationToken)
-                      ?? CheckThemeFileVersions(themeFiles);
+                      ?? CheckDesignerThemeFileVersions(themeFiles);
         return (files, refused);
     }
 
-    private static SiteBuilderOperationResult CheckThemeFileVersions(IList<DesignerSaveFile> themeFiles)
+    protected virtual SiteBuilderOperationResult CheckDesignerThemeFileVersions(IList<DesignerSaveFile> themeFiles)
     {
         if (themeFiles.Any(x => string.IsNullOrWhiteSpace(x.ETag)))
         {

@@ -200,10 +200,13 @@ interface Merge {
   without an id is named by its place, `<type><n>` and `<section id>-<type><n>`, as the designer names it when it opens the page.
   A Save with `merge: true` and the `eTag`s of the 412 merges each object that sends `baseContent` with the version at
   that `eTag` and saves the merge there, checked as any Save is; it answers `merged: true`, and the designer opens the
-  page again. An object saved again since, a part both changed without a resolution, or a stale object without
-  `baseContent` refuses the merge with a new 412, counted from `baseContent`, so a side is only ever picked against a
-  version the caller was shown. Saving over the other version is the same Save without `merge`. A page kept as a file sends no version, so a
-  designer Save of one is not compared.
+  page again. An object whose `eTag` is no longer current, or a part both changed without a resolution, refuses the
+  merge with a new 412, counted from `baseContent`, so a side is only ever picked against a version the caller was
+  shown; that 412 names every object the merge was about, the ones it could merge too, so the next merge is made at
+  those versions. An object at the current `eTag` without `baseContent` is saved as sent. A document the other side
+  removed is one `document` change that only `mine` resolves; their removal is taken by loading their version. Saving
+  over the other version is the same Save without `merge`. A page kept as a file sends no version, so a designer Save
+  of one is not compared.
 - Theme files stay in blob storage when the store's pages are in git; the site's history records the Save after the
   lock. The check is what keeps a stale Save out of the drafts and so out of the history: the history's commit moves
   the branch only from the head it was built on, so it never loses a version, but it records whatever the Save wrote.

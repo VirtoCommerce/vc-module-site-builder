@@ -368,84 +368,96 @@ public class DesignerContentService(
         var conflict = AbstractTypeFactory<DesignerSaveConflict>.TryCreateInstance();
         conflict.Error = SiteBuilderContentConflictException.SavedMeanwhileMessage;
 
+        DesignerSaveConflictObject mergedPage = null;
         if (group != null && result.Changes.Page != null)
         {
-            conflict.Page = await ReconcilePageAsync(group, result.Changes.Page, merge, result, cancellationToken);
+            (conflict.Page, mergedPage) = await ReconcilePageAsync(group, result.Changes.Page, merge, result, cancellationToken);
         }
 
+        var mergedFiles = new List<DesignerSaveConflictObject>();
         foreach (var file in result.Changes.ThemeFiles?.Where(x => x != null) ?? [])
         {
-            var stale = await ReconcileThemeFileAsync(storeId, file, merge, result, cancellationToken);
+            var (stale, merged) = await ReconcileThemeFileAsync(storeId, file, merge, result, cancellationToken);
             if (stale != null)
             {
                 conflict.ThemeFiles.Add(stale);
             }
+            else if (merged != null)
+            {
+                mergedFiles.Add(merged);
+            }
         }
 
-        result.Conflict = HasStale(conflict) ? conflict : null;
+        if (!HasStale(conflict))
+        {
+            return result;
+        }
+
+        // A merge is saved whole or not at all, so its refusal names what it merged too: the next merge is made at those versions again.
+        conflict.Page ??= mergedPage;
+        conflict.ThemeFiles.AddRange(mergedFiles);
+        result.Conflict = conflict;
         return result;
     }
 
     private static bool HasStale(DesignerSaveConflict conflict) => conflict.Page != null || conflict.ThemeFiles.Count > 0;
 
-    /// <returns>The page as it is stored now when it stays stale; <c>null</c> when it is current or merged into <paramref name="page"/>.</returns>
-    private async Task<DesignerSaveConflictObject> ReconcilePageAsync(GroupedSiteBuilderPage group, DesignerSavePage page, bool merge, DesignerSaveMerge result,
-        CancellationToken cancellationToken)
+    /// <returns>The page as it is stored now, as <c>Stale</c> or, when it is merged into <paramref name="page"/>, as <c>Merged</c>.</returns>
+    private async Task<(DesignerSaveConflictObject Stale, DesignerSaveConflictObject Merged)> ReconcilePageAsync(GroupedSiteBuilderPage group,
+        DesignerSavePage page, bool merge, DesignerSaveMerge result, CancellationToken cancellationToken)
     {
         var current = await groupedPageContentService.LoadGroupContentAsync(group, draft: true, cancellationToken);
         var upToDate = current.ETag == page.ETag?.Trim();
         if (upToDate && !(merge && page.BaseContent != null))
         {
-            return null;
+            return default;
         }
 
-        var (content, stale) = Reconcile(group.Id, page.Content, page.BaseContent, page.Resolutions, current.Content, current.ETag, merge && upToDate);
-        if (stale == null)
+        var (content, told) = Reconcile(group.Id, page.Content, page.BaseContent, page.Resolutions, current.Content, current.ETag, merge && upToDate);
+        if (content == null)
         {
-            page.Content = content;
-            result.Merged = true;
+            return (told, null);
         }
 
-        return stale;
+        page.Content = content;
+        result.Merged = true;
+        return (null, told);
     }
 
-    /// <returns>The file as it is stored now when it stays stale; <c>null</c> when it is current or merged into <paramref name="file"/>.</returns>
-    private async Task<DesignerSaveConflictObject> ReconcileThemeFileAsync(string storeId, DesignerSaveFile file, bool merge, DesignerSaveMerge result,
-        CancellationToken cancellationToken)
+    /// <returns>The file as it is stored now, as <c>Stale</c> or, when it is merged into <paramref name="file"/>, as <c>Merged</c>.</returns>
+    private async Task<(DesignerSaveConflictObject Stale, DesignerSaveConflictObject Merged)> ReconcileThemeFileAsync(string storeId,
+        DesignerSaveFile file, bool merge, DesignerSaveMerge result, CancellationToken cancellationToken)
     {
         var current = await themeDraftService.ReadAsync(storeId, file.Path, cancellationToken);
         var upToDate = current.ETag == file.ETag;
         if (upToDate && !(merge && file.BaseContent != null))
         {
-            return null;
+            return default;
         }
 
-        var (content, stale) = Reconcile(file.Path, file.Content, file.BaseContent, file.Resolutions, current.Content, current.ETag, merge && upToDate);
-        if (stale == null)
+        var (content, told) = Reconcile(file.Path, file.Content, file.BaseContent, file.Resolutions, current.Content, current.ETag, merge && upToDate);
+        if (content == null)
         {
-            file.Content = content;
-            result.Merged = true;
+            return (told, null);
         }
 
-        return stale;
+        file.Content = content;
+        result.Merged = true;
+        return (null, told);
     }
 
-    /// <returns>The merged content, or the object as it is stored now when it stays stale.</returns>
-    protected virtual (string Content, DesignerSaveConflictObject Stale) Reconcile(string id, string content, string baseContent,
+    /// <returns>The merged content, <c>null</c> when it stays stale; and the object as it is stored now, with what each side changed.</returns>
+    protected virtual (string Content, DesignerSaveConflictObject Told) Reconcile(string id, string content, string baseContent,
         IDictionary<string, string> resolutions, string currentContent, string currentETag, bool merge)
     {
         var merged = baseContent == null ? null : ContentMerge.Merge(baseContent, content, currentContent, resolutions);
-        if (merge && merged?.Content != null)
-        {
-            return (merged.Content, null);
-        }
 
-        var stale = AbstractTypeFactory<DesignerSaveConflictObject>.TryCreateInstance();
-        stale.Id = id;
-        stale.ETag = currentETag;
-        stale.Content = currentContent;
-        stale.Changes = merged?.Changes;
-        return (null, stale);
+        var told = AbstractTypeFactory<DesignerSaveConflictObject>.TryCreateInstance();
+        told.Id = id;
+        told.ETag = currentETag;
+        told.Content = currentContent;
+        told.Changes = merged?.Changes;
+        return (merge ? merged?.Content : null, told);
     }
 
     public virtual Task<SiteBuilderChangePreview> PreviewSaveAsync(DesignerSaveCommand command, ClaimsPrincipal user, CancellationToken cancellationToken = default)

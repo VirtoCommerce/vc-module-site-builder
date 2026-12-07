@@ -249,11 +249,14 @@ public class ContentMergeTests
 
         var unresolved = ContentMerge.Merge(Base, mine, null);
         var minePicked = ContentMerge.Merge(Base, mine, null, new Dictionary<string, string> { ["document"] = "mine" });
+        var theirsPicked = ContentMerge.Merge(Base, mine, null, new Dictionary<string, string> { ["document"] = "theirs" });
 
         var change = Assert.Single(unresolved.Changes);
         Assert.Equal(("document", "changed", "removed", true), (change.Key, change.Mine, change.Theirs, change.Conflict));
         Assert.Null(unresolved.Content);
         Assert.Equal(mine, minePicked.Content);
+        Assert.False(theirsPicked.IsResolved);
+        Assert.Null(theirsPicked.Content);
     }
 
     [Fact]

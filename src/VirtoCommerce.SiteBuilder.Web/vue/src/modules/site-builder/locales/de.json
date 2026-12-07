@@ -352,7 +352,7 @@
         "MERGE": "Zusammenführen",
         "MERGED": "Ihre Änderungen wurden mit der anderen Version zusammengeführt und gespeichert.",
         "AUTO_MERGED": "Jemand anderes hat dies inzwischen gespeichert. Ihre Änderungen wurden mit der anderen Version zusammengeführt und gespeichert. Von den anderen geändert: {parts}",
-        "MORE": "und {count} weitere",
+        "MORE": "und {count} mehr",
         "PAGE_SETTING": "Seiteneinstellung: {name}",
         "ORDER": "Reihenfolge der Abschnitte",
         "WHOLE_FILE": "Die ganze Datei",

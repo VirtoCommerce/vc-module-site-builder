@@ -25,6 +25,7 @@
       ref="designerRoot"
       class="pd"
       :class="{ 'pd--fullscreen': device === 'fullscreen', 'pd--full-view': fullView }"
+      :inert="merging"
     >
       <div class="pd__left">
         <p
@@ -1175,7 +1176,7 @@ async function saveRefused(e: unknown, options: SaveOptions, changed: HistoryFil
 
 /** Someone else saved since the page or a theme file was read: what each side changed, until the editor merges, saves over it or loads it. */
 const saveConflict = ref<SaveConflict>();
-/** The merged version read back replaces what is open, so nothing may be edited until it is. */
+/** The merged version read back replaces what is open, so nothing may be edited or saved until it is: the blade's busy overlay stops only the pointer. */
 const merging = ref(false);
 
 const MERGED_LISTED = 5;
@@ -1727,7 +1728,7 @@ const toolbar = computed<IBladeToolbar[]>(() => [
     id: "save",
     title: saveTitle,
     icon: "lucide-save",
-    disabled: !unsaved.value || !!designer.busy.value,
+    disabled: !unsaved.value || !!designer.busy.value || merging.value,
     shortcut: hotkey.mod.s,
     clickHandler: () => save(),
   },
