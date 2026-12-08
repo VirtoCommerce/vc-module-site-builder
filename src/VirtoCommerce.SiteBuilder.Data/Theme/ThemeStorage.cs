@@ -2,15 +2,27 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
+using VirtoCommerce.ContentModule.Core;
 using VirtoCommerce.ContentModule.Core.Services;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
-public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingService publishingService, string themeName) : IThemeStorage
+/// <param name="provider">The builder's own root.</param>
+/// <param name="packageProvider">
+/// The theme folder the package is deployed to: <see cref="SettingsDataFile"/> is read from there until the builder publishes its own.
+/// </param>
+public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingService publishingService, string themeName,
+    IBlobContentStorageProvider packageProvider) : IThemeStorage
 {
+    public ThemeStorage(IBlobContentStorageProvider provider, IPublishingService publishingService, string themeName)
+        : this(provider, publishingService, themeName, null)
+    {
+    }
+
     public const string TemplatesFolder = "templates";
     public const string TemplateRulesFile = "config/template_rules.json";
     public const string SectionsFolder = "sections";
@@ -82,6 +94,12 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
                BuilderFolders.Any(folder => path == folder || path.StartsWith(folder + "/", StringComparison.Ordinal));
     }
 
+    /// <summary>A file or folder of the content module's themes type that the builder keeps under its own root, as "default/templates/product.json".</summary>
+    public static bool IsBuilderContent(string contentType, string path) =>
+        string.Equals(contentType, ContentConstants.ContentTypes.Themes, StringComparison.OrdinalIgnoreCase) &&
+        SiteBuilderContentPaths.IsInsideAThemeFolder(path ?? string.Empty) &&
+        IsBuilderPath(SiteBuilderContentPaths.GetPathInTheme(path));
+
     public static string GetLockResource(string storeId) => $"SiteBuilder:Theme:{storeId}";
 
     /// <summary>The lock's token is cancelled by either a lost lock or a cancelled request.</summary>
@@ -129,17 +147,17 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
 
     public virtual async Task<bool> ExistsAsync(string file)
     {
-        return await provider.GetBlobInfoAsync(GetPath(file)) != null;
+        return await GetReadProviderAsync(file) != null;
     }
 
     public virtual async Task<string> ReadAsync(string file)
     {
-        if (!await ExistsAsync(file))
+        if (await GetReadProviderAsync(file) is not { } source)
         {
             return null;
         }
 
-        await using var stream = await provider.OpenReadAsync(GetPath(file));
+        await using var stream = await source.OpenReadAsync(GetPath(file));
         using var reader = new StreamReader(stream);
 
         return await reader.ReadToEndAsync();
@@ -243,6 +261,20 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
 
         // exact files only: removing a folder by its path also takes "220" with "22" on some blob providers
         await RemoveAsync(files.OrderBy(x => x != PublicationRecordFileName).Select(x => $"{folder}/{x}"));
+    }
+
+    /// <summary>The provider that holds the file, the package's for the settings the builder has not published yet; null when none does.</summary>
+    protected virtual async Task<IBlobContentStorageProvider> GetReadProviderAsync(string file)
+    {
+        if (await provider.GetBlobInfoAsync(GetPath(file)) != null)
+        {
+            return provider;
+        }
+
+        return packageProvider != null && string.Equals(file, SettingsDataFile, StringComparison.Ordinal)
+            && await packageProvider.GetBlobInfoAsync(GetPath(file)) != null
+            ? packageProvider
+            : null;
     }
 
     protected virtual string GetPublicationFolder(int publication) =>

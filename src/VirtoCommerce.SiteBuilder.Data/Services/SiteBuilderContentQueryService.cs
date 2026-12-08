@@ -16,6 +16,7 @@ using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.GitContent;
 using VirtoCommerce.SiteBuilder.Data.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.Platform.Core.Common;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.SchemaKinds;
 
@@ -334,6 +335,11 @@ public class SiteBuilderContentQueryService(
 
         var storageProvider = blobContentStorageProviderFactory.CreateProvider(await GetContentBasePathAsync(request.StoreId, request.ContentType, request.Theme, request.Folder));
         var files = await FindFilesAsync(storageProvider, request.Folder, request.Keyword, request.Pattern);
+        if (!ThemeStorage.IsBuilderContent(request.ContentType, request.Folder))
+        {
+            // the copies the builder's files left in the theme folder are no longer theirs
+            files = files.Where(x => !ThemeStorage.IsBuilderContent(request.ContentType, x.RelativeUrl)).ToList();
+        }
 
         return SiteBuilderOperationResult.Success<IList<SiteBuilderFileSearchItem>>(ReadSearchItems(files, request.ContentType, storageProvider));
     }
@@ -520,6 +526,13 @@ public class SiteBuilderContentQueryService(
                 blobInfo = await storageProvider.GetBlobInfoAsync(publishingService.GetRelativeDraftUrl(request.Path, false));
             }
 
+            if (blobInfo == null && IsPackageSettings(request.ContentType, request.Path))
+            {
+                // the package's settings, until the builder publishes its own
+                storageProvider = blobContentStorageProviderFactory.CreateProvider(GetContentBasePath(request.StoreId, request.ContentType, request.Theme));
+                blobInfo = await storageProvider.GetBlobInfoAsync(request.Path);
+            }
+
             if (blobInfo != null)
             {
                 var result = AbstractTypeFactory<SiteBuilderFileContent>.TryCreateInstance();
@@ -602,8 +615,15 @@ public class SiteBuilderContentQueryService(
     protected virtual string GetContentBasePath(string storeId, string contentType, string theme) =>
         pathResolver.GetContentBasePath(contentType, storeId, theme);
 
+    /// <summary>The builder's own root for a theme file the builder keeps there; <see cref="GetContentBasePath"/> for any other.</summary>
     protected virtual async Task<string> GetContentBasePathAsync(string storeId, string contentType, string theme, string path) =>
-        await themeStorageFactory.GetContentBasePathAsync(contentType, storeId, await GetCurrentThemeName(storeId, theme), path);
+        ThemeStorage.IsBuilderContent(contentType, path)
+            ? await themeStorageFactory.GetContentBasePathAsync(contentType, storeId, await GetCurrentThemeName(storeId, theme), path)
+            : GetContentBasePath(storeId, contentType, theme);
+
+    private static bool IsPackageSettings(string contentType, string path) =>
+        ThemeStorage.IsBuilderContent(contentType, path) &&
+        string.Equals(SiteBuilderContentPaths.GetPathInTheme(path), ThemeStorage.SettingsDataFile, StringComparison.Ordinal);
 
     protected virtual async Task<string> GetCurrentThemeName(string storeId, string themeName) =>
         string.IsNullOrEmpty(themeName) ? await themeStorageFactory.GetThemeNameAsync(storeId) : themeName;

@@ -20,6 +20,14 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
 
     public List<string> Written { get; } = [];
 
+    // when each file was written, by a clock that only moves on; a file set in Files directly is older than any written one
+    public Dictionary<string, DateTime> Modified { get; } = new(StringComparer.Ordinal);
+
+    private long _clock;
+
+    /// <summary>Marks the file as changed after every file written so far.</summary>
+    public void Touch(string path) => Modified[path] = DateTime.UnixEpoch.AddSeconds(Interlocked.Increment(ref _clock));
+
     public List<string> Read { get; } = [];
 
     // every path whose blob is looked up, as a read is first, there or not
@@ -53,6 +61,8 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
     public Task<FilePublishStatus> PublishStatusAsync(string contentType, string storeId, string relativeUrl) => throw new NotSupportedException();
     public bool IsDraft(string relativeUrl) => throw new NotSupportedException();
 
+    private DateTime ModifiedDate(string path) => Modified.TryGetValue(path, out var modified) ? modified : DateTime.UnixEpoch;
+
     private sealed class Folder(FakeBlobStorage storage, string prefix) : IBlobContentStorageProvider
     {
         public Task<Stream> OpenWriteAsync(string blobUrl)
@@ -63,6 +73,7 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
             return Task.FromResult<Stream>(new CapturingStream(content =>
             {
                 storage.Files[path] = content;
+                storage.Touch(path);
                 storage.Written.Add(path);
             }));
         }
@@ -83,7 +94,9 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
         {
             storage.LookedUp.Add(Key(blobUrl));
 
-            return Task.FromResult(storage.Files.ContainsKey(Key(blobUrl)) ? new BlobInfo { Name = blobUrl, RelativeUrl = blobUrl } : null);
+            return Task.FromResult(storage.Files.ContainsKey(Key(blobUrl))
+                ? new BlobInfo { Name = blobUrl, RelativeUrl = blobUrl, ModifiedDate = storage.ModifiedDate(Key(blobUrl)) }
+                : null);
         }
 
         public Task<Stream> OpenReadAsync(string blobUrl)
@@ -105,9 +118,18 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
             {
                 var rest = path[Key(folder).Length..];
                 var slash = rest.IndexOf('/', StringComparison.Ordinal);
-                if (slash < 0)
+                if (keyword != null)
                 {
-                    results.Add(new BlobInfo { Name = rest, RelativeUrl = folder + rest });
+                    // a keyword is looked for in every folder under this one, as the file system provider does
+                    var name = rest[(rest.LastIndexOf('/') + 1)..];
+                    if (name.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                    {
+                        results.Add(new BlobInfo { Name = name, RelativeUrl = folder + rest, ModifiedDate = storage.ModifiedDate(path) });
+                    }
+                }
+                else if (slash < 0)
+                {
+                    results.Add(new BlobInfo { Name = rest, RelativeUrl = folder + rest, ModifiedDate = storage.ModifiedDate(path) });
                 }
                 else if (folders.Add(rest[..slash]))
                 {

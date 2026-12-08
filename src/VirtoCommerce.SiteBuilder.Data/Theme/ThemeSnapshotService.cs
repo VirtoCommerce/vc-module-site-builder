@@ -72,7 +72,8 @@ public class ThemeSnapshotService(
 
     protected virtual async Task<ThemeSnapshot> GetPublishedNoCacheAsync(string storeId, string language, string defaultLanguage, CancellationToken cancellationToken)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        // a storefront request does not wait for the copy of a store's files out of its theme folder
+        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
         var publication = await storage.GetCurrentPublicationAsync() ?? await PublishFirstAsync(storeId, cancellationToken);
 
         // A language added after the publication gets the default language snapshot.

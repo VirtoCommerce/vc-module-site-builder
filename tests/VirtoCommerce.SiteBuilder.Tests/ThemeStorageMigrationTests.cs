@@ -1,8 +1,18 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using VirtoCommerce.ContentModule.Core.Model;
+using VirtoCommerce.ContentModule.Data.Services;
+using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Data.Theme;
+using VirtoCommerce.SiteBuilder.Web;
 using Xunit;
 
 namespace VirtoCommerce.SiteBuilder.Tests;
@@ -11,6 +21,7 @@ public class ThemeStorageMigrationTests
 {
     private const string ThemeFolder = "themes/s1/default/";
     private const string BuilderRoot = "sitebuilder/s1/default/";
+    private const string Marker = BuilderRoot + ThemeStorageMigration.MarkerFile;
 
     private static readonly string[] BuilderFiles =
     [
@@ -22,13 +33,17 @@ public class ThemeStorageMigrationTests
         "sections/header-group.json",
         "config/palette.json",
         "config/brand.json-draft",
+        "config/settings_data.json-draft",
         "custom-sections/custom-hero.json",
         "catalogs/current.json",
     ];
 
-    private static readonly string[] PackageFiles = ["index.html", "config/builder_settings.json", "config/schemas/sections/text.json", "assets/app.js"];
+    // the live settings ship with the package, which a deploy updates
+    private static readonly string[] PackageFiles =
+        ["index.html", "config/settings_data.json", "config/builder_settings.json", "config/schemas/sections/text.json", "assets/app.js"];
 
     private readonly FakeBlobStorage _storage = new();
+    private readonly InProcessDistributedLock _lock = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -41,21 +56,50 @@ public class ThemeStorageMigrationTests
         var storage = await Factory().OpenAsync("s1");
 
         Assert.Equal(1, await storage.GetCurrentPublicationAsync());
-        Assert.Equal(BuilderFiles.Select(x => BuilderRoot + x).Order(), _storage.Files.Keys.Where(x => x.StartsWith(BuilderRoot, StringComparison.Ordinal)).Order());
+        Assert.Equal(BuilderFiles.Select(x => BuilderRoot + x).Append(Marker).Order(), BuilderRootFiles().Order());
         Assert.All(BuilderFiles, x => Assert.Equal(_storage.Files[ThemeFolder + x], _storage.Files[BuilderRoot + x]));
         Assert.Equal(themeFolder, _storage.Files.Where(x => x.Key.StartsWith(ThemeFolder, StringComparison.Ordinal)).ToDictionary());
     }
 
     [Fact]
-    public async Task OpenAsync_BuilderRootInUse_CopiesNothing()
+    public async Task OpenAsync_CopyThatStoppedHalfway_IsFinishedByTheNextOpen()
+    {
+        SeedThemeFolder();
+        var failed = false;
+        _storage.BeforeWrite = path =>
+        {
+            if (path == BuilderRoot + "snapshots/1/en-US.json" && !failed)
+            {
+                failed = true;
+                throw new IOException("The pod restarts.");
+            }
+        };
+        var migration = Migration();
+
+        await Assert.ThrowsAsync<IOException>(() => Factory(migration).OpenAsync("s1"));
+        Assert.DoesNotContain(Marker, _storage.Files.Keys);
+        _storage.Written.Clear();
+
+        var storage = await Factory(migration).OpenAsync("s1");
+
+        Assert.Equal("""{ "publication": 1 }""", await storage.ReadAsync("snapshots/current.json"));
+        Assert.Equal("snapshots/1/en-US.json", await storage.ReadSnapshotAsync(1, "en-US"));
+        Assert.Equal(BuilderFiles.Select(x => BuilderRoot + x).Append(Marker).Order(), BuilderRootFiles().Order());
+        // what the first run copied is not copied again
+        Assert.DoesNotContain(BuilderRoot + "snapshots/current.json", _storage.Written);
+    }
+
+    [Fact]
+    public async Task OpenAsync_FileSavedInTheBuilderRootSinceAStoppedCopy_IsKeptAndTheRestIsCopied()
     {
         SeedThemeFolder();
         _storage.Files[BuilderRoot + "config/palette.json"] = "saved since";
+        _storage.Touch(BuilderRoot + "config/palette.json");
 
-        var storage = await Factory().OpenAsync("s1");
+        await Factory().OpenAsync("s1");
 
-        Assert.Null(await storage.GetCurrentPublicationAsync());
-        Assert.Equal([BuilderRoot + "config/palette.json"], _storage.Files.Keys.Where(x => x.StartsWith(BuilderRoot, StringComparison.Ordinal)));
+        Assert.Equal("saved since", _storage.Files[BuilderRoot + "config/palette.json"]);
+        Assert.Equal(BuilderFiles.Select(x => BuilderRoot + x).Append(Marker).Order(), BuilderRootFiles().Order());
     }
 
     [Fact]
@@ -66,15 +110,117 @@ public class ThemeStorageMigrationTests
         _storage.Files[BuilderRoot + "config/palette.json"] = "saved since";
         _storage.Written.Clear();
 
+        // another node, with nothing in memory
         await Factory().OpenAsync("s1");
 
         Assert.Empty(_storage.Written);
         Assert.Equal("saved since", _storage.Files[BuilderRoot + "config/palette.json"]);
     }
 
+    [Fact]
+    public async Task OpenAsync_TwoNodesOpeningAtOnce_CopyEachFileOnce()
+    {
+        SeedThemeFolder();
+        _lock.Hold();
+        var first = Factory().OpenAsync("s1");
+        var second = Factory().OpenAsync("s1");
+        await _lock.Waiting.Task.WaitAsync(Ct);
+
+        _lock.Release();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(BuilderFiles.Select(x => BuilderRoot + x).Append(Marker).Order(), _storage.Written.Order());
+    }
+
+    [Fact]
+    public async Task OpenAsync_OneOfTheRequestsWaitingForTheCopyIsCancelled_TheOthersGetTheCopy()
+    {
+        SeedThemeFolder();
+        var factory = Factory();
+        _lock.Hold();
+        using var cancelled = new CancellationTokenSource();
+        var leaving = factory.OpenAsync("s1", "default", cancelled.Token);
+        var staying = factory.OpenAsync("s1", "default", Ct);
+        await _lock.Waiting.Task.WaitAsync(Ct);
+
+        await cancelled.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => leaving);
+        _lock.Release();
+
+        Assert.Equal(1, await (await staying).GetCurrentPublicationAsync());
+        Assert.Contains(Marker, _storage.Files.Keys);
+    }
+
+    [Fact]
+    public async Task OpenAsync_ThemeWithNoFolder_IsNotMarkedAndIsCopiedOnceItsFolderIsDeployed()
+    {
+        var factory = Factory();
+
+        await factory.OpenAsync("s1", "default", Ct);
+        Assert.Empty(_storage.Written);
+
+        SeedThemeFolder();
+        var storage = await factory.OpenAsync("s1", "default", Ct);
+
+        Assert.Equal(1, await storage.GetCurrentPublicationAsync());
+        Assert.Contains(Marker, _storage.Files.Keys);
+    }
+
+    [Fact]
+    public async Task OpenForReadingAsync_CopyNotDoneYet_ReadsTheThemeFolderWithoutWaiting()
+    {
+        SeedThemeFolder();
+        var factory = Factory();
+        _lock.Hold();
+
+        var storage = await factory.OpenForReadingAsync("s1", Ct);
+
+        Assert.Equal("snapshots/1/en-US.json", await storage.ReadSnapshotAsync(1, "en-US"));
+        Assert.DoesNotContain(BuilderRoot + "snapshots/1/en-US.json", _storage.Read);
+
+        _lock.Release();
+        await factory.OpenAsync("s1");
+        _storage.Files[BuilderRoot + "snapshots/1/en-US.json"] = "published since";
+
+        Assert.Equal("published since", await (await factory.OpenForReadingAsync("s1", Ct)).ReadSnapshotAsync(1, "en-US"));
+    }
+
+    [Fact]
+    public async Task OpenForReadingAsync_CopiedByAnotherNode_ReadsTheBuilderRoot()
+    {
+        SeedThemeFolder();
+        await Factory().OpenAsync("s1");
+        _storage.Files[BuilderRoot + "snapshots/1/en-US.json"] = "published since";
+        _lock.Hold();
+
+        var storage = await Factory().OpenForReadingAsync("s1", Ct);
+
+        Assert.Equal("published since", await storage.ReadSnapshotAsync(1, "en-US"));
+    }
+
+    [Fact]
+    public async Task ReadAsync_SettingsTheBuilderHasNotPublished_AreThePackages()
+    {
+        SeedThemeFolder();
+        var storage = await Factory().OpenAsync("s1");
+
+        Assert.Equal("config/settings_data.json", await storage.ReadAsync(ThemeStorage.SettingsDataFile));
+        Assert.True(await storage.ExistsAsync(ThemeStorage.SettingsDataFile));
+
+        // a deploy updates them
+        _storage.Files[ThemeFolder + ThemeStorage.SettingsDataFile] = "deployed since";
+        Assert.Equal("deployed since", await storage.ReadAsync(ThemeStorage.SettingsDataFile));
+
+        await storage.WriteAsync(ThemeStorage.SettingsDataFile, "published");
+        Assert.Equal("published", await storage.ReadAsync(ThemeStorage.SettingsDataFile));
+        Assert.Equal("deployed since", _storage.Files[ThemeFolder + ThemeStorage.SettingsDataFile]);
+    }
+
     [Theory]
     [InlineData("themes", "default/templates/product.json", "sitebuilder/s1")]
     [InlineData("themes", "default/config/palette.json-draft", "sitebuilder/s1")]
+    [InlineData("themes", "default/config/settings_data.json-draft", "sitebuilder/s1")]
+    [InlineData("themes", "default/config/settings_data.json", "sitebuilder/s1")]
     [InlineData("themes", "default/custom-sections", "sitebuilder/s1")]
     [InlineData("themes", "default/config/schemas/sections/text.json", "themes/s1")]
     [InlineData("themes", "default/config/builder_settings.json", "themes/s1")]
@@ -83,6 +229,44 @@ public class ThemeStorageMigrationTests
     public async Task GetContentBasePathAsync_FileOrFolder_IsKeptWhereItsOwnerWritesIt(string contentType, string path, string expected)
     {
         Assert.Equal(expected, await Factory().GetContentBasePathAsync(contentType, "s1", "default", path, Ct));
+    }
+
+    [Fact]
+    public async Task GetContentBasePathAsync_FileOfAnotherThemeThanTheOneNamed_CopiesThatThemesFiles()
+    {
+        foreach (var file in BuilderFiles)
+        {
+            _storage.Files["themes/s1/other/" + file] = file;
+        }
+
+        await Factory().GetContentBasePathAsync("themes", "s1", "default", "other/templates/product.json", Ct);
+
+        Assert.Contains("sitebuilder/s1/other/" + ThemeStorageMigration.MarkerFile, _storage.Files.Keys);
+    }
+
+    [Theory]
+    [InlineData(null, "SiteBuilder/s1/")]
+    [InlineData("Content:PathMappings:sitebuilder:0", "Builder/s1/")]
+    public void ContentPathMappings_SiteBuilderContentType_HasTheModulesDefaultUnlessTheOperatorMapsIt(string operatorKey, string expected)
+    {
+        var settings = new Dictionary<string, string>();
+        if (operatorKey != null)
+        {
+            settings[operatorKey] = "Builder";
+            settings["Content:PathMappings:sitebuilder:1"] = "_storeId";
+        }
+
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var services = new ServiceCollection();
+        services.AddOptions();
+        services.Configure<ContentOptions>(configuration.GetSection("Content"));
+        Module.AddSiteBuilderOptions(services, configuration);
+        var options = services.BuildServiceProvider().GetRequiredService<IOptions<ContentOptions>>();
+
+        var resolver = new ContentPathResolver(options, _storage.StoreService);
+
+        Assert.Equal(expected, resolver.GetContentBasePath(ModuleConstants.Theme.ContentType, "s1", "default"));
+        Assert.Equal("Themes/s1/", resolver.GetContentBasePath("themes", "s1", "default"));
     }
 
     private void SeedThemeFolder()
@@ -95,5 +279,11 @@ public class ThemeStorageMigrationTests
         _storage.Files[ThemeFolder + "snapshots/current.json"] = """{ "publication": 1 }""";
     }
 
-    private ThemeStorageFactory Factory() => new(_storage.StoreService, _storage, _storage, _storage, TestServices.ThemeMigration());
+    private IEnumerable<string> BuilderRootFiles() => _storage.Files.Keys.Where(x => x.StartsWith(BuilderRoot, StringComparison.Ordinal));
+
+    private ThemeStorageMigration Migration() => new(_lock, NullLogger<ThemeStorageMigration>.Instance);
+
+    // each factory with its own migration, as each node has
+    private ThemeStorageFactory Factory(ThemeStorageMigration migration = null) =>
+        new(_storage.StoreService, _storage, _storage, _storage, migration ?? Migration());
 }

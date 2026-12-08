@@ -51,6 +51,55 @@ public class SiteBuilderQueryServicesTests
     }
 
     [Fact]
+    public async Task ListCustomSectionTypesAsync_PublishedAndDraftOnlyTypes_ListsEachTypeOnce()
+    {
+        _live.Files["sitebuilder/s1/default/custom-sections/custom-promo.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/custom-sections/custom-promo.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/custom-sections/custom-hero.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/custom-sections/notes.txt"] = "";
+
+        var result = await ContentQueries().ListCustomSectionTypesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
+
+        Assert.Equal(["custom-hero", "custom-promo"], result.Value.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task ReadFileAsync_SettingsTheBuilderHasNotPublished_AreThePackagesUntilItDoes()
+    {
+        _live.Files["themes/s1/default/config/settings_data.json"] = "package";
+        var request = new SiteBuilderFileReadRequest { StoreId = "s1", ContentType = "themes", Path = "default/config/settings_data.json", Draft = true };
+
+        Assert.Equal("package", await ReadAsync(request));
+
+        _live.Files["sitebuilder/s1/default/config/settings_data.json"] = "published";
+        Assert.Equal("published", await ReadAsync(request));
+
+        _live.Files["sitebuilder/s1/default/config/settings_data.json-draft"] = "draft";
+        Assert.Equal("draft", await ReadAsync(request));
+    }
+
+    [Fact]
+    public async Task SearchFilesAsync_KeywordOverTheThemeFolder_LeavesOutTheCopiesOfTheBuildersFiles()
+    {
+        const string page = """{ "settings": { "name": "Product", "permalink": "/product" } }""";
+        _live.Files["themes/s1/default/templates/product.json"] = page;
+        _live.Files["themes/s1/default/content/pages/product.json"] = page;
+
+        var result = await ContentQueries().SearchFilesAsync(
+            new SiteBuilderFileSearchRequest { StoreId = "s1", ContentType = "themes", Folder = "default", Keyword = "product" }, User, Ct);
+
+        Assert.Equal(["default/content/pages/product.json"], result.Value.Select(x => x.Path));
+    }
+
+    private async Task<string> ReadAsync(SiteBuilderFileReadRequest request)
+    {
+        var result = await ContentQueries().ReadFileAsync(request, User, Ct);
+        using var reader = new StreamReader(result.Value.Stream);
+
+        return await reader.ReadToEndAsync(Ct);
+    }
+
+    [Fact]
     public async Task ListTemplatesAsync_UserOfAnotherStoreAskingForAnUnknownOne_IsForbiddenBeforeTheRequestIsChecked()
     {
         var request = new SiteBuilderThemeQueryRequest { StoreId = "unknown", BindingErrors = ["The value is not valid."] };

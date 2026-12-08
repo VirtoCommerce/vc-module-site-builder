@@ -14,7 +14,8 @@ A theme is a folder in the Content module's `themes` storage of the store. The a
 store's `DefaultThemeName` property, `default` when it is empty. Paths below are relative to the theme folder. The files
 below are kept in a folder of the same name in the `sitebuilder` storage (`SiteBuilder/{storeId}/` unless
 `Content:PathMappings:sitebuilder` says otherwise), so that a deploy of the theme package does not take them; the API
-names them by their path with the theme folder all the same.
+names them by their path with the theme folder all the same. `config/settings_data.json` ships with the package too: it is
+read from the theme folder until a publication writes Site Builder's own.
 
 | File | What it holds |
 |---|---|
