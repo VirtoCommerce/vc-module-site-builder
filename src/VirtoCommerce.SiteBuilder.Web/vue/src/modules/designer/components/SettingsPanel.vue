@@ -100,10 +100,16 @@
         @update="designer.setField"
       />
       <p
-        v-if="values && !placed && !tabFields.length && !blockHolder"
+        v-if="missingType"
         class="pd-settings__empty"
       >
-        {{ missingType ? $t("SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT_HINT", { name: missingType }) : $t("SITE_BUILDER.DESIGNER.NO_SETTINGS") }}
+        {{ $t("SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT_HINT", { name: missingType }) }}
+      </p>
+      <p
+        v-else-if="values && !placed && !tabFields.length && !blockHolder"
+        class="pd-settings__empty"
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.NO_SETTINGS") }}
       </p>
       <section
         v-if="blockHolder"
