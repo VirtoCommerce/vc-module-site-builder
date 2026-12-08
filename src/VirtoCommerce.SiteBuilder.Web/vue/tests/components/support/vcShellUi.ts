@@ -152,11 +152,14 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
         if (props.debounce === undefined) emit("update:modelValue", value);
         else timer = setTimeout(() => emit("update:modelValue", value), Number(props.debounce));
       };
+      // As the vc-shell form field: an error message alone makes the field invalid, and it then shows in place of the hint.
+      const invalid = () => props.error || !!props.errorMessage;
       return () =>
         h("label", { class: attrs.class }, [
           h("span", props.label),
           h(tag, {
             type: tag === "input" ? inputType() : undefined,
+            "aria-invalid": invalid() ? "true" : undefined,
             value: props.modelValue ?? "",
             placeholder: props.placeholder,
             disabled: props.disabled,
@@ -168,8 +171,7 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
           props.clearable && props.modelValue && !props.disabled && props.type !== "password"
             ? h("button", { type: "button", class: "vc-input__clear", "aria-label": "Clear", onClick: () => emit("update:modelValue", null) })
             : null,
-          props.hint ? h("small", props.hint) : null,
-          props.error && props.errorMessage ? h("small", { role: "alert" }, props.errorMessage) : null,
+          invalid() && props.errorMessage ? h("small", { role: "alert" }, props.errorMessage) : props.hint ? h("small", props.hint) : null,
         ]);
     },
     inheritAttrs: false,
