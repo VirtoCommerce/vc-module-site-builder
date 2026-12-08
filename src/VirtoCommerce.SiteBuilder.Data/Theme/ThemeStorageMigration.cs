@@ -54,7 +54,7 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
             await source.CopyToAsync(target, cancellationToken);
         }
 
-        if (files.Count > 0)
+        if (files.Count > 0 && logger.IsEnabled(LogLevel.Information))
         {
             logger.LogInformation("Copied {Count} Site Builder files of store {StoreId} from theme folder {ThemeName} to the builder's own root.",
                 files.Count, storeId, themeName);
@@ -72,14 +72,11 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
             {
                 var path = $"{folder}/{entry.Name}";
                 var pathInTheme = path[(themeName.Length + 1)..];
-                if (entry.Type == FolderType)
+                if (entry.Type == FolderType && HoldsBuilderFiles(pathInTheme))
                 {
-                    if (ThemeStorage.IsBuilderPath(pathInTheme) || ThemeStorage.PartFiles.Any(x => x.StartsWith(pathInTheme + "/", StringComparison.Ordinal)))
-                    {
-                        folders.Enqueue(path);
-                    }
+                    folders.Enqueue(path);
                 }
-                else if (ThemeStorage.IsBuilderPath(pathInTheme))
+                else if (entry.Type != FolderType && ThemeStorage.IsBuilderPath(pathInTheme))
                 {
                     files.Add(path);
                 }
@@ -88,4 +85,7 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
 
         return files;
     }
+
+    private static bool HoldsBuilderFiles(string folder) =>
+        ThemeStorage.IsBuilderPath(folder) || ThemeStorage.PartFiles.Any(x => x.StartsWith(folder + "/", StringComparison.Ordinal));
 }

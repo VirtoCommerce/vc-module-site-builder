@@ -4,9 +4,9 @@ public interface IThemeStorageFactory
 {
     Task<IThemeStorage> OpenAsync(string storeId);
 
-    Task<string> GetThemeNameAsync(string storeId);
-
     Task<IThemeStorage> OpenAsync(string storeId, string themeName, CancellationToken cancellationToken = default);
+
+    Task<string> GetThemeNameAsync(string storeId);
 
     /// <summary>
     /// The content base path of a store's file: the builder's own root for a theme file the builder writes, so that a deploy of the theme
