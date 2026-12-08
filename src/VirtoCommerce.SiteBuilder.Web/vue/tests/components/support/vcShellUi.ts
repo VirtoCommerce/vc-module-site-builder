@@ -154,6 +154,10 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
       };
       // As the vc-shell form field: an error message alone makes the field invalid, and it then shows in place of the hint.
       const invalid = () => props.error || !!props.errorMessage;
+      const note = () => {
+        if (props.errorMessage) return h("small", { role: "alert" }, props.errorMessage);
+        return props.hint ? h("small", props.hint) : null;
+      };
       return () =>
         h("label", { class: attrs.class }, [
           h("span", props.label),
@@ -171,7 +175,7 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
           props.clearable && props.modelValue && !props.disabled && props.type !== "password"
             ? h("button", { type: "button", class: "vc-input__clear", "aria-label": "Clear", onClick: () => emit("update:modelValue", null) })
             : null,
-          invalid() && props.errorMessage ? h("small", { role: "alert" }, props.errorMessage) : props.hint ? h("small", props.hint) : null,
+          note(),
         ]);
     },
     inheritAttrs: false,
