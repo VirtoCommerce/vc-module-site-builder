@@ -8,7 +8,6 @@ function source(key: string) {
   const saved = ref("saved");
   const value = ref("saved");
   const open = ref(true);
-  // the document open in it, as another one opens in its place
   const name = ref(key);
   const edits: EditsSource<string> = {
     key: () => (open.value ? name.value : undefined),

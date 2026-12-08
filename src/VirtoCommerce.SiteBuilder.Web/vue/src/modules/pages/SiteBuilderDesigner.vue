@@ -725,12 +725,9 @@ const rules = useTemplateRules();
 // The shell signs out on a 401 and takes the blade with its edits, so they are kept in the tab and offered once the user is back.
 const { user } = useUser();
 // A shared component's designer saves the component alone: the theme look and the template rules are the designer's it was opened from.
-// It is told by what the blade was opened for, as a component that fails to load leaves the designer with no component but the look loaded.
+// It is told by what the blade was opened for: a component that fails to load still leaves the look loaded.
 const openedForShared = ref(false);
-const outsideShared = (source: EditsSource): EditsSource => ({
-  ...source,
-  key: () => (openedForShared.value || designer.shared.value ? undefined : source.key()),
-});
+const outsideShared = (source: EditsSource): EditsSource => ({ ...source, key: () => (openedForShared.value ? undefined : source.key()) });
 const keptEdits = useKeptEdits(
   () => user.value?.id,
   [designer.pageEdits, designer.groupsEdits, outsideShared(look.unsavedEdits), outsideShared(rules.unsavedEdits)],
