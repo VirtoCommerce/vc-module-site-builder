@@ -11,18 +11,9 @@ using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
-/// <param name="provider">The builder's own root.</param>
-/// <param name="packageProvider">
-/// The theme folder the package is deployed to: <see cref="SettingsDataFile"/> is read from there until the builder publishes its own.
-/// </param>
-public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingService publishingService, string themeName,
-    IBlobContentStorageProvider packageProvider) : IThemeStorage
+/// <param name="provider">The storage the theme's folder is in: the builder's root, or the theme folder the package is deployed to.</param>
+public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingService publishingService, string themeName) : IThemeStorage
 {
-    public ThemeStorage(IBlobContentStorageProvider provider, IPublishingService publishingService, string themeName)
-        : this(provider, publishingService, themeName, null)
-    {
-    }
-
     public const string TemplatesFolder = "templates";
     public const string TemplateRulesFile = "config/template_rules.json";
     public const string SectionsFolder = "sections";
@@ -76,7 +67,10 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     public static bool IsThemeFile(string file) =>
         file != null && (PartFiles.Contains(file, StringComparer.Ordinal) || IsTemplateFile(file) || IsCustomSectionFile(file));
 
-    /// <summary>A file the builder writes, or a draft of one, or a folder of <see cref="BuilderFolders"/>, by its path inside the theme folder.</summary>
+    /// <summary>
+    /// A file the builder writes, or a draft of one, or a folder of <see cref="BuilderFolders"/>, by its path inside the theme folder. Of the
+    /// templates folder only the JSON files right in it are the builder's: the theme ships its own templates there too.
+    /// </summary>
     public static bool IsBuilderPath(string pathInTheme)
     {
         if (pathInTheme == null)
@@ -88,6 +82,11 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
         if (path.EndsWith(ModuleConstants.DraftSuffix, StringComparison.Ordinal))
         {
             path = path[..^ModuleConstants.DraftSuffix.Length];
+        }
+
+        if (path.StartsWith(TemplatesFolder + "/", StringComparison.Ordinal))
+        {
+            return GetFileName(path, TemplatesFolder) is { } templateFile && templateFile.EndsWith(JsonExtension, StringComparison.OrdinalIgnoreCase);
         }
 
         return PartFiles.Contains(path, StringComparer.Ordinal) ||
@@ -147,17 +146,17 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
 
     public virtual async Task<bool> ExistsAsync(string file)
     {
-        return await GetReadProviderAsync(file) != null;
+        return await provider.GetBlobInfoAsync(GetPath(file)) != null;
     }
 
     public virtual async Task<string> ReadAsync(string file)
     {
-        if (await GetReadProviderAsync(file) is not { } source)
+        if (!await ExistsAsync(file))
         {
             return null;
         }
 
-        await using var stream = await source.OpenReadAsync(GetPath(file));
+        await using var stream = await provider.OpenReadAsync(GetPath(file));
         using var reader = new StreamReader(stream);
 
         return await reader.ReadToEndAsync();
@@ -261,20 +260,6 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
 
         // exact files only: removing a folder by its path also takes "220" with "22" on some blob providers
         await RemoveAsync(files.OrderBy(x => x != PublicationRecordFileName).Select(x => $"{folder}/{x}"));
-    }
-
-    /// <summary>The provider that holds the file, the package's for the settings the builder has not published yet; null when none does.</summary>
-    protected virtual async Task<IBlobContentStorageProvider> GetReadProviderAsync(string file)
-    {
-        if (await provider.GetBlobInfoAsync(GetPath(file)) != null)
-        {
-            return provider;
-        }
-
-        return packageProvider != null && string.Equals(file, SettingsDataFile, StringComparison.Ordinal)
-            && await packageProvider.GetBlobInfoAsync(GetPath(file)) != null
-            ? packageProvider
-            : null;
     }
 
     protected virtual string GetPublicationFolder(int publication) =>

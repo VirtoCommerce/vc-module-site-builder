@@ -34,8 +34,12 @@ internal sealed class InProcessDistributedLock : IDistributedLock
 
     public TaskCompletionSource<string> Blocked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>The timeout of each acquire, the platform's default as null.</summary>
+    public ConcurrentQueue<TimeSpan?> Timeouts { get; } = new();
+
     public async Task<IDistributedLockHandle> AcquireAsync(string resource, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
+        Timeouts.Enqueue(timeout);
         if (_gate != null)
         {
             Waiting.TrySetResult();

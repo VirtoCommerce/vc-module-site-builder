@@ -33,14 +33,14 @@ public class ThemeStorageMigrationTests
         "sections/header-group.json",
         "config/palette.json",
         "config/brand.json-draft",
+        "config/settings_data.json",
         "config/settings_data.json-draft",
         "custom-sections/custom-hero.json",
         "catalogs/current.json",
     ];
 
-    // the live settings ship with the package, which a deploy updates
     private static readonly string[] PackageFiles =
-        ["index.html", "config/settings_data.json", "config/builder_settings.json", "config/schemas/sections/text.json", "assets/app.js"];
+        ["index.html", "templates/index.liquid", "config/builder_settings.json", "config/schemas/sections/text.json", "assets/app.js"];
 
     private readonly FakeBlobStorage _storage = new();
     private readonly InProcessDistributedLock _lock = new();
@@ -62,44 +62,32 @@ public class ThemeStorageMigrationTests
     }
 
     [Fact]
-    public async Task OpenAsync_CopyThatStoppedHalfway_IsFinishedByTheNextOpen()
+    public async Task OpenAsync_CopyThatStoppedInTheMiddleOfAFile_IsMadeAgainInFullByTheNextOpen()
     {
         SeedThemeFolder();
-        var failed = false;
-        _storage.BeforeWrite = path =>
+        const string cutFile = BuilderRoot + "snapshots/1/en-US.json";
+        var cut = false;
+        _storage.CutWrite = path =>
         {
-            if (path == BuilderRoot + "snapshots/1/en-US.json" && !failed)
+            if (path != cutFile || cut)
             {
-                failed = true;
-                throw new IOException("The pod restarts.");
+                return false;
             }
+
+            cut = true;
+            return true;
         };
         var migration = Migration();
 
         await Assert.ThrowsAsync<IOException>(() => Factory(migration).OpenAsync("s1"));
+        Assert.Equal("snapshots/1", _storage.Files[cutFile]);
         Assert.DoesNotContain(Marker, _storage.Files.Keys);
-        _storage.Written.Clear();
 
         var storage = await Factory(migration).OpenAsync("s1");
 
-        Assert.Equal("""{ "publication": 1 }""", await storage.ReadAsync("snapshots/current.json"));
         Assert.Equal("snapshots/1/en-US.json", await storage.ReadSnapshotAsync(1, "en-US"));
         Assert.Equal(BuilderFiles.Select(x => BuilderRoot + x).Append(Marker).Order(), BuilderRootFiles().Order());
-        // what the first run copied is not copied again
-        Assert.DoesNotContain(BuilderRoot + "snapshots/current.json", _storage.Written);
-    }
-
-    [Fact]
-    public async Task OpenAsync_FileSavedInTheBuilderRootSinceAStoppedCopy_IsKeptAndTheRestIsCopied()
-    {
-        SeedThemeFolder();
-        _storage.Files[BuilderRoot + "config/palette.json"] = "saved since";
-        _storage.Touch(BuilderRoot + "config/palette.json");
-
-        await Factory().OpenAsync("s1");
-
-        Assert.Equal("saved since", _storage.Files[BuilderRoot + "config/palette.json"]);
-        Assert.Equal(BuilderFiles.Select(x => BuilderRoot + x).Append(Marker).Order(), BuilderRootFiles().Order());
+        Assert.All(BuilderFiles, x => Assert.Equal(_storage.Files[ThemeFolder + x], _storage.Files[BuilderRoot + x]));
     }
 
     [Fact]
@@ -130,6 +118,8 @@ public class ThemeStorageMigrationTests
         await Task.WhenAll(first, second);
 
         Assert.Equal(BuilderFiles.Select(x => BuilderRoot + x).Append(Marker).Order(), _storage.Written.Order());
+        // a node waits for another one's copy, not for the platform's default timeout
+        Assert.All(_lock.Timeouts, x => Assert.Equal(Timeout.InfiniteTimeSpan, x));
     }
 
     [Fact]
@@ -199,21 +189,31 @@ public class ThemeStorageMigrationTests
     }
 
     [Fact]
-    public async Task ReadAsync_SettingsTheBuilderHasNotPublished_AreThePackages()
+    public async Task OpenAsync_SettingsInTheThemeFolder_AreTheBuildersFromThenOnAndALaterDeployDoesNotRevertThem()
     {
         SeedThemeFolder();
+        _storage.Files[ThemeFolder + ThemeStorage.SettingsDataFile] = "published before the upgrade";
+
         var storage = await Factory().OpenAsync("s1");
-
-        Assert.Equal("config/settings_data.json", await storage.ReadAsync(ThemeStorage.SettingsDataFile));
-        Assert.True(await storage.ExistsAsync(ThemeStorage.SettingsDataFile));
-
-        // a deploy updates them
         _storage.Files[ThemeFolder + ThemeStorage.SettingsDataFile] = "deployed since";
-        Assert.Equal("deployed since", await storage.ReadAsync(ThemeStorage.SettingsDataFile));
 
-        await storage.WriteAsync(ThemeStorage.SettingsDataFile, "published");
-        Assert.Equal("published", await storage.ReadAsync(ThemeStorage.SettingsDataFile));
-        Assert.Equal("deployed since", _storage.Files[ThemeFolder + ThemeStorage.SettingsDataFile]);
+        Assert.Equal("published before the upgrade", await storage.ReadAsync(ThemeStorage.SettingsDataFile));
+    }
+
+    [Fact]
+    public async Task OpenForReadingAsync_CopyNotDoneYet_RefusesWritesToTheThemeFolder()
+    {
+        SeedThemeFolder();
+        var themeFolder = _storage.Files.ToDictionary();
+        _lock.Hold();
+
+        var storage = await Factory().OpenForReadingAsync("s1", Ct);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.WriteAsync(ThemeStorage.PaletteFile, "{}"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.SetCurrentPublicationAsync(2));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.RemovePublicationAsync(1));
+        Assert.Equal(themeFolder, _storage.Files.ToDictionary());
+        _lock.Release();
     }
 
     [Theory]
@@ -222,6 +222,9 @@ public class ThemeStorageMigrationTests
     [InlineData("themes", "default/config/settings_data.json-draft", "sitebuilder/s1")]
     [InlineData("themes", "default/config/settings_data.json", "sitebuilder/s1")]
     [InlineData("themes", "default/custom-sections", "sitebuilder/s1")]
+    [InlineData("themes", "default/templates", "sitebuilder/s1")]
+    [InlineData("themes", "default/templates/index.liquid", "themes/s1")]
+    [InlineData("themes", "default/templates/old/page.json", "themes/s1")]
     [InlineData("themes", "default/config/schemas/sections/text.json", "themes/s1")]
     [InlineData("themes", "default/config/builder_settings.json", "themes/s1")]
     [InlineData("themes", "default", "themes/s1")]

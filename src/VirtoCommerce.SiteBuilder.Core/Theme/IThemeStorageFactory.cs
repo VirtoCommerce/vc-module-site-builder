@@ -8,7 +8,7 @@ public interface IThemeStorageFactory
 
     /// <summary>
     /// The store's theme for a read that must not wait for the one-time copy of the builder's files out of the theme folder: until the copy is
-    /// done, it reads them in the theme folder, so nothing may be written through it.
+    /// done, it reads them in the theme folder. Its writes fail with <see cref="InvalidOperationException"/>.
     /// </summary>
     Task<IThemeStorage> OpenForReadingAsync(string storeId, CancellationToken cancellationToken = default);
 

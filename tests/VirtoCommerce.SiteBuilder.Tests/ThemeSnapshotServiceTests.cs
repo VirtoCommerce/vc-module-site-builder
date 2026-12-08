@@ -44,7 +44,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     public ThemeSnapshotServiceTests()
     {
         _stores = new FakeStoreService(_store);
-        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage, TestServices.ThemeMigration());
+        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage, new ThemeStorageMigration(_lock, NullLogger<ThemeStorageMigration>.Instance));
         _catalogs = new SchemaCatalogService(_storageFactory);
         _publisher = Publisher(new NoContentHistory());
         _snapshots = Snapshots(_cache);
@@ -65,6 +65,24 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
         Assert.Equal((1, "en-US"), (snapshot.Publication, snapshot.CultureName));
         Assert.Equal(["product-info"], Sections(snapshot, "product"));
         Assert.True(_storage.Files.ContainsKey(Theme(Product + "-draft")));
+    }
+
+    [Fact]
+    public async Task GetPublishedAsync_FirstReadWhileTheThemeFolderIsCopied_ReadsThePublicationFromTheBuilderRoot()
+    {
+        // a theme folder from an earlier version, never published
+        _storage.Files[$"themes/{StoreId}/{Product}"] = Template("product-info");
+        _storage.Files[$"themes/{StoreId}/default/index.html"] = "<html></html>";
+        _lock.Hold();
+
+        var read = _snapshots.GetPublishedAsync(StoreId, null, Ct);
+        await _lock.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        _lock.Release();
+        var snapshot = await read;
+
+        Assert.Equal(1, snapshot.Publication);
+        Assert.Equal(["product-info"], Sections(snapshot, "product"));
+        Assert.DoesNotContain(_storage.Files.Keys, x => x.StartsWith($"themes/{StoreId}/default/snapshots/", StringComparison.Ordinal));
     }
 
     [Fact]

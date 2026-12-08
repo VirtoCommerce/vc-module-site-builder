@@ -248,7 +248,7 @@ Site Builder works with a vc-frontend theme in three places:
 
 * **Schemas and components** are part of the storefront build. Section, block, object and template schemas live in vc-frontend's `client-app/plugins/builder-preview/schemas/`; the components that render sections are registered in `client-app/shared/static-content/components/index.ts`.
 * **The schema catalog.** In the designer's preview the storefront sends its catalog: schemas, palette tokens, template rule conditions and built-in templates. The designer stores it in the `catalogs/` folder of the theme state (below), and the server validates and cleans page content against it. The MCP schema resources read it too.
-* **Theme state** that the designer edits and publishes is kept in the content storage under Site Builder's own root, `SiteBuilder/{storeId}/{theme}/`, and not in the theme folder `Themes/{storeId}/{theme}/`. A storefront deploy installs the theme package in a new folder and switches the store to it, so state kept in the old one would be lost, and the store would fall back to the package's defaults. Site Builder still reads the package's own files, such as `config/schemas/` and `config/builder_settings.json`, from the theme folder. `config/settings_data.json` ships with the package as well: Site Builder reads the package's copy until it publishes theme settings of its own, and its own copy from then on. To keep it elsewhere, map the `sitebuilder` content type. Site Builder adds the theme name to the path, as it does for `themes`, so leave `_theme` out. Changing the mapping later does not move the files: move `SiteBuilder/{storeId}/{theme}/` yourself before you switch.
+* **Theme state** that the designer edits and publishes is kept in the content storage under Site Builder's own root, `SiteBuilder/{storeId}/{theme}/`, and not in the theme folder `Themes/{storeId}/{theme}/`. A storefront deploy installs the theme package in a new folder and switches the store to it, so state kept in the old one would be lost, and the store would fall back to the package's defaults. Site Builder still reads the package's own files, such as `config/schemas/`, `config/builder_settings.json` and the Liquid templates in `templates/`, from the theme folder. `config/settings_data.json` ships with the package as well, but Site Builder keeps its own copy, taken from the theme folder with the rest of its state: a later package's settings reach the store only through a publication of a draft of them, as the brand and the palette do. Site Builder reads them only for the brand of a theme without `config/brand.json`. To keep it elsewhere, map the `sitebuilder` content type. Site Builder adds the theme name to the path, as it does for `themes`, so leave `_theme` out. Changing the mapping later does not move the files: move `SiteBuilder/{storeId}/{theme}/` yourself before you switch.
 
   ```json
   "Content": {
@@ -258,15 +258,15 @@ Site Builder works with a vc-frontend theme in three places:
   }
   ```
 
-  A store whose theme folder holds state from an earlier version gets a copy of it in the new root the first time Site Builder opens the store's theme. The copy is finished when `theme-folder-copied.json` is in the theme's folder of the root, written after the last file; a copy that stopped before it, on an error or a restart, is made again on the next open, and a file the root holds a newer copy of is kept. Storefront requests do not wait for it: they read the theme folder until it is done. The platform log records the copy, and the theme folder keeps its files. Upgrade with theme editing paused: the copy is made once, so a change saved in the theme folder by a node still on the earlier version after it is not taken.
+  A store whose theme folder holds state from an earlier version gets a copy of it in the new root the first time Site Builder opens the store's theme. The copy is finished when `theme-folder-copied.json` is in the theme's folder of the root, written after the last file; a copy that stopped before it, on an error or a restart, is made again in full on the next open, so a file it was writing when it stopped is not left cut short. Nothing writes to the root before the copy is finished: every save waits for it, and a node that finds another one copying waits until it is done. Storefront requests do not wait for it: they read the theme folder until it is done. The platform log records the copy, and the theme folder keeps its files. Upgrade with theme editing paused: the copy is made once, so a change saved in the theme folder by a node still on the earlier version after it is not taken.
 
   ```text
-  config/settings_data.json         theme settings, once published (the package's until then)
+  config/settings_data.json         theme settings
   config/brand.json                 logos and favicon
   config/palette.json               light palette
   config/palette.dark.json          dark palette
   config/template_rules.json        template rules
-  templates/                        catalog and page templates
+  templates/*.json                  catalog and page templates
   sections/header-group.json        header
   sections/footer-group.json        footer
   custom-sections/                  custom section types

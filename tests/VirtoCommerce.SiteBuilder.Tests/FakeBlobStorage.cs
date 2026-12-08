@@ -41,6 +41,9 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
 
     public Action<string> BeforeWrite { get; set; }
 
+    /// <summary>Whether a write to the path stops halfway: the blob keeps the half it got, as one committed on dispose does.</summary>
+    public Func<string, bool> CutWrite { get; set; }
+
     public Action<string> BeforeRemove { get; set; }
 
     public IBlobContentStorageProvider CreateProvider(string basePath) => new Folder(this, basePath.TrimEnd('/') + "/");
@@ -75,7 +78,7 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
                 storage.Files[path] = content;
                 storage.Touch(path);
                 storage.Written.Add(path);
-            }));
+            }, () => storage.CutWrite?.Invoke(path) == true));
         }
 
         public Task RemoveAsync(string[] urls)
@@ -154,9 +157,21 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
     }
 
     // The writer and its owner both dispose this stream, so the content must be handed over only once.
-    private sealed class CapturingStream(Action<string> onClose) : MemoryStream
+    private sealed class CapturingStream(Action<string> onClose, Func<bool> cut) : MemoryStream
     {
         private bool _closed;
+
+        // a derived memory stream writes a span through this overload too
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            if (cut())
+            {
+                base.Write(buffer, offset, count / 2);
+                throw new IOException("The connection drops.");
+            }
+
+            base.Write(buffer, offset, count);
+        }
 
         protected override void Dispose(bool disposing)
         {

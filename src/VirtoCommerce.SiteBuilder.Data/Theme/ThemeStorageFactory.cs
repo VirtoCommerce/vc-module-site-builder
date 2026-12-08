@@ -25,18 +25,18 @@ public class ThemeStorageFactory(
     {
         await MigrateAsync(storeId, themeName, cancellationToken);
 
-        return CreateStorage(CreateBuilderProvider(storeId, themeName), CreatePackageProvider(storeId, themeName), themeName);
+        return CreateStorage(CreateBuilderProvider(storeId, themeName), themeName);
     }
 
     public virtual async Task<IThemeStorage> OpenForReadingAsync(string storeId, CancellationToken cancellationToken = default)
     {
         var themeName = await GetThemeNameAsync(storeId);
         var package = CreatePackageProvider(storeId, themeName);
+        var builderRootReadable = await themeStorageMigration.IsBuilderRootReadableAsync(storeId, themeName, () => package,
+            () => CreateBuilderProvider(storeId, themeName), cancellationToken);
 
-        return await themeStorageMigration.IsMigratedAsync(storeId, themeName, () => package, () => CreateBuilderProvider(storeId, themeName))
-            ? CreateStorage(CreateBuilderProvider(storeId, themeName), package, themeName)
-            // the theme folder holds what the copy is taking from it
-            : CreateStorage(package, package, themeName);
+        // until the copy is done, the theme folder holds what it is taking from it
+        return CreateReadOnlyStorage(builderRootReadable ? CreateBuilderProvider(storeId, themeName) : package, themeName);
     }
 
     public virtual async Task<string> GetContentBasePathAsync(string contentType, string storeId, string themeName, string path,
@@ -64,9 +64,14 @@ public class ThemeStorageFactory(
         return string.IsNullOrEmpty(themeName) ? ModuleConstants.Theme.DefaultThemeName : themeName;
     }
 
-    protected virtual IThemeStorage CreateStorage(IBlobContentStorageProvider provider, IBlobContentStorageProvider packageProvider, string themeName)
+    protected virtual IThemeStorage CreateStorage(IBlobContentStorageProvider provider, string themeName)
     {
-        return new ThemeStorage(provider, publishingService, themeName, packageProvider);
+        return new ThemeStorage(provider, publishingService, themeName);
+    }
+
+    protected virtual IThemeStorage CreateReadOnlyStorage(IBlobContentStorageProvider provider, string themeName)
+    {
+        return new ReadOnlyThemeStorage(provider, publishingService, themeName);
     }
 
     /// <summary>The builder's root is read only once the files it wrote to the theme folder before are copied there.</summary>

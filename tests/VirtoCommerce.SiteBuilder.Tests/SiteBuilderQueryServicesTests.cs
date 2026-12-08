@@ -64,18 +64,31 @@ public class SiteBuilderQueryServicesTests
     }
 
     [Fact]
-    public async Task ReadFileAsync_SettingsTheBuilderHasNotPublished_AreThePackagesUntilItDoes()
+    public async Task ReadFileAsync_SettingsInTheThemeFolder_AreCopiedOnceAndADeployDoesNotRevertThem()
     {
-        _live.Files["themes/s1/default/config/settings_data.json"] = "package";
+        _live.Files["themes/s1/default/config/settings_data.json"] = "published before the upgrade";
         var request = new SiteBuilderFileReadRequest { StoreId = "s1", ContentType = "themes", Path = "default/config/settings_data.json", Draft = true };
 
-        Assert.Equal("package", await ReadAsync(request));
+        Assert.Equal("published before the upgrade", await ReadAsync(request));
 
-        _live.Files["sitebuilder/s1/default/config/settings_data.json"] = "published";
-        Assert.Equal("published", await ReadAsync(request));
+        _live.Files["themes/s1/default/config/settings_data.json"] = "deployed since";
+        Assert.Equal("published before the upgrade", await ReadAsync(request));
 
         _live.Files["sitebuilder/s1/default/config/settings_data.json-draft"] = "draft";
         Assert.Equal("draft", await ReadAsync(request));
+    }
+
+    [Fact]
+    public async Task ReadFileAsync_LiquidTemplateOfThePackage_IsReadFromTheThemeFolderAsADeployLeavesIt()
+    {
+        _live.Files["themes/s1/default/templates/index.liquid"] = "first";
+        var request = new SiteBuilderFileReadRequest { StoreId = "s1", ContentType = "themes", Path = "default/templates/index.liquid" };
+        Assert.Equal("first", await ReadAsync(request));
+
+        _live.Files["themes/s1/default/templates/index.liquid"] = "deployed since";
+
+        Assert.Equal("deployed since", await ReadAsync(request));
+        Assert.DoesNotContain(_live.Files.Keys, x => x.StartsWith("sitebuilder/s1/default/templates/", StringComparison.Ordinal));
     }
 
     [Fact]

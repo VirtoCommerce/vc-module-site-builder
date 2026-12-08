@@ -8,13 +8,14 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
 /// Copies the files the builder wrote into a theme folder, before it kept them under its own root, to that root: once per store and theme.
-/// The copy is done only when its marker, written after the last file, is in the root; until then each run copies again what the root lacks
-/// or holds an older copy of. The theme folder keeps its copies.
+/// The copy is done only when its marker, written after the last file, is in the root; until then each run copies every file again, as one
+/// a stopped run was writing may be cut short. Nothing else writes to the root before the marker: every writer waits for the copy.
+/// The theme folder keeps its copies.
 /// </summary>
 public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<ThemeStorageMigration> logger)
 {
     /// <summary>The marker of a finished copy, by its path inside the theme's folder of the builder's root.</summary>
-    public const string MarkerFile = "theme-folder-copied.json";
+    internal const string MarkerFile = "theme-folder-copied.json";
 
     private const string FolderType = "folder";
 
@@ -22,42 +23,43 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
 
     public static string GetLockResource(string storeId) => $"SiteBuilder:ThemeMigration:{storeId}";
 
-    /// <summary>A file the copy takes: the builder's own, except the live settings the package ships, which a deploy updates.</summary>
-    public static bool IsMigratedFile(string pathInTheme) =>
-        ThemeStorage.IsBuilderPath(pathInTheme) && !string.Equals(pathInTheme.Trim('/'), ThemeStorage.SettingsDataFile, StringComparison.Ordinal);
+    /// <summary>
+    /// A file the copy takes: every file the builder keeps under its root, the live settings included, as the theme folder's copy of them may be
+    /// the builder's last publication of them.
+    /// </summary>
+    internal static bool IsCopiedFile(string pathInTheme) => ThemeStorage.IsBuilderPath(pathInTheme);
 
     /// <summary>Waits for the copy. A theme with no folder has nothing to copy, and is looked at again on the next call.</summary>
     public virtual Task MigrateAsync(string storeId, string themeName, Func<IBlobContentStorageProvider> themeFolder,
         Func<IBlobContentStorageProvider> builderRoot, CancellationToken cancellationToken = default)
     {
         // one request's cancellation must not fail the copy the store's other requests wait for
-        return Start(storeId, themeName, themeFolder, builderRoot).WaitAsync(cancellationToken);
+        return StartAsync(storeId, themeName, themeFolder, builderRoot).WaitAsync(cancellationToken);
     }
 
     /// <summary>
     /// Whether the builder's root is the one to read, without waiting for the copy: one not done yet goes on without the caller, which reads
     /// the theme folder meanwhile. A theme with no folder has nothing to copy, so its root is the one.
     /// </summary>
-    public virtual async Task<bool> IsMigratedAsync(string storeId, string themeName, Func<IBlobContentStorageProvider> themeFolder,
-        Func<IBlobContentStorageProvider> builderRoot)
+    public virtual async Task<bool> IsBuilderRootReadableAsync(string storeId, string themeName, Func<IBlobContentStorageProvider> themeFolder,
+        Func<IBlobContentStorageProvider> builderRoot, CancellationToken cancellationToken = default)
     {
-        var migration = Start(storeId, themeName, themeFolder, builderRoot);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var migration = StartAsync(storeId, themeName, themeFolder, builderRoot);
         if (migration.IsCompletedSuccessfully)
         {
             return true;
         }
 
-        if (!migration.IsCompleted)
-        {
-            // nobody waits for it: its failure is logged and the next request tries again
-            _ = migration.ContinueWith(x => x.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-        }
+        // nobody may wait for it: its failure is logged and the next request tries again
+        _ = migration.ContinueWith(x => x.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
 
         // another node may have finished it
         return await IsMarkedAsync(builderRoot(), themeName) || !await HasFolderAsync(themeFolder(), themeName);
     }
 
-    protected virtual Task<bool> Start(string storeId, string themeName, Func<IBlobContentStorageProvider> themeFolder,
+    protected virtual Task<bool> StartAsync(string storeId, string themeName, Func<IBlobContentStorageProvider> themeFolder,
         Func<IBlobContentStorageProvider> builderRoot)
     {
         var key = $"{storeId}/{themeName}";
@@ -82,7 +84,9 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
             return false;
         }
 
-        return await distributedLock.ExecuteAsync(GetLockResource(storeId), lockToken => CopyAsync(storeId, themeName, themeFolder, builderRoot, lockToken));
+        // a node waits for another node's copy however long it takes; a request waits only as long as its own token lets it
+        return await distributedLock.ExecuteAsync(GetLockResource(storeId), lockToken => CopyAsync(storeId, themeName, themeFolder, builderRoot, lockToken),
+            Timeout.InfiniteTimeSpan);
     }
 
     protected virtual async Task<bool> CopyAsync(string storeId, string themeName, IBlobContentStorageProvider themeFolder, IBlobContentStorageProvider builderRoot,
@@ -94,24 +98,14 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
         }
 
         var files = await ListBuilderFilesAsync(themeFolder, themeName);
-        var copied = 0;
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // a copy an earlier run made, or a file the builder saved since, is newer than the theme folder's
-            if (await builderRoot.GetBlobInfoAsync(file.RelativeUrl) is { } copy && copy.ModifiedDate >= file.ModifiedDate)
-            {
-                continue;
-            }
-
-            await using (var source = await themeFolder.OpenReadAsync(file.RelativeUrl))
-            await using (var target = await builderRoot.OpenWriteAsync(file.RelativeUrl))
-            {
-                await source.CopyToAsync(target, cancellationToken);
-            }
-
-            copied++;
+            // a copy an earlier run left may be cut short: a blob is written as soon as it is opened, and kept with what it got
+            await using var source = await themeFolder.OpenReadAsync(file.RelativeUrl);
+            await using var target = await builderRoot.OpenWriteAsync(file.RelativeUrl);
+            await source.CopyToAsync(target, cancellationToken);
         }
 
         // written last: a copy that stopped before it is run again
@@ -123,8 +117,8 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
 
         if (logger.IsEnabled(LogLevel.Information))
         {
-            logger.LogInformation("Copied {Copied} of {Count} Site Builder files of store {StoreId} from theme folder {ThemeName} to the builder's own root.",
-                copied, files.Count, storeId, themeName);
+            logger.LogInformation("Copied {Count} Site Builder files of store {StoreId} from theme folder {ThemeName} to the builder's own root.",
+                files.Count, storeId, themeName);
         }
 
         return true;
@@ -145,7 +139,7 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
                 {
                     folders.Enqueue(path);
                 }
-                else if (entry.Type != FolderType && IsMigratedFile(pathInTheme))
+                else if (entry.Type != FolderType && IsCopiedFile(pathInTheme))
                 {
                     entry.RelativeUrl = path;
                     files.Add(entry);
@@ -167,7 +161,7 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
     private async Task<bool> RunAsync(string key, Lazy<Task<bool>> self, string storeId, string themeName, Func<IBlobContentStorageProvider> themeFolder,
         Func<IBlobContentStorageProvider> builderRoot)
     {
-        // the entry is in the map before it is run
+        // the copy goes on off the caller's stack, so the first caller gets a task still running rather than wait in it
         await Task.Yield();
 
         var done = false;

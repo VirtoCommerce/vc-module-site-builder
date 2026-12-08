@@ -74,7 +74,13 @@ public class ThemeSnapshotService(
     {
         // a storefront request does not wait for the copy of a store's files out of its theme folder
         var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
-        var publication = await storage.GetCurrentPublicationAsync() ?? await PublishFirstAsync(storeId, cancellationToken);
+        if (await storage.GetCurrentPublicationAsync() is not { } publication)
+        {
+            publication = await PublishFirstAsync(storeId, cancellationToken);
+
+            // published into the builder's root, which the copy is done for by then: the storage opened before may be the theme folder
+            storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
+        }
 
         // A language added after the publication gets the default language snapshot.
         foreach (var servedLanguage in new[] { language, defaultLanguage }.Distinct(StringComparer.OrdinalIgnoreCase))

@@ -16,7 +16,6 @@ using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.GitContent;
 using VirtoCommerce.SiteBuilder.Data.Theme;
-using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.Platform.Core.Common;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.SchemaKinds;
 
@@ -526,13 +525,6 @@ public class SiteBuilderContentQueryService(
                 blobInfo = await storageProvider.GetBlobInfoAsync(publishingService.GetRelativeDraftUrl(request.Path, false));
             }
 
-            if (blobInfo == null && IsPackageSettings(request.ContentType, request.Path))
-            {
-                // the package's settings, until the builder publishes its own
-                storageProvider = blobContentStorageProviderFactory.CreateProvider(GetContentBasePath(request.StoreId, request.ContentType, request.Theme));
-                blobInfo = await storageProvider.GetBlobInfoAsync(request.Path);
-            }
-
             if (blobInfo != null)
             {
                 var result = AbstractTypeFactory<SiteBuilderFileContent>.TryCreateInstance();
@@ -620,10 +612,6 @@ public class SiteBuilderContentQueryService(
         ThemeStorage.IsBuilderContent(contentType, path)
             ? await themeStorageFactory.GetContentBasePathAsync(contentType, storeId, await GetCurrentThemeName(storeId, theme), path)
             : GetContentBasePath(storeId, contentType, theme);
-
-    private static bool IsPackageSettings(string contentType, string path) =>
-        ThemeStorage.IsBuilderContent(contentType, path) &&
-        string.Equals(SiteBuilderContentPaths.GetPathInTheme(path), ThemeStorage.SettingsDataFile, StringComparison.Ordinal);
 
     protected virtual async Task<string> GetCurrentThemeName(string storeId, string themeName) =>
         string.IsNullOrEmpty(themeName) ? await themeStorageFactory.GetThemeNameAsync(storeId) : themeName;
