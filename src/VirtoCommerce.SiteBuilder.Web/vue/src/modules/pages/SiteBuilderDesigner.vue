@@ -596,6 +596,7 @@ import {
   usePermissions,
   usePopup,
   useResponsive,
+  useUser,
   type BladeDescriptor,
   type IBladeToolbar,
 } from "@vc-shell/framework";
@@ -690,6 +691,7 @@ import SharedPanel from "../designer/components/SharedPanel.vue";
 import { useSharedComponentDesigner } from "../site-builder/composables/usePageDesigner";
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
+import { useSessionDraft } from "../designer/useSessionDraft";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { LOOK_FILES } from "../designer/themeLook";
 import { PERMISSIONS, refusedParts } from "../designer/permissions";
@@ -720,6 +722,16 @@ const mode = ref<(typeof modes)[number]["id"]>("sections");
 // A shared component can't hold another one, and its Save covers only the component, so it has no Shared or Theme tab.
 const shownModes = computed(() => modes.filter((m) => (m.id !== "shared" && m.id !== "theme") || (!designer.shared.value && (m.id !== "theme" || mayEditTheme))));
 const rules = useTemplateRules();
+// The shell signs out on a 401 and takes the blade with its edits, so they are kept in the tab and offered once the user is back.
+const { user } = useUser();
+const sessionDraft = useSessionDraft(() => user.value?.id, [designer.pageDraft, designer.groupsDraft, look.sessionDraft, rules.sessionDraft]);
+async function offerSessionDraft() {
+  const drafts = sessionDraft.found();
+  if (!drafts.length) return;
+  const time = new Date(Math.max(...drafts.map((x) => x.savedAt.getTime()))).toLocaleString(locale.value);
+  if (await showConfirmation(t("SITE_BUILDER.DESIGNER.RESTORE_SESSION_DRAFT", { time }))) sessionDraft.restore(drafts);
+  else sessionDraft.discard(drafts);
+}
 const rulesActive = computed(() => !!designer.templateKey.value && rules.loaded.value);
 
 const maximized = inject(BladeMaximizedKey, null);
@@ -1109,12 +1121,14 @@ function notifyFailure(heading: string, e: unknown) {
 async function saveChanges() {
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
+  sessionDraft.flush();
   const pageChanged = designer.dirty.value;
   const changed: HistoryFile[] = [...designer.changedParts.value, ...parts.map((x) => x.part)];
   try {
     const versions = await designer.save(parts.map((x) => x.file));
     if (!versions) return;
     for (const part of parts) part.saved(versions[part.file.path]);
+    sessionDraft.flush();
     if (pageChanged) notifyPagesChanged();
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) return notifyForbidden(changed);
@@ -1710,7 +1724,11 @@ const barActions = computed(() =>
 
 useBeforeUnload(unsaved);
 // Returning true keeps the blade open.
-onBeforeClose(async () => unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.DISCARD"))));
+onBeforeClose(async () => {
+  if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.DISCARD")))) return true;
+  sessionDraft.stop();
+  return false;
+});
 
 // Held while the designer is open: the lists under it go back to their store once it closes.
 let releaseStore: (() => boolean) | undefined;
@@ -1785,6 +1803,7 @@ onMounted(async () => {
   const reloaded = target?.sharedComponentId ? undefined : templateInUrl();
   if (reloaded && reloaded !== designer.templateKey.value && pageTypeOf(reloaded) && switcherShown.value) await switchTo(reloaded);
   else if (designer.templateKey.value) await enterTemplate();
+  if (!unmounted) await offerSessionDraft();
 });
 
 const bladeStack = inject(BladeStackKey, null);
@@ -1960,6 +1979,7 @@ async function switchTo(key: string | null) {
   const storeId = designer.storeId.value;
   if (!storeId || !themeName.value || (key === null && !home)) return;
   if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
+  sessionDraft.drop();
   look.revert();
   if (rules.dirty.value) await rules.load(storeId, themeName.value).catch(() => undefined);
   historyOpen.value = false;
@@ -1969,6 +1989,7 @@ async function switchTo(key: string | null) {
   if (opened === "template") await enterTemplate();
   else rulesOpen.value = false;
   reloadPreview();
+  await offerSessionDraft();
 }
 
 async function openHome(): Promise<"page"> {
@@ -2008,6 +2029,7 @@ async function createAndOpenTemplate() {
   const target = creating.value;
   if (!key || !target || newKeyTaken.value || !storeId || !themeName.value) return;
   if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
+  sessionDraft.drop();
   const file = (k: string): FilePage => ({ storeId, theme: themeName.value!, type: "themes", path: templatePath(themeName.value!, k) });
   try {
     const [base, created] = await Promise.all([findFilePage(file(target.type)), loadThemeFile(storeId, file(key).path)]);
