@@ -318,7 +318,9 @@ public class GitHubSiteHistory(
             return page == null ? null : await groupedPageService.LoadContent(page.Id, cancellationToken);
         }
 
-        return await themeStorageFactory.Open(storeId, SiteBuilderContentPaths.GetThemeName(item.Key)).ReadAsync(SiteBuilderContentPaths.GetPathInTheme(item.Key));
+        var storage = await themeStorageFactory.OpenAsync(storeId, SiteBuilderContentPaths.GetThemeName(item.Key), cancellationToken);
+
+        return await storage.ReadAsync(SiteBuilderContentPaths.GetPathInTheme(item.Key));
     }
 
     protected virtual Task<JObject> QueryHistoriesAsync(string repository, string branch, string head, IList<HistorySource> sources, int take,

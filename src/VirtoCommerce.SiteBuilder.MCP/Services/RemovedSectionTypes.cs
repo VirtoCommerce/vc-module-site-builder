@@ -22,7 +22,7 @@ public class RemovedSectionTypes(
     // A type is published from its file, so one live now whose file is gone, deleted in storage or by restoring an older theme, is left out.
     public async Task<IList<RemovedSectionType>> FindAsync(ClaimsPrincipal user, string storeId, CancellationToken cancellationToken)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
         var live = await ThemeCustomSections.GetPublishedTypesAsync(storage);
         if (live.Count == 0)
         {

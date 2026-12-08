@@ -75,7 +75,7 @@ public class ThemePublisher(
     {
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
         _ = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         // read without the theme lock: nothing is written, and the publication checks the versions again under it
         var source = await GetThemeSourceAsync(storage, includeDrafts: true);
@@ -112,10 +112,10 @@ public class ThemePublisher(
     public virtual async Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default)
     {
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
 
         // read without the theme lock: nothing is written, and a publication meanwhile resets the cache the snapshot is kept in
-        var catalog = await GetCurrentCatalogAsync(storeId, cancellationToken);
+        var catalog = await GetCurrentCatalogAsync(storage);
         var source = await GetThemeSourceAsync(storage, includeDrafts: false);
         // Live files may predate the storefront schemas, so only their shape is validated.
         CheckThemeSource(storeId, source, catalog, catalogHash: null, includeDrafts: false);
@@ -127,7 +127,7 @@ public class ThemePublisher(
 
     public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         var result = AbstractTypeFactory<ThemeStatus>.TryCreateInstance();
         result.Publication = await storage.GetCurrentPublicationAsync();
@@ -142,7 +142,7 @@ public class ThemePublisher(
     {
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
 
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
         var source = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         source.Live = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         foreach (var (file, content) in files)
@@ -181,7 +181,7 @@ public class ThemePublisher(
         IDictionary<string, string> expectedVersions, CancellationToken cancellationToken, CancellationToken requestToken)
     {
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         var source = await GetThemeSourceAsync(storage, includeDrafts);
         // before the drafts are sanitized: a version is of the draft as it is stored
@@ -563,11 +563,23 @@ public class ThemePublisher(
         return errors;
     }
 
-    private async Task<JObject> GetCurrentCatalogAsync(string storeId, CancellationToken cancellationToken)
+    /// <summary>The store's current catalog as the storage holds it; null for none and for a file cut off mid-write.</summary>
+    protected virtual async Task<JObject> GetCurrentCatalogAsync(IThemeStorage storage)
     {
-        var catalog = await schemaCatalogService.GetAsync(storeId, hash: null, cancellationToken);
+        var hash = (await storage.ReadJsonAsync<SchemaCatalogPointer>(ThemeStorage.CurrentCatalogFile))?.Hash;
+        if (!SiteBuilderContentPaths.IsCatalogHash(hash) || await storage.ReadAsync($"{ThemeStorage.CatalogsFolder}/{hash}.json") is not { } catalog)
+        {
+            return null;
+        }
 
-        return catalog == null ? null : ThemeJson.ParseObject(catalog);
+        try
+        {
+            return ThemeJson.ParseObject(catalog);
+        }
+        catch (JsonReaderException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

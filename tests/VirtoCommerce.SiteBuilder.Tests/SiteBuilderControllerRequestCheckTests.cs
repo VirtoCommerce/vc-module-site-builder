@@ -406,7 +406,7 @@ namespace VirtoCommerce.SiteBuilder.Tests
                 contentPermissionService: TestServices.Permissions(authorizationService ?? new ScopedAuthorizationService(storeAccess, granted)),
                 filePageDraftService: filePageDrafts,
             contentGuard: TestServices.ContentGuard,
-            themeStorageFactory: new ThemeStorageFactory(new FakeStoreService(new Store { Id = Store }), null, null, null));
+            themeStorageFactory: new ThemeStorageFactory(new FakeStoreService(new Store { Id = Store }), null, null, null, TestServices.ThemeMigration()));
 
             controller.ControllerContext = new ControllerContext
             {

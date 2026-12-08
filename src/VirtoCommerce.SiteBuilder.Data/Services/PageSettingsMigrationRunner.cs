@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Logging;
+using VirtoCommerce.ContentModule.Core;
+using VirtoCommerce.ContentModule.Core.Services;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.History;
 using VirtoCommerce.SiteBuilder.Core.Models;
@@ -15,6 +17,7 @@ public class PageSettingsMigrationRunner(
     PageSettingsMigrationFilePages filePages,
     IContentHistory contentHistory,
     IThemeStorageFactory themeStorageFactory,
+    IBlobContentStorageProviderFactory blobContentStorageProviderFactory,
     ILogger<PageSettingsMigrationRunner> logger)
 {
     /// <summary>The product template of Page Builder, which the storefront does not read: publishing it could change every product page.</summary>
@@ -100,7 +103,7 @@ public class PageSettingsMigrationRunner(
     /// <summary>Everything is listed before the first page is written, so that a storage that cannot be listed leaves the store as it is.</summary>
     private async Task<IList<PageToProcess>> ListPagesAsync(PageSettingsMigrationContext context, PageSettingsMigrationRun run, CancellationToken cancellationToken)
     {
-        run.HasProductTemplate = await HasProductTemplateAsync(context.StoreId);
+        run.HasProductTemplate = await HasProductTemplateAsync(context.StoreId, cancellationToken);
 
         return run.Action == PageSettingsMigrationAction.Rollback
             ? await ListBackedUpPagesAsync(context, run, cancellationToken)
@@ -235,13 +238,16 @@ public class PageSettingsMigrationRunner(
         return PageSettingsMigrationState.Failed;
     }
 
-    private async Task<bool> HasProductTemplateAsync(string storeId)
+    private async Task<bool> HasProductTemplateAsync(string storeId, CancellationToken cancellationToken)
     {
         try
         {
-            var theme = await themeStorageFactory.OpenAsync(storeId);
+            var themeName = await themeStorageFactory.GetThemeNameAsync(storeId);
+            var file = $"{themeName}/{ProductTemplateFile}";
+            var theme = blobContentStorageProviderFactory.CreateProvider(
+                await themeStorageFactory.GetContentBasePathAsync(ContentConstants.ContentTypes.Themes, storeId, themeName, file, cancellationToken));
 
-            return await theme.ExistsAsync(ProductTemplateFile) || await theme.ExistsAsync(theme.GetDraftPath(ProductTemplateFile));
+            return await theme.GetBlobInfoAsync(file) != null || await theme.GetBlobInfoAsync(file + ModuleConstants.DraftSuffix) != null;
         }
         // only a hint of the report
         catch (Exception ex)

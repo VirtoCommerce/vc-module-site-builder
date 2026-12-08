@@ -88,7 +88,7 @@ A role can hold `builder:read`, `builder:shared-components:read` and `builder:pr
 
 `builder:preview-as` lets an editor preview pages as one of the store's preview users (the store setting **Preview user IDs**), in the stores the role holds it for: the preview code endpoint checks it in the store in place of the read permission. Only customer accounts can be previewed: an administrator or a manager listed there is refused.
 
-The Vue designer lists a theme's alternate templates through the Content module's theme search (`GET api/content/themes/{storeId}/search`), so switching to one needs `content:read` as well; without it the template switcher offers only the default templates and says why.
+The Vue designer lists a theme's templates and custom section types through `GET api/site-builder/theme/templates` and `GET api/site-builder/theme/custom-sections`, which need `builder:read` in the store.
 
 ## AI agents (MCP)
 
@@ -258,11 +258,11 @@ The REST API is in the platform's Swagger UI (`/docs`), under `VirtoCommerce.Sit
 * `IGroupedPageContentService` is registered separately from `IGroupedPageService`. The default registration uses a grouped-page service that implements it, or the built-in authoring implementation, so decorators of `IGroupedPageService` keep working. A replacement that changes how page content is stored registers `IGroupedPageContentService` too.
 * Settings saves from the Admin Shell go through `SaveGroupSettingsAsync`; override it to customize them. They read the current document inside the same write lock, and a visibility-only change keeps the document and its version.
 * `ISiteBuilderContentIndexRepository` is optional: repository decorators can keep the original queries, locks and asset index method.
-* Site Builder publishes `SiteBuilderContentChangedEvent` when it writes a page file or a theme file, and changed events for its pages (`GroupedSiteBuilderPageChangedEvent`, `SiteBuilderPageChangedEvent`) and Multilanguage Pages (`MultilanguagePageChangedEvent`).
+* Site Builder publishes `SiteBuilderContentChangedEvent` when it writes a page file or a theme file, and changed events for its pages (`GroupedSiteBuilderPageChangedEvent`, `SiteBuilderPageChangedEvent`) and Multilanguage Pages (`MultilanguagePageChangedEvent`). The event names a theme file as the content API does, by the `themes` content type and its path with the theme folder, such as `default/templates/product.json`; the file itself is under Site Builder's own root, which `IThemeStorageFactory.GetContentBasePathAsync` resolves.
 
 ### Backup and restore
 
-The platform export and import include Site Builder's database pages with every version (Draft, Published, Archived) and their content, Multilanguage Pages and Shared Components. Import keeps the exported ids and overwrites existing pages with the same ids. Pages stored as files and the theme live in the content storage (and in GitHub when a store uses it), so they are not part of the export.
+The platform export and import include Site Builder's database pages with every version (Draft, Published, Archived) and their content, Multilanguage Pages and Shared Components. Import keeps the exported ids and overwrites existing pages with the same ids. Pages stored as files and the theme live in the content storage (and in GitHub when a store uses it), so they are not part of the export. The Content module's export with binary data takes the `Themes` and `Pages` folders only, not Site Builder's own root (`SiteBuilder/` by default): back up that root with the content storage.
 
 To export or import, open **Settings → Platform → Export** (or **Import**) in the back office, select **Site Builder**, and run it.
 
@@ -271,8 +271,18 @@ To export or import, open **Settings → Platform → Export** (or **Import**) i
 Site Builder works with a vc-frontend theme in three places:
 
 * **Schemas and components** are part of the storefront build. Section, block, object and template schemas live in vc-frontend's `client-app/plugins/builder-preview/schemas/`; the components that render sections are registered in `client-app/shared/static-content/components/index.ts`.
-* **The schema catalog.** In the designer's preview the storefront sends its catalog: schemas, palette tokens, style tokens, template rule conditions and built-in templates. The designer stores it in the theme's `catalogs/` folder, and the server validates and cleans page content against it. The MCP schema resources read it too.
-* **Theme state** that the designer edits is kept in the theme folder of the content storage (`Themes/{storeId}/{theme}/`):
+* **The schema catalog.** In the designer's preview the storefront sends its catalog: schemas, palette tokens, style tokens, template rule conditions and built-in templates. The designer stores it in the `catalogs/` folder of the theme state (below), and the server validates and cleans page content against it. The MCP schema resources read it too.
+* **Theme state** that the designer edits and publishes is kept in the content storage under Site Builder's own root, `SiteBuilder/{storeId}/{theme}/`, and not in the theme folder `Themes/{storeId}/{theme}/`. A storefront deploy installs the theme package in a new folder and switches the store to it, so state kept in the old one would be lost, and the store would fall back to the package's defaults. Site Builder still reads the package's own files, such as `config/schemas/`, `config/builder_settings.json` and the Liquid templates in `templates/`, from the theme folder. `config/settings_data.json` ships with the package as well, but Site Builder keeps its own copy, taken from the theme folder with the rest of its state: a later package's settings reach the store only through a publication of a draft of them, as the brand and the palette do. Site Builder reads them only for the brand of a theme without `config/brand.json`. To keep the theme state elsewhere, map the `sitebuilder` content type. Site Builder adds the theme name to the path, as it does for `themes`, so leave `_theme` out. Changing the mapping later does not move the files: move `SiteBuilder/{storeId}/{theme}/` yourself before you switch. A mapping onto the theme folder itself, `[ "Themes", "_storeId" ]`, keeps the state there as before, with nothing to copy, and a deploy of the theme package to a new folder loses it again.
+
+  ```json
+  "Content": {
+    "PathMappings": {
+      "sitebuilder": [ "SiteBuilder", "_storeId" ]
+    }
+  }
+  ```
+
+  A store whose theme folder holds state from an earlier version gets a copy of it in the new root the first time Site Builder opens the store's theme. The copy is finished when `theme-folder-copied.json` is in the theme's folder of the root, written after the last file; a copy that stopped before it, on an error or a restart, is made again in full on the next open, so a file it was writing when it stopped is not left cut short. Nothing writes to the root before the copy is finished: every save waits for it, before it takes the store's theme lock, and a node that finds another one copying waits until it is done. Storefront requests read the theme folder until it is done, except the snapshot of a store that has no publication yet, which is built from the live files once the copy is done. A theme with no folder yet when Site Builder first opens it for editing has nothing to copy: its state is Site Builder's from then on, and a folder deployed later is not copied over it. The platform log records the copy, and the theme folder keeps its files. Upgrade with theme editing paused: the copy is made once, so a change saved in the theme folder by a node still on the earlier version after it is not taken.
 
   ```text
   config/settings_data.json         theme settings
@@ -281,9 +291,10 @@ Site Builder works with a vc-frontend theme in three places:
   config/palette.dark.json          dark palette
   config/styles.json                fonts, styles and shadow
   config/template_rules.json        template rules
-  templates/                        catalog and page templates
+  templates/*.json                  catalog and page templates
   sections/header-group.json        header
   sections/footer-group.json        footer
+  custom-sections/                  custom section types
   catalogs/                         schema catalogs the storefront sent
   snapshots/                        published themes, per language
   ```

@@ -11,7 +11,7 @@ below. Anything that needs logic comes from the storefront: a [kit tag](#kit-tag
 
 ## File
 
-`custom-sections/{type}.json` in the theme folder, with its draft `{file}-draft` next to it as every theme file has.
+`custom-sections/{type}.json` in the theme's folder of Site Builder's own root (`SiteBuilder/{storeId}/{theme}/` by default), with its draft `{file}-draft` next to it as every theme file has.
 `type` matches `^custom-[a-z0-9]+(?:-[a-z0-9]+)*$` and is at most 64 characters; the file name is the type. Writing it
 takes `builder:theme`. A type is never renamed once a page or a template places it. Discarding the draft of a type that
 was never published removes the type for good: the draft is its only copy. The dry run of `discard_draft` says so by the

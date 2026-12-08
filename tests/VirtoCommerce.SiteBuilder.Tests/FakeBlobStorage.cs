@@ -36,6 +36,9 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
 
     public Action<string> BeforeWrite { get; set; }
 
+    /// <summary>Whether a write to the path stops halfway: the blob keeps the half it got, as one committed on dispose does.</summary>
+    public Func<string, bool> CutWrite { get; set; }
+
     public Action<string> BeforeRemove { get; set; }
 
     public IBlobContentStorageProvider CreateProvider(string basePath) => new Folder(this, basePath.TrimEnd('/') + "/");
@@ -56,6 +59,8 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
     public Task<FilePublishStatus> PublishStatusAsync(string contentType, string storeId, string relativeUrl) => throw new NotSupportedException();
     public bool IsDraft(string relativeUrl) => throw new NotSupportedException();
 
+    private DateTime? ModifiedDate(string path) => Modified.TryGetValue(path, out var modified) ? modified : null;
+
     private sealed class Folder(FakeBlobStorage storage, string prefix) : IBlobContentStorageProvider
     {
         public Task<Stream> OpenWriteAsync(string blobUrl)
@@ -68,7 +73,7 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
             {
                 storage.Files[path] = content;
                 storage.Written.Add(path);
-            }));
+            }, () => storage.CutWrite?.Invoke(path) == true));
         }
 
         public Task RemoveAsync(string[] urls)
@@ -87,13 +92,9 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
         {
             storage.LookedUp.Add(Key(blobUrl));
 
-            if (!storage.Files.ContainsKey(Key(blobUrl)))
-            {
-                return Task.FromResult<BlobInfo>(null);
-            }
-
-            DateTime? modified = storage.Modified.TryGetValue(Key(blobUrl), out var date) ? date : null;
-            return Task.FromResult(new BlobInfo { Name = blobUrl, RelativeUrl = blobUrl, ModifiedDate = modified });
+            return Task.FromResult(storage.Files.ContainsKey(Key(blobUrl))
+                ? new BlobInfo { Name = blobUrl, RelativeUrl = blobUrl, ModifiedDate = storage.ModifiedDate(Key(blobUrl)) }
+                : null);
         }
 
         public Task<Stream> OpenReadAsync(string blobUrl)
@@ -115,9 +116,18 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
             {
                 var rest = path[Key(folder).Length..];
                 var slash = rest.IndexOf('/', StringComparison.Ordinal);
-                if (slash < 0)
+                if (keyword != null)
                 {
-                    results.Add(new BlobInfo { Name = rest, RelativeUrl = folder + rest });
+                    // a keyword is looked for in every folder under this one, as the file system provider does
+                    var name = rest[(rest.LastIndexOf('/') + 1)..];
+                    if (name.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                    {
+                        results.Add(new BlobInfo { Name = name, RelativeUrl = folder + rest, ModifiedDate = storage.ModifiedDate(path) });
+                    }
+                }
+                else if (slash < 0)
+                {
+                    results.Add(new BlobInfo { Name = rest, RelativeUrl = folder + rest, ModifiedDate = storage.ModifiedDate(path) });
                 }
                 else if (folders.Add(rest[..slash]))
                 {
@@ -142,9 +152,21 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
     }
 
     // The writer and its owner both dispose this stream, so the content must be handed over only once.
-    private sealed class CapturingStream(Action<string> onClose) : MemoryStream
+    private sealed class CapturingStream(Action<string> onClose, Func<bool> cut) : MemoryStream
     {
         private bool _closed;
+
+        // a derived memory stream writes a span through this overload too
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            if (cut())
+            {
+                base.Write(buffer, offset, count / 2);
+                throw new IOException("The connection drops.");
+            }
+
+            base.Write(buffer, offset, count);
+        }
 
         protected override void Dispose(bool disposing)
         {

@@ -1,9 +1,9 @@
 import type { DesignerSaveResult } from "../../api_client/virtocommerce.sitebuilder";
 import type { Item, PageDocument, SectionGroup } from "./types";
 import { fromDocument, toDocument, withPlaceIds } from "./document";
-import { templateKeyOf } from "./templates";
+import { isTemplateKey } from "./templates";
 import { byCodeUnit, isRecord } from "./json";
-import { customSectionPath, customSectionTypeOf, type CustomSectionType } from "./customSections";
+import { customSectionPath, isCustomSectionPart, type CustomSectionType } from "./customSections";
 import { groupPath, historyStatusUrl, historyUrl, parseHistoryPage, parseHistoryStatus, restoreUrl, versionUrl, type HistoryStatus } from "./history";
 import {
   CatalogPendingError,
@@ -345,18 +345,19 @@ export async function storeMenus(storeId: string): Promise<unknown[]> {
   return Array.isArray(lists) ? lists : [];
 }
 
-async function themeFolderKeys(storeId: string, theme: string, folder: string, keyOf: (path: string) => string | undefined): Promise<string[]> {
-  const query = new URLSearchParams({ folderUrl: `${theme}/${folder}` });
-  const res = await find(`/api/content/themes/${encodeURIComponent(storeId)}/search?${query}`);
-  if (!res) return [];
-  const items = ((await res.json()) ?? []) as { name?: string }[];
-  // A file saved only as a draft is listed by its draft file.
-  return [...new Set(items.map((x) => keyOf(`${folder}/${x.name ?? ""}`)).filter((x): x is string => !!x))].sort(byCodeUnit);
+async function themeList(storeId: string, theme: string, list: "templates" | "custom-sections"): Promise<unknown[]> {
+  const res = await find(`/api/site-builder/theme/${list}?${new URLSearchParams({ storeId, theme })}`);
+  const items: unknown = res ? await res.json() : [];
+  return Array.isArray(items) ? items : [];
 }
 
-export const templateKeys = (storeId: string, theme: string) => themeFolderKeys(storeId, theme, "templates", templateKeyOf);
+const sortedKeys = <T extends string>(keys: (T | undefined)[]): T[] => [...new Set(keys.filter((x): x is T => !!x))].sort(byCodeUnit);
 
-export const customSectionTypes = (storeId: string, theme: string) => themeFolderKeys(storeId, theme, "custom-sections", customSectionTypeOf);
+export const templateKeys = async (storeId: string, theme: string) =>
+  sortedKeys((await themeList(storeId, theme, "templates")).map((x) => (isRecord(x) && typeof x.key === "string" && isTemplateKey(x.key) ? x.key : undefined)));
+
+export const customSectionTypes = async (storeId: string, theme: string) =>
+  sortedKeys((await themeList(storeId, theme, "custom-sections")).map((x) => (typeof x === "string" && isCustomSectionPart(x) ? x : undefined)));
 
 const customSectionOf = (content: unknown) => (isRecord(content) ? (content as unknown as CustomSectionType) : undefined);
 

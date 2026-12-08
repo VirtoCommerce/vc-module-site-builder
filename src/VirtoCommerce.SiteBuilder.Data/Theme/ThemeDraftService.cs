@@ -44,6 +44,8 @@ public class ThemeDraftService(
             return await saveOthersAsync(cancellationToken);
         }
 
+        await OpenThemesAsync(storeId, files.Keys, cancellationToken);
+
         // a theme publication and the builder's other theme writes take the same lock: a version checked here stays current until written
         var result = await distributedLock.ExecuteAsync(
             ThemeStorage.GetLockResource(storeId),
@@ -73,6 +75,8 @@ public class ThemeDraftService(
             return [];
         }
 
+        await OpenThemesAsync(storeId, paths, cancellationToken);
+
         var result = await distributedLock.ExecuteAsync(
             ThemeStorage.GetLockResource(storeId),
             lockToken => DiscardUnderLockAsync(storeId, paths, eTags, discardOthersAsync, lockToken, cancellationToken),
@@ -82,6 +86,14 @@ public class ThemeDraftService(
 
         return result;
     }
+
+    /// <summary>
+    /// Opened before the theme lock: a server still copying the store's files out of a theme folder holds up no other theme write, and the drafts
+    /// read under the lock wait for nothing.
+    /// </summary>
+    private Task OpenThemesAsync(string storeId, IEnumerable<string> paths, CancellationToken cancellationToken) =>
+        Task.WhenAll(paths.Select(SiteBuilderContentPaths.GetThemeName).Distinct(StringComparer.Ordinal)
+            .Select(themeName => themeStorageFactory.OpenAsync(storeId, themeName, cancellationToken)));
 
     public virtual async Task<DraftDiscardPreview> PreviewDiscardAsync(string storeId, string path, CancellationToken cancellationToken = default)
     {
@@ -179,7 +191,7 @@ public class ThemeDraftService(
 
     protected virtual async Task<ThemeDraft> ReadDraftAsync(string storeId, string path)
     {
-        var storage = themeStorageFactory.Open(storeId, SiteBuilderContentPaths.GetThemeName(path));
+        var storage = await themeStorageFactory.OpenAsync(storeId, SiteBuilderContentPaths.GetThemeName(path));
         var file = storage.GetDraftPath(SiteBuilderContentPaths.GetPathInTheme(path));
 
         return new ThemeDraft(storage, file, await storage.ReadAsync(file));

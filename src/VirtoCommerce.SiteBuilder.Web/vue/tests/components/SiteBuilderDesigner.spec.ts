@@ -666,7 +666,7 @@ describe("pasting from the clipboard", () => {
 });
 
 describe("the template switcher", () => {
-  const SEARCH = `/api/content/themes/${STORE}/search`;
+  const TEMPLATES = "/api/site-builder/theme/templates";
   let platform: FakePlatform;
   // Renders the menu as well as the trigger, as an open VcDropdown does.
   const VcDropdown = defineComponent({
@@ -688,7 +688,7 @@ describe("the template switcher", () => {
       .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
       .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer(drafts))
       .on("GET", "/api/site-builder/theme/status", themeStatus)
-      .on("GET", SEARCH, answer)
+      .on("GET", TEMPLATES, answer)
       .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) => templates[request.query.path] ?? status(404))
       .install();
     blade.param.value = "g1";
@@ -702,14 +702,14 @@ describe("the template switcher", () => {
   const items = (wrapper: VueWrapper) => wrapper.findAll('.pd-switch [role="menuitemradio"]').map((x) => x.text());
 
   it("lists the theme's alternate templates next to the default ones, with no notice", async () => {
-    const wrapper = await openWithTemplates([{ name: "product.printers.json" }]);
+    const wrapper = await openWithTemplates([{ key: "product.printers" }]);
 
     expect(items(wrapper)).toContain("Printers");
     expect(wrapper.find(".pd-switch__notice").exists()).toBe(false);
   });
 
   it("names an alternate template as its file names it, and by its key when the file names none", async () => {
-    const wrapper = await openWithTemplates([{ name: "product.printers.json" }, { name: "product.big-scanners.json" }], {}, {
+    const wrapper = await openWithTemplates([{ key: "product.printers" }, { key: "product.big-scanners" }], {}, {
       "default/templates/product.printers.json": { ...PAGE, settings: { type: "settings", name: "Принтеры и МФУ" } },
       "default/templates/product.big-scanners.json": PAGE,
     });
@@ -722,7 +722,7 @@ describe("the template switcher", () => {
   it("names a template the draft deletes as its published file names it", async () => {
     const path = "templates/product.printers.json";
     const wrapper = await openWithTemplates(
-      [{ name: "product.printers.json" }],
+      [{ key: "product.printers" }],
       {},
       { [`default/${path}`]: { ...PAGE, settings: { type: "settings", name: "Принтеры и МФУ" } } },
       { publication: 3, drafts: [path], deletedDrafts: [path] },
@@ -736,7 +736,7 @@ describe("the template switcher", () => {
 
   it("says the unsaved edits of the open template go with it when it is deleted", async () => {
     popup.confirm = false;
-    const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { "default/templates/product.printers.json": PAGE });
+    const wrapper = await openWithTemplates([{ key: "product.printers" }], {}, { "default/templates/product.printers.json": PAGE });
     const switcher = wrapper.findComponent({ name: "TemplateSwitcher" });
     switcher.vm.$emit("open", "product.printers");
     await flushPromises();
@@ -758,7 +758,7 @@ describe("the template switcher", () => {
     const FILE = `default/${PATH}`;
     const TEMPLATE = "/api/site-builder/theme/template";
 
-    const openPrinters = () => openWithTemplates([{ name: "product.printers.json" }], {}, { [FILE]: PAGE });
+    const openPrinters = () => openWithTemplates([{ key: "product.printers" }], {}, { [FILE]: PAGE });
     const switcher = (wrapper: VueWrapper) => wrapper.findComponent({ name: "TemplateSwitcher" });
     const designerOf = (wrapper: VueWrapper) => (wrapper.vm as unknown as { designer: Designer }).designer;
     async function emit(wrapper: VueWrapper, event: string, key: string) {
@@ -879,7 +879,7 @@ describe("the template switcher", () => {
     });
 
     it("brings a deleted template back by discarding its draft", async () => {
-      const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { [FILE]: PAGE }, { publication: 3, drafts: [PATH], deletedDrafts: [PATH] });
+      const wrapper = await openWithTemplates([{ key: "product.printers" }], {}, { [FILE]: PAGE }, { publication: 3, drafts: [PATH], deletedDrafts: [PATH] });
       platform.on("POST", "/api/site-builder/designer/discard", "").on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] });
 
       await emit(wrapper, "restore", "product.printers");
@@ -893,7 +893,7 @@ describe("the template switcher", () => {
     it("opens the page, not a template the draft deletes, that the address names", async () => {
       blade.query.value = { template: "product.printers" };
 
-      const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { [FILE]: PAGE }, { publication: 3, drafts: [PATH], deletedDrafts: [PATH] });
+      const wrapper = await openWithTemplates([{ key: "product.printers" }], {}, { [FILE]: PAGE }, { publication: 3, drafts: [PATH], deletedDrafts: [PATH] });
 
       expect(designerOf(wrapper).templateKey.value).toBeUndefined();
     });
@@ -901,10 +901,10 @@ describe("the template switcher", () => {
 
   it("drops a template the theme's publication removes, published from here or elsewhere", async () => {
     const path = "templates/product.printers.json";
-    const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, {}, { publication: 3, drafts: [path], deletedDrafts: [path] });
+    const wrapper = await openWithTemplates([{ key: "product.printers" }], {}, {}, { publication: 3, drafts: [path], deletedDrafts: [path] });
     const { designer } = wrapper.vm as unknown as { designer: Designer };
     expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(true);
-    platform.on("GET", SEARCH, []).on("GET", "/api/site-builder/theme/status", { publication: 4, drafts: [] });
+    platform.on("GET", TEMPLATES, []).on("GET", "/api/site-builder/theme/status", { publication: 4, drafts: [] });
 
     await designer.refreshThemeStatus();
     await flushPromises();
@@ -1050,11 +1050,12 @@ describe("publishing a page at a permalink other pages have", () => {
 });
 
 describe("the theme's custom section types", () => {
-  const SEARCH = `/api/content/themes/${STORE}/search`;
+  const TEMPLATES = "/api/site-builder/theme/templates";
+  const CUSTOM_SECTIONS = "/api/site-builder/theme/custom-sections";
   const HERO = { format: 1, name: { "en-US": "Hero", "de-DE": "Held" }, schema: { settings: [{ id: "title", type: "string" }] }, template: "<section></section>", css: "" };
   const PROMO = { ...HERO, name: "Promo" };
   const FILES: Record<string, unknown> = { "default/custom-sections/custom-hero.json": HERO, "default/custom-sections/custom-promo.json": PROMO };
-  const LISTED = [{ name: "custom-hero.json-draft" }, { name: "custom-promo.json" }];
+  const LISTED = ["custom-hero", "custom-promo"];
   let platform: FakePlatform;
   // The designer also reads the store's current catalog when it opens, which names no hash.
   const catalogChecks = () => platform.to("/api/site-builder/catalog").filter((x) => x.query.hash);
@@ -1100,10 +1101,8 @@ describe("the theme's custom section types", () => {
       .on("GET", "/api/site-builder/theme/status", { publication, drafts })
       .on("GET", "/api/site-builder/designer/storefront", { url: "https://shop.test", previewPath: "/designer-preview", assetsBaseUrl: "https://cdn.test/assets/" })
       .on("GET", "/api/site-builder/catalog", (request: { query: Record<string, string> }) => (request.query.hash ? {} : stored()))
-      .on("GET", SEARCH, (request: { query: Record<string, string> }) => {
-        if (request.query.folderUrl === "default/custom-sections") return listed();
-        return request.query.folderUrl === "default/templates" ? templates.map((path) => ({ name: path.split("/").at(-1) })) : [];
-      })
+      .on("GET", CUSTOM_SECTIONS, () => listed())
+      .on("GET", TEMPLATES, templates.map((path) => ({ key: path.split("/").at(-1)?.replace(/\.json$/, "") })))
       .install();
     if (!shared) blade.param.value = "g1";
     const router = await routerAt(shared ? `/site-builder-draft/site-builder-designer?storeId=${STORE}&sharedComponentId=c1` : "/");
@@ -1484,7 +1483,7 @@ describe("the theme's custom section types", () => {
   });
 
   it("do not mark a listed type as missing when its file could not be read", async () => {
-    const page = await openPage([], { listed: () => [...LISTED, { name: "custom-broken.json" }], files: { "default/custom-sections/custom-broken.json": status(500) } });
+    const page = await openPage([], { listed: () => [...LISTED, "custom-broken"], files: { "default/custom-sections/custom-broken.json": status(500) } });
 
     expect(page.designer.sectionGap("custom-broken")).toBeUndefined();
     expect(page.designer.sectionGap("custom-gone")).toBe("missing");
@@ -1497,7 +1496,7 @@ describe("the theme's custom section types", () => {
     expect(page.notice()).toBe("Custom sections are shown as published: listing the theme's custom sections needs permission to read the site content.");
     expect(page.lastDraft()?.theme).not.toHaveProperty("customSections");
 
-    platform.on("GET", SEARCH, [{ name: "custom-hero.json" }]);
+    platform.on("GET", CUSTOM_SECTIONS, ["custom-hero"]);
     await page.designer.refreshThemeStatus();
     await draftSent();
 
@@ -1540,7 +1539,7 @@ describe("the theme's custom section types", () => {
 
     expect(page.lastDraft()?.theme?.customSections).toEqual({ "custom-hero": HERO, "custom-promo": PROMO });
     expect(page.lastDraft()?.theme).not.toHaveProperty("templates");
-    expect(platform.to(SEARCH).filter((x) => x.query.folderUrl === "default/templates")).toEqual([]);
+    expect(platform.to(TEMPLATES)).toEqual([]);
   });
 
   it("go with the asset library's base, which a store never published has in no snapshot", async () => {
@@ -1552,20 +1551,20 @@ describe("the theme's custom section types", () => {
   });
 
   it("go to the preview though none has a draft, listed and read once per publication", async () => {
-    const page = await openPage(["templates/product.json"], { listed: () => [{ name: "custom-hero.json" }, { name: "custom-promo.json" }] });
+    const page = await openPage(["templates/product.json"], { listed: () => ["custom-hero", "custom-promo"] });
     await page.load("0badc0de");
 
     await page.designer.refreshThemeStatus();
     await draftSent();
 
     expect(page.lastDraft()?.theme?.customSections).toEqual({ "custom-hero": HERO, "custom-promo": PROMO });
-    expect(platform.to(SEARCH).filter((x) => x.query.folderUrl === "default/custom-sections")).toHaveLength(1);
+    expect(platform.to(CUSTOM_SECTIONS)).toHaveLength(1);
     expect(platform.to("/api/site-builder/template").filter((x) => x.query.path.startsWith("default/custom-sections/"))).toHaveLength(2);
   });
 
   it("go without a type never published once Discard deletes it, which is not read again", async () => {
     const NEW_PATH = "default/custom-sections/custom-new.json";
-    const page = await openPage(["custom-sections/custom-new.json"], { listed: () => [...LISTED, { name: "custom-new.json-draft" }] });
+    const page = await openPage(["custom-sections/custom-new.json"], { listed: () => [...LISTED, "custom-new"] });
     platform
       .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: ["custom-sections/custom-new.json"], newDrafts: ["custom-sections/custom-new.json"] })
       .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({ ...FILES, [NEW_PATH]: { ...HERO, name: "New" } }))
@@ -1606,7 +1605,7 @@ describe("the theme's custom section types", () => {
       .on("POST", "/api/site-builder/designer/discard", {});
     await page.designer.open({ storeId: STORE, theme: "default", type: "themes", path: PATH });
     await flushPromises();
-    const listings = () => platform.to(SEARCH).filter((x) => x.query.folderUrl === "default/templates").length;
+    const listings = () => platform.to(TEMPLATES).length;
     const listed = listings();
 
     platform.on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] }).on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer(FILES));

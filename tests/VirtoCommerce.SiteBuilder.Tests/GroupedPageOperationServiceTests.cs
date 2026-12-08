@@ -678,7 +678,7 @@ public class GroupedPageOperationServiceTests
             NullLogger<SiteBuilderPageContentService>.Instance);
 
         var live = new FakeBlobStorage();
-        var themeDrafts = new ThemeDraftService(new ThemeStorageFactory(live.StoreService, live, live, live), new InProcessDistributedLock(), live,
+        var themeDrafts = new ThemeDraftService(new ThemeStorageFactory(live.StoreService, live, live, live, TestServices.ThemeMigration()), new InProcessDistributedLock(), live,
             NullLogger<ThemeDraftService>.Instance);
 
         return TestServices.GroupedPageOperations(authorization, _pages, contentService, pageService,
