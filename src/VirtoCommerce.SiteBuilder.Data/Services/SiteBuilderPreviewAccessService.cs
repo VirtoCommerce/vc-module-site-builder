@@ -26,7 +26,9 @@ public class SiteBuilderPreviewAccessService(
     IValidator<SiteBuilderStoreRequest> storeRequestValidator,
     IDataProtectionProvider dataProtectionProvider,
     Func<UserManager<ApplicationUser>> userManagerFactory,
-    IMemberService memberService) : ISiteBuilderPreviewAccessService
+    IMemberService memberService,
+    ISiteBuilderPageSearchService pageSearchService,
+    IGroupedPageSearchService groupedPageSearchService) : ISiteBuilderPreviewAccessService
 {
     private ITimeLimitedDataProtector Protector => dataProtectionProvider.CreateProtector(PreviewAuth.PageLinkPurpose).ToTimeLimitedDataProtector();
 
@@ -53,7 +55,31 @@ public class SiteBuilderPreviewAccessService(
             return SiteBuilderOperationResult.Invalid("The request names no page to preview.").As<PreviewPageLink>();
         }
 
-        return SiteBuilderOperationResult.Success(CreatePageLink(request.StoreId, request.PageId.Trim()));
+        var pageId = request.PageId.Trim();
+        if (!await IsPageOfStoreAsync(request.StoreId, pageId))
+        {
+            return SiteBuilderOperationResult.NotFound().As<PreviewPageLink>();
+        }
+
+        return SiteBuilderOperationResult.Success(CreatePageLink(request.StoreId, pageId));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="pageId"/> names a content file, a page or a page group of the store, as the <c>builderPage</c> query looks it up.
+    /// </summary>
+    protected virtual async Task<bool> IsPageOfStoreAsync(string storeId, string pageId)
+    {
+        if (IsReadableFile(storeId, pageId, canPreview: true))
+        {
+            return true;
+        }
+
+        var criteria = AbstractTypeFactory<SiteBuilderPageSearchCriteria>.TryCreateInstance();
+        criteria.StoreId = storeId;
+        criteria.ObjectIds = [pageId];
+
+        return (await pageSearchService.SearchAsync(criteria)).Results.Count > 0
+            || (await groupedPageSearchService.SearchAsync(criteria)).Results.Count > 0;
     }
 
     protected virtual PreviewPageLink CreatePageLink(string storeId, string pageId)
