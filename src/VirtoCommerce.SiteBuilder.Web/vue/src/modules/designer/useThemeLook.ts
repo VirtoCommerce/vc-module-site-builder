@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, readonly, ref } from "vue";
 import * as api from "./api";
 import type { PendingThemeFile } from "./designerSave";
 import { THEME_FILES } from "./history";
@@ -67,7 +67,15 @@ export function useThemeLook() {
     look.value = { ...look.value, styles: change(look.value.styles) };
   }
 
+  // The name of a style field that shows a value out of range: its token keeps another value, so a save would store
+  // what the field does not show.
+  const outOfRange = ref<string>();
+
   const styles = {
+    outOfRange: readonly(outOfRange),
+    markOutOfRange: (field: string | undefined) => {
+      outOfRange.value = field;
+    },
     setToken: (token: string, value: string | null) => setStyles((x) => setStyleToken(x, token, value)),
     setShadow: (shadow: string | null) => setStyles((x) => setShadow(x, shadow)),
     addFont: (font: ThemeFont) => setStyles((x) => addFont(x, font)),

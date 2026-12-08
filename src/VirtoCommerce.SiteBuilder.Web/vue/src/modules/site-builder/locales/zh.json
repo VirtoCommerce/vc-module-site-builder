@@ -440,6 +440,7 @@
         "FONT_FILE_LIMIT": "一个字体最多有 {max} 个文件。字重和样式已存在的文件会替换原有文件。",
         "STYLE_DEFAULT": "店面默认",
         "STYLE_RANGE": "{min}px 至 {max}px，或相应的 rem 值。",
+        "STYLE_RANGE_SAVE": "未保存任何内容：{style} 超出允许范围。请修正或清除该值后再保存。",
         "STYLE_UNKNOWN": "不是店面的样式",
         "SHADOW": "区块阴影",
         "STYLES_AGENT_HINT": "您可以通过连接到后台的 AI 代理 (MCP) 更改更多样式：单个组件、文字大小和间距。",

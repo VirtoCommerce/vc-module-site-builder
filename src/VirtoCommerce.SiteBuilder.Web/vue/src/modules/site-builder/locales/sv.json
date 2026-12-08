@@ -440,6 +440,7 @@
         "FONT_FILE_LIMIT": "Ett typsnitt kan ha högst {max} filer. En fil med en vikt och stil som det redan har ersätter den tidigare.",
         "STYLE_DEFAULT": "Som i butiken",
         "STYLE_RANGE": "Från {min}px till {max}px, eller motsvarande i rem.",
+        "STYLE_RANGE_SAVE": "Inget sparades: {style} ligger utanför det tillåtna intervallet. Rätta eller rensa värdet och spara sedan.",
         "STYLE_UNKNOWN": "finns inte bland butikens stilar",
         "SHADOW": "Blockens skugga",
         "STYLES_AGENT_HINT": "Du kan ändra fler stilar via en AI-agent som är ansluten till back office (MCP): enskilda komponenter, textstorlekar och avstånd.",

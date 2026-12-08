@@ -14,6 +14,7 @@ import { pagesChanged, useUrlParams } from "../../src/modules/site-builder/compo
 import { PickAssetKey } from "../../src/modules/designer/types";
 import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
+import type { ThemeLookState } from "../../src/modules/designer/useThemeLook";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, popup } from "./support/vcShell";
 import { fakePlatform, status, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
 
@@ -317,6 +318,42 @@ describe("Version history while the page has unsaved changes", () => {
     const restore = wrapper.find('vc-button-stub[icon="lucide-rotate-ccw"]');
     expect(restore.attributes("disabled")).toBe("true");
     expect(restore.attributes("title")).toBe("You have unsaved changes. Save or discard them to restore an earlier version.");
+  });
+});
+
+describe("saving while a style field shows a value out of range", () => {
+  const SAVE = "/api/site-builder/designer/save";
+
+  it("saves nothing and names the field, as Ctrl+S leaves the field where it is; once the field is left, Save stores what it shows", async () => {
+    const platform = fakePlatform()
+      .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
+      .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
+      .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
+      .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("POST", SAVE, { eTag: '"v2"' })
+      .install();
+    blade.param.value = "g1";
+    const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [await routerAt("/")], stubs: { VcBlade: false } } });
+    await flushPromises();
+    const { designer, look } = wrapper.vm as unknown as { designer: Designer; look: ThemeLookState };
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+    // As the styles panel does while "200px" shows in Button radius and its token keeps "20px", typed on the way.
+    look.styles.markOutOfRange("Button radius");
+    await flushPromises();
+
+    await toolbarItem(wrapper, "save").clickHandler!();
+    await flushPromises();
+
+    expect(platform.to(SAVE, "POST")).toHaveLength(0);
+    expect(notification.error).toHaveBeenCalledWith("Nothing was saved: Button radius is out of range. Correct or clear it, then save.");
+
+    look.styles.markOutOfRange(undefined);
+    await toolbarItem(wrapper, "save").clickHandler!();
+    await flushPromises();
+
+    expect(platform.to(SAVE, "POST")).toHaveLength(1);
   });
 });
 

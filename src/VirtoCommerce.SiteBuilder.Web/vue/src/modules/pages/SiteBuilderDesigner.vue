@@ -1089,6 +1089,12 @@ provide(PickAssetKey, (acceptedTypes) => {
 });
 
 const save = async () => {
+  // Ctrl+S saves without leaving the field typed in, where the styles panel may show a value its token did not take.
+  const outOfRange = look.styles.outOfRange.value;
+  if (outOfRange) {
+    notification.error(t("SITE_BUILDER.DESIGNER.THEME.STYLE_RANGE_SAVE", { style: outOfRange }));
+    return;
+  }
   try {
     await saveChanges();
   } finally {

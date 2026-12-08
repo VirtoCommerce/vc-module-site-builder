@@ -440,6 +440,7 @@
         "FONT_FILE_LIMIT": "Fontissa voi olla enintään {max} tiedostoa. Tiedosto, jonka paksuus ja tyyli fontilla jo on, korvaa aiemman.",
         "STYLE_DEFAULT": "Kuten kaupassa",
         "STYLE_RANGE": "{min}px–{max}px tai vastaava rem-yksikköinä.",
+        "STYLE_RANGE_SAVE": "Mitään ei tallennettu: {style} on sallitun alueen ulkopuolella. Korjaa tai tyhjennä arvo ja tallenna sitten.",
         "STYLE_UNKNOWN": "ei kauppasivuston tyyleissä",
         "SHADOW": "Lohkojen varjo",
         "STYLES_AGENT_HINT": "Voit muuttaa lisää tyylejä back officeen yhdistetyn tekoälyagentin (MCP) kautta: yksittäisiä komponentteja, tekstikokoja ja välejä.",
