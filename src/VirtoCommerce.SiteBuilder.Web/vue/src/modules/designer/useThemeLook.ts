@@ -6,6 +6,7 @@ import { clone, isRecord } from "./json";
 import { addFont, readStyles, removeFont, setShadow, setStyleToken, type StyleTokens, type ThemeFont, type ThemeStyles } from "./themeStyles";
 import type { ColorScheme } from "./previewMessages";
 import { LOOK_FILES, brandFile, lookDraft, lookFileContent, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
+import type { EditsSource } from "./useKeptEdits";
 import { undoStep, withGenerated, withStep, type GeneratedPalettes, type PaletteStep } from "./paletteContrast";
 
 const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {}, styles: {} });
@@ -110,7 +111,20 @@ export function useThemeLook() {
     }));
   }
 
-  return { look, loaded, loadError, dirty, draft, load, setBrand, setColor, styles, applyGenerated, canUndoColors, undoColors, revert, pending };
+  const unsavedEdits: EditsSource<{ look: ThemeLook; eTags: Record<string, string>; saved?: ThemeLook }> = {
+    key: () => (loaded.value && at ? `${at.storeId}/${at.theme}/look` : undefined),
+    dirty: () => dirty.value,
+    take: () => ({ look: clone(look.value), eTags: { ...eTags }, saved: clone(saved.value) }),
+    give: (kept) => {
+      look.value = clone(kept.look);
+      if (kept.saved) saved.value = clone(kept.saved);
+      eTags = { ...kept.eTags };
+      steps.value = [];
+      lastEdited = undefined;
+    },
+  };
+
+  return { look, loaded, loadError, dirty, draft, unsavedEdits, load, setBrand, setColor, styles, applyGenerated, canUndoColors, undoColors, revert, pending };
 }
 
 export type ThemeLookState = ReturnType<typeof useThemeLook>;

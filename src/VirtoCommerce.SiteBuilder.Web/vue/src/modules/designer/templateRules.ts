@@ -2,6 +2,7 @@ import { computed, ref } from "vue";
 import * as api from "./api";
 import type { PendingThemeFile } from "./designerSave";
 import { rulesPath } from "./history";
+import type { EditsSource } from "./useKeptEdits";
 import { formatRules, readRules, unreadableRules, type TemplateRules } from "./rules";
 
 export function useTemplateRules() {
@@ -50,7 +51,18 @@ export function useTemplateRules() {
     if (at) await load(at.storeId, at.theme);
   }
 
-  return { rules, dirty, loaded, failed, unreadable, load, pending, reload };
+  const unsavedEdits: EditsSource<{ rules: string; eTag: string; base?: string }> = {
+    key: () => (loaded.value && !failed.value && at ? `${at.storeId}/${at.theme}/rules` : undefined),
+    dirty: () => dirty.value,
+    take: () => ({ rules: formatRules(rules.value), eTag, base: savedJson.value }),
+    give: (kept) => {
+      rules.value = readRules(JSON.parse(kept.rules));
+      eTag = kept.eTag;
+      if (kept.base !== undefined) savedJson.value = formatRules(readRules(JSON.parse(kept.base)));
+    },
+  };
+
+  return { rules, dirty, loaded, failed, unreadable, unsavedEdits, load, pending, reload };
 }
 
 export type TemplateRulesState = ReturnType<typeof useTemplateRules>;

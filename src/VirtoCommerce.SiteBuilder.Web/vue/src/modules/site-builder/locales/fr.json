@@ -368,6 +368,7 @@
         }
       },
       "ASSISTANT_CHANGED": "L'assistant IA a modifié cette page. Vos modifications non enregistrées sont conservées : enregistrez pour les fusionner avec ses modifications.",
+      "RESTORE_SESSION_DRAFT": "Vous avez des modifications du {time} qui n'ont pas été enregistrées ; cet onglet du navigateur les a conservées. Les restaurer ? Sinon, elles seront supprimées.",
       "CATALOG_PENDING": "Les modifications du thème sont enregistrées une fois l'aperçu de la boutique chargé : il indique les schémas par rapport auxquels elles sont vérifiées.",
       "SAVE_FAILED": "La page n'a pas pu être enregistrée.",
       "SAVE_FORBIDDEN": "Vous n'avez pas l'autorisation d'enregistrer : {parts}. Rien n'a été enregistré.",

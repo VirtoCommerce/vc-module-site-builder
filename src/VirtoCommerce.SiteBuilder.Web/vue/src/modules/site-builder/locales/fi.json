@@ -368,6 +368,7 @@
         }
       },
       "ASSISTANT_CHANGED": "Tekoälyavustaja muutti tätä sivua. Tallentamattomat muutoksesi säilyvät: tallenna, niin ne yhdistetään avustajan muutoksiin.",
+      "RESTORE_SESSION_DRAFT": "Sinulla on tallentamattomia muutoksia ajalta {time}; tämä selaimen välilehti säilytti ne. Palautetaanko ne? Muussa tapauksessa ne poistetaan.",
       "CATALOG_PENDING": "Teeman muutokset tallennetaan, kun verkkokaupan esikatselu on latautunut: se kertoo skeemat, joita vasten ne tarkistetaan.",
       "SAVE_FAILED": "Sivua ei voitu tallentaa.",
       "SAVE_FORBIDDEN": "Sinulla ei ole oikeutta tallentaa: {parts}. Mitään ei tallennettu.",

@@ -28,6 +28,7 @@ import { CatalogPendingError, type DesignerDiscardPage, type DesignerSaveFile, t
 import { resolutionsOf, type ConflictPicks } from "./saveConflict";
 import { customSectionGap, customSectionPath, draftedCustomSectionTypes, isCustomSectionPart, storefrontBlockGap, storefrontSectionGap, type SectionGap } from "./customSections";
 import type { DiscardPart, DiscardThemePart } from "./discard";
+import type { EditsSource } from "./useKeptEdits";
 
 const EMPTY_SCHEMAS: Schemas = { sections: {}, blocks: {}, shared: {}, objects: {} };
 export interface PageRow {
@@ -862,6 +863,53 @@ export function useDesigner() {
     }
   }
 
+  const editable = () => !!storeId.value && busy.value !== "loading" && !loadError.value;
+  // A file page and a shared component are saved with no version.
+  const pageVersion = () => {
+    if (groupId.value) return eTag.value;
+    return themeFileOpen.value ? themeETags.value[file.value!.path] : undefined;
+  };
+  const pageEdits: EditsSource<{ doc: PageDocument; eTag?: string; base?: PageDocument }> = {
+    key: () => {
+      if (!editable()) return undefined;
+      if (groupId.value) return `${storeId.value}/page/${groupId.value}`;
+      if (shared.value) return `${storeId.value}/shared/${shared.value.id}`;
+      return file.value && `${storeId.value}/${file.value.type}/${file.value.path}`;
+    },
+    dirty: () => pageDirty.value,
+    take: () => ({ doc: pageOnly(doc.value), eTag: pageVersion(), base: savedJson.value ? savedPage() : undefined }),
+    give: (edits) => {
+      doc.value = groupsLoaded.value ? withGroups(edits.doc, currentGroups()) : edits.doc;
+      if (edits.eTag === undefined) return;
+      if (groupId.value) eTag.value = edits.eTag;
+      else if (themeFileOpen.value) themeETags.value[file.value!.path] = edits.eTag;
+      if (edits.base) savedJson.value = JSON.stringify(edits.base);
+    },
+  };
+  const groupsEdits: EditsSource<{
+    groups: Partial<Record<SectionGroup, Item[]>>;
+    eTags: Record<string, string>;
+    bases?: Partial<Record<SectionGroup, Item[]>>;
+  }> = {
+    key: () => (editable() && groupsLoaded.value && theme.value ? `${storeId.value}/${theme.value}/groups` : undefined),
+    dirty: () => Object.keys(changedGroups()).length > 0,
+    take: () => {
+      const groups = changedGroups();
+      const changed = Object.keys(groups) as SectionGroup[];
+      const paths = changed.map((g) => groupPath(theme.value!, g));
+      return {
+        groups,
+        eTags: Object.fromEntries(paths.map((path) => [path, themeETags.value[path] ?? ""])),
+        bases: Object.fromEntries(changed.map((g) => [g, JSON.parse(savedGroupsJson.value[g]) as Item[]])),
+      };
+    },
+    give: (edits) => {
+      doc.value = withGroups(pageOnly(doc.value), { ...currentGroups(), ...edits.groups });
+      Object.assign(themeETags.value, edits.eTags);
+      for (const [g, items] of Object.entries(edits.bases ?? {})) savedGroupsJson.value[g as SectionGroup] = JSON.stringify(items);
+    },
+  };
+
   const inFlight = (x?: { pending?: boolean; awaitingMerge?: boolean } | null) => !!x?.pending && !x.awaitingMerge;
   // A live page behind the production branch follows the branch: publish while it has the page, unpublish once it does not.
   const canPublish = computed(
@@ -884,6 +932,8 @@ export function useDesigner() {
   });
 
   return {
+    pageEdits,
+    groupsEdits,
     groupId,
     storeId,
     file,

@@ -368,6 +368,7 @@
         }
       },
       "ASSISTANT_CHANGED": "AI-assistenten endret denne siden. Endringene dine som ikke er lagret, beholdes: lagre for å slå dem sammen med assistentens endringer.",
+      "RESTORE_SESSION_DRAFT": "Du har endringer fra {time} som ikke ble lagret; denne nettleserfanen tok vare på dem. Vil du gjenopprette dem? Hvis ikke, slettes de.",
       "CATALOG_PENDING": "Temaendringer lagres når forhåndsvisningen av nettbutikken er lastet inn: den angir skjemaene de kontrolleres mot.",
       "SAVE_FAILED": "Siden kunne ikke lagres.",
       "SAVE_FORBIDDEN": "Du har ikke tilgang til å lagre: {parts}. Ingenting ble lagret.",
