@@ -174,7 +174,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref } from "vue";
+import { computed, inject, onUnmounted, ref, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcButton, VcHint, VcInput, VcSelect } from "@vc-shell/framework/ui";
 import { humanize } from "../schema";
@@ -254,8 +254,9 @@ const tokenOptionLabel = (x: TokenOption) => (x.unknown ? [x.label, t(`${THEME}.
 // It shows only while the token still has the value it had after the input, so a value changed from elsewhere shows instead.
 const typed = ref<{ token: string; text: string; value: string | null }>();
 
-const inputText = ({ token }: StyleField) =>
-  typed.value?.token === token && typed.value.value === (values.value[token] ?? null) ? typed.value.text : (values.value[token] ?? "");
+const typedShown = (token: string) => (typed.value?.token === token && typed.value.value === (values.value[token] ?? null) ? typed.value : undefined);
+
+const inputText = ({ token }: StyleField) => typedShown(token)?.text ?? values.value[token] ?? "";
 
 const invalid = (field: StyleField) => {
   const text = inputText(field);
@@ -267,7 +268,12 @@ const rangeHint = ({ type }: StyleField) => {
   return range ? t(`${THEME}.STYLE_RANGE`, range) : undefined;
 };
 
-// A value out of range stays in the field only: the preview and a save keep the token's last valid value.
+// A value out of range stays in the field only: the preview keeps the token's last valid value. A save would store
+// that value while the field shows another, so the designer saves nothing until the field is corrected or left.
+const outOfRange = computed(() => fields.value.find((field) => !!typedShown(field.token) && invalid(field))?.label);
+watchEffect(() => props.look.styles.markOutOfRange(outOfRange.value));
+onUnmounted(() => props.look.styles.markOutOfRange(undefined));
+
 function input({ token, type }: StyleField, text: string | null) {
   const value = text ? normalizeStyleValue(type, text) || null : null;
   const valid = !value || !styleValueError(type, value);

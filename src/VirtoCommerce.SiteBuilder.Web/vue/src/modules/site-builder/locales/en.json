@@ -473,6 +473,7 @@
         "FONT_FILE_LIMIT": "A font has at most {max} files. A file of a weight and style it has replaces that file.",
         "STYLE_DEFAULT": "Storefront's own",
         "STYLE_RANGE": "From {min}px to {max}px, or the equivalent in rem.",
+        "STYLE_RANGE_SAVE": "Nothing was saved: {style} is out of range. Correct or clear it, then save.",
         "STYLE_UNKNOWN": "not a style of this storefront",
         "SHADOW": "Shadow of blocks",
         "STYLES_AGENT_HINT": "You can change more styles through an AI agent connected to the back office (MCP): single components, text sizes and spacing.",

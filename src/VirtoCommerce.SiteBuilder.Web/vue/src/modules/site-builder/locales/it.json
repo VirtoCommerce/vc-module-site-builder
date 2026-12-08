@@ -473,6 +473,7 @@
         "FONT_FILE_LIMIT": "Un font può avere al massimo {max} file. Un file con uno spessore e uno stile che ha già sostituisce quello precedente.",
         "STYLE_DEFAULT": "Come il negozio",
         "STYLE_RANGE": "Da {min}px a {max}px, o l'equivalente in rem.",
+        "STYLE_RANGE_SAVE": "Non è stato salvato nulla: {style} è fuori dall'intervallo consentito. Correggi o cancella il valore, poi salva.",
         "STYLE_UNKNOWN": "non presente tra gli stili dello storefront",
         "SHADOW": "Ombra dei blocchi",
         "STYLES_AGENT_HINT": "Puoi modificare altri stili con un agente IA collegato al back office (MCP): singoli componenti, dimensioni del testo e spaziature.",

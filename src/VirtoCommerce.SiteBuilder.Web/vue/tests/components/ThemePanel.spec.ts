@@ -189,6 +189,26 @@ describe("ThemePanel: styles", () => {
     expect(input.attributes("aria-invalid")).not.toBe("true");
   });
 
+  it("names the field that shows a value out of range, so that a save does not store the token's other value; leaving the field ends it", async () => {
+    const { wrapper, look } = await mountStyles({ tokens: { vc_radius: "4px" } });
+    const input = wrapper.find('[data-style-token="vc_radius"] input');
+
+    await input.setValue("20");
+    expect(look.styles.outOfRange.value).toBeUndefined();
+
+    await input.setValue("200");
+    expect(look.draft.value?.styles).toEqual({ tokens: { vc_radius: "20px" } });
+    expect(look.styles.outOfRange.value).toBe("Corner radius");
+
+    await input.trigger("blur");
+    expect((input.element as HTMLInputElement).value).toBe("20px");
+    expect(look.styles.outOfRange.value).toBeUndefined();
+
+    await input.setValue("200");
+    wrapper.unmount();
+    expect(look.styles.outOfRange.value).toBeUndefined();
+  });
+
   it("a value the storefront has no style for can be cleared, which a save would refuse", async () => {
     const { wrapper, look } = await mountStyles({ tokens: { vc_gone: "3px", vc_radius: "4px" } });
     const field = wrapper.find('[data-style-token="vc_gone"]');

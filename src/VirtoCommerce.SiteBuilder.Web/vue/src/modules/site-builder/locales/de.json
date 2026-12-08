@@ -473,6 +473,7 @@
         "FONT_FILE_LIMIT": "Eine Schrift hat höchstens {max} Dateien. Eine Datei mit einer Stärke und einem Stil, die sie schon hat, ersetzt die bisherige.",
         "STYLE_DEFAULT": "Wie in der Storefront",
         "STYLE_RANGE": "Von {min}px bis {max}px oder entsprechend in rem.",
+        "STYLE_RANGE_SAVE": "Es wurde nichts gespeichert: {style} liegt außerhalb des zulässigen Bereichs. Korrigieren oder leeren Sie den Wert und speichern Sie dann.",
         "STYLE_UNKNOWN": "kein Stil der Storefront",
         "SHADOW": "Schatten der Blöcke",
         "STYLES_AGENT_HINT": "Weitere Stile können Sie über einen mit dem Backoffice verbundenen KI-Agenten (MCP) ändern: einzelne Komponenten, Textgrößen und Abstände.",

@@ -473,6 +473,7 @@
         "FONT_FILE_LIMIT": "Uma fonte tem no máximo {max} arquivos. Um arquivo com um peso e um estilo que ela já tem substitui o anterior.",
         "STYLE_DEFAULT": "Como na loja",
         "STYLE_RANGE": "De {min}px a {max}px, ou o equivalente em rem.",
+        "STYLE_RANGE_SAVE": "Nada foi salvo: {style} está fora do intervalo permitido. Corrija ou limpe o valor e salve novamente.",
         "STYLE_UNKNOWN": "não é um estilo da loja",
         "SHADOW": "Sombra dos blocos",
         "STYLES_AGENT_HINT": "Você pode mudar mais estilos com um agente de IA conectado ao back office (MCP): componentes específicos, tamanhos de texto e espaçamentos.",

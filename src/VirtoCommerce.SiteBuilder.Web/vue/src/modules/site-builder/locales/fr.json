@@ -473,6 +473,7 @@
         "FONT_FILE_LIMIT": "Une police a au plus {max} fichiers. Un fichier d'une graisse et d'un style qu'elle a déjà remplace l'ancien.",
         "STYLE_DEFAULT": "Comme la boutique",
         "STYLE_RANGE": "De {min}px à {max}px, ou l'équivalent en rem.",
+        "STYLE_RANGE_SAVE": "Rien n'a été enregistré : {style} est hors de la plage autorisée. Corrigez ou effacez la valeur, puis enregistrez.",
         "STYLE_UNKNOWN": "absent des styles de la boutique",
         "SHADOW": "Ombre des blocs",
         "STYLES_AGENT_HINT": "Vous pouvez modifier d'autres styles avec un agent IA connecté au back-office (MCP) : composants isolés, tailles de texte et espacements.",
