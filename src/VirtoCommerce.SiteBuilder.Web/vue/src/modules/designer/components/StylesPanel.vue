@@ -46,8 +46,9 @@
             size="small"
             :label="$t('SITE_BUILDER.DESIGNER.THEME.FONT_FAMILY')"
             :placeholder="newFont.source === 'google' ? 'Open Sans' : 'Acme Sans'"
-            :error="!!newFont.family && !familyValid"
-            :error-message="$t('SITE_BUILDER.DESIGNER.THEME.FONT_FAMILY_ERROR')"
+            :hint="$t('SITE_BUILDER.DESIGNER.THEME.FONT_FAMILY_ERROR')"
+            :error="familyError"
+            :error-message="familyError ? $t('SITE_BUILDER.DESIGNER.THEME.FONT_FAMILY_ERROR') : undefined"
           />
         </div>
         <div
@@ -138,8 +139,9 @@
           :placeholder="$t('SITE_BUILDER.DESIGNER.THEME.STYLE_DEFAULT')"
           size="small"
           clearable
-          :error="!!values[field.token] && styleValueError(field.type, normalizeStyleValue(field.type, values[field.token]))"
-          :error-message="$t('SITE_BUILDER.DESIGNER.THEME.STYLE_RANGE', styleRange(field.type) ?? {})"
+          :hint="rangeHint(field)"
+          :error="invalid(field)"
+          :error-message="invalid(field) ? rangeHint(field) : undefined"
           @update:model-value="input(field, $event as string | null)"
           @blur="typed = undefined"
         />
@@ -249,16 +251,28 @@ const tokenOptionValue = (x: TokenOption) => x.value;
 const tokenOptionLabel = (x: TokenOption) => (x.unknown ? [x.label, t(`${THEME}.UNKNOWN_TOKEN`)].join(" · ") : x.label);
 
 // The input keeps the text typed while the preview gets it with its unit: "1" shown as "1px" would become "1px2".
-// It shows only while the token still has the value it sent, so a value changed from elsewhere shows instead.
+// It shows only while the token still has the value it had after the input, so a value changed from elsewhere shows instead.
 const typed = ref<{ token: string; text: string; value: string | null }>();
 
 const inputText = ({ token }: StyleField) =>
   typed.value?.token === token && typed.value.value === (values.value[token] ?? null) ? typed.value.text : (values.value[token] ?? "");
 
+const invalid = (field: StyleField) => {
+  const text = inputText(field);
+  return !!text && styleValueError(field.type, normalizeStyleValue(field.type, text));
+};
+
+const rangeHint = ({ type }: StyleField) => {
+  const range = styleRange(type);
+  return range ? t(`${THEME}.STYLE_RANGE`, range) : undefined;
+};
+
+// A value out of range stays in the field only: the preview and a save keep the token's last valid value.
 function input({ token, type }: StyleField, text: string | null) {
   const value = text ? normalizeStyleValue(type, text) || null : null;
-  typed.value = text ? { token, text, value } : undefined;
-  props.look.styles.setToken(token, value);
+  const valid = !value || !styleValueError(type, value);
+  typed.value = text ? { token, text, value: valid ? value : (values.value[token] ?? null) } : undefined;
+  if (valid) props.look.styles.setToken(token, value);
 }
 
 const newFont = ref<{ source: ThemeFont["source"]; family: string; weights: number[]; italic: boolean }>({
@@ -268,6 +282,7 @@ const newFont = ref<{ source: ThemeFont["source"]; family: string; weights: numb
   italic: false,
 });
 const familyValid = computed(() => FONT_FAMILY.test(newFont.value.family.trim()));
+const familyError = computed(() => !!newFont.value.family && !familyValid.value);
 const fontsFull = computed(() => fonts.value.length >= MAX_FONTS && !fonts.value.some((x) => x.family === newFont.value.family.trim()));
 const filesFull = computed(() => {
   const { source, family, weights, italic } = newFont.value;

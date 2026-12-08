@@ -147,6 +147,48 @@ describe("ThemePanel: styles", () => {
     expect((input.element as HTMLInputElement).value).toBe("12px");
   });
 
+  it("marks no valid or empty field invalid, and shows a length's range and the font family's rule as hints", async () => {
+    const { wrapper } = await mountStyles({ tokens: { vc_radius: "4px" } });
+    const radius = wrapper.find('[data-style-token="vc_radius"]');
+    const family = wrapper.find("[data-font-family]");
+
+    expect(radius.find("input").attributes("aria-invalid")).not.toBe("true");
+    expect(radius.text()).toContain("From 0px to 64px, or the equivalent in rem.");
+    expect(family.find("input").attributes("aria-invalid")).not.toBe("true");
+    expect(family.text()).toContain("Only Latin letters, digits and spaces.");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+
+    await family.find("input").setValue("Acme Sans 2");
+    expect(family.find("input").attributes("aria-invalid")).not.toBe("true");
+
+    await family.find("input").setValue("Acme-Sans");
+    expect(family.find("input").attributes("aria-invalid")).toBe("true");
+  });
+
+  it("keeps a value out of range in the field only, marked invalid: the draft and the preview keep the last valid one", async () => {
+    const { wrapper, look } = await mountStyles({ tokens: { vc_radius: "4px" } });
+    const input = wrapper.find('[data-style-token="vc_radius"] input');
+
+    await input.setValue("-0");
+
+    expect((input.element as HTMLInputElement).value).toBe("-0");
+    expect(input.attributes("aria-invalid")).toBe("true");
+    expect(look.draft.value?.styles).toEqual({ tokens: { vc_radius: "4px" } });
+    expect(look.dirty.value).toBe(false);
+
+    await input.setValue("100");
+    expect(look.draft.value?.styles).toEqual({ tokens: { vc_radius: "4px" } });
+
+    await input.setValue("8");
+    expect(look.draft.value?.styles).toEqual({ tokens: { vc_radius: "8px" } });
+    expect(input.attributes("aria-invalid")).not.toBe("true");
+
+    await input.setValue("-0");
+    await input.trigger("blur");
+    expect((input.element as HTMLInputElement).value).toBe("8px");
+    expect(input.attributes("aria-invalid")).not.toBe("true");
+  });
+
   it("a value the storefront has no style for can be cleared, which a save would refuse", async () => {
     const { wrapper, look } = await mountStyles({ tokens: { vc_gone: "3px", vc_radius: "4px" } });
     const field = wrapper.find('[data-style-token="vc_gone"]');
