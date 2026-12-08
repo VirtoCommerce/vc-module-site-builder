@@ -722,10 +722,8 @@ const mode = ref<(typeof modes)[number]["id"]>("sections");
 // A shared component can't hold another one, and its Save covers only the component, so it has no Shared or Theme tab.
 const shownModes = computed(() => modes.filter((m) => (m.id !== "shared" && m.id !== "theme") || (!designer.shared.value && (m.id !== "theme" || mayEditTheme))));
 const rules = useTemplateRules();
-// The shell signs out on a 401 and takes the blade with its edits, so they are kept in the tab and offered once the user is back.
 const { user } = useUser();
-// A shared component's designer saves the component alone: the theme look and the template rules are the designer's it was opened from.
-// It is told by what the blade was opened for: a component that fails to load still leaves the look loaded.
+// The look and the rules are kept by the page designer, not by a shared component's, even one that fails to load.
 const openedForShared = ref(false);
 const outsideShared = (source: EditsSource): EditsSource => ({ ...source, key: () => (openedForShared.value ? undefined : source.key()) });
 const keptEdits = useKeptEdits(
@@ -1539,6 +1537,8 @@ async function discardChanges() {
 
 async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] }) {
   discarding.value = undefined;
+  // Taken now: a reload that fails leaves the page without a key, and its kept copy would outlive the discard.
+  const given = keptEdits.held();
   const drafts = choice.page || choice.theme.length > 0;
   const removed = removedParts(discardChoices.value, [...(choice.page ? (["page"] as const) : []), ...choice.theme]).map((x) => x.part);
   const removedTemplate = removed.includes("page") ? designer.templateKey.value : undefined;
@@ -1558,7 +1558,11 @@ async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] 
     rules.loaded.value ? rules.reload().catch(() => undefined) : undefined,
     removedTemplate ? loadTemplateKeys() : undefined,
   ]);
-  await reopen();
+  try {
+    await reopen();
+  } finally {
+    keptEdits.drop(given);
+  }
   if (failed) notification.error(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARD_FAILED"));
   else if (drafts) notification.success(t("SITE_BUILDER.DESIGNER.HISTORY.DISCARDED"));
 }
@@ -1733,7 +1737,7 @@ useBeforeUnload(unsaved);
 // Returning true keeps the blade open.
 onBeforeClose(async () => {
   if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.DISCARD")))) return true;
-  keptEdits.stop();
+  keptEdits.giveUp();
   return false;
 });
 
@@ -2068,7 +2072,6 @@ async function createAndOpenTemplate() {
     }
     creating.value = undefined;
     templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
-    // The new template opens as saved, so there is nothing unsaved to ask about.
     look.revert();
     if (rules.dirty.value) await rules.load(storeId, theme).catch(() => undefined);
     if ((await openTemplate(file(key))) === "template") await enterTemplate();

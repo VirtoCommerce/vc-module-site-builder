@@ -105,7 +105,7 @@ export function useThemeLook() {
     take: () => ({ look: clone(look.value), eTags: { ...eTags } }),
     give: (kept) => {
       look.value = clone(kept.look);
-      eTags = { ...eTags, ...kept.eTags };
+      eTags = { ...kept.eTags };
       steps.value = [];
       lastEdited = undefined;
     },

@@ -907,7 +907,7 @@ describe("edits kept through a lost session, put back", () => {
     expect((saves()[0].body as { themeFiles: { path: string; eTag: string }[] }).themeFiles.map((x) => [x.path, x.eTag])).toEqual([[header, '"h0"']]);
   });
 
-  it("put back the theme look with the versions it was made against, the others as read now, and nothing to undo", async () => {
+  it("put back the theme look with the versions it was made against, and nothing to undo", async () => {
     const palette = "default/config/palette.json";
     const dark = "default/config/palette.dark.json";
     const look = scope.run(() => useThemeLook())!;
@@ -916,21 +916,20 @@ describe("edits kept through a lost session, put back", () => {
     look.setColor("dark", "primary", "#445566");
     const kept = look.unsavedEdits.take();
 
-    // the dark palette changed since, and its edits were kept with no version
-    platform.on("GET", "/api/site-builder/designer/theme-file", (request: Request) =>
-      request.query.path === dark ? { path: dark, content: "{}", eTag: '"d1"' } : themeFileAnswer(themeFiles)(request),
-    );
+    // both palettes changed since
+    platform.on("GET", "/api/site-builder/designer/theme-file", (request: Request) => ({ path: request.query.path, content: "{}", eTag: '"changed"' }));
     const now = scope.run(() => useThemeLook())!;
     await now.load(STORE, "default");
-    now.unsavedEdits.give({ look: kept.look, eTags: { [palette]: '"p0"' } });
+    now.unsavedEdits.give(kept);
 
     expect(now.look.value.light).toEqual({ primary: "#112233" });
     expect(now.look.value.dark).toEqual({ primary: "#445566" });
     expect(now.canUndoColors.value).toBe(false);
     expect(now.pending().map((x) => [x.file.path, x.file.eTag])).toEqual([
-      [palette, '"p0"'],
-      [dark, '"d1"'],
+      [palette, kept.eTags[palette]],
+      [dark, kept.eTags[dark]],
     ]);
+    expect(Object.values(kept.eTags)).not.toContain('"changed"');
   });
 
   it("put back the template rules with the version they were made against", async () => {

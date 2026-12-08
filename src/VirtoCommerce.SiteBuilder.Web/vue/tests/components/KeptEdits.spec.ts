@@ -162,7 +162,7 @@ describe("unsaved edits kept in the tab", () => {
   });
 
   it("go when the designer closes with them given up, and stay when it is kept open", async () => {
-    const { designer } = await openPage();
+    const { wrapper, designer } = await openPage();
     edit(designer, "Mine");
     await paused();
     const beforeClose = blade.onBeforeClose.mock.calls[0][0];
@@ -173,6 +173,33 @@ describe("unsaved edits kept in the tab", () => {
 
     popup.confirm = true;
     expect(await beforeClose()).toBe(false);
+    wrapper.unmount();
+    expect(kept()).toBeNull();
+  });
+
+  it("are kept again from the next edit when another blade refuses the close they were given up for", async () => {
+    const { designer } = await openPage();
+    edit(designer, "Mine");
+    await paused();
+
+    expect(await blade.onBeforeClose.mock.calls[0][0]()).toBe(false);
+    edit(designer, "Mine, still open");
+    await paused();
+
+    expect(kept()?.value.doc).toEqual(titled("Mine, still open"));
+  });
+
+  it("go when they are discarded, even when the page then fails to load", async () => {
+    const { wrapper, designer } = await openPage();
+    edit(designer, "Mine");
+    await paused();
+    platform.on("GET", `${GROUP}/content`, status(500, "Internal Server Error"));
+
+    await (wrapper.findComponent(VcBlade).props("toolbarItems") as IBladeToolbar[]).find((x) => x.id === "discard")!.clickHandler!();
+    await flushPromises();
+    await paused();
+
+    expect(designer.loadError.value).toBeTruthy();
     expect(kept()).toBeNull();
   });
 });

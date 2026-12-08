@@ -21,7 +21,7 @@ export interface KeptEdits {
 }
 
 const PREFIX = "vc-page-designer-unsaved-edits";
-// what a kept value is shaped as; one kept by another version is not offered
+// The shape of a kept value: one kept in another format is not offered.
 const FORMAT = 1;
 
 function read(storage: Storage, key: string): { savedAt: Date; value: unknown } | undefined {
@@ -51,7 +51,7 @@ export function useKeptEdits(userId: () => string | undefined, sources: EditsSou
   // Kept edits are offered before anything is written over them: until then nothing is kept under their key.
   const offered = new Set<string>();
   const asked = new Set<string>();
-  let stopped = false;
+  let givenUp = false;
   const userPrefix = () => {
     const user = userId();
     return user ? `${PREFIX}/${user}/` : undefined;
@@ -62,20 +62,33 @@ export function useKeptEdits(userId: () => string | undefined, sources: EditsSou
     return prefix && key ? prefix + key : undefined;
   };
 
+  // A document that loads after the kept edits were looked for, with none kept, is kept from its first edit.
+  function keptFromNow(key: string) {
+    if (offered.has(key)) return true;
+    if (asked.has(key) || read(storage, key)) return false;
+    offered.add(key);
+    return true;
+  }
+
   function persist() {
-    if (stopped) return;
     for (const source of sources) {
       const key = keyOf(source);
-      if (!key || !offered.has(key)) continue;
+      if (!key || !keptFromNow(key)) continue;
       if (source.dirty()) keep(storage, key, source.take());
       else storage.removeItem(key);
     }
   }
   const persistSoon = debounce(persist, 300);
-  watch(() => JSON.stringify(sources.map((source) => [keyOf(source), source.dirty() ? source.take() : null])), persistSoon);
-  onScopeDispose(() => persistSoon.flush());
+  watch(
+    () => JSON.stringify(sources.map((source) => [keyOf(source), source.dirty() ? source.take() : null])),
+    () => {
+      givenUp = false;
+      persistSoon();
+    },
+  );
+  onScopeDispose(() => (givenUp ? drop() : persistSoon.flush()));
 
-  // The tab is this user's now: what another user left in it is never offered.
+  // The tab is this user's now: another user's unsaved edits do not stay in it.
   function forgetOtherUsers() {
     const mine = userPrefix();
     if (!mine) return;
@@ -109,7 +122,6 @@ export function useKeptEdits(userId: () => string | undefined, sources: EditsSou
       try {
         edits.source.give(edits.value);
       } catch {
-        // edits the document cannot take are not kept
         storage.removeItem(edits.key);
       }
     }
@@ -129,7 +141,7 @@ export function useKeptEdits(userId: () => string | undefined, sources: EditsSou
     persist();
   }
 
-  /** The keys of the open documents' kept edits; edits not offered yet are not theirs. */
+  /** The keys of the open documents' kept edits, only those already offered. */
   function held(): string[] {
     return sources.map(keyOf).filter((key): key is string => !!key && offered.has(key));
   }
@@ -140,11 +152,14 @@ export function useKeptEdits(userId: () => string | undefined, sources: EditsSou
     keys.forEach((key) => storage.removeItem(key));
   }
 
-  /** Nothing is kept any more, as the designer closes with its edits given up. */
-  function stop() {
-    drop();
-    stopped = true;
+  /**
+   * The edits are given up as the designer closes: their kept copies go when it does. An edit made first keeps them again, as another blade
+   * may refuse the close and leave the designer open.
+   */
+  function giveUp() {
+    persistSoon.cancel();
+    givenUp = true;
   }
 
-  return { found, restore, discard, flush, held, drop, stop };
+  return { found, restore, discard, flush, held, drop, giveUp };
 }

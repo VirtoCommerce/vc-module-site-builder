@@ -33,21 +33,21 @@ const keep = (key: string, value: unknown, format = 1) => sessionStorage.setItem
 afterEach(() => vi.useRealTimers());
 
 describe("useKeptEdits", () => {
-  it("keeps nothing for a document until its kept edits have been looked for", async () => {
+  it("writes over no kept edits before they are offered, and keeps a document with none from its first edit", async () => {
     vi.useFakeTimers();
     const page = source("s/page/1");
-    const { kept } = setUp(page);
+    const look = source("s/default/look");
+    keep("s/page/1", "kept");
+    const { kept } = setUp(page, look);
 
     page.value.value = "edited";
+    look.value.value = "edited";
     await nextTick();
     vi.runAllTimers();
-    expect(stored("s/page/1")).toBeUndefined();
 
-    expect(kept.found()).toEqual([]);
-    page.value.value = "edited again";
-    await nextTick();
-    vi.runAllTimers();
-    expect(stored("s/page/1")).toBe("edited again");
+    expect(stored("s/page/1")).toBe("kept");
+    expect(stored("s/default/look")).toBe("edited");
+    expect(kept.found().map((x) => x.value)).toEqual(["kept"]);
   });
 
   it("returns kept edits once, gives them back on restore, and keeps them from then on", () => {
@@ -137,12 +137,12 @@ describe("useKeptEdits", () => {
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
   });
 
-  it("drops only the kept edits it has offered, and after stop keeps nothing, not even on dispose", () => {
+  it("drops only the kept edits it has offered", () => {
     const page = source("s/page/1");
     const look = source("s/default/look");
     keep("s/default/look", "kept");
     look.open.value = false;
-    const { kept, scope } = setUp(page, look);
+    const { kept } = setUp(page, look);
     kept.found();
     page.value.value = "edited";
     kept.flush();
@@ -151,8 +151,23 @@ describe("useKeptEdits", () => {
     kept.drop();
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
     expect(stored("s/default/look")).toBe("kept");
+  });
 
-    kept.stop();
+  it("drops the edits given up when its scope ends, and keeps them again after an edit made first", async () => {
+    vi.useFakeTimers();
+    const page = source("s/page/1");
+    const { kept, scope } = setUp(page);
+    kept.found();
+    page.value.value = "edited";
+    kept.flush();
+
+    kept.giveUp();
+    page.value.value = "edited after a close that did not happen";
+    await nextTick();
+    vi.runAllTimers();
+    expect(stored("s/page/1")).toBe("edited after a close that did not happen");
+
+    kept.giveUp();
     scope.stop();
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
   });
