@@ -43,6 +43,7 @@ public class PreviewAuthController(IPreviewAuthCodeService previewAuthCodeServic
     [ProducesResponseType(typeof(PreviewPageLink), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PreviewPageLink>> CreatePageLink([FromBody] PreviewPageLinkRequest request, CancellationToken cancellationToken = default)
     {
         if (request == null)

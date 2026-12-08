@@ -1,4 +1,6 @@
+using System;
 using System.Security.Claims;
+using System.Text;
 using System.Threading.Tasks;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Models;
@@ -11,6 +13,7 @@ namespace VirtoCommerce.SiteBuilder.Tests;
 public class SiteBuilderPreviewAccessServiceTests
 {
     private const string StoreId = "B2B-store";
+    private const string OtherStoreId = "Electronics";
 
     private static readonly ClaimsPrincipal Editor = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "editor")], "test"));
 
@@ -45,6 +48,50 @@ public class SiteBuilderPreviewAccessServiceTests
     }
 
     [Theory]
+    [InlineData("page-1")]
+    [InlineData("group-1")]
+    public async Task CreatePageLinkAsync_PageOrGroupOfTheStore_GetsALink(string pageId)
+    {
+        var result = await Service(StoreId).CreatePageLinkAsync(Request(pageId), Editor, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SiteBuilderOperationStatus.Succeeded, result.Status);
+        Assert.Equal(pageId, Service(StoreId).ReadPageLink(StoreId, result.Value.PageId));
+    }
+
+    [Theory]
+    [InlineData("other-page")]
+    [InlineData("other-group")]
+    [InlineData("no-such-page")]
+    public async Task CreatePageLinkAsync_PageOfAnotherStoreOrNone_IsNotFoundAndSignsNothing(string pageId)
+    {
+        var result = await Service(StoreId).CreatePageLinkAsync(Request(pageId), Editor, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SiteBuilderOperationStatus.NotFound, result.Status);
+        Assert.Null(result.Value);
+    }
+
+    [Fact]
+    public async Task CreatePageLinkAsync_ContentFileOfTheStore_GetsALink()
+    {
+        var documentId = DocumentId(StoreId, "pages/about.page-draft");
+
+        var result = await Service(StoreId).CreatePageLinkAsync(Request(documentId), Editor, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SiteBuilderOperationStatus.Succeeded, result.Status);
+        Assert.Equal(documentId, Service(StoreId).ReadPageLink(StoreId, result.Value.PageId));
+    }
+
+    [Fact]
+    public async Task CreatePageLinkAsync_ContentFileOfAnotherStore_IsNotFound()
+    {
+        var result = await Service(StoreId).CreatePageLinkAsync(Request(DocumentId(OtherStoreId, "pages/about.page-draft")), Editor,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(SiteBuilderOperationStatus.NotFound, result.Status);
+        Assert.Null(result.Value);
+    }
+
+    [Theory]
     [InlineData("group-1")]
     [InlineData("preview.")]
     [InlineData("preview.not-a-protected-payload")]
@@ -61,9 +108,18 @@ public class SiteBuilderPreviewAccessServiceTests
         Assert.False(await Service(StoreId).CanPreviewAsync(null, StoreId));
     }
 
+    private static readonly SiteBuilderPage[] Pages =
+    [
+        new() { Id = "page-1", GroupId = "group-1", StoreId = StoreId },
+        new() { Id = "other-page", GroupId = "other-group", StoreId = OtherStoreId },
+    ];
+
     private static PreviewPageLinkOperationRequest Request(string pageId) => new() { StoreId = StoreId, PageId = pageId };
 
+    private static string DocumentId(string storeId, string relativeUrl) =>
+        Convert.ToBase64String(Encoding.ASCII.GetBytes($"{storeId}::pages::{relativeUrl}")).Replace('=', '-');
+
     private static SiteBuilderPreviewAccessService Service(string readerStoreId) =>
-        new(new FakeAuthorizationService(readerStoreId, Permissions.Read), RequestValidators.Stores(StoreId), TestServices.DataProtection,
-            null, null);
+        TestServices.PreviewAccess(new FakeAuthorizationService(readerStoreId, Permissions.Read), storeRequestValidator: RequestValidators.Stores(StoreId),
+            pages: Pages);
 }

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentValidation;
@@ -52,12 +54,50 @@ internal static class TestServices
     /// <summary>One data protection key for every service it makes, as one platform has: a link one makes the others read.</summary>
     public static IDataProtectionProvider DataProtection { get; } = new EphemeralDataProtectionProvider();
 
-    /// <summary>Signs preview links; visitors have no member, so only a public page shows to them.</summary>
+    /// <summary>
+    /// Signs preview links; visitors have no member, so only a public page shows to them. Without <paramref name="pages"/>, every id is a page
+    /// of the store it is asked for.
+    /// </summary>
     public static SiteBuilderPreviewAccessService PreviewAccess(IAuthorizationService authorizationService = null, IMemberService memberService = null,
-        Func<UserManager<ApplicationUser>> userManagerFactory = null, IValidator<SiteBuilderStoreRequest> storeRequestValidator = null) =>
+        Func<UserManager<ApplicationUser>> userManagerFactory = null, IValidator<SiteBuilderStoreRequest> storeRequestValidator = null,
+        IReadOnlyCollection<SiteBuilderPage> pages = null) =>
         new(authorizationService ?? new FakeAuthorizationService(true), storeRequestValidator ?? RequestValidators.Stores(), DataProtection,
             userManagerFactory ?? (() => throw new NotSupportedException("No member is looked up here.")),
-            memberService ?? new Mock<IMemberService>(MockBehavior.Strict).Object);
+            memberService ?? new Mock<IMemberService>(MockBehavior.Strict).Object,
+            PageSearch(pages), GroupSearch(pages));
+
+    private static ISiteBuilderPageSearchService PageSearch(IReadOnlyCollection<SiteBuilderPage> pages)
+    {
+        var search = new Mock<ISiteBuilderPageSearchService>();
+        search
+            .Setup(x => x.SearchAsync(It.IsAny<SiteBuilderPageSearchCriteria>(), It.IsAny<bool>()))
+            .ReturnsAsync((SiteBuilderPageSearchCriteria criteria, bool _) =>
+            {
+                var results = pages?.Where(x => x.StoreId == criteria.StoreId && criteria.ObjectIds.Contains(x.Id)).ToList()
+                    ?? criteria.ObjectIds.Select(x => new SiteBuilderPage { Id = x, StoreId = criteria.StoreId }).ToList();
+                return new SiteBuilderPageSearchResult { TotalCount = results.Count, Results = results };
+            });
+
+        return search.Object;
+    }
+
+    private static IGroupedPageSearchService GroupSearch(IReadOnlyCollection<SiteBuilderPage> pages)
+    {
+        var search = new Mock<IGroupedPageSearchService>();
+        search
+            .Setup(x => x.SearchAsync(It.IsAny<SiteBuilderPageSearchCriteria>(), It.IsAny<bool>()))
+            .ReturnsAsync((SiteBuilderPageSearchCriteria criteria, bool _) =>
+            {
+                var results = (pages ?? [])
+                    .Where(x => x.StoreId == criteria.StoreId && criteria.ObjectIds.Contains(x.GroupId))
+                    .Select(x => new GroupedSiteBuilderPage { Id = x.GroupId, StoreId = x.StoreId })
+                    .DistinctBy(x => x.Id)
+                    .ToList();
+                return new GroupedSiteBuilderPageSearchResult { TotalCount = results.Count, Results = results };
+            });
+
+        return search.Object;
+    }
 
     /// <summary>The page id of a preview link an editor of the store made.</summary>
     public static async Task<string> PageLinkAsync(string storeId, string pageId) =>
