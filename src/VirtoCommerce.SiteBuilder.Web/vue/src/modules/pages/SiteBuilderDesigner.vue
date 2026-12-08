@@ -2110,6 +2110,7 @@ watch([() => designer.themeStatus.value, themeName], async ([status, theme]) => 
       .catch((e) => {
         if (request !== themeFilesRead) return;
         designer.customSectionTypes.value = readSavedCustomSections.keysOf(scope, status);
+        if (!designer.customSectionTypes.value) savedCustomSections.value = undefined;
         if (e instanceof ApiError && e.status === 403) customSectionsNotice.value = t("SITE_BUILDER.DESIGNER.CUSTOM_SECTIONS_LIST_FORBIDDEN");
       }),
   ]);
