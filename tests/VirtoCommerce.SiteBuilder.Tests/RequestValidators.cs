@@ -27,13 +27,13 @@ internal static class RequestValidators
 
     public static IValidator<SiteBuilderContentRequest> Content(IStoreService storeService) =>
         new SiteBuilderContentRequestValidator(new SiteBuilderStoreRequestValidator(storeService), new SiteBuilderContentFileValidator(),
-            new ThemeStorageFactory(storeService, null, null, null));
+            new ThemeStorageFactory(storeService, null, null, null, TestServices.ThemeMigration()));
 
     public static IValidator<DesignerSaveRequest> DesignerSave { get; } = new DesignerSaveRequestValidator(new DesignerPageValidator());
 
     public static IValidator<DesignerDiscardRequest> DesignerDiscard { get; } = new DesignerDiscardRequestValidator(new DesignerPageValidator());
 
-    private static ThemeStorageFactory Themes(params string[] storeIds) => new(StoreService(storeIds), null, null, null);
+    private static ThemeStorageFactory Themes(params string[] storeIds) => new(StoreService(storeIds), null, null, null, TestServices.ThemeMigration());
 
     private static FakeStoreService StoreService(params string[] storeIds) => new(storeIds.Select(id => new Store { Id = id, Name = id }).ToArray());
 }

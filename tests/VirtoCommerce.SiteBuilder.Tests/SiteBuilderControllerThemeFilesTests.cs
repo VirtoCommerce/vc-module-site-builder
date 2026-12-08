@@ -41,12 +41,12 @@ public class SiteBuilderControllerThemeFilesTests
 
     public SiteBuilderControllerThemeFilesTests()
     {
-        _themeStorageFactory = new ThemeStorageFactory(_live.StoreService, _live, _live, _live);
+        _themeStorageFactory = new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration());
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static string Theme(string path) => $"themes/s1/{path}";
+    private static string Theme(string path) => $"sitebuilder/s1/{path}";
 
     private static string Page(string path) => $"pages/s1/{path}";
 

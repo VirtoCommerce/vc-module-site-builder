@@ -36,12 +36,12 @@ public class SiteBuilderQueryServicesTests
     [Fact]
     public async Task ListTemplatesAsync_DefaultAndAlternateTemplates_TellsWhichArePublishedAndWhichHaveDrafts()
     {
-        _live.Files["themes/s1/default/templates/product.json"] = "{}";
-        _live.Files["themes/s1/default/templates/product.json-draft"] = "{}";
-        _live.Files["themes/s1/default/templates/product.with-video.json-draft"] = "{}";
-        _live.Files["themes/s1/default/templates/category.json"] = "{}";
-        _live.Files["themes/s1/default/templates/notes.txt"] = "";
-        _live.Files["themes/s1/default/templates/old/page.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.with-video.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/category.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/notes.txt"] = "";
+        _live.Files["sitebuilder/s1/default/templates/old/page.json"] = "{}";
 
         var result = await ContentQueries().ListTemplatesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
 
@@ -480,7 +480,7 @@ public class SiteBuilderQueryServicesTests
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _pages, _live, new FakeGitContentPolicy(enabled: false),
             null, null, null, null, Options.Create(new GitContentOptions()));
 
-    private ThemeStorageFactory Themes() => new(_stores, _live, _live, _live);
+    private ThemeStorageFactory Themes() => new(_stores, _live, _live, _live, TestServices.ThemeMigration());
 
     private SiteBuilderController Controller(bool git = false, IGitContentHistory history = null)
     {

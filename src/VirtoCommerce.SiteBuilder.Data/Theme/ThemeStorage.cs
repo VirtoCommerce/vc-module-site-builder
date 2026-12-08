@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using VirtoCommerce.ContentModule.Core.Services;
+using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.Platform.Core.Common;
 
@@ -12,8 +13,9 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
 {
     public const string TemplatesFolder = "templates";
     public const string TemplateRulesFile = "config/template_rules.json";
-    public const string HeaderGroupFile = "sections/header-group.json";
-    public const string FooterGroupFile = "sections/footer-group.json";
+    public const string SectionsFolder = "sections";
+    public const string HeaderGroupFile = SectionsFolder + "/header-group.json";
+    public const string FooterGroupFile = SectionsFolder + "/footer-group.json";
     public const string BrandFile = "config/brand.json";
     public const string SettingsDataFile = "config/settings_data.json";
     public const string PaletteFile = "config/palette.json";
@@ -49,6 +51,9 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     public static IReadOnlyList<string> PartFiles { get; } =
         [TemplateRulesFile, HeaderGroupFile, FooterGroupFile, BrandFile, SettingsDataFile, PaletteFile, DarkPaletteFile];
 
+    /// <summary>The folders only the builder writes to; of the config folder, which the theme ships with, it writes only <see cref="PartFiles"/>.</summary>
+    public static IReadOnlyList<string> BuilderFolders { get; } = [TemplatesFolder, SectionsFolder, CustomSectionsFolder, SnapshotsFolder, CatalogsFolder];
+
     public string ThemeName { get; } = themeName;
 
     /// <summary>
@@ -58,6 +63,24 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     /// <param name="file">The path relative to the theme folder.</param>
     public static bool IsThemeFile(string file) =>
         file != null && (PartFiles.Contains(file, StringComparer.Ordinal) || IsTemplateFile(file) || IsCustomSectionFile(file));
+
+    /// <summary>A file the builder writes, or a draft of one, or a folder of <see cref="BuilderFolders"/>, by its path inside the theme folder.</summary>
+    public static bool IsBuilderPath(string pathInTheme)
+    {
+        if (pathInTheme == null)
+        {
+            return false;
+        }
+
+        var path = pathInTheme.Trim('/');
+        if (path.EndsWith(ModuleConstants.DraftSuffix, StringComparison.Ordinal))
+        {
+            path = path[..^ModuleConstants.DraftSuffix.Length];
+        }
+
+        return PartFiles.Contains(path, StringComparer.Ordinal) ||
+               BuilderFolders.Any(folder => path == folder || path.StartsWith(folder + "/", StringComparison.Ordinal));
+    }
 
     public static string GetLockResource(string storeId) => $"SiteBuilder:Theme:{storeId}";
 

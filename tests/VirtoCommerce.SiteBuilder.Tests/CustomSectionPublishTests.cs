@@ -59,7 +59,7 @@ public sealed class CustomSectionPublishTests : IDisposable
 
     public CustomSectionPublishTests()
     {
-        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage);
+        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage, TestServices.ThemeMigration());
         _publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory), _lock,
             _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
             new ThemePaletteService(), TestServices.CustomSectionValidator());
@@ -500,7 +500,7 @@ public sealed class CustomSectionPublishTests : IDisposable
         new SchemaCatalogService(_storageFactory).SaveAsync(StoreId,
             $$"""{ "hash": "{{Catalog}}", "sections": { "product-info": {}{{sections}} }, "blocks": {}, "shared": {}{{kit}} }""", Ct);
 
-    private static string Theme(string path) => $"themes/{StoreId}/{path}";
+    private static string Theme(string path) => $"sitebuilder/{StoreId}/{path}";
 
     private static string TemplateOf(params string[] types) =>
         new JObject

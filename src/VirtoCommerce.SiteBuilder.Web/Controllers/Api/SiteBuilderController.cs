@@ -125,6 +125,24 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
         }
 
         [HttpGet]
+        [Route("theme/templates")]
+        public async Task<ActionResult<IList<ThemeTemplate>>> GetTemplates(string storeId, string theme)
+        {
+            var result = await contentQueryService.ListTemplatesAsync(ThemeQuery(storeId, theme), User, HttpContext.RequestAborted);
+
+            return result.Succeeded ? Ok(result.Value) : result.ToRefusal();
+        }
+
+        [HttpGet]
+        [Route("theme/custom-sections")]
+        public async Task<ActionResult<IList<string>>> GetCustomSectionTypes(string storeId, string theme)
+        {
+            var result = await contentQueryService.ListCustomSectionTypesAsync(ThemeQuery(storeId, theme), User, HttpContext.RequestAborted);
+
+            return result.Succeeded ? Ok(result.Value) : result.ToRefusal();
+        }
+
+        [HttpGet]
         [Route("objects")]
         public async Task<ActionResult> GetObjects(string storeId, string theme)
         {
@@ -1044,10 +1062,11 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
                 foreach (var file in files)
                 {
                     var type = file.Type.ToLowerInvariant();
-                    if (!providers.TryGetValue(type, out var storageProvider))
+                    var basePath = await themeStorageFactory.GetContentBasePathAsync(type, storeId, themeName, file.Path, cancellationToken);
+                    if (!providers.TryGetValue(basePath, out var storageProvider))
                     {
-                        storageProvider = blobContentStorageProviderFactory.CreateProvider(GetContentBasePath(storeId, type, themeName));
-                        providers[type] = storageProvider;
+                        storageProvider = blobContentStorageProviderFactory.CreateProvider(basePath);
+                        providers[basePath] = storageProvider;
                     }
                     var content = file.Content;
                     var targetPath = publishingService.GetRelativeDraftUrl(file.Path, draft);

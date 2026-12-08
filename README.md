@@ -247,8 +247,18 @@ To export or import, open **Settings → Platform → Export** (or **Import**) i
 Site Builder works with a vc-frontend theme in three places:
 
 * **Schemas and components** are part of the storefront build. Section, block, object and template schemas live in vc-frontend's `client-app/plugins/builder-preview/schemas/`; the components that render sections are registered in `client-app/shared/static-content/components/index.ts`.
-* **The schema catalog.** In the designer's preview the storefront sends its catalog: schemas, palette tokens, template rule conditions and built-in templates. The designer stores it in the theme's `catalogs/` folder, and the server validates and cleans page content against it. The MCP schema resources read it too.
-* **Theme state** that the designer edits is kept in the theme folder of the content storage (`Themes/{storeId}/{theme}/`):
+* **The schema catalog.** In the designer's preview the storefront sends its catalog: schemas, palette tokens, template rule conditions and built-in templates. The designer stores it in the `catalogs/` folder of the theme state (below), and the server validates and cleans page content against it. The MCP schema resources read it too.
+* **Theme state** that the designer edits and publishes is kept in the content storage under Site Builder's own root, `SiteBuilder/{storeId}/{theme}/`, and not in the theme folder `Themes/{storeId}/{theme}/`. A storefront deploy installs the theme package in a new folder and switches the store to it, so state kept in the old one would be lost, and the store would fall back to the package's defaults. Site Builder still reads the package's own files, such as `config/schemas/` and `config/builder_settings.json`, from the theme folder. To keep it elsewhere, map the `sitebuilder` content type. Site Builder adds the theme name to the path, as it does for `themes`, so leave `_theme` out:
+
+  ```json
+  "Content": {
+    "PathMappings": {
+      "sitebuilder": [ "SiteBuilder", "_storeId" ]
+    }
+  }
+  ```
+
+  A store whose theme folder holds state from an earlier version gets a copy of it in the new root the first time Site Builder opens the store's theme, if the root holds nothing for that theme yet. The platform log records the copy, and the theme folder keeps its files.
 
   ```text
   config/settings_data.json         theme settings
@@ -259,6 +269,7 @@ Site Builder works with a vc-frontend theme in three places:
   templates/                        catalog and page templates
   sections/header-group.json        header
   sections/footer-group.json        footer
+  custom-sections/                  custom section types
   catalogs/                         schema catalogs the storefront sent
   snapshots/                        published themes, per language
   ```

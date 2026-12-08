@@ -44,7 +44,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     public ThemeSnapshotServiceTests()
     {
         _stores = new FakeStoreService(_store);
-        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage);
+        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage, TestServices.ThemeMigration());
         _catalogs = new SchemaCatalogService(_storageFactory);
         _publisher = Publisher(new NoContentHistory());
         _snapshots = Snapshots(_cache);
@@ -763,7 +763,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     private TestThemeSnapshotService Snapshots(TestPlatformMemoryCache cache) =>
         new(_stores, _storageFactory, _publisher, cache, Options.Create(new ThemeSnapshotOptions()));
 
-    private static string Theme(string path) => $"themes/{StoreId}/{path}";
+    private static string Theme(string path) => $"sitebuilder/{StoreId}/{path}";
 
     private static string Record(int publication) => $"default/snapshots/{publication}/publication.json";
 

@@ -2,6 +2,7 @@ using VirtoCommerce.ContentModule.Core;
 using VirtoCommerce.ContentModule.Core.Services;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.StoreModule.Core.Model;
 using VirtoCommerce.StoreModule.Core.Services;
@@ -12,18 +13,25 @@ public class ThemeStorageFactory(
     IStoreService storeService,
     IContentPathResolver contentPathResolver,
     IBlobContentStorageProviderFactory blobContentStorageProviderFactory,
-    IPublishingService publishingService) : IThemeStorageFactory
+    IPublishingService publishingService,
+    ThemeStorageMigration themeStorageMigration) : IThemeStorageFactory
 {
     public virtual async Task<IThemeStorage> OpenAsync(string storeId)
     {
-        return Open(storeId, await GetThemeNameAsync(storeId));
+        return await OpenAsync(storeId, await GetThemeNameAsync(storeId));
     }
 
-    public virtual IThemeStorage Open(string storeId, string themeName)
+    public virtual async Task<IThemeStorage> OpenAsync(string storeId, string themeName, CancellationToken cancellationToken = default)
     {
-        var basePath = contentPathResolver.GetContentBasePath(ContentConstants.ContentTypes.Themes, storeId, themeName);
+        return CreateStorage(blobContentStorageProviderFactory.CreateProvider(await GetBuilderBasePathAsync(storeId, themeName, cancellationToken)), themeName);
+    }
 
-        return CreateStorage(blobContentStorageProviderFactory.CreateProvider(basePath), themeName);
+    public virtual async Task<string> GetContentBasePathAsync(string contentType, string storeId, string themeName, string path,
+        CancellationToken cancellationToken = default)
+    {
+        return IsBuilderPath(contentType, path)
+            ? await GetBuilderBasePathAsync(storeId, themeName, cancellationToken)
+            : contentPathResolver.GetContentBasePath(contentType, storeId, themeName);
     }
 
     public virtual async Task<string> GetThemeNameAsync(string storeId)
@@ -40,4 +48,20 @@ public class ThemeStorageFactory(
     {
         return new ThemeStorage(provider, publishingService, themeName);
     }
+
+    /// <summary>The builder's root is read only once the files it wrote to the theme folder before are copied there.</summary>
+    protected virtual async Task<string> GetBuilderBasePathAsync(string storeId, string themeName, CancellationToken cancellationToken)
+    {
+        var basePath = contentPathResolver.GetContentBasePath(ModuleConstants.Theme.ContentType, storeId, themeName);
+        var themeFolder = contentPathResolver.GetContentBasePath(ContentConstants.ContentTypes.Themes, storeId, themeName);
+        await themeStorageMigration.MigrateAsync(storeId, themeName, blobContentStorageProviderFactory.CreateProvider(themeFolder),
+            blobContentStorageProviderFactory.CreateProvider(basePath), cancellationToken);
+
+        return basePath;
+    }
+
+    protected virtual bool IsBuilderPath(string contentType, string path) =>
+        string.Equals(contentType, ContentConstants.ContentTypes.Themes, StringComparison.OrdinalIgnoreCase) &&
+        SiteBuilderContentPaths.IsInsideAThemeFolder(path ?? string.Empty) &&
+        ThemeStorage.IsBuilderPath(SiteBuilderContentPaths.GetPathInTheme(path));
 }

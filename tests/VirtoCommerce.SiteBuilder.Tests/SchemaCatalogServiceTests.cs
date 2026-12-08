@@ -14,7 +14,7 @@ public class SchemaCatalogServiceTests
 {
     private const string Catalog = """{"hash":"abcdefgh","sections":{},"blocks":{},"shared":{}}""";
     private const string CutOff = """{"hash":"abcdefgh","sect""";
-    private const string CurrentFile = "themes/s1/default/catalogs/current.json";
+    private const string CurrentFile = "sitebuilder/s1/default/catalogs/current.json";
 
     private static readonly string CatalogHash = Sha256(Catalog);
     private static readonly string CatalogFile = FileOf(CatalogHash);
@@ -453,9 +453,9 @@ public class SchemaCatalogServiceTests
         Assert.NotNull(await Service().GetAsync("s1", null, Ct));
     }
 
-    private SchemaCatalogService Service() => new(new ThemeStorageFactory(_storage.StoreService, _storage, _storage, _storage));
+    private SchemaCatalogService Service() => new(new ThemeStorageFactory(_storage.StoreService, _storage, _storage, _storage, TestServices.ThemeMigration()));
 
     private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    private static string FileOf(string hash) => $"themes/s1/default/catalogs/{hash}.json";
+    private static string FileOf(string hash) => $"sitebuilder/s1/default/catalogs/{hash}.json";
 }

@@ -48,7 +48,7 @@ public class CustomSectionSaveTests
 
     public CustomSectionSaveTests()
     {
-        _themes = new ThemeStorageFactory(_live.StoreService, _live, _live, _live);
+        _themes = new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration());
         _pages.SeedGroup(new GroupedSiteBuilderPage { Id = "g1", StoreId = "s1", Pages = [new SiteBuilderPage { Id = "p1", StoreId = "s1", Status = ModuleConstants.PageStatuses.Published }] });
         _pages.SeedContent("p1", Published);
     }
@@ -643,7 +643,7 @@ public class CustomSectionSaveTests
         ThemeFiles = themeFiles.Select(x => new DesignerSaveFile { Path = x.Path, Content = x.Content, ETag = ETagOf(x.Path) }).ToList(),
     };
 
-    private static string Theme(string path) => $"themes/s1/{path}";
+    private static string Theme(string path) => $"sitebuilder/s1/{path}";
 
     private string ETagOf(string path) =>
         SiteBuilderContentVersion.CreateForThemeFile("s1", path, _live.Files.GetValueOrDefault(Theme($"{path}-draft")) ?? _live.Files.GetValueOrDefault(Theme(path)));

@@ -131,7 +131,7 @@ public class ThemeWriteLockTests
         Assert.False(_live.Files.ContainsKey(Theme($"{Path}-draft")));
     }
 
-    private static string Theme(string path) => $"themes/s1/{path}";
+    private static string Theme(string path) => $"sitebuilder/s1/{path}";
 
     private static string Page(string path) => $"pages/s1/{path}";
 
@@ -170,7 +170,7 @@ public class ThemeWriteLockTests
             contentPermissionService: TestServices.Permissions(new FakeAuthorizationService(true)),
             filePageDraftService: filePageDrafts,
             contentGuard: TestServices.ContentGuard,
-            themeStorageFactory: new ThemeStorageFactory(_live.StoreService, _live, _live, _live)));
+            themeStorageFactory: new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration())));
     }
 
     private HistoryController HistoryController(RecordingContentHistory history)
@@ -181,7 +181,7 @@ public class ThemeWriteLockTests
     }
 
     private ThemeDraftService ThemeDrafts() =>
-        new(new ThemeStorageFactory(_live.StoreService, _live, _live, _live), _lock, _live, NullLogger<ThemeDraftService>.Instance);
+        new(new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration()), _lock, _live, NullLogger<ThemeDraftService>.Instance);
 
     private static T WithUser<T>(T controller) where T : ControllerBase
     {

@@ -7,7 +7,8 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 public class CustomSectionService(IThemeStorageFactory themeStorageFactory, IThemeDraftService themeDraftService) : ICustomSectionService
 {
     public virtual async Task<IList<string>> ListTypesAsync(string storeId, string themeName, CancellationToken cancellationToken = default) =>
-        await ThemeCustomSections.ListTypesAsync(themeStorageFactory.Open(storeId, themeName ?? await themeStorageFactory.GetThemeNameAsync(storeId)));
+        await ThemeCustomSections.ListTypesAsync(
+            await themeStorageFactory.OpenAsync(storeId, themeName ?? await themeStorageFactory.GetThemeNameAsync(storeId), cancellationToken));
 
     public virtual async Task<IDictionary<string, JToken>> GetTypesAsync(string storeId, string themeName, IDictionary<string, JToken> files = null,
         ICollection<string> types = null, CancellationToken cancellationToken = default)

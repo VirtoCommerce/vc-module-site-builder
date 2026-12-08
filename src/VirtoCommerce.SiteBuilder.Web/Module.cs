@@ -16,6 +16,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VirtoCommerce.ContentModule.Core.Extensions;
+using VirtoCommerce.ContentModule.Core.Model;
 using VirtoCommerce.ContentModule.Core.Search;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Events;
@@ -160,6 +161,7 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IContentHistory, GitHubSiteHistory>();
 
             serviceCollection.AddTransient<IThemeStorageFactory, ThemeStorageFactory>();
+            serviceCollection.AddSingleton<ThemeStorageMigration>();
             serviceCollection.AddTransient<IThemeSnapshotBuilder, ThemeSnapshotBuilder>();
             serviceCollection.AddTransient<IThemeValidator, ThemeValidator>();
             serviceCollection.AddTransient<CustomSectionUrlPolicy>();
@@ -228,6 +230,13 @@ namespace VirtoCommerce.SiteBuilder.Web
             gitContentSection.Get<GitContentOptions>()?.Validate();
 
             serviceCollection.Configure<ThemeSnapshotOptions>(GetSection(ThemeSnapshotOptions.SectionName));
+
+            // the operator's own Content:PathMappings entry wins
+            serviceCollection.PostConfigure<ContentOptions>(options =>
+            {
+                options.PathMappings ??= new Dictionary<string, string[]>();
+                options.PathMappings.TryAdd(ModuleConstants.Theme.ContentType, ModuleConstants.Theme.DefaultContentPath);
+            });
 
             return pageBuilderKeys;
 

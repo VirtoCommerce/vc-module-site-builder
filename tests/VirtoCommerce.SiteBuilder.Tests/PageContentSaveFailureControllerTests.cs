@@ -246,7 +246,7 @@ public class PageContentSaveFailureControllerTests
     private static ThemeDraftService ThemeDrafts()
     {
         var live = new FakeBlobStorage();
-        return new ThemeDraftService(new ThemeStorageFactory(live.StoreService, live, live, live), new InProcessDistributedLock(), live,
+        return new ThemeDraftService(new ThemeStorageFactory(live.StoreService, live, live, live, TestServices.ThemeMigration()), new InProcessDistributedLock(), live,
             NullLogger<ThemeDraftService>.Instance);
     }
 

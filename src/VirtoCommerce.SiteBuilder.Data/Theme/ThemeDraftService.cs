@@ -179,7 +179,7 @@ public class ThemeDraftService(
 
     protected virtual async Task<ThemeDraft> ReadDraftAsync(string storeId, string path)
     {
-        var storage = themeStorageFactory.Open(storeId, SiteBuilderContentPaths.GetThemeName(path));
+        var storage = await themeStorageFactory.OpenAsync(storeId, SiteBuilderContentPaths.GetThemeName(path));
         var file = storage.GetDraftPath(SiteBuilderContentPaths.GetPathInTheme(path));
 
         return new ThemeDraft(storage, file, await storage.ReadAsync(file));

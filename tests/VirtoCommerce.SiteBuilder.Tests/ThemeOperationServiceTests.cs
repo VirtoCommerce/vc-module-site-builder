@@ -49,7 +49,7 @@ public class ThemeOperationServiceTests
 
     public ThemeOperationServiceTests()
     {
-        _themes = new ThemeStorageFactory(_stores, _storage, _storage, _storage);
+        _themes = new ThemeStorageFactory(_stores, _storage, _storage, _storage, TestServices.ThemeMigration());
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -332,6 +332,27 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task GetStatusAsync_AfterADeployReplacedTheThemeFolder_AnswersThePublicationAndItsSnapshot()
+    {
+        await SeedThemeAsync();
+        Assert.True((await Service().PublishAsync(Publish(), User, Ct)).Succeeded);
+
+        foreach (var file in _storage.Files.Keys.Where(x => x.StartsWith($"themes/{StoreId}/", StringComparison.Ordinal)).ToList())
+        {
+            _storage.Files.Remove(file);
+        }
+
+        _storage.Files[$"themes/{StoreId}/default/index.html"] = "<html></html>";
+
+        var status = await Service().GetStatusAsync(new SiteBuilderOperationRequest { StoreId = StoreId }, User, Ct);
+        var storage = await _themes.OpenAsync(StoreId);
+
+        Assert.Equal(1, status.Value.Publication);
+        Assert.NotNull(await storage.ReadSnapshotAsync(1, "en-US"));
+        Assert.NotNull(await storage.ReadAsync("templates/product.json"));
+    }
+
+    [Fact]
     public async Task GetStatusAsync_UserOfAnotherStoreSendingABadRequest_IsForbidden()
     {
         var request = new SiteBuilderOperationRequest { StoreId = "unknown", BindingErrors = ["The value is not valid."] };
@@ -396,7 +417,7 @@ public class ThemeOperationServiceTests
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = User } },
         };
 
-    private static string Theme(string path) => $"themes/{StoreId}/{path}";
+    private static string Theme(string path) => $"sitebuilder/{StoreId}/{path}";
 
     private static string Template(params string[] sections) =>
         new JObject

@@ -6,5 +6,12 @@ public interface IThemeStorageFactory
 
     Task<string> GetThemeNameAsync(string storeId);
 
-    IThemeStorage Open(string storeId, string themeName);
+    Task<IThemeStorage> OpenAsync(string storeId, string themeName, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The content base path of a store's file: the builder's own root for a theme file the builder writes, so that a deploy of the theme
+    /// package does not take it; the content module's path for any other file.
+    /// </summary>
+    /// <param name="path">The file or folder, relative to the content type's base path, as "default/templates/product.json".</param>
+    Task<string> GetContentBasePathAsync(string contentType, string storeId, string themeName, string path, CancellationToken cancellationToken = default);
 }

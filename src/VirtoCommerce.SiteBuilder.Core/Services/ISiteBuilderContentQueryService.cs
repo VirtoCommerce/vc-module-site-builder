@@ -55,4 +55,8 @@ public interface ISiteBuilderContentQueryService
     /// <summary>The templates of the theme, the default one of each type and the alternate ones, with whether each has a draft.</summary>
     Task<SiteBuilderOperationResult<IList<ThemeTemplate>>> ListTemplatesAsync(SiteBuilderThemeQueryRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default);
+
+    /// <summary>The custom section types of the theme, valid or not, those with only a draft too.</summary>
+    Task<SiteBuilderOperationResult<IList<string>>> ListCustomSectionTypesAsync(SiteBuilderThemeQueryRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken = default);
 }

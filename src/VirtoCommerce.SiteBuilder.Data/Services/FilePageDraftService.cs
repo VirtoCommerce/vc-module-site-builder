@@ -23,7 +23,6 @@ public class FilePageDraftService(
     IGitHubConnectionService gitHubConnectionService,
     IOptions<GitContentOptions> gitContentOptions,
     IThemeStorageFactory themeStorageFactory,
-    IContentPathResolver contentPathResolver,
     IBlobContentStorageProviderFactory blobContentStorageProviderFactory,
     IPublishingService publishingService,
     IEventPublisher eventPublisher) : IFilePageDraftService
@@ -92,7 +91,7 @@ public class FilePageDraftService(
             return await ReadBlobDraftAsync(storeId, contentType, path);
         }
 
-        var storageProvider = await CreateStorageProviderAsync(storeId, contentType.ToLowerInvariant(), theme: null);
+        var storageProvider = await CreateStorageProviderAsync(storeId, contentType.ToLowerInvariant(), theme: null, path);
         var publishedPath = publishingService.GetRelativeDraftUrl(path, false);
 
         return await storageProvider.GetBlobInfoAsync(publishedPath) == null ? null : await ReadBlobTextAsync(storageProvider, publishedPath);
@@ -225,7 +224,7 @@ public class FilePageDraftService(
     public virtual async Task<DraftDiscardStatus> DiscardBlobDraftAsync(string storeId, string contentType, string path, string theme,
         CancellationToken cancellationToken = default)
     {
-        var storageProvider = await CreateStorageProviderAsync(storeId, contentType, theme);
+        var storageProvider = await CreateStorageProviderAsync(storeId, contentType, theme, path);
         var draftPath = publishingService.GetRelativeDraftUrl(path, true);
         if (await storageProvider.GetBlobInfoAsync(draftPath) == null)
         {
@@ -246,7 +245,7 @@ public class FilePageDraftService(
     public virtual async Task<DraftDiscardPreview> PreviewDiscardBlobDraftAsync(string storeId, string contentType, string path, string theme,
         CancellationToken cancellationToken = default)
     {
-        var storageProvider = await CreateStorageProviderAsync(storeId, contentType, theme);
+        var storageProvider = await CreateStorageProviderAsync(storeId, contentType, theme, path);
         var draftPath = publishingService.GetRelativeDraftUrl(path, true);
         var publishedPath = publishingService.GetRelativeDraftUrl(path, false);
 
@@ -273,7 +272,7 @@ public class FilePageDraftService(
     protected virtual async Task SaveBlobDraftAsync(string storeId, SiteBuilderContentFile page, CancellationToken cancellationToken)
     {
         var contentType = page.ContentType.ToLowerInvariant();
-        var storageProvider = await CreateStorageProviderAsync(storeId, contentType, theme: null);
+        var storageProvider = await CreateStorageProviderAsync(storeId, contentType, theme: null, page.Path);
 
         await using (var stream = await storageProvider.OpenWriteAsync(publishingService.GetRelativeDraftUrl(page.Path, true)))
         await using (var writer = new StreamWriter(stream))
@@ -286,7 +285,7 @@ public class FilePageDraftService(
 
     protected virtual async Task<string> ReadBlobDraftAsync(string storeId, string contentType, string path)
     {
-        var storageProvider = await CreateStorageProviderAsync(storeId, contentType.ToLowerInvariant(), theme: null);
+        var storageProvider = await CreateStorageProviderAsync(storeId, contentType.ToLowerInvariant(), theme: null, path);
         var blobInfo = await storageProvider.GetBlobInfoAsync(publishingService.GetRelativeDraftUrl(path, true))
             ?? await storageProvider.GetBlobInfoAsync(publishingService.GetRelativeDraftUrl(path, false));
         if (blobInfo == null)
@@ -308,11 +307,11 @@ public class FilePageDraftService(
         return await reader.ReadToEndAsync();
     }
 
-    protected virtual async Task<IBlobContentStorageProvider> CreateStorageProviderAsync(string storeId, string contentType, string theme)
+    protected virtual async Task<IBlobContentStorageProvider> CreateStorageProviderAsync(string storeId, string contentType, string theme, string path)
     {
         var themeName = string.IsNullOrEmpty(theme) ? await themeStorageFactory.GetThemeNameAsync(storeId) : theme;
 
-        return blobContentStorageProviderFactory.CreateProvider(contentPathResolver.GetContentBasePath(contentType, storeId, themeName));
+        return blobContentStorageProviderFactory.CreateProvider(await themeStorageFactory.GetContentBasePathAsync(contentType, storeId, themeName, path));
     }
 
     protected virtual Task PublishChangedEventAsync(string contentType, string path, CancellationToken cancellationToken)

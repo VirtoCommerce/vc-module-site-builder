@@ -45,7 +45,7 @@ public sealed class SiteBuilderSectionScannerTests
     }
 
     private SiteBuilderSectionScanner Scanner => new(_list.Object, _pages, _components.Object, _componentContents.Object,
-        new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs));
+        new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs, TestServices.ThemeMigration()));
 
     [Fact]
     public async Task TheCurrentShape_CountsSectionsAtSectionPositionsOnly()
@@ -269,7 +269,7 @@ public sealed class SiteBuilderSectionScannerTests
     [Fact]
     public async Task Templates_AreScannedInTheVersionAsked()
     {
-        var storage = await new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs).OpenAsync("s1");
+        var storage = await new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs, TestServices.ThemeMigration()).OpenAsync("s1");
         await storage.WriteAsync("templates/product.json", """{ "settings": {}, "content": [ { "id": "h1", "type": "hero-banner" } ] }""");
         await storage.WriteAsync(storage.GetDraftPath("templates/product.json"), """{ "settings": {}, "content": [ { "id": "t1", "type": "text" } ] }""");
         await storage.WriteAsync(storage.GetDraftPath("templates/page.json"), """{ "settings": {}, "content": [ { "id": "h2", "type": "hero-banner" } ] }""");

@@ -11,7 +11,10 @@ is none, and the read fails with the validation errors until a publication succe
 ## Theme files
 
 A theme is a folder in the Content module's `themes` storage of the store. The active theme is the one named by the
-store's `DefaultThemeName` property, `default` when it is empty. Paths below are relative to the theme folder.
+store's `DefaultThemeName` property, `default` when it is empty. Paths below are relative to the theme folder. The files
+below are kept in a folder of the same name in the `sitebuilder` storage (`SiteBuilder/{storeId}/` unless
+`Content:PathMappings:sitebuilder` says otherwise), so that a deploy of the theme package does not take them; the API
+names them by their path with the theme folder all the same.
 
 | File | What it holds |
 |---|---|
