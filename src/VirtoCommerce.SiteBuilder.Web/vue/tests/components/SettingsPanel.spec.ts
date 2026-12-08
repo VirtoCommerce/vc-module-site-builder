@@ -79,6 +79,13 @@ describe("SettingsPanel", () => {
     expect(template.findAll('[role="menuitem"]').map((x) => x.text())).toEqual(["Copy", "Paste", "Remove"]);
   });
 
+  it("says why the storefront does not show a section of a type it lacks now, also when the section holds blocks", () => {
+    designer.doc.value = { ...designer.doc.value, content: [{ id: "plugin-1", type: "sample-plugin-promo", blocks: [{ id: "item-1", type: "sample-plugin-item" }] }] };
+    designer.selection.value = { kind: "section", id: "plugin-1" };
+
+    expect(mountPanel().text()).toContain('The storefront has no section type "sample-plugin-promo" now');
+  });
+
   it("offers no duplicate or hiding of a template's block of a type the storefront lacks now, nor a duplicate of its section", async () => {
     designer.file.value = TEMPLATE;
     designer.doc.value = { ...designer.doc.value, content: [{ id: "promo-1", type: "promo", blocks: [{ id: "badge-1", type: "sample-plugin-badge" }] }] };
