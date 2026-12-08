@@ -909,18 +909,28 @@ describe("edits kept through a lost session, put back", () => {
 
   it("put back the theme look with the versions it was made against, the others as read now, and nothing to undo", async () => {
     const palette = "default/config/palette.json";
+    const dark = "default/config/palette.dark.json";
     const look = scope.run(() => useThemeLook())!;
     await look.load(STORE, "default");
     look.setColor("light", "primary", "#112233");
+    look.setColor("dark", "primary", "#445566");
     const kept = look.unsavedEdits.take();
 
+    // the dark palette changed since, and its edits were kept with no version
+    platform.on("GET", "/api/site-builder/designer/theme-file", (request: Request) =>
+      request.query.path === dark ? { path: dark, content: "{}", eTag: '"d1"' } : themeFileAnswer(themeFiles)(request),
+    );
     const now = scope.run(() => useThemeLook())!;
     await now.load(STORE, "default");
     now.unsavedEdits.give({ look: kept.look, eTags: { [palette]: '"p0"' } });
 
     expect(now.look.value.light).toEqual({ primary: "#112233" });
+    expect(now.look.value.dark).toEqual({ primary: "#445566" });
     expect(now.canUndoColors.value).toBe(false);
-    expect(now.pending().map((x) => [x.file.path, x.file.eTag])).toEqual([[palette, '"p0"']]);
+    expect(now.pending().map((x) => [x.file.path, x.file.eTag])).toEqual([
+      [palette, '"p0"'],
+      [dark, '"d1"'],
+    ]);
   });
 
   it("put back the template rules with the version they were made against", async () => {

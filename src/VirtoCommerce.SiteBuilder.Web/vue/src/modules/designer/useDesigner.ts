@@ -798,8 +798,8 @@ export function useDesigner() {
     },
   };
   const groupsEdits: EditsSource<{ groups: Partial<Record<SectionGroup, Item[]>>; eTags: Record<string, string> }> = {
-    // A shared component's designer does not save the header and footer.
-    key: () => (editable() && groupsLoaded.value && !shared.value && theme.value ? `${storeId.value}/${theme.value}/groups` : undefined),
+    // Only a page loads the header and footer: a shared component's designer never has them.
+    key: () => (editable() && groupsLoaded.value && theme.value ? `${storeId.value}/${theme.value}/groups` : undefined),
     dirty: () => Object.keys(changedGroups()).length > 0,
     take: () => {
       const groups = changedGroups();

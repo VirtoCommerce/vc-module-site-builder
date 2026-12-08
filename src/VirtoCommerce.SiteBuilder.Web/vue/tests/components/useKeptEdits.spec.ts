@@ -8,8 +8,10 @@ function source(key: string) {
   const saved = ref("saved");
   const value = ref("saved");
   const open = ref(true);
-  const draft: EditsSource<string> = {
-    key: () => (open.value ? key : undefined),
+  // the document open in it, as another one opens in its place
+  const name = ref(key);
+  const edits: EditsSource<string> = {
+    key: () => (open.value ? name.value : undefined),
     dirty: () => value.value !== saved.value,
     take: () => value.value,
     give: (kept) => {
@@ -17,13 +19,13 @@ function source(key: string) {
       value.value = kept;
     },
   };
-  return { draft, saved, value, open };
+  return { edits, saved, value, open, name };
 }
 
 function setUp(...sources: ReturnType<typeof source>[]) {
   const scope = effectScope();
-  const drafts = scope.run(() => useKeptEdits(() => "u1", sources.map((x) => x.draft)))!;
-  return { drafts, scope };
+  const kept = scope.run(() => useKeptEdits(() => "u1", sources.map((x) => x.edits)))!;
+  return { kept, scope };
 }
 
 const stored = (key: string) => JSON.parse(sessionStorage.getItem(PREFIX + key) ?? "null")?.value;
@@ -32,42 +34,42 @@ const keep = (key: string, value: unknown, format = 1) => sessionStorage.setItem
 afterEach(() => vi.useRealTimers());
 
 describe("useKeptEdits", () => {
-  it("keeps nothing for a document until its kept draft has been looked for", async () => {
+  it("keeps nothing for a document until its kept edits have been looked for", async () => {
     vi.useFakeTimers();
     const page = source("s/page/1");
-    const { drafts } = setUp(page);
+    const { kept } = setUp(page);
 
     page.value.value = "edited";
     await nextTick();
     vi.runAllTimers();
     expect(stored("s/page/1")).toBeUndefined();
 
-    expect(drafts.found()).toEqual([]);
+    expect(kept.found()).toEqual([]);
     page.value.value = "edited again";
     await nextTick();
     vi.runAllTimers();
     expect(stored("s/page/1")).toBe("edited again");
   });
 
-  it("returns a kept draft once, gives it back on restore, and keeps it from then on", () => {
+  it("returns kept edits once, gives them back on restore, and keeps them from then on", () => {
     const page = source("s/page/1");
     keep("s/page/1", "kept");
-    const { drafts } = setUp(page);
+    const { kept } = setUp(page);
 
-    const found = drafts.found();
+    const found = kept.found();
     expect(found.map((x) => [x.key, x.value, x.savedAt.toISOString()])).toEqual([[PREFIX + "s/page/1", "kept", "2026-12-08T10:15:00.000Z"]]);
-    expect(drafts.found()).toEqual([]);
+    expect(kept.found()).toEqual([]);
 
-    drafts.restore(found);
+    kept.restore(found);
     expect(page.value.value).toBe("kept");
     expect(stored("s/page/1")).toBe("kept");
   });
 
-  it("deletes a declined draft", () => {
+  it("deletes declined kept edits", () => {
     keep("s/page/1", "kept");
-    const { drafts } = setUp(source("s/page/1"));
+    const { kept } = setUp(source("s/page/1"));
 
-    drafts.discard(drafts.found());
+    kept.discard(kept.found());
 
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
   });
@@ -75,22 +77,22 @@ describe("useKeptEdits", () => {
   it("ignores a kept entry it cannot read, or one another version kept", () => {
     sessionStorage.setItem(PREFIX + "s/page/1", "{not json");
     keep("s/page/2", "kept", 0);
-    const { drafts } = setUp(source("s/page/1"), source("s/page/2"));
+    const { kept } = setUp(source("s/page/1"), source("s/page/2"));
 
-    expect(drafts.found()).toEqual([]);
+    expect(kept.found()).toEqual([]);
   });
 
   it("drops kept edits the document cannot take, and keeps the document's own from then on", () => {
     const page = source("s/page/1");
     keep("s/page/1", { not: "a page" });
-    const { drafts } = setUp(page);
+    const { kept } = setUp(page);
 
-    drafts.restore(drafts.found());
+    kept.restore(kept.found());
     expect(page.value.value).toBe("saved");
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
 
     page.value.value = "edited";
-    drafts.flush();
+    kept.flush();
     expect(stored("s/page/1")).toBe("edited");
   });
 
@@ -98,58 +100,60 @@ describe("useKeptEdits", () => {
     const other = "vc-page-designer-unsaved-edits/u2/s/page/1";
     sessionStorage.setItem(other, JSON.stringify({ format: 1, savedAt: "2026-12-08T10:15:00.000Z", value: "theirs" }));
     sessionStorage.setItem("vc-page-designer-full-view", "true");
-    const { drafts } = setUp(source("s/page/1"));
+    const { kept } = setUp(source("s/page/1"));
 
-    expect(drafts.found()).toEqual([]);
+    expect(kept.found()).toEqual([]);
     expect(sessionStorage.getItem(other)).toBeNull();
     expect(sessionStorage.getItem("vc-page-designer-full-view")).toBe("true");
   });
 
   it("drops the edits held before another document opened, not the new one's", () => {
     const page = source("s/page/1");
-    const { drafts } = setUp(page);
-    drafts.found();
+    const { kept } = setUp(page);
+    kept.found();
     page.value.value = "edited";
-    drafts.flush();
-    const given = drafts.held();
+    kept.flush();
+    const given = kept.held();
 
+    // the next document opens in its place
+    page.name.value = "s/page/2";
     keep("s/page/2", "kept for the next one");
-    drafts.drop(given);
+    kept.drop(given);
 
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
     expect(stored("s/page/2")).toBe("kept for the next one");
   });
 
-  it("writes on flush, and removes the draft once the document is as saved", () => {
+  it("writes on flush, and removes the kept edits once the document is as saved", () => {
     const page = source("s/page/1");
-    const { drafts } = setUp(page);
-    drafts.found();
+    const { kept } = setUp(page);
+    kept.found();
 
     page.value.value = "edited";
-    drafts.flush();
+    kept.flush();
     expect(stored("s/page/1")).toBe("edited");
 
     page.saved.value = "edited";
-    drafts.flush();
+    kept.flush();
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
   });
 
-  it("drops only the drafts it has offered, and after stop keeps nothing, not even on dispose", () => {
+  it("drops only the kept edits it has offered, and after stop keeps nothing, not even on dispose", () => {
     const page = source("s/page/1");
     const look = source("s/default/look");
     keep("s/default/look", "kept");
     look.open.value = false;
-    const { drafts, scope } = setUp(page, look);
-    drafts.found();
+    const { kept, scope } = setUp(page, look);
+    kept.found();
     page.value.value = "edited";
-    drafts.flush();
+    kept.flush();
     look.open.value = true;
 
-    drafts.drop();
+    kept.drop();
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
     expect(stored("s/default/look")).toBe("kept");
 
-    drafts.stop();
+    kept.stop();
     scope.stop();
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
   });
@@ -157,8 +161,8 @@ describe("useKeptEdits", () => {
   it("writes an edit still waiting for the pause when its scope ends", async () => {
     vi.useFakeTimers();
     const page = source("s/page/1");
-    const { drafts, scope } = setUp(page);
-    drafts.found();
+    const { kept, scope } = setUp(page);
+    kept.found();
 
     page.value.value = "edited";
     await nextTick();
@@ -170,11 +174,11 @@ describe("useKeptEdits", () => {
   it("keeps nothing while no user is known", () => {
     const page = source("s/page/1");
     const scope = effectScope();
-    const drafts = scope.run(() => useKeptEdits(() => undefined, [page.draft]))!;
+    const kept = scope.run(() => useKeptEdits(() => undefined, [page.edits]))!;
 
-    expect(drafts.found()).toEqual([]);
+    expect(kept.found()).toEqual([]);
     page.value.value = "edited";
-    drafts.flush();
+    kept.flush();
     expect(sessionStorage.length).toBe(0);
   });
 });

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
+import { defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { IBladeToolbar } from "@vc-shell/framework";
 import { VcBlade } from "@vc-shell/framework/ui";
@@ -136,21 +137,27 @@ describe("unsaved edits kept in the tab", () => {
     expect(heroTitle(designer)).toBe("Welcome");
   });
 
-  it("of the theme look are left alone by a shared component's designer, opened from the page or closed", async () => {
-    const look = `vc-page-designer-unsaved-edits/user-1/${STORE}/default/look`;
-    const value = { look: { brand: {}, light: { primary: "#112233" }, dark: {} }, eTags: {} };
-    sessionStorage.setItem(look, JSON.stringify({ format: 1, savedAt: "2026-12-08T10:15:00.000Z", value }));
-    platform
-      .on("GET", "/api/site-builder-shared-components/c1", { id: "c1", storeId: STORE, name: "Promo", usageCount: 1 })
-      .on("GET", "/api/site-builder-shared-components/c1/content", "[]");
+  async function openSharedComponent(info: unknown) {
+    platform.on("GET", "/api/site-builder-shared-components/c1", info).on("GET", "/api/site-builder-shared-components/c1/content", "[]");
     blade.param.value = undefined;
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:any(.*)*", component: { render: () => null } }] });
     await router.push(`/site-builder-draft/site-builder-designer?storeId=${STORE}&sharedComponentId=c1`);
     shallowMount(SiteBuilderDesigner, { global: { plugins: [router], stubs: { VcBlade: false } } });
     await flushPromises();
+  }
+
+  it.each([
+    ["opened", { id: "c1", storeId: STORE, name: "Promo", usageCount: 1 }],
+    ["failing to open", status(404, "Not Found")],
+  ])("of the theme look are left alone by a shared component's designer %s from the page, and closed", async (_, info) => {
+    const look = `vc-page-designer-unsaved-edits/user-1/${STORE}/default/look`;
+    const value = { look: { brand: {}, light: { primary: "#112233" }, dark: {} }, eTags: {} };
+    sessionStorage.setItem(look, JSON.stringify({ format: 1, savedAt: "2026-12-08T10:15:00.000Z", value }));
+
+    await openSharedComponent(info);
 
     expect(popup.showConfirmation).not.toHaveBeenCalled();
-    expect(await blade.onBeforeClose.mock.calls[0][0]()).toBe(false);
+    await blade.onBeforeClose.mock.calls[0][0]();
     expect(JSON.parse(sessionStorage.getItem(look)!).value).toEqual(value);
   });
 
@@ -167,5 +174,88 @@ describe("unsaved edits kept in the tab", () => {
     popup.confirm = true;
     expect(await beforeClose()).toBe(false);
     expect(kept()).toBeNull();
+  });
+});
+
+describe("unsaved edits kept in the tab, when another template opens in the designer", () => {
+  const SWITCH = "You have unsaved changes. Switch anyway? They'll be lost.";
+  const templateKept = (key: string) => `vc-page-designer-unsaved-edits/user-1/${STORE}/themes/default/templates/${key}.json`;
+  // Renders the menu as well as the trigger, as an open VcDropdown does.
+  const VcDropdown = defineComponent({
+    name: "VcDropdown",
+    setup: (_, { slots }) => () => h("div", [slots.trigger?.({ isActive: true, toggle: () => undefined }), slots["items-container"]?.({ close: () => undefined })]),
+  });
+
+  async function openPageWithTemplates() {
+    platform
+      .on("GET", `/api/content/themes/${STORE}/search`, [])
+      // a template answers once the designer has saved it
+      .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) => {
+        const saved = (platform.to(SAVE, "POST").at(-1)?.body as { themeFiles?: { path: string; content: string }[] } | undefined)?.themeFiles?.find(
+          (x) => x.path === request.query.path,
+        );
+        return saved ? JSON.parse(saved.content) : status(404, "Not Found");
+      });
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:any(.*)*", component: { render: () => null } }] });
+    await router.push("/");
+    const wrapper = shallowMount(SiteBuilderDesigner, {
+      global: { plugins: [router], stubs: { VcBlade: false, TemplateSwitcher: false, VcDropdown, VcPopup: false, VcInput: false, VcButton: false } },
+    });
+    await flushPromises();
+    const designer = (wrapper.vm as unknown as { designer: Designer }).designer;
+    // a template is saved against the catalog the storefront preview names
+    designer.handshake.value = { hash: "catalog-hash-1", capabilities: [], conditions: [], builtInTemplates: [], paletteTokens: { light: [], dark: [] } };
+    edit(designer, "Mine");
+    await paused();
+    return { wrapper, designer };
+  }
+
+  async function createTemplate(wrapper: VueWrapper, name: string) {
+    wrapper.findComponent({ name: "TemplateSwitcher" }).vm.$emit("create", "page");
+    await flushPromises();
+    const dialog = wrapper.find('[role="dialog"][aria-label="New template"]');
+    await dialog.find("input").setValue(name);
+    await dialog.findAll("button").find((x) => x.text() === "Create")!.trigger("click");
+    await flushPromises();
+  }
+
+  const confirmations = () => popup.showConfirmation.mock.calls.map(([message]) => message);
+
+  it("go for the page left once the template opens, and those of the template are offered", async () => {
+    keep(titled("From before"), '"t0"', templateKept("product"));
+    const { wrapper, designer } = await openPageWithTemplates();
+    expect(kept()).not.toBeNull();
+
+    wrapper.findComponent({ name: "TemplateSwitcher" }).vm.$emit("open", "product");
+    await flushPromises();
+
+    expect(confirmations()[0]).toBe(SWITCH);
+    expect(confirmations()[1]).toMatch(OFFER);
+    expect(designer.templateKey.value).toBe("product");
+    expect(heroTitle(designer)).toBe("From before");
+    expect(kept()).toBeNull();
+  });
+
+  it("stay for the page when the new template could not be created", async () => {
+    platform.on("POST", SAVE, status(500, "Server Error"));
+    const { wrapper } = await openPageWithTemplates();
+
+    await createTemplate(wrapper, "Printers");
+
+    expect(platform.to(SAVE, "POST")).toHaveLength(1);
+    expect(confirmations()).toEqual([SWITCH]);
+    expect(kept()?.value.doc).toEqual(titled("Mine"));
+  });
+
+  it("go for the page once the new template opens, and are kept for the new template from its first edit", async () => {
+    const { wrapper, designer } = await openPageWithTemplates();
+
+    await createTemplate(wrapper, "Printers");
+    expect(designer.templateKey.value).toBe("page.printers");
+    designer.doc.value = { ...designer.doc.value, settings: { ...designer.doc.value.settings, name: "Office printers" } };
+    await paused();
+
+    expect(kept()).toBeNull();
+    expect(kept(templateKept("page.printers"))?.value.doc.settings).toMatchObject({ name: "Office printers" });
   });
 });

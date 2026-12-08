@@ -725,17 +725,22 @@ const rules = useTemplateRules();
 // The shell signs out on a 401 and takes the blade with its edits, so they are kept in the tab and offered once the user is back.
 const { user } = useUser();
 // A shared component's designer saves the component alone: the theme look and the template rules are the designer's it was opened from.
-const outsideShared = (source: EditsSource): EditsSource => ({ ...source, key: () => (designer.shared.value ? undefined : source.key()) });
+// It is told by what the blade was opened for, as a component that fails to load leaves the designer with no component but the look loaded.
+const openedForShared = ref(false);
+const outsideShared = (source: EditsSource): EditsSource => ({
+  ...source,
+  key: () => (openedForShared.value || designer.shared.value ? undefined : source.key()),
+});
 const keptEdits = useKeptEdits(
   () => user.value?.id,
   [designer.pageEdits, designer.groupsEdits, outsideShared(look.unsavedEdits), outsideShared(rules.unsavedEdits)],
 );
 async function offerKeptEdits() {
-  const drafts = keptEdits.found();
-  if (!drafts.length) return;
-  const time = new Date(Math.max(...drafts.map((x) => x.savedAt.getTime()))).toLocaleString(locale.value);
-  if (await showConfirmation(t("SITE_BUILDER.DESIGNER.RESTORE_SESSION_DRAFT", { time }))) keptEdits.restore(drafts);
-  else keptEdits.discard(drafts);
+  const kept = keptEdits.found();
+  if (!kept.length) return;
+  const time = new Date(Math.max(...kept.map((x) => x.savedAt.getTime()))).toLocaleString(locale.value);
+  if (await showConfirmation(t("SITE_BUILDER.DESIGNER.RESTORE_SESSION_DRAFT", { time }))) keptEdits.restore(kept);
+  else keptEdits.discard(kept);
 }
 const rulesActive = computed(() => !!designer.templateKey.value && rules.loaded.value);
 
@@ -895,7 +900,7 @@ let versionView: { draft: DraftMessage; render: RenderMessage } | undefined;
 
 const previewAs = usePreviewUser({
   send: (message) => bridge.send(message),
-  onFailed: (previewed) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: previewed?.name ?? "" })),
+  onFailed: (previewUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: previewUser?.name ?? "" })),
 });
 
 const bridge = usePreviewBridge({
@@ -1769,6 +1774,7 @@ async function startOpening(target: Record<string, string> | undefined): Promise
 
 onMounted(async () => {
   const target = param.value ? undefined : (query.value ?? restoreQueryFromAddress());
+  openedForShared.value = !!target?.sharedComponentId;
   let opening: Awaited<ReturnType<typeof startOpening>>;
   try {
     opening = await startOpening(target);
