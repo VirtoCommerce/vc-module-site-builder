@@ -332,11 +332,12 @@ public class SiteBuilderContentQueryService(
             return refused.As<IList<SiteBuilderFileSearchItem>>();
         }
 
-        var storageProvider = blobContentStorageProviderFactory.CreateProvider(await GetContentBasePathAsync(request.StoreId, request.ContentType, request.Theme, request.Folder));
+        var storageProvider = blobContentStorageProviderFactory.CreateProvider(await GetContentBasePathAsync(request.StoreId, request.ContentType, request.Theme, request.Folder,
+            cancellationToken));
         var files = await FindFilesAsync(storageProvider, request.Folder, request.Keyword, request.Pattern);
         if (!ThemeStorage.IsBuilderContent(request.ContentType, request.Folder))
         {
-            // the copies the builder's files left in the theme folder are no longer theirs
+            // the theme folder still holds the pre-migration copies of the builder's files
             files = files.Where(x => !ThemeStorage.IsBuilderContent(request.ContentType, x.RelativeUrl)).ToList();
         }
 
@@ -607,10 +608,10 @@ public class SiteBuilderContentQueryService(
     protected virtual string GetContentBasePath(string storeId, string contentType, string theme) =>
         pathResolver.GetContentBasePath(contentType, storeId, theme);
 
-    /// <summary>The builder's own root for a theme file the builder keeps there; <see cref="GetContentBasePath"/> for any other.</summary>
-    protected virtual async Task<string> GetContentBasePathAsync(string storeId, string contentType, string theme, string path) =>
+    protected virtual async Task<string> GetContentBasePathAsync(string storeId, string contentType, string theme, string path,
+        CancellationToken cancellationToken = default) =>
         ThemeStorage.IsBuilderContent(contentType, path)
-            ? await themeStorageFactory.GetContentBasePathAsync(contentType, storeId, await GetCurrentThemeName(storeId, theme), path)
+            ? await themeStorageFactory.GetContentBasePathAsync(contentType, storeId, theme, path, cancellationToken)
             : GetContentBasePath(storeId, contentType, theme);
 
     protected virtual async Task<string> GetCurrentThemeName(string storeId, string themeName) =>

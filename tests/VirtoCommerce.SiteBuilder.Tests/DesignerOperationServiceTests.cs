@@ -361,6 +361,7 @@ public class DesignerOperationServiceTests
         _live.Files[Theme(Header)] = "live header";
         _live.Files[Theme($"{Header}-draft")] = HeaderFile;
         _live.Files[Theme($"{Rules}-draft")] = RulesFile;
+        _live.Files[Theme("default/" + ThemeStorageMigration.MarkerFile)] = "{}";
         var files = new Dictionary<string, string>(_live.Files);
         var request = DiscardRequest(new DesignerSavePage { GroupId = "g1" }, Header, Rules);
 

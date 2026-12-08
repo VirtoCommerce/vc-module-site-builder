@@ -345,7 +345,7 @@ public class ThemeOperationServiceTests
         _storage.Files[$"themes/{StoreId}/default/index.html"] = "<html></html>";
 
         var status = await Service().GetStatusAsync(new SiteBuilderOperationRequest { StoreId = StoreId }, User, Ct);
-        var storage = await _themes.OpenAsync(StoreId);
+        var storage = await _themes.OpenAsync(StoreId, Ct);
 
         Assert.Equal(1, status.Value.Publication);
         Assert.NotNull(await storage.ReadSnapshotAsync(1, "en-US"));

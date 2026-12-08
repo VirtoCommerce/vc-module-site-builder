@@ -72,13 +72,12 @@ public class ThemeSnapshotService(
 
     protected virtual async Task<ThemeSnapshot> GetPublishedNoCacheAsync(string storeId, string language, string defaultLanguage, CancellationToken cancellationToken)
     {
-        // a storefront request does not wait for the copy of a store's files out of its theme folder
         var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
         if (await storage.GetCurrentPublicationAsync() is not { } publication)
         {
             publication = await PublishFirstAsync(storeId, cancellationToken);
 
-            // published into the builder's root, which the copy is done for by then: the storage opened before may be the theme folder
+            // the first publication waited for the copy, so it is in the builder's root, not in the theme folder read above
             storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
         }
 

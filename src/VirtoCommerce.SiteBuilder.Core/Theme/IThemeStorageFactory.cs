@@ -2,7 +2,7 @@ namespace VirtoCommerce.SiteBuilder.Core.Theme;
 
 public interface IThemeStorageFactory
 {
-    Task<IThemeStorage> OpenAsync(string storeId);
+    Task<IThemeStorage> OpenAsync(string storeId, CancellationToken cancellationToken = default);
 
     Task<IThemeStorage> OpenAsync(string storeId, string themeName, CancellationToken cancellationToken = default);
 

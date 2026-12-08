@@ -1037,6 +1037,13 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
             var changedFiles = new Dictionary<string, List<GenericChangedEntry<FileEntity>>>();
             var themeFiles = new List<(string Path, string Content)>();
 
+            // resolved before the theme lock: a theme file's base path waits for the copy of the builder's files out of the theme folder
+            var basePaths = new List<string>(files.Count);
+            foreach (var file in files)
+            {
+                basePaths.Add(await themeStorageFactory.GetContentBasePathAsync(file.Type.ToLowerInvariant(), storeId, themeName, file.Path, cancellationToken));
+            }
+
             // a theme publication deletes the drafts it moved live
             if (files.Any(x => string.Equals(x.Type, Themes, StringComparison.OrdinalIgnoreCase)))
             {
@@ -1059,10 +1066,9 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
 
             async Task WriteFilesAsync()
             {
-                foreach (var file in files)
+                foreach (var (file, basePath) in files.Zip(basePaths))
                 {
                     var type = file.Type.ToLowerInvariant();
-                    var basePath = await themeStorageFactory.GetContentBasePathAsync(type, storeId, themeName, file.Path, cancellationToken);
                     if (!providers.TryGetValue(basePath, out var storageProvider))
                     {
                         storageProvider = blobContentStorageProviderFactory.CreateProvider(basePath);

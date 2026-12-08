@@ -103,7 +103,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
         // A cut-off pointer falls back on the record, which marks a complete publication, so it is written after the live files.
         Assert.Equal([Theme(Product), Theme(Record(2)), Theme(Pointer)], _storage.Written.Skip(2));
         Assert.Equal("""{"publication":2}""", pointerAtRemoval);
-        Assert.Equal("en-US", (await (await _storageFactory.OpenAsync(StoreId)).GetPublicationRecordAsync(2)).DefaultLanguage);
+        Assert.Equal("en-US", (await (await _storageFactory.OpenAsync(StoreId, Ct)).GetPublicationRecordAsync(2)).DefaultLanguage);
         Assert.False(_storage.Files.ContainsKey(Theme(Product + "-draft")));
         Assert.Equal(["product-info", "related-products"], Sections(await _snapshots.GetPublishedAsync(StoreId, "de", Ct), "product"));
     }
@@ -209,7 +209,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
 
         _storage.Files[Theme(Pointer)] = "{";
 
-        Assert.Equal(1, await (await _storageFactory.OpenAsync(StoreId)).GetCurrentPublicationAsync());
+        Assert.Equal(1, await (await _storageFactory.OpenAsync(StoreId, Ct)).GetCurrentPublicationAsync());
     }
 
     [Fact]

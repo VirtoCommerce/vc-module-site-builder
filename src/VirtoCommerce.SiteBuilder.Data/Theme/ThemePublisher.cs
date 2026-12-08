@@ -74,7 +74,7 @@ public class ThemePublisher(
     {
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
         _ = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         // read without the theme lock: nothing is written, and the publication checks the versions again under it
         var source = await GetThemeSourceAsync(storage, includeDrafts: true);
@@ -97,13 +97,15 @@ public class ThemePublisher(
         return result;
     }
 
-    public virtual Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken = default)
+    public virtual async Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        return distributedLock.ExecuteAsync(
+        // opened before the lock: a server still copying the store's files out of its theme folder holds up no other theme write
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
+
+        return await distributedLock.ExecuteAsync(
             ThemeStorage.GetLockResource(storeId),
             async lockToken =>
             {
-                var storage = await themeStorageFactory.OpenAsync(storeId);
                 if (await storage.GetCurrentPublicationAsync() is { } publication)
                 {
                     return publication;
@@ -121,7 +123,7 @@ public class ThemePublisher(
 
     public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         var result = AbstractTypeFactory<ThemeStatus>.TryCreateInstance();
         result.Publication = await storage.GetCurrentPublicationAsync();
@@ -145,7 +147,7 @@ public class ThemePublisher(
         var placed = files.Values.SelectMany(ThemeCustomSections.GetPlacedTypes).Where(x => !source.CustomSections.ContainsKey(x)).ToHashSet(StringComparer.Ordinal);
         if (placed.Count > 0)
         {
-            var storage = await themeStorageFactory.OpenAsync(storeId);
+            var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
             // only the folder's own types are read, so what the files name costs no read of a type the theme does not hold
             foreach (var file in (await GetCustomSectionTypesAsync(storage)).Where(placed.Contains).Select(ThemeStorage.GetCustomSectionFile))
             {
@@ -168,7 +170,7 @@ public class ThemePublisher(
         IDictionary<string, string> expectedVersions, CancellationToken cancellationToken, CancellationToken requestToken)
     {
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         var source = await GetThemeSourceAsync(storage, includeDrafts);
         // before the drafts are sanitized: a version is of the draft as it is stored

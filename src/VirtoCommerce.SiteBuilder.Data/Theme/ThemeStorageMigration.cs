@@ -7,14 +7,11 @@ using VirtoCommerce.Platform.Core.DistributedLock;
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
-/// Copies the files the builder wrote into a theme folder, before it kept them under its own root, to that root: once per store and theme.
-/// The copy is done only when its marker, written after the last file, is in the root; until then each run copies every file again, as one
-/// a stopped run was writing may be cut short. Nothing else writes to the root before the marker: every writer waits for the copy.
-/// The theme folder keeps its copies.
+/// Copies the files the builder kept in a theme folder, before it had its own root, to that root, once per store and theme. The copy is done when
+/// its marker, written after the last file, is there: until then every run copies every file again, as a stopped run may have cut one short.
 /// </summary>
 public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<ThemeStorageMigration> logger)
 {
-    /// <summary>The marker of a finished copy, by its path inside the theme's folder of the builder's root.</summary>
     internal const string MarkerFile = "theme-folder-copied.json";
 
     private const string FolderType = "folder";
@@ -24,17 +21,17 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
     public static string GetLockResource(string storeId) => $"SiteBuilder:ThemeMigration:{storeId}";
 
     /// <summary>
-    /// A file the copy takes: every file the builder keeps under its root, the live settings included, as the theme folder's copy of them may be
-    /// the builder's last publication of them.
+    /// Waits for the copy before the builder's root is opened for editing. A theme with no folder has nothing to copy, so it is marked as copied:
+    /// what the builder writes is its own from then on, and a folder deployed later is not copied over it.
     /// </summary>
-    internal static bool IsCopiedFile(string pathInTheme) => ThemeStorage.IsBuilderPath(pathInTheme);
-
-    /// <summary>Waits for the copy. A theme with no folder has nothing to copy, and is looked at again on the next call.</summary>
-    public virtual Task MigrateAsync(string storeId, string themeName, Func<IBlobContentStorageProvider> themeFolder,
+    public virtual async Task MigrateAsync(string storeId, string themeName, Func<IBlobContentStorageProvider> themeFolder,
         Func<IBlobContentStorageProvider> builderRoot, CancellationToken cancellationToken = default)
     {
         // one request's cancellation must not fail the copy the store's other requests wait for
-        return StartAsync(storeId, themeName, themeFolder, builderRoot).WaitAsync(cancellationToken);
+        if (!await StartAsync(storeId, themeName, themeFolder, builderRoot).WaitAsync(cancellationToken))
+        {
+            await CopyUnderLockAsync(storeId, themeName, themeFolder(), builderRoot(), cancellationToken);
+        }
     }
 
     /// <summary>
@@ -69,7 +66,7 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
         return _migrations.GetOrAdd(key, created).Value;
     }
 
-    /// <returns>Whether the copy is done; a theme with no folder has nothing to copy, and is not kept as done.</returns>
+    /// <returns>Whether the copy is done; a theme with no folder is not, as a reader leaves it to be copied once it is deployed.</returns>
     protected virtual async Task<bool> MigrateUnderLockAsync(string storeId, string themeName, IBlobContentStorageProvider themeFolder,
         IBlobContentStorageProvider builderRoot)
     {
@@ -84,9 +81,15 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
             return false;
         }
 
+        return await CopyUnderLockAsync(storeId, themeName, themeFolder, builderRoot, CancellationToken.None);
+    }
+
+    protected virtual Task<bool> CopyUnderLockAsync(string storeId, string themeName, IBlobContentStorageProvider themeFolder,
+        IBlobContentStorageProvider builderRoot, CancellationToken cancellationToken)
+    {
         // a node waits for another node's copy however long it takes; a request waits only as long as its own token lets it
-        return await distributedLock.ExecuteAsync(GetLockResource(storeId), lockToken => CopyAsync(storeId, themeName, themeFolder, builderRoot, lockToken),
-            Timeout.InfiniteTimeSpan);
+        return distributedLock.ExecuteAsync(GetLockResource(storeId), lockToken => CopyAsync(storeId, themeName, themeFolder, builderRoot, lockToken),
+            Timeout.InfiniteTimeSpan, cancellationToken);
     }
 
     protected virtual async Task<bool> CopyAsync(string storeId, string themeName, IBlobContentStorageProvider themeFolder, IBlobContentStorageProvider builderRoot,
@@ -107,7 +110,8 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
             await source.CopyToAsync(target, cancellationToken);
         }
 
-        // written last: a copy that stopped before it is run again
+        // written last, and only under the lock: a copy that stopped or lost its lock before it is run again
+        cancellationToken.ThrowIfCancellationRequested();
         await using (var marker = await builderRoot.OpenWriteAsync(GetMarkerPath(themeName)))
         await using (var writer = new StreamWriter(marker))
         {
@@ -138,7 +142,7 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
                 {
                     folders.Enqueue(path);
                 }
-                else if (entry.Type != FolderType && IsCopiedFile(pathInTheme))
+                else if (entry.Type != FolderType && ThemeStorage.IsBuilderPath(pathInTheme))
                 {
                     entry.RelativeUrl = path;
                     files.Add(entry);

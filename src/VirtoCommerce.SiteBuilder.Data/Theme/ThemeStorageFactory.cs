@@ -16,9 +16,9 @@ public class ThemeStorageFactory(
     IPublishingService publishingService,
     ThemeStorageMigration themeStorageMigration) : IThemeStorageFactory
 {
-    public virtual async Task<IThemeStorage> OpenAsync(string storeId)
+    public virtual async Task<IThemeStorage> OpenAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        return await OpenAsync(storeId, await GetThemeNameAsync(storeId));
+        return await OpenAsync(storeId, await GetThemeNameAsync(storeId), cancellationToken);
     }
 
     public virtual async Task<IThemeStorage> OpenAsync(string storeId, string themeName, CancellationToken cancellationToken = default)
@@ -31,12 +31,12 @@ public class ThemeStorageFactory(
     public virtual async Task<IThemeStorage> OpenForReadingAsync(string storeId, CancellationToken cancellationToken = default)
     {
         var themeName = await GetThemeNameAsync(storeId);
-        var package = CreatePackageProvider(storeId, themeName);
-        var builderRootReadable = await themeStorageMigration.IsBuilderRootReadableAsync(storeId, themeName, () => package,
-            () => CreateBuilderProvider(storeId, themeName), cancellationToken);
+        var themeFolder = CreateThemeFolderProvider(storeId, themeName);
+        var builderRootReadable = IsBuilderRootTheThemeFolder(storeId, themeName) ||
+            await themeStorageMigration.IsBuilderRootReadableAsync(storeId, themeName, () => themeFolder, () => CreateBuilderProvider(storeId, themeName),
+                cancellationToken);
 
-        // until the copy is done, the theme folder holds what it is taking from it
-        return CreateReadOnlyStorage(builderRootReadable ? CreateBuilderProvider(storeId, themeName) : package, themeName);
+        return new ReadOnlyThemeStorage(CreateStorage(builderRootReadable ? CreateBuilderProvider(storeId, themeName) : themeFolder, themeName));
     }
 
     public virtual async Task<string> GetContentBasePathAsync(string contentType, string storeId, string themeName, string path,
@@ -47,7 +47,6 @@ public class ThemeStorageFactory(
             return contentPathResolver.GetContentBasePath(contentType, storeId, themeName);
         }
 
-        // the theme the file is in, which a request may name apart from it
         var fileTheme = SiteBuilderContentPaths.GetThemeName(path);
         await MigrateAsync(storeId, fileTheme, cancellationToken);
 
@@ -69,15 +68,15 @@ public class ThemeStorageFactory(
         return new ThemeStorage(provider, publishingService, themeName);
     }
 
-    protected virtual IThemeStorage CreateReadOnlyStorage(IBlobContentStorageProvider provider, string themeName)
-    {
-        return new ReadOnlyThemeStorage(provider, publishingService, themeName);
-    }
-
-    /// <summary>The builder's root is read only once the files it wrote to the theme folder before are copied there.</summary>
     protected virtual Task MigrateAsync(string storeId, string themeName, CancellationToken cancellationToken) =>
-        themeStorageMigration.MigrateAsync(storeId, themeName, () => CreatePackageProvider(storeId, themeName), () => CreateBuilderProvider(storeId, themeName),
-            cancellationToken);
+        IsBuilderRootTheThemeFolder(storeId, themeName)
+            ? Task.CompletedTask
+            : themeStorageMigration.MigrateAsync(storeId, themeName, () => CreateThemeFolderProvider(storeId, themeName),
+                () => CreateBuilderProvider(storeId, themeName), cancellationToken);
+
+    /// <summary>A builder's root mapped onto the theme folder holds its files already: a copy of a file onto itself would empty it.</summary>
+    protected virtual bool IsBuilderRootTheThemeFolder(string storeId, string themeName) =>
+        string.Equals(GetBuilderBasePath(storeId, themeName), GetThemeFolderBasePath(storeId, themeName), StringComparison.Ordinal);
 
     protected virtual string GetBuilderBasePath(string storeId, string themeName) =>
         contentPathResolver.GetContentBasePath(ModuleConstants.Theme.ContentType, storeId, themeName);
@@ -85,6 +84,9 @@ public class ThemeStorageFactory(
     protected virtual IBlobContentStorageProvider CreateBuilderProvider(string storeId, string themeName) =>
         blobContentStorageProviderFactory.CreateProvider(GetBuilderBasePath(storeId, themeName));
 
-    protected virtual IBlobContentStorageProvider CreatePackageProvider(string storeId, string themeName) =>
-        blobContentStorageProviderFactory.CreateProvider(contentPathResolver.GetContentBasePath(ContentConstants.ContentTypes.Themes, storeId, themeName));
+    protected virtual string GetThemeFolderBasePath(string storeId, string themeName) =>
+        contentPathResolver.GetContentBasePath(ContentConstants.ContentTypes.Themes, storeId, themeName);
+
+    protected virtual IBlobContentStorageProvider CreateThemeFolderProvider(string storeId, string themeName) =>
+        blobContentStorageProviderFactory.CreateProvider(GetThemeFolderBasePath(storeId, themeName));
 }

@@ -269,7 +269,7 @@ public sealed class SiteBuilderSectionScannerTests
     [Fact]
     public async Task Templates_AreScannedInTheVersionAsked()
     {
-        var storage = await new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs, TestServices.ThemeMigration()).OpenAsync("s1");
+        var storage = await new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs, TestServices.ThemeMigration()).OpenAsync("s1", TestContext.Current.CancellationToken);
         await storage.WriteAsync("templates/product.json", """{ "settings": {}, "content": [ { "id": "h1", "type": "hero-banner" } ] }""");
         await storage.WriteAsync(storage.GetDraftPath("templates/product.json"), """{ "settings": {}, "content": [ { "id": "t1", "type": "text" } ] }""");
         await storage.WriteAsync(storage.GetDraftPath("templates/page.json"), """{ "settings": {}, "content": [ { "id": "h2", "type": "hero-banner" } ] }""");

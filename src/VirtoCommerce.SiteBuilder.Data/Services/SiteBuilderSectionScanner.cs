@@ -226,7 +226,7 @@ public class SiteBuilderSectionScanner(
     protected virtual async Task<SiteBuilderTemplateSectionScanResult> ScanTemplatesInternalAsync(SiteBuilderTemplateSectionScanCriteria criteria,
         CancellationToken cancellationToken)
     {
-        var storage = await themeStorageFactory.OpenAsync(criteria.StoreId);
+        var storage = await themeStorageFactory.OpenAsync(criteria.StoreId, cancellationToken);
         var result = AbstractTypeFactory<SiteBuilderTemplateSectionScanResult>.TryCreateInstance();
         result.ThemeName = storage.ThemeName;
 

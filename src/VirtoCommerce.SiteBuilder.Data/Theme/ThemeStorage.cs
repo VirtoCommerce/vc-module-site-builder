@@ -54,8 +54,11 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     public static IReadOnlyList<string> PartFiles { get; } =
         [TemplateRulesFile, HeaderGroupFile, FooterGroupFile, BrandFile, SettingsDataFile, PaletteFile, DarkPaletteFile];
 
-    /// <summary>The folders only the builder writes to; of the config folder, which the theme ships with, it writes only <see cref="PartFiles"/>.</summary>
-    public static IReadOnlyList<string> BuilderFolders { get; } = [TemplatesFolder, SectionsFolder, CustomSectionsFolder, SnapshotsFolder, CatalogsFolder];
+    /// <summary>
+    /// The folders the builder keeps under its own root. Of the templates folder, which the theme ships its own templates in, only the JSON files
+    /// right in it are the builder's; of the config folder only <see cref="PartFiles"/>.
+    /// </summary>
+    internal static IReadOnlyList<string> BuilderFolders { get; } = [TemplatesFolder, SectionsFolder, CustomSectionsFolder, SnapshotsFolder, CatalogsFolder];
 
     public string ThemeName { get; } = themeName;
 
@@ -67,11 +70,8 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     public static bool IsThemeFile(string file) =>
         file != null && (PartFiles.Contains(file, StringComparer.Ordinal) || IsTemplateFile(file) || IsCustomSectionFile(file));
 
-    /// <summary>
-    /// A file the builder writes, or a draft of one, or a folder of <see cref="BuilderFolders"/>, by its path inside the theme folder. Of the
-    /// templates folder only the JSON files right in it are the builder's: the theme ships its own templates there too.
-    /// </summary>
-    public static bool IsBuilderPath(string pathInTheme)
+    /// <summary>A file the builder writes, or a draft of one, or a folder of <see cref="BuilderFolders"/>, by its path inside the theme folder.</summary>
+    internal static bool IsBuilderPath(string pathInTheme)
     {
         if (pathInTheme == null)
         {
