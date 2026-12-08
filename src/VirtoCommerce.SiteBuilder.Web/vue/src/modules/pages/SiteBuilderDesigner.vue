@@ -691,7 +691,7 @@ import SharedPanel from "../designer/components/SharedPanel.vue";
 import { useSharedComponentDesigner } from "../site-builder/composables/usePageDesigner";
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
-import { useSessionDraft } from "../designer/useSessionDraft";
+import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { LOOK_FILES } from "../designer/themeLook";
 import { PERMISSIONS, refusedParts } from "../designer/permissions";
@@ -724,13 +724,18 @@ const shownModes = computed(() => modes.filter((m) => (m.id !== "shared" && m.id
 const rules = useTemplateRules();
 // The shell signs out on a 401 and takes the blade with its edits, so they are kept in the tab and offered once the user is back.
 const { user } = useUser();
-const sessionDraft = useSessionDraft(() => user.value?.id, [designer.pageDraft, designer.groupsDraft, look.sessionDraft, rules.sessionDraft]);
-async function offerSessionDraft() {
-  const drafts = sessionDraft.found();
+// A shared component's designer saves the component alone: the theme look and the template rules are the designer's it was opened from.
+const outsideShared = (source: EditsSource): EditsSource => ({ ...source, key: () => (designer.shared.value ? undefined : source.key()) });
+const keptEdits = useKeptEdits(
+  () => user.value?.id,
+  [designer.pageEdits, designer.groupsEdits, outsideShared(look.unsavedEdits), outsideShared(rules.unsavedEdits)],
+);
+async function offerKeptEdits() {
+  const drafts = keptEdits.found();
   if (!drafts.length) return;
   const time = new Date(Math.max(...drafts.map((x) => x.savedAt.getTime()))).toLocaleString(locale.value);
-  if (await showConfirmation(t("SITE_BUILDER.DESIGNER.RESTORE_SESSION_DRAFT", { time }))) sessionDraft.restore(drafts);
-  else sessionDraft.discard(drafts);
+  if (await showConfirmation(t("SITE_BUILDER.DESIGNER.RESTORE_SESSION_DRAFT", { time }))) keptEdits.restore(drafts);
+  else keptEdits.discard(drafts);
 }
 const rulesActive = computed(() => !!designer.templateKey.value && rules.loaded.value);
 
@@ -890,7 +895,7 @@ let versionView: { draft: DraftMessage; render: RenderMessage } | undefined;
 
 const previewAs = usePreviewUser({
   send: (message) => bridge.send(message),
-  onFailed: (user) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: user?.name ?? "" })),
+  onFailed: (previewed) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: previewed?.name ?? "" })),
 });
 
 const bridge = usePreviewBridge({
@@ -1121,14 +1126,14 @@ function notifyFailure(heading: string, e: unknown) {
 async function saveChanges() {
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
-  sessionDraft.flush();
+  keptEdits.flush();
   const pageChanged = designer.dirty.value;
   const changed: HistoryFile[] = [...designer.changedParts.value, ...parts.map((x) => x.part)];
   try {
     const versions = await designer.save(parts.map((x) => x.file));
     if (!versions) return;
     for (const part of parts) part.saved(versions[part.file.path]);
-    sessionDraft.flush();
+    keptEdits.flush();
     if (pageChanged) notifyPagesChanged();
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) return notifyForbidden(changed);
@@ -1726,7 +1731,7 @@ useBeforeUnload(unsaved);
 // Returning true keeps the blade open.
 onBeforeClose(async () => {
   if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.DISCARD")))) return true;
-  sessionDraft.stop();
+  keptEdits.stop();
   return false;
 });
 
@@ -1803,7 +1808,7 @@ onMounted(async () => {
   const reloaded = target?.sharedComponentId ? undefined : templateInUrl();
   if (reloaded && reloaded !== designer.templateKey.value && pageTypeOf(reloaded) && switcherShown.value) await switchTo(reloaded);
   else if (designer.templateKey.value) await enterTemplate();
-  if (!unmounted) await offerSessionDraft();
+  if (!unmounted) await offerKeptEdits();
 });
 
 const bladeStack = inject(BladeStackKey, null);
@@ -1975,21 +1980,34 @@ async function enterTemplate() {
   ]);
 }
 
+/**
+ * Opens another document once the user gives up the unsaved edits, if any: their kept copies go once it is open, and the kept edits
+ * of the one opened are offered. `open` answers false when it opened nothing, which leaves the edits and their copies as they were.
+ */
+async function leaveFor(open: () => Promise<boolean>) {
+  if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
+  const given = keptEdits.held();
+  if (!(await open())) return;
+  keptEdits.drop(given);
+  await offerKeptEdits();
+}
+
 async function switchTo(key: string | null) {
   const storeId = designer.storeId.value;
-  if (!storeId || !themeName.value || (key === null && !home)) return;
-  if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
-  sessionDraft.drop();
-  look.revert();
-  if (rules.dirty.value) await rules.load(storeId, themeName.value).catch(() => undefined);
-  historyOpen.value = false;
-  endVersionPreview();
-  reported.value = undefined;
-  const opened = key ? await openTemplate({ storeId, theme: themeName.value, type: "themes", path: templatePath(themeName.value, key) }) : await openHome();
-  if (opened === "template") await enterTemplate();
-  else rulesOpen.value = false;
-  reloadPreview();
-  await offerSessionDraft();
+  const theme = themeName.value;
+  if (!storeId || !theme || (key === null && !home)) return;
+  await leaveFor(async () => {
+    look.revert();
+    if (rules.dirty.value) await rules.load(storeId, theme).catch(() => undefined);
+    historyOpen.value = false;
+    endVersionPreview();
+    reported.value = undefined;
+    const opened = key ? await openTemplate({ storeId, theme, type: "themes", path: templatePath(theme, key) }) : await openHome();
+    if (opened === "template") await enterTemplate();
+    else rulesOpen.value = false;
+    reloadPreview();
+    return true;
+  });
 }
 
 async function openHome(): Promise<"page"> {
@@ -2026,33 +2044,35 @@ async function createTemplate() {
 async function createAndOpenTemplate() {
   const key = newKey.value;
   const storeId = designer.storeId.value;
+  const theme = themeName.value;
   const target = creating.value;
-  if (!key || !target || newKeyTaken.value || !storeId || !themeName.value) return;
-  if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
-  sessionDraft.drop();
-  const file = (k: string): FilePage => ({ storeId, theme: themeName.value!, type: "themes", path: templatePath(themeName.value!, k) });
-  try {
-    const [base, created] = await Promise.all([findFilePage(file(target.type)), loadThemeFile(storeId, file(key).path)]);
-    // Someone created it meanwhile: the name is taken.
-    if (created.content !== undefined) {
-      templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
-      return;
+  if (!key || !target || newKeyTaken.value || !storeId || !theme) return;
+  const file = (k: string): FilePage => ({ storeId, theme, type: "themes", path: templatePath(theme, k) });
+  await leaveFor(async () => {
+    try {
+      const [base, created] = await Promise.all([findFilePage(file(target.type)), loadThemeFile(storeId, file(key).path)]);
+      // Someone created it meanwhile: the name is taken.
+      if (created.content !== undefined) {
+        templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
+        return false;
+      }
+      const doc = startingTemplate(target.type, base, templateEntry(designer.schemas.value, target.type).entry, designer.mainItem);
+      const content = filePageContent({ ...doc, settings: { ...doc.settings, name: target.name.trim() } });
+      await saveDesigner(storeId, { themeFiles: [{ path: file(key).path, eTag: created.eTag, content }] }, designer.handshake.value?.hash);
+    } catch (e) {
+      notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.CREATE_FAILED"), e);
+      return false;
     }
-    const doc = startingTemplate(target.type, base, templateEntry(designer.schemas.value, target.type).entry, designer.mainItem);
-    const content = filePageContent({ ...doc, settings: { ...doc.settings, name: target.name.trim() } });
-    await saveDesigner(storeId, { themeFiles: [{ path: file(key).path, eTag: created.eTag, content }] }, designer.handshake.value?.hash);
-  } catch (e) {
-    notifyFailure(t("SITE_BUILDER.DESIGNER.TEMPLATES.CREATE_FAILED"), e);
-    return;
-  }
-  creating.value = undefined;
-  templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
-  // The new template opens as saved, so there is nothing unsaved to ask about.
-  look.revert();
-  if (rules.dirty.value) await rules.load(storeId, themeName.value).catch(() => undefined);
-  if ((await openTemplate(file(key))) === "template") await enterTemplate();
-  else rulesOpen.value = false;
-  reloadPreview();
+    creating.value = undefined;
+    templateKeyList.value = [...new Set([...templateKeyList.value, key])].sort(byCodeUnit);
+    // The new template opens as saved, so there is nothing unsaved to ask about.
+    look.revert();
+    if (rules.dirty.value) await rules.load(storeId, theme).catch(() => undefined);
+    if ((await openTemplate(file(key))) === "template") await enterTemplate();
+    else rulesOpen.value = false;
+    reloadPreview();
+    return true;
+  });
 }
 
 const inEffect = computed(() => {

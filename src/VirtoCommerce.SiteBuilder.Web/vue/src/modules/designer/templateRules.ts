@@ -2,7 +2,7 @@ import { computed, ref } from "vue";
 import * as api from "./api";
 import type { PendingThemeFile } from "./designerSave";
 import { rulesPath } from "./history";
-import type { DraftSource } from "./useSessionDraft";
+import type { EditsSource } from "./useKeptEdits";
 import { formatRules, readRules, unreadableRules, type TemplateRules } from "./rules";
 
 export function useTemplateRules() {
@@ -51,7 +51,7 @@ export function useTemplateRules() {
     if (at) await load(at.storeId, at.theme);
   }
 
-  const sessionDraft: DraftSource<{ rules: string; eTag: string }> = {
+  const unsavedEdits: EditsSource<{ rules: string; eTag: string }> = {
     key: () => (loaded.value && !failed.value && at ? `${at.storeId}/${at.theme}/rules` : undefined),
     dirty: () => dirty.value,
     take: () => ({ rules: formatRules(rules.value), eTag }),
@@ -61,7 +61,7 @@ export function useTemplateRules() {
     },
   };
 
-  return { rules, dirty, loaded, failed, unreadable, sessionDraft, load, pending, reload };
+  return { rules, dirty, loaded, failed, unreadable, unsavedEdits, load, pending, reload };
 }
 
 export type TemplateRulesState = ReturnType<typeof useTemplateRules>;

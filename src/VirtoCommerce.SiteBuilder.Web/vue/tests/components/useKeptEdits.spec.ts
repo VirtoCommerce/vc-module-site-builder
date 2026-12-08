@@ -1,34 +1,37 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref } from "vue";
-import { useSessionDraft, type DraftSource } from "../../src/modules/designer/useSessionDraft";
+import { useKeptEdits, type EditsSource } from "../../src/modules/designer/useKeptEdits";
 
-const PREFIX = "VirtoCommerce.SiteBuilder.DesignerDraft/u1/";
+const PREFIX = "vc-page-designer-unsaved-edits/u1/";
 
 function source(key: string) {
   const saved = ref("saved");
   const value = ref("saved");
   const open = ref(true);
-  const draft: DraftSource<string> = {
+  const draft: EditsSource<string> = {
     key: () => (open.value ? key : undefined),
     dirty: () => value.value !== saved.value,
     take: () => value.value,
-    give: (kept) => (value.value = kept),
+    give: (kept) => {
+      if (typeof kept !== "string") throw new TypeError("not a page");
+      value.value = kept;
+    },
   };
   return { draft, saved, value, open };
 }
 
 function setUp(...sources: ReturnType<typeof source>[]) {
   const scope = effectScope();
-  const drafts = scope.run(() => useSessionDraft(() => "u1", sources.map((x) => x.draft)))!;
+  const drafts = scope.run(() => useKeptEdits(() => "u1", sources.map((x) => x.draft)))!;
   return { drafts, scope };
 }
 
 const stored = (key: string) => JSON.parse(sessionStorage.getItem(PREFIX + key) ?? "null")?.value;
-const keep = (key: string, value: unknown) => sessionStorage.setItem(PREFIX + key, JSON.stringify({ savedAt: "2026-12-08T10:15:00.000Z", value }));
+const keep = (key: string, value: unknown, format = 1) => sessionStorage.setItem(PREFIX + key, JSON.stringify({ format, savedAt: "2026-12-08T10:15:00.000Z", value }));
 
 afterEach(() => vi.useRealTimers());
 
-describe("useSessionDraft", () => {
+describe("useKeptEdits", () => {
   it("keeps nothing for a document until its kept draft has been looked for", async () => {
     vi.useFakeTimers();
     const page = source("s/page/1");
@@ -69,11 +72,52 @@ describe("useSessionDraft", () => {
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
   });
 
-  it("ignores a kept entry it cannot read", () => {
+  it("ignores a kept entry it cannot read, or one another version kept", () => {
     sessionStorage.setItem(PREFIX + "s/page/1", "{not json");
+    keep("s/page/2", "kept", 0);
+    const { drafts } = setUp(source("s/page/1"), source("s/page/2"));
+
+    expect(drafts.found()).toEqual([]);
+  });
+
+  it("drops kept edits the document cannot take, and keeps the document's own from then on", () => {
+    const page = source("s/page/1");
+    keep("s/page/1", { not: "a page" });
+    const { drafts } = setUp(page);
+
+    drafts.restore(drafts.found());
+    expect(page.value.value).toBe("saved");
+    expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
+
+    page.value.value = "edited";
+    drafts.flush();
+    expect(stored("s/page/1")).toBe("edited");
+  });
+
+  it("forgets what another user left in the tab", () => {
+    const other = "vc-page-designer-unsaved-edits/u2/s/page/1";
+    sessionStorage.setItem(other, JSON.stringify({ format: 1, savedAt: "2026-12-08T10:15:00.000Z", value: "theirs" }));
+    sessionStorage.setItem("vc-page-designer-full-view", "true");
     const { drafts } = setUp(source("s/page/1"));
 
     expect(drafts.found()).toEqual([]);
+    expect(sessionStorage.getItem(other)).toBeNull();
+    expect(sessionStorage.getItem("vc-page-designer-full-view")).toBe("true");
+  });
+
+  it("drops the edits held before another document opened, not the new one's", () => {
+    const page = source("s/page/1");
+    const { drafts } = setUp(page);
+    drafts.found();
+    page.value.value = "edited";
+    drafts.flush();
+    const given = drafts.held();
+
+    keep("s/page/2", "kept for the next one");
+    drafts.drop(given);
+
+    expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
+    expect(stored("s/page/2")).toBe("kept for the next one");
   });
 
   it("writes on flush, and removes the draft once the document is as saved", () => {
@@ -126,7 +170,7 @@ describe("useSessionDraft", () => {
   it("keeps nothing while no user is known", () => {
     const page = source("s/page/1");
     const scope = effectScope();
-    const drafts = scope.run(() => useSessionDraft(() => undefined, [page.draft]))!;
+    const drafts = scope.run(() => useKeptEdits(() => undefined, [page.draft]))!;
 
     expect(drafts.found()).toEqual([]);
     page.value.value = "edited";

@@ -12,7 +12,7 @@ const STORE = "B2B-store";
 const GROUP = "/api/site-builder-pages/grouped/g1";
 const SAVE = "/api/site-builder/designer/save";
 const PAGE = { settings: { type: "settings" }, content: [{ id: "hero-1", type: "hero", title: "Welcome" }] };
-const KEPT = `VirtoCommerce.SiteBuilder.DesignerDraft/user-1/${STORE}/page/g1`;
+const KEPT = `vc-page-designer-unsaved-edits/user-1/${STORE}/page/g1`;
 const OFFER = /^You have changes from .+ that weren't saved; this browser tab kept them\. Restore them\? If you don't, they are deleted\.$/;
 const CONFLICT = "This page changed while you were editing it. Reopen it to get the latest version; your changes weren't saved.";
 
@@ -46,7 +46,7 @@ const edit = (designer: Designer, title: string) =>
 const heroTitle = (designer: Designer) => designer.doc.value.content.find((x) => x.id === "hero-1")?.title;
 const kept = (key = KEPT) => JSON.parse(sessionStorage.getItem(key) ?? "null") as { savedAt: string; value: { doc: typeof PAGE; eTag?: string } } | null;
 const keep = (doc: typeof PAGE, eTag: string, key = KEPT) =>
-  sessionStorage.setItem(key, JSON.stringify({ savedAt: "2026-12-08T10:15:00.000Z", value: { doc, eTag } }));
+  sessionStorage.setItem(key, JSON.stringify({ format: 1, savedAt: "2026-12-08T10:15:00.000Z", value: { doc, eTag } }));
 const paused = () => new Promise((resolve) => setTimeout(resolve, 350));
 const save = async (wrapper: VueWrapper) => {
   await (wrapper.findComponent(VcBlade).props("toolbarItems") as IBladeToolbar[]).find((x) => x.id === "save")!.clickHandler!();
@@ -127,13 +127,31 @@ describe("unsaved edits kept in the tab", () => {
   });
 
   it("are not offered to another user", async () => {
-    keep(titled("Mine"), '"v1"', `VirtoCommerce.SiteBuilder.DesignerDraft/user-2/${STORE}/page/g1`);
+    keep(titled("Mine"), '"v1"', `vc-page-designer-unsaved-edits/user-2/${STORE}/page/g1`);
     signedIn.value = { id: "user-1", userName: "admin" };
 
     const { designer } = await openPage();
 
     expect(popup.showConfirmation).not.toHaveBeenCalled();
     expect(heroTitle(designer)).toBe("Welcome");
+  });
+
+  it("of the theme look are left alone by a shared component's designer, opened from the page or closed", async () => {
+    const look = `vc-page-designer-unsaved-edits/user-1/${STORE}/default/look`;
+    const value = { look: { brand: {}, light: { primary: "#112233" }, dark: {} }, eTags: {} };
+    sessionStorage.setItem(look, JSON.stringify({ format: 1, savedAt: "2026-12-08T10:15:00.000Z", value }));
+    platform
+      .on("GET", "/api/site-builder-shared-components/c1", { id: "c1", storeId: STORE, name: "Promo", usageCount: 1 })
+      .on("GET", "/api/site-builder-shared-components/c1/content", "[]");
+    blade.param.value = undefined;
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:any(.*)*", component: { render: () => null } }] });
+    await router.push(`/site-builder-draft/site-builder-designer?storeId=${STORE}&sharedComponentId=c1`);
+    shallowMount(SiteBuilderDesigner, { global: { plugins: [router], stubs: { VcBlade: false } } });
+    await flushPromises();
+
+    expect(popup.showConfirmation).not.toHaveBeenCalled();
+    expect(await blade.onBeforeClose.mock.calls[0][0]()).toBe(false);
+    expect(JSON.parse(sessionStorage.getItem(look)!).value).toEqual(value);
   });
 
   it("go when the designer closes with them given up, and stay when it is kept open", async () => {

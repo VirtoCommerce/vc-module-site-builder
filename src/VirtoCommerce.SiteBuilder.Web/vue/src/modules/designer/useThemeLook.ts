@@ -5,7 +5,7 @@ import { THEME_FILES } from "./history";
 import { clone, isRecord } from "./json";
 import type { ColorScheme } from "./previewMessages";
 import { LOOK_FILES, brandFile, lookDraft, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
-import type { DraftSource } from "./useSessionDraft";
+import type { EditsSource } from "./useKeptEdits";
 import { undoStep, withGenerated, withStep, type GeneratedPalettes, type PaletteStep } from "./paletteContrast";
 
 const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {} });
@@ -99,7 +99,7 @@ export function useThemeLook() {
     }));
   }
 
-  const sessionDraft: DraftSource<{ look: ThemeLook; eTags: Record<string, string> }> = {
+  const unsavedEdits: EditsSource<{ look: ThemeLook; eTags: Record<string, string> }> = {
     key: () => (loaded.value && at ? `${at.storeId}/${at.theme}/look` : undefined),
     dirty: () => dirty.value,
     take: () => ({ look: clone(look.value), eTags: { ...eTags } }),
@@ -111,7 +111,7 @@ export function useThemeLook() {
     },
   };
 
-  return { look, loaded, loadError, dirty, draft, sessionDraft, load, setBrand, setColor, applyGenerated, canUndoColors, undoColors, revert, pending };
+  return { look, loaded, loadError, dirty, draft, unsavedEdits, load, setBrand, setColor, applyGenerated, canUndoColors, undoColors, revert, pending };
 }
 
 export type ThemeLookState = ReturnType<typeof useThemeLook>;
