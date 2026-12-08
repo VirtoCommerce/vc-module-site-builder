@@ -897,7 +897,7 @@ let versionView: { draft: DraftMessage; render: RenderMessage } | undefined;
 
 const previewAs = usePreviewUser({
   send: (message) => bridge.send(message),
-  onFailed: (previewUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: previewUser?.name ?? "" })),
+  onFailed: (failedUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: failedUser?.name ?? "" })),
 });
 
 const bridge = usePreviewBridge({
