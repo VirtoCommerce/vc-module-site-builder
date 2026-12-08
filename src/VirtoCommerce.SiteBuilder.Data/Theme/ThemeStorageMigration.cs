@@ -102,7 +102,6 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // a copy an earlier run left may be cut short: a blob is written as soon as it is opened, and kept with what it got
             await using var source = await themeFolder.OpenReadAsync(file.RelativeUrl);
             await using var target = await builderRoot.OpenWriteAsync(file.RelativeUrl);
             await source.CopyToAsync(target, cancellationToken);
