@@ -368,7 +368,12 @@
         }
       },
       "ASSISTANT_CHANGED": "El asistente de IA cambió esta página. Tus cambios sin guardar se conservan: guarda para combinarlos con los cambios del asistente.",
-      "RESTORE_SESSION_DRAFT": "Tiene cambios del {time} que no se guardaron; esta pestaña del navegador los conservó. ¿Restaurarlos? Si no, se eliminarán.",
+      "KEPT_EDITS": {
+        "TITLE": "¿Restaurar los cambios no guardados?",
+        "MESSAGE": "Tiene cambios del {time} que no se guardaron; esta pestaña del navegador los conservó. Restáurelos o descártelos definitivamente. Cierre este mensaje para decidir más tarde: se quedan en esta pestaña y se le volverá a preguntar la próxima vez que abra la página.",
+        "RESTORE": "Restaurar",
+        "DISCARD": "Descartar"
+      },
       "CATALOG_PENDING": "Los cambios del tema se guardan cuando se ha cargado la vista previa de la tienda: indica los esquemas con los que se comprueban.",
       "SAVE_FAILED": "No se pudo guardar la página.",
       "SAVE_FORBIDDEN": "No tienes permiso para guardar: {parts}. No se guardó nada.",

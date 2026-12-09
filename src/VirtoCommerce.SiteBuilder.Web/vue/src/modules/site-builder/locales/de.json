@@ -368,7 +368,12 @@
         }
       },
       "ASSISTANT_CHANGED": "Der KI-Assistent hat diese Seite geändert. Ihre nicht gespeicherten Änderungen bleiben erhalten: Speichern Sie, um sie mit seinen Änderungen zusammenzuführen.",
-      "RESTORE_SESSION_DRAFT": "Sie haben nicht gespeicherte Änderungen vom {time}; dieser Browser-Tab hat sie aufbewahrt. Wiederherstellen? Andernfalls werden sie gelöscht.",
+      "KEPT_EDITS": {
+        "TITLE": "Nicht gespeicherte Änderungen wiederherstellen?",
+        "MESSAGE": "Sie haben nicht gespeicherte Änderungen vom {time}; dieser Browser-Tab hat sie aufbewahrt. Stellen Sie sie wieder her oder verwerfen Sie sie endgültig. Schließen Sie diese Meldung, um später zu entscheiden: Die Änderungen bleiben in diesem Tab erhalten, und Sie werden beim nächsten Öffnen der Seite erneut gefragt.",
+        "RESTORE": "Wiederherstellen",
+        "DISCARD": "Verwerfen"
+      },
       "CATALOG_PENDING": "Theme-Änderungen werden gespeichert, sobald die Storefront-Vorschau geladen ist: Sie nennt die Schemas, mit denen sie geprüft werden.",
       "SAVE_FAILED": "Die Seite konnte nicht gespeichert werden.",
       "SAVE_FORBIDDEN": "Sie haben keine Berechtigung zum Speichern von: {parts}. Es wurde nichts gespeichert.",

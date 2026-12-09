@@ -368,7 +368,12 @@
         }
       },
       "ASSISTANT_CHANGED": "The AI assistant changed this page. Your unsaved edits are kept: save to merge them with its changes.",
-      "RESTORE_SESSION_DRAFT": "You have changes from {time} that weren't saved; this browser tab kept them. Restore them? If you don't, they are deleted.",
+      "KEPT_EDITS": {
+        "TITLE": "Restore unsaved changes?",
+        "MESSAGE": "You have changes from {time} that weren't saved; this browser tab kept them. Restore them, or discard them for good. Close this to decide later: they stay in this tab, and you're asked again the next time you open the page.",
+        "RESTORE": "Restore",
+        "DISCARD": "Discard"
+      },
       "CATALOG_PENDING": "Theme changes are saved once the storefront preview has loaded: it names the schemas they are checked against.",
       "SAVE_FAILED": "The page couldn't be saved.",
       "SAVE_FORBIDDEN": "You don't have permission to save: {parts}. Nothing was saved.",

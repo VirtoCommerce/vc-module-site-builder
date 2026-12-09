@@ -135,6 +135,11 @@ export function useKeptEdits(userId: () => string | undefined, sources: EditsSou
     }
   }
 
+  /** The choice is put off: the kept edits stay as they are, and are offered again when their document opens again. */
+  function postpone(kept: KeptEdits[]) {
+    for (const edits of kept) asked.delete(edits.key);
+  }
+
   /** Written now, so that a save that fails, or ends the session, leaves what it sent kept. */
   function flush() {
     persistSoon.cancel();
@@ -161,5 +166,5 @@ export function useKeptEdits(userId: () => string | undefined, sources: EditsSou
     givenUp = true;
   }
 
-  return { found, restore, discard, flush, held, drop, giveUp };
+  return { found, restore, discard, postpone, flush, held, drop, giveUp };
 }

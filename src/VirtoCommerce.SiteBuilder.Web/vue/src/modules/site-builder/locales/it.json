@@ -368,7 +368,12 @@
         }
       },
       "ASSISTANT_CHANGED": "L’assistente IA ha modificato questa pagina. Le tue modifiche non salvate sono state mantenute: salva per unirle alle sue modifiche.",
-      "RESTORE_SESSION_DRAFT": "Ci sono modifiche del {time} non salvate; questa scheda del browser le ha conservate. Ripristinarle? In caso contrario verranno eliminate.",
+      "KEPT_EDITS": {
+        "TITLE": "Ripristinare le modifiche non salvate?",
+        "MESSAGE": "Ci sono modifiche del {time} non salvate; questa scheda del browser le ha conservate. Ripristinale o eliminale definitivamente. Chiudi questo messaggio per decidere più tardi: restano in questa scheda e la domanda verrà riproposta la prossima volta che apri la pagina.",
+        "RESTORE": "Ripristina",
+        "DISCARD": "Elimina"
+      },
       "CATALOG_PENDING": "Le modifiche al tema vengono salvate quando l'anteprima dello storefront è stata caricata: indica gli schemi con cui vengono verificate.",
       "SAVE_FAILED": "Impossibile salvare la pagina.",
       "SAVE_FORBIDDEN": "Non hai l'autorizzazione per salvare: {parts}. Non è stato salvato nulla.",

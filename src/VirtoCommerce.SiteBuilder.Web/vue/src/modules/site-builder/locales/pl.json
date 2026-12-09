@@ -368,7 +368,12 @@
         }
       },
       "ASSISTANT_CHANGED": "Asystent AI zmienił tę stronę. Twoje niezapisane zmiany zostały zachowane: zapisz, aby scalić je ze zmianami asystenta.",
-      "RESTORE_SESSION_DRAFT": "Masz niezapisane zmiany z {time}; ta karta przeglądarki je zachowała. Przywrócić je? Jeśli nie, zostaną usunięte.",
+      "KEPT_EDITS": {
+        "TITLE": "Przywrócić niezapisane zmiany?",
+        "MESSAGE": "Masz niezapisane zmiany z {time}; ta karta przeglądarki je zachowała. Przywróć je lub odrzuć na stałe. Zamknij ten komunikat, aby zdecydować później: zmiany pozostaną w tej karcie, a pytanie pojawi się ponownie przy następnym otwarciu strony.",
+        "RESTORE": "Przywróć",
+        "DISCARD": "Odrzuć"
+      },
       "CATALOG_PENDING": "Zmiany motywu zostaną zapisane po załadowaniu podglądu sklepu: wskazuje on schematy, według których są sprawdzane.",
       "SAVE_FAILED": "Nie udało się zapisać strony.",
       "SAVE_FORBIDDEN": "Nie masz uprawnień do zapisania: {parts}. Nic nie zostało zapisane.",
