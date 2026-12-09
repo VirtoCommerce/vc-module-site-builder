@@ -7,9 +7,12 @@ public class ThemeStatus
     /// <summary>By their path in the theme, e.g. "templates/product.json".</summary>
     public IList<string> Drafts { get; set; } = [];
 
-    /// <summary>
-    /// Those of <see cref="Drafts"/> with no live file: the draft is the file's only copy, so a Discard deletes the file, and a custom section
-    /// type's Discard removes the type.
-    /// </summary>
+    /// <summary>Those of <see cref="Drafts"/> with no live file: the draft is the file's only copy, so a Discard deletes the file.</summary>
     public IList<string> NewDrafts { get; set; } = [];
+
+    /// <summary>
+    /// Those of <see cref="Drafts"/> that delete a template: the theme's next publication removes the template, and a Discard of the draft brings
+    /// it back.
+    /// </summary>
+    public IList<string> DeletedDrafts { get; set; } = [];
 }

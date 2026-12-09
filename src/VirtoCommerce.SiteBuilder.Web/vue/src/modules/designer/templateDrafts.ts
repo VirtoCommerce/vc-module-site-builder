@@ -5,8 +5,12 @@ import type { ThemeStatus } from "./themePublication";
 
 // The storefront takes the draft's templates in place of all the published ones, so a draft has every template or none.
 
-export const draftedTemplateKeys = (status: ThemeStatus | undefined): string[] =>
-  [...new Set((status?.drafts ?? []).map((x) => templateKeyOf(x)).filter((x): x is string => !!x))].sort(byCodeUnit);
+const templateKeysOf = (paths: string[] | undefined): string[] =>
+  [...new Set((paths ?? []).map((x) => templateKeyOf(x)).filter((x): x is string => !!x))].sort(byCodeUnit);
+
+export const draftedTemplateKeys = (status: ThemeStatus | undefined): string[] => templateKeysOf(status?.drafts);
+
+export const deletedTemplateKeys = (status: ThemeStatus | undefined): string[] => templateKeysOf(status?.deletedDrafts);
 
 export interface ThemeFileSource<T> {
   keys: () => Promise<string[]>;
@@ -59,9 +63,21 @@ export function savedThemeFilesReader<T>(
   return Object.assign(read, { forget, keysOf });
 }
 
-/** Every template, drafted or not: the switcher shows the name each one's settings hold. */
+/** Every template, drafted or not: the switcher shows the name each one's settings hold, a deleted one's as published. */
 export const savedTemplatesReader = () =>
-  savedThemeFilesReader<PageDocument>(draftedTemplateKeys, (doc) => ({ settings: doc.settings, content: doc.content }), { withoutDraft: true });
+  savedThemeFilesReader<PageDocument>(
+    (status) => {
+      const deleted = deletedTemplateKeys(status);
+      return draftedTemplateKeys(status).filter((key) => !deleted.includes(key));
+    },
+    (doc) => ({ settings: doc.settings, content: doc.content }),
+    { withoutDraft: true },
+  );
+
+/** The templates the theme's publication keeps: a deleted one is gone from the draft. */
+export function withoutDeleted(templates: Record<string, PageDocument>, deleted: string[]): Record<string, PageDocument> {
+  return deleted.some((key) => key in templates) ? Object.fromEntries(Object.entries(templates).filter(([key]) => !deleted.includes(key))) : templates;
+}
 
 export function draftTemplates(
   saved: Record<string, PageDocument> | undefined,

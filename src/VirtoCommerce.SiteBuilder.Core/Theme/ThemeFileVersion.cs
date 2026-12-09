@@ -7,5 +7,8 @@ public class ThemeFileVersion
 
     public string ETag { get; set; }
 
+    /// <summary>The draft deletes a template: the publication removes the live file.</summary>
+    public bool Deleted { get; set; }
+
     public IList<string> Warnings { get; set; } = [];
 }

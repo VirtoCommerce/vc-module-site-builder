@@ -240,7 +240,7 @@ public class BlobPublishTests
             contentPermissionService: TestServices.Permissions(new FakeAuthorizationService(allowed)),
             filePageDraftService: filePageDrafts,
             contentGuard: TestServices.ContentGuard,
-            themeStorageFactory: new ThemeStorageFactory(new FakeStoreService(new Store { Id = "vccom" }), null, null, publishing));
+            themeStorageFactory: new ThemeStorageFactory(new FakeStoreService(new Store { Id = "vccom" }), null, null, publishing, TestServices.ThemeMigration()));
 
         controller.ControllerContext = new ControllerContext
         {

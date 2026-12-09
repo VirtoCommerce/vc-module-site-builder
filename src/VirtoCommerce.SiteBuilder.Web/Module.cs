@@ -16,6 +16,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VirtoCommerce.ContentModule.Core.Extensions;
+using VirtoCommerce.ContentModule.Core.Model;
 using VirtoCommerce.ContentModule.Core.Search;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Events;
@@ -82,6 +83,9 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IGroupedPageContentService>(provider =>
                 provider.GetRequiredService<IGroupedPageService>() as IGroupedPageContentService
                 ?? ActivatorUtilities.CreateInstance<GroupedPageService>(provider));
+            serviceCollection.AddTransient<IGroupedPageContentReplacementService>(provider =>
+                provider.GetRequiredService<IGroupedPageService>() as IGroupedPageContentReplacementService
+                ?? ActivatorUtilities.CreateInstance<GroupedPageService>(provider));
             serviceCollection.AddTransient<IGroupedPageSearchService, GroupedPageSearchService>();
             serviceCollection.AddTransient<IMultilanguagePageService, MultilanguagePageService>();
             serviceCollection.AddTransient<ISiteBuilderPublishConflictService, SiteBuilderPublishConflictService>();
@@ -129,6 +133,12 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IPageBuilderSettingsMigrationService, PageBuilderSettingsMigrationService>();
             serviceCollection.AddTransient<PageBuilderSettingsMigrationService>();
             serviceCollection.AddBackgroundJob<PageBuilderSettingsCopyJob, PageBuilderSettingsCopyJobPayload>(triggerable: false);
+            serviceCollection.AddTransient<PageSettingsMigrationRunService>();
+            serviceCollection.AddTransient<PageSettingsMigrationDatabasePages>();
+            serviceCollection.AddTransient<PageSettingsMigrationFilePages>();
+            serviceCollection.AddTransient<PageSettingsMigrationRunner>();
+            serviceCollection.AddTransient<IPageSettingsMigrationOperationService, PageSettingsMigrationOperationService>();
+            serviceCollection.AddBackgroundJob<PageSettingsMigrationJob, PageSettingsMigrationJobPayload>(triggerable: false);
             serviceCollection.AddTransient<SiteBuilderSharedComponentExportImport>();
             serviceCollection.AddTransient<MultilanguagePageExportImport>();
             serviceCollection.AddTransient<SiteBuilderExportImport>();
@@ -160,9 +170,11 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IContentHistory, GitHubSiteHistory>();
 
             serviceCollection.AddTransient<IThemeStorageFactory, ThemeStorageFactory>();
+            serviceCollection.AddSingleton<ThemeStorageMigration>();
             serviceCollection.AddTransient<IThemeSnapshotBuilder, ThemeSnapshotBuilder>();
             serviceCollection.AddTransient<IThemeValidator, ThemeValidator>();
             serviceCollection.AddTransient<CustomSectionUrlPolicy>();
+            serviceCollection.AddSingleton<Func<CustomSectionUrlPolicy>>(provider => () => provider.GetRequiredService<CustomSectionUrlPolicy>());
             serviceCollection.AddTransient<CustomSectionTemplateValidator>();
             serviceCollection.AddTransient<CustomSectionCssValidator>();
             serviceCollection.AddTransient<ICustomSectionValidator, CustomSectionValidator>();
@@ -170,6 +182,8 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<ISchemaCatalogService, SchemaCatalogService>();
             serviceCollection.AddTransient<IThemePublisher, ThemePublisher>();
             serviceCollection.AddTransient<IThemeDraftService, ThemeDraftService>();
+            serviceCollection.AddTransient<IThemeTemplateService, ThemeTemplateService>();
+            serviceCollection.AddTransient<IThemeTemplatePageReferenceService, ThemeTemplatePageReferenceService>();
             serviceCollection.AddTransient<IFilePageDraftService, FilePageDraftService>();
             serviceCollection.AddTransient<IDesignerContentService, DesignerContentService>();
             serviceCollection.AddTransient<IDesignerOperationService, DesignerOperationService>();
@@ -185,9 +199,11 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IThemeSnapshotService, ThemeSnapshotService>();
             serviceCollection.AddTransient<IThemePaletteService, ThemePaletteService>();
             serviceCollection.AddTransient<IPreviewAuthCodeService, PreviewAuthCodeService>();
+            serviceCollection.AddTransient<ISiteBuilderPreviewAccessService, SiteBuilderPreviewAccessService>();
             serviceCollection.AddGrantTypeHandler<SiteBuilderPreviewGrantTypeHandler>(ModuleConstants.Security.GrantTypes.SiteBuilderPreview);
             serviceCollection.AddTransient<IValidator<SiteBuilderStoreRequest>, SiteBuilderStoreRequestValidator>();
             serviceCollection.AddTransient<IValidator<ContentHistoryRequest>, ContentHistoryRequestValidator>();
+            serviceCollection.AddTransient<IValidator<PageSettingsMigrationDocumentSearchRequest>, PageSettingsMigrationDocumentSearchRequestValidator>();
             serviceCollection.AddTransient<IValidator<ContentHistoryRestoreRequest>, ContentHistoryRestoreRequestValidator>();
             serviceCollection.AddTransient<IValidator<GitHubAppSetupRequest>, GitHubAppSetupRequestValidator>();
             serviceCollection.AddTransient<IValidator<ThemePaletteTokens>, ThemePaletteTokensValidator>();
@@ -228,6 +244,13 @@ namespace VirtoCommerce.SiteBuilder.Web
             gitContentSection.Get<GitContentOptions>()?.Validate();
 
             serviceCollection.Configure<ThemeSnapshotOptions>(GetSection(ThemeSnapshotOptions.SectionName));
+
+            // the operator's own Content:PathMappings entry wins
+            serviceCollection.PostConfigure<ContentOptions>(options =>
+            {
+                options.PathMappings ??= new Dictionary<string, string[]>();
+                options.PathMappings.TryAdd(ModuleConstants.Theme.ContentType, ModuleConstants.Theme.DefaultContentPath);
+            });
 
             return pageBuilderKeys;
 

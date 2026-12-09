@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading;
@@ -152,6 +153,22 @@ public class GroupedPageOperationServiceTests
         Assert.DoesNotContain(change.Fields, x => x.Name == ModuleConstants.ChangePreview.MultilanguagePageId);
         Assert.Null(model.Id);
         Assert.Empty(model.Pages);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateAsync_HasNothingToMoveWhenTheStorefrontDrawsBreadcrumbsAsASection(bool storefrontReady)
+    {
+        var model = new GroupedSiteBuilderPage { StoreId = "s1", Name = "New", Permalink = "/new" };
+
+        var result = await Operations(catalog: storefrontReady ? PageSettingsMigrationFixture.ReadyCatalog : null).CreateAsync(new GroupedPageSaveOperationRequest { Page = model }, _user, Ct);
+
+        var content = (await _pages.LoadGroupContentAsync(result.Value, draft: true, Ct)).Content;
+        Assert.Contains("\"name\":\"New\"", content);
+        Assert.Equal(storefrontReady, content.Contains("\"type\":\"breadcrumbs\"", StringComparison.Ordinal));
+        Assert.Equal(storefrontReady ? PageSettingsConversionStatus.Unchanged : PageSettingsConversionStatus.Converted,
+            PageSettingsConverter.Convert(content).Status);
     }
 
     [Fact]
@@ -661,7 +678,7 @@ public class GroupedPageOperationServiceTests
             NullLogger<SiteBuilderPageContentService>.Instance);
 
         var live = new FakeBlobStorage();
-        var themeDrafts = new ThemeDraftService(new ThemeStorageFactory(live.StoreService, live, live, live), new InProcessDistributedLock(), live,
+        var themeDrafts = new ThemeDraftService(new ThemeStorageFactory(live.StoreService, live, live, live, TestServices.ThemeMigration()), new InProcessDistributedLock(), live,
             NullLogger<ThemeDraftService>.Instance);
 
         return TestServices.GroupedPageOperations(authorization, _pages, contentService, pageService,

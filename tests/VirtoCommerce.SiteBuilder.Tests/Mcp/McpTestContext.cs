@@ -14,11 +14,15 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Moq;
 using Newtonsoft.Json;
+using VirtoCommerce.ContentModule.Core.Model;
+using VirtoCommerce.ContentModule.Core.Services;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.Platform.Core;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.DistributedLock;
+using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.Platform.Core.JsonConverters;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.SiteBuilder.Core.GitContent;
@@ -48,6 +52,8 @@ internal sealed class McpTestContext : IAsyncDisposable
     public const string StoreC = "store-c";
     public const string StoreScope = nameof(StoreSelectedScope);
     public const string AssetRead = "platform:asset:read";
+    public const string ContentRead = "content:read";
+    public const string ContentUpdate = "content:update";
 
     private string _boundStoreId;
     private McpToolHarness _harness;
@@ -107,6 +113,13 @@ internal sealed class McpTestContext : IAsyncDisposable
     public Mock<IStoreSearchService> StoreSearch { get; } = new();
 
     public Mock<ISettingsManager> Settings { get; } = new();
+
+    public FakeMenuLinkLists LinkLists { get; } = new();
+
+    public FakeAssetLibrary AssetLibrary { get; } = new();
+
+    // The MCP module's options as the platform's configuration binds them.
+    public McpOptions McpOptions { get; } = new();
 
     public Mock<IMemberSearchService> Members { get; } = new();
 
@@ -385,8 +398,10 @@ internal sealed class McpTestContext : IAsyncDisposable
             .AddSingleton<ICustomSectionValidator>(TestServices.CustomSectionValidator())
             .AddSingleton<ICustomSectionService>(CustomSections.Object)
             .AddSingleton(Previews.Object)
+            .AddSingleton<IThemeTemplateService>(new ThemeTemplateService(ThemeStorage, TemplatePageReferences.Object, Lock, Blobs))
             .AddSingleton<IThemeOperationService>(provider => new ThemeOperationService(provider.GetRequiredService<IAuthorizationService>(),
-                RequestValidators.Stores(StoreA, StoreB, StoreC), CreateThemePublisher(), SavedVersions))
+                RequestValidators.Stores(StoreA, StoreB, StoreC), CreateThemePublisher(), SavedVersions,
+                provider.GetRequiredService<IThemeTemplateService>()))
             .AddSingleton<ISiteBuilderContentQueryService>(provider => new SiteBuilderContentQueryService(provider.GetRequiredService<IAuthorizationService>(),
                 RequestValidators.Content(StoreA, StoreB, StoreC), Blobs, Blobs, Blobs, ThemeStorage, new FakeGitContentPolicy(enabled: GitFlow), null,
                 GitHubConnections.CreateService(new GitContentOptions()), Options.Create(new GitContentOptions()), GitHistory.Object));
@@ -404,6 +419,12 @@ internal sealed class McpTestContext : IAsyncDisposable
 
         services
             .AddSingleton<IStoreService>(Stores)
+            .AddSingleton<VirtoCommerce.AssetsModule.Core.Assets.IBlobStorageProvider>(AssetLibrary)
+            .AddSingleton<VirtoCommerce.AssetsModule.Core.Assets.IBlobUrlResolver>(AssetLibrary)
+            .AddSingleton<IDistributedLock>(Lock)
+            .AddSingleton(Options.Create(McpOptions))
+            .AddSingleton(LinkLists.Service.Object)
+            .AddSingleton(LinkLists.Search.Object)
             .AddSingleton(StoreSearch.Object)
             .AddSingleton(Settings.Object)
             .AddSingleton(Members.Object);
@@ -443,7 +464,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     {
         if (_designer == default)
         {
-            var themes = new ThemeDraftService(ThemeStorage, Lock, Blobs, NullLogger<ThemeDraftService>.Instance);
+            var themes = CreateThemeDrafts?.Invoke(ThemeStorage, Lock, Blobs) ?? new ThemeDraftService(ThemeStorage, Lock, Blobs, NullLogger<ThemeDraftService>.Instance);
             var filePages = TestServices.FilePageDrafts(Options.Create(new GitContentOptions()), connection: null, policy: new FakeGitContentPolicy(enabled: false),
                 storeService: Stores, pathResolver: Blobs, blobs: Blobs, publishing: Blobs, events: Blobs);
             _designer = (TestServices.Designer(SavedVersions, filePageDrafts: filePages, themeDrafts: themes, pages: PageStore, themePublisher: CreateThemePublisher(),
@@ -455,7 +476,20 @@ internal sealed class McpTestContext : IAsyncDisposable
 
     private InProcessDistributedLock Lock { get; } = new();
 
-    public ThemeStorageFactory ThemeStorage => _themeStorage ??= new ThemeStorageFactory(Stores, Blobs, Blobs, Blobs);
+    /// <summary>The pages that name a template: none, unless a test sets some up.</summary>
+    public Mock<IThemeTemplatePageReferenceService> TemplatePageReferences { get; } = CreateTemplatePageReferences();
+
+    private static Mock<IThemeTemplatePageReferenceService> CreateTemplatePageReferences()
+    {
+        var mock = new Mock<IThemeTemplatePageReferenceService>();
+        mock.Setup(x => x.FindAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        return mock;
+    }
+
+    // A subclass stands for an extension of the stock service.
+    public Func<IThemeStorageFactory, IDistributedLock, IEventPublisher, ThemeDraftService> CreateThemeDrafts { get; init; }
+
+    public ThemeStorageFactory ThemeStorage => _themeStorage ??= new ThemeStorageFactory(Stores, Blobs, Blobs, Blobs, TestServices.ThemeMigration());
 
     // The theme's custom section types as the tools read them, so a test can count the reads.
     public Mock<CustomSectionService> CustomSections => _customSections ??= new(ThemeStorage, GetDesigner().Themes) { CallBase = true };
@@ -463,9 +497,10 @@ internal sealed class McpTestContext : IAsyncDisposable
     private ThemePublisher CreateThemePublisher() =>
         new(ThemeStorage, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), Stores, new SchemaCatalogService(ThemeStorage), Lock, Blobs, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, TestServices.ContentGuard, new ThemePaletteService(),
-            TestServices.CustomSectionValidator());
+            TestServices.CustomSectionValidator(), TemplatePageReferences.Object);
 
-    public Task<string> SeedCatalogAsync(string storeId, string[] sections, string paletteTokens = null, string kit = null)
+    public Task<string> SeedCatalogAsync(string storeId, string[] sections, string paletteTokens = null, string kit = null, string templates = null,
+        string shared = null, string styleTokens = null)
     {
         var catalog = new Newtonsoft.Json.Linq.JObject
         {
@@ -480,6 +515,21 @@ internal sealed class McpTestContext : IAsyncDisposable
         if (kit != null)
         {
             catalog["kit"] = Newtonsoft.Json.Linq.JObject.Parse(kit);
+        }
+
+        if (templates != null)
+        {
+            catalog["templates"] = Newtonsoft.Json.Linq.JObject.Parse(templates);
+        }
+
+        if (styleTokens != null)
+        {
+            catalog["styleTokens"] = Newtonsoft.Json.Linq.JObject.Parse(styleTokens);
+        }
+
+        if (shared != null)
+        {
+            catalog["shared"] = Newtonsoft.Json.Linq.JObject.Parse(shared);
         }
 
         return SaveCatalogAsync(storeId, catalog.ToString());
@@ -534,14 +584,14 @@ internal sealed class McpTestContext : IAsyncDisposable
         }
         """;
 
-    public async Task<string> SeedThemeAsync(string storeId, string kit = null)
+    public async Task<string> SeedThemeAsync(string storeId, string kit = null, string styleTokens = null)
     {
         var tokens = new Newtonsoft.Json.Linq.JObject
         {
             ["light"] = new Newtonsoft.Json.Linq.JArray(StorefrontPaletteTokens.Light),
             ["dark"] = new Newtonsoft.Json.Linq.JArray(StorefrontPaletteTokens.Dark),
         };
-        var catalog = await SeedCatalogAsync(storeId, ThemeSections, tokens.ToString(), kit);
+        var catalog = await SeedCatalogAsync(storeId, ThemeSections, tokens.ToString(), kit, styleTokens: styleTokens);
         SeedThemeFile(storeId, "templates/product.json", ProductTemplate);
 
         return catalog;
@@ -562,7 +612,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     public static string FilePageKey(string storeId, string path, bool draft = false) => $"pages/{storeId}/{path}{(draft ? "-draft" : string.Empty)}";
 
     public static string ThemeFileKey(string storeId, string pathInTheme, bool draft = false) =>
-        $"themes/{storeId}/default/{pathInTheme}{(draft ? "-draft" : string.Empty)}";
+        $"sitebuilder/{storeId}/default/{pathInTheme}{(draft ? "-draft" : string.Empty)}";
 
     private sealed class HookedDesignerOperations(IDesignerOperationService inner, McpTestContext context) : IDesignerOperationService
     {
@@ -617,6 +667,63 @@ internal sealed class McpTestContext : IAsyncDisposable
         options.SerializerSettings.NullValueHandling = NullValueHandling.Ignore;
         return options;
     }
+}
+
+internal sealed class FakeMenuLinkLists
+{
+    public List<MenuLinkList> Saved { get; } = [];
+
+    public int Saves { get; private set; }
+
+    public Mock<IMenuLinkListService> Service { get; } = new();
+
+    public Mock<IMenuLinkListSearchService> Search { get; } = new();
+
+    public FakeMenuLinkLists()
+    {
+        Search
+            .Setup(x => x.SearchAsync(It.IsAny<MenuLinkListSearchCriteria>(), It.IsAny<bool>()))
+            .ReturnsAsync((MenuLinkListSearchCriteria criteria, bool clone) =>
+            {
+                var found = Saved.Where(x => x.StoreId == criteria.StoreId).ToList();
+                return new MenuLinkListSearchResult
+                {
+                    TotalCount = found.Count,
+                    Results = found.Skip(criteria.Skip).Take(criteria.Take).Select(x => clone ? (MenuLinkList)x.Clone() : x).ToList(),
+                };
+            });
+        Service
+            .Setup(x => x.SaveChangesAsync(It.IsAny<IList<MenuLinkList>>()))
+            .Callback((IList<MenuLinkList> lists) =>
+            {
+                Saves++;
+                foreach (var list in lists)
+                {
+                    list.Id ??= $"list-{Saved.Count + 1}";
+                    Saved.RemoveAll(x => x.Id == list.Id);
+                    Saved.Add(list);
+                }
+            })
+            .Returns(Task.CompletedTask);
+    }
+
+    public MenuLinkList Seed(string storeId, string name, string language, params (string Title, string Url)[] links)
+    {
+        var list = new MenuLinkList
+        {
+            Id = $"list-{Saved.Count + 1}",
+            StoreId = storeId,
+            Name = name,
+            Language = language,
+            MenuLinks = links.Select((x, i) => new MenuLink { Id = $"{name}-{language}-{i}", Title = x.Title, Url = x.Url, Priority = links.Length - i }).ToList(),
+        };
+        Saved.Add(list);
+
+        return list;
+    }
+
+    public MenuLinkList Get(string storeId, string name, string language) =>
+        Saved.SingleOrDefault(x => x.StoreId == storeId && x.Name == name && x.Language == language);
 }
 
 internal sealed class RecordingJobDispatcher : IMcpJobDispatcher

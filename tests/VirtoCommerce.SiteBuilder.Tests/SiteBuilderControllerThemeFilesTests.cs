@@ -41,12 +41,12 @@ public class SiteBuilderControllerThemeFilesTests
 
     public SiteBuilderControllerThemeFilesTests()
     {
-        _themeStorageFactory = new ThemeStorageFactory(_live.StoreService, _live, _live, _live);
+        _themeStorageFactory = new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration());
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static string Theme(string path) => $"themes/s1/{path}";
+    private static string Theme(string path) => $"sitebuilder/s1/{path}";
 
     private static string Page(string path) => $"pages/s1/{path}";
 
@@ -164,6 +164,34 @@ public class SiteBuilderControllerThemeFilesTests
     }
 
     [Fact]
+    public async Task SaveTemplates_LiveSectionOfATypeTheCatalogLacksWithHtmlTheGuardChanges_SavesIt()
+    {
+        var catalog = await SaveCatalogAsync();
+        const string header = """
+            { "content": [ { "id": "p", "type": "sample-plugin-bar", "text": { "markdown": "Sale", "html": "<p>Sale</p><img src=x onerror=alert(1)>" } } ] }
+            """;
+        _live.Files[Theme(Path)] = header;
+        var files = new SiteBuilderController.SaveFilesModel { Files = $$"""[ { "path": "{{Path}}", "type": "themes", "content": {{header}} } ]""" };
+
+        Assert.IsType<OkObjectResult>(await Builder().SaveTemplates("s1", "default", files, draft: true, catalogHash: catalog));
+
+        Assert.Contains("""<p>Sale</p><img src=\"x\">""", _live.Files[Theme($"{Path}-draft")]);
+    }
+
+    [Fact]
+    public async Task SaveTemplates_LiveSectionOfATypeTheCatalogLacksWithADateLikeString_SavesTheStringAsSent()
+    {
+        var catalog = await SaveCatalogAsync();
+        const string header = """{ "content": [ { "id": "p", "type": "sample-plugin-bar", "ends": "2026-12-31T23:59:59+02:00" } ] }""";
+        _live.Files[Theme(Path)] = header;
+        var files = new SiteBuilderController.SaveFilesModel { Files = $$"""[ { "path": "{{Path}}", "type": "themes", "content": {{header}} } ]""" };
+
+        Assert.IsType<OkObjectResult>(await Builder().SaveTemplates("s1", "default", files, draft: true, catalogHash: catalog));
+
+        Assert.Contains("\"2026-12-31T23:59:59+02:00\"", _live.Files[Theme($"{Path}-draft")]);
+    }
+
+    [Fact]
     public async Task SaveTemplates_UnknownCatalogHash_ReturnsBadRequestAndWritesNothing()
     {
         await SaveCatalogAsync();
@@ -236,6 +264,21 @@ public class SiteBuilderControllerThemeFilesTests
         Assert.Equal("custom-sections/custom-hero.json: <section> at line 1 has an attribute a custom section cannot use, 'onclick': it runs script",
             (string)body["errors"]!.Single());
         Assert.False(_live.Files.ContainsKey(Theme($"{path}-draft")));
+    }
+
+    [Fact]
+    public async Task SaveTemplates_CustomSectionTypeWithADateLikeDefault_SavesTheStringAsSent()
+    {
+        const string path = "default/custom-sections/custom-sale.json";
+        const string setting = """{ "id": "ends", "type": "string", "label": "Ends", "default": "2026-12-31T23:59:59+02:00" }""";
+        var files = new SiteBuilderController.SaveFilesModel
+        {
+            Files = $$"""[ { "path": "{{path}}", "type": "themes", "content": { "format": 1, "name": "Sale", "schema": { "settings": [ {{setting}} ] }, "template": "<section></section>", "css": "" } } ]""",
+        };
+
+        Assert.IsType<OkObjectResult>(await Builder().SaveTemplates("s1", "default", files, draft: true));
+
+        Assert.Contains("\"2026-12-31T23:59:59+02:00\"", _live.Files[Theme($"{path}-draft")]);
     }
 
     [Fact]
@@ -547,7 +590,7 @@ public class SiteBuilderControllerThemeFilesTests
         Assert.Equal("draft", _live.Files[Theme($"{Path}-draft")]);
     }
 
-    private sealed class KeepsNeverPublishedDrafts(IThemeStorageFactory themeStorageFactory, IDistributedLock distributedLock, IEventPublisher eventPublisher)
+    internal sealed class KeepsNeverPublishedDrafts(IThemeStorageFactory themeStorageFactory, IDistributedLock distributedLock, IEventPublisher eventPublisher)
         : ThemeDraftService(themeStorageFactory, distributedLock, eventPublisher, NullLogger<ThemeDraftService>.Instance)
     {
         protected override DraftDiscardStatus GetDiscardStatus(ThemeDraft draft, string publishedContent) =>
@@ -649,7 +692,7 @@ public class SiteBuilderControllerThemeFilesTests
         var options = Options.Create(new GitContentOptions { Enabled = true, Organization = "acme", Token = "t0ken", BaseBranch = "main" });
         var themePublisher = new ThemePublisher(_themeStorageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _live.StoreService, new SchemaCatalogService(_themeStorageFactory),
             _lock, _live, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
         var filePageDrafts = TestServices.FilePageDrafts(_live, options, GitHubConnections.CreateService(options.Value), GitHubConnections.CreatePolicy(options, new FakeSettingsManager(true), _ownership), null, null, new FakeGitContentProvisioner());
         var controller = TestServices.CreateSiteBuilderController(
             storeService: _live.StoreService,

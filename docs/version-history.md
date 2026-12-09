@@ -64,8 +64,9 @@ Nothing is overwritten and nothing disappears:
 Two things to know:
 
 - **Save or discard your unsaved changes first.** Restoring re-reads the page, so unsaved edits in the
-  editor would be lost. While there are any, the panel says so at its top, with **Save** and **Discard all
-  changes**, and every **Restore** stays disabled until the editor is clean.
+  editor would be lost. While there are any, the panel says so at its top, with **Save** and **Discard**,
+  which drops only the unsaved edits and keeps the saved draft, and every **Restore** stays disabled until
+  the editor is clean.
 - **You are asked to confirm.** The editor is about to show different content, which is worth a deliberate
   click when the version came from somebody else.
 

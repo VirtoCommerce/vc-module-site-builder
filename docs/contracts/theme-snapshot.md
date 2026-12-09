@@ -5,13 +5,19 @@ template rules, every template, the header and footer groups, the brand, the pal
 and the address of the store's asset library, with texts in one language.
 The storefront does not read theme files from `/cms-content`.
 
-The first read of a store publishes a first snapshot from the theme's live files; when they fail the shape check, there
-is none, and the read fails with the validation errors until a publication succeeds.
+Until the store's theme is first published, a read answers from the theme's live files without publishing them: the
+request may be anonymous, so it writes nothing. The answer carries publication `0`; when the live files fail the shape check,
+the read fails with the validation errors, kept as long as a snapshot is cached or until a publication succeeds.
 
 ## Theme files
 
 A theme is a folder in the Content module's `themes` storage of the store. The active theme is the one named by the
-store's `DefaultThemeName` property, `default` when it is empty. Paths below are relative to the theme folder.
+store's `DefaultThemeName` property, `default` when it is empty. Paths below are relative to the theme folder. The files
+below are kept in a folder of the same name in the `sitebuilder` storage (`SiteBuilder/{storeId}/` unless
+`Content:PathMappings:sitebuilder` says otherwise), so that a deploy of the theme package does not take them; the API
+names them by their path with the theme folder all the same. `config/settings_data.json` ships with the package too:
+Site Builder keeps the copy it took from the theme folder, and a later package's settings reach it only through a
+publication.
 
 | File | What it holds |
 |---|---|
@@ -21,6 +27,7 @@ store's `DefaultThemeName` property, `default` when it is empty. Paths below are
 | `custom-sections/{type}.json` | a [custom section](custom-sections.md) type, one per type |
 | `config/brand.json` | the logos and the favicon |
 | `config/palette.json`, `config/palette.dark.json` | the light and the dark palette |
+| `config/styles.json` | the fonts, the style tokens and the shadow; see [Styles](#styles) |
 | `config/settings_data.json` | the theme settings; see [Theme settings](#theme-settings) |
 | `snapshots/{publication}/{cultureName}.json` | a published snapshot in one language, never changed after it is written |
 | `snapshots/{publication}/publication.json` | the publication's record, `{ "defaultLanguage": "en-US" }`: the store default language it was written with |
@@ -37,6 +44,15 @@ The designer saves the page and the theme files it changed in one request, all o
 ([Save](history-api.md#save)).
 When `config/brand.json` does not exist yet, the designer and a publication take the brand from the current settings
 of `config/settings_data.json`: `logo_image`, `logo_inverted_image` and `favicon_image`.
+
+A deleted template's draft holds the deletion marker `{"$deleted":true}` in place of a document. Only an alternate
+template, such as `templates/product.with-video.json`, is deleted this way: in `product`, `category` or `page` the
+marker is content like any other, a document with no sections. The designer reads a deleted template as no file
+(`designer/theme-file` answers no `content`), so a save over it writes the template again; a save of the marker itself
+is refused, as a template is deleted with `DELETE api/site-builder/theme/template`. A publication removes the live file,
+and is refused while a template rule or a database page names the template, unless the storefront has the template
+built in (`product.b2c`), as they then get the storefront's own; a Discard of the draft brings the template back. A
+template never published has no live file and goes with its draft at once.
 
 ### Theme settings
 
@@ -59,7 +75,7 @@ at once:
 3. For each store language it writes `snapshots/{n}/{cultureName}.json`, where `n` is one more than the highest
    publication of the theme; the translatable texts are resolved there
    ([Translatable fields](#translatable-fields)).
-4. It writes the drafts over the live files.
+4. It writes the drafts over the live files, and removes the live file of each deleted template.
 5. It writes the record, `snapshots/{n}/publication.json`.
 6. It rewrites `snapshots/current.json` to `n`. This is the moment the storefront sees the new theme.
 7. It deletes the drafts.
@@ -78,8 +94,8 @@ A draft and its live file hold the same content from step 4 on, so the version t
 draft, else the live file) does not change across a publication.
 
 A pointer that exists but is not valid JSON (a write cut off on a file system) is read as the highest complete
-publication: the highest one whose record is whole. When none is, the server publishes the live files again, as on
-the first request.
+publication: the highest one whose record is whole. When none is, the read answers from the live files, as before the
+first publication.
 
 To go back to an earlier theme, the editor restores its version from the history and publishes it. The header, the
 footer and the rules are published this way only, not through the Content module's publishing endpoint. Publishing a
@@ -249,7 +265,7 @@ interface ThemeSnapshot {
   theme: string;
   /** the language of the texts */
   cultureName: string;
-  /** the hash of the section schema catalog the publication was validated against; null for the first publication, which names no catalog */
+  /** the hash of the section schema catalog the publication was validated against; null for the snapshot of the live files (publication 0), which names no catalog */
   catalogHash: string | null;
   rules: TemplateRules;
   /** every template of the theme, by key */
@@ -258,6 +274,8 @@ interface ThemeSnapshot {
   footer?: SectionGroup;
   brand: Brand;
   palette?: Palette;
+  /** left out when the theme sets none */
+  styles?: ThemeStyles;
   /** the theme's custom section types, by type, their name and defaults in the snapshot's language; see [Custom sections](custom-sections.md) */
   customSections?: Record<string, CustomSectionType>;
   /**
@@ -297,7 +315,7 @@ interface SectionGroup {
 The storefront renders only section types it registered, and the custom section types of the snapshot, and passes a
 section only the settings its schema declares.
 A snapshot never holds a shared component (`componentRef`): shared components are page content. A publication refuses a
-theme file that places one; the first publication, from the live files, leaves it out. The header group holds
+theme file that places one; the snapshot of the live files leaves it out. The header group holds
 `site-header` and the announcement bar, the footer group holds `site-footer`; neither has a logo setting of its own:
 they show the brand's logos.
 
@@ -481,6 +499,64 @@ the storefront's preset works as now.
 Section settings of the type `color-token` hold a palette token name, not a color, so that a section such as the
 announcement bar follows the light and dark theme.
 
+### Styles
+
+```ts
+interface ThemeStyles {
+  /** at most 4 */
+  fonts?: (GoogleFont | FileFont)[];
+  /** a style token's name and its value */
+  tokens?: Record<string, string>;
+  /** without it, the storefront's own shadows show */
+  shadow?: "none" | "strong";
+}
+
+interface GoogleFont {
+  source: "google";
+  family: string;
+  /** 100 to 900, by 100, each once; the regular weight when left out */
+  weights?: number[];
+  italic?: boolean;
+}
+
+interface FileFont {
+  source: "file";
+  family: string;
+  /** 1 to 8 */
+  files: { url: string; weight?: number; style?: "normal" | "italic" }[];
+}
+```
+
+The storefront lists the tokens it takes in the handshake (`styleTokens`), each with the `type` of its value and a
+`level`: `basic` for what a person would set by hand, `advanced` for a single component or a step of a scale, mostly for
+agents. The level changes nothing in the checks. A token that the storefront's own components set is not listed.
+
+| Type | Value |
+|---|---|
+| `font` | a family of `fonts` |
+| `weight` | 100 to 900, by 100 |
+| `font-style` | `normal` or `italic` |
+| `text-transform` | `none`, `uppercase`, `lowercase` or `capitalize` |
+| `letter-spacing` | `0`, or -0.2em to 0.2em |
+| `length` | `0`, or up to `64px` or `4rem` |
+| `size` | `8px` to `160px`, or `0.5rem` to `10rem` |
+| `width` | `640px` to `2560px`, or `40rem` to `160rem` |
+| `color` | a token of the palette, such as `color_body_bg`; the storefront sets its variable, so the dark theme keeps its own color |
+
+A save and a publication refuse a token the storefront does not list and a value that is not of its type; without the
+list, only the shape of both is checked, as for a palette. MCP's `edit_theme_draft` saves no styles without the list,
+not even fonts or the shadow alone. A family is up to 64 letters, digits and spaces, and starts and ends with a letter
+or digit. A font file is a `.woff2`, `.woff`, `.ttf` or `.otf` of the asset library. A theme names no stylesheet: the storefront
+builds the address of a Google font from its family and weights, and loads a file only from under `assetsBaseUrl`. The
+server asks Google for nothing, so it accepts a family that Google does not have, and the fallback font shows.
+
+The storefront sets the tokens as CSS custom properties (`vc_radius` is `--vc-radius`) in `<style id="vc-theme-styles">`,
+over a design's value of the same token; a component radius that a design sets itself stays. `shadow` also covers a
+design's own widget shadow. A publication refuses drafted styles that fail and keeps live ones, as it does a palette: the
+snapshot carries the font objects of `fonts`, the tokens of a text value and a text `shadow`, and leaves out any other part; the first
+publication leaves out styles that are not JSON. White-labeling does not replace them. The designer's Theme tab has the fonts,
+the `basic` tokens and the shadow; agents set every token, and the designer keeps what it has no field for.
+
 ### Contrast pairs
 
 The server checks a palette against the pairs of colors the storefront puts on one another, by WCAG 2.2 relative
@@ -534,19 +610,28 @@ The catalog is the storefront's section, block, template and palette schemas, th
 lowercase hex, whatever the catalog's own `hash` says. The same text always has the same name, and no other text can
 take it.
 
-- The designer uploads the catalog of the storefront it previews when the server does not have that hash. Uploading
-  takes `builder:update`, the designer's own permission, so an editor of templates or a publisher is not blocked by a
-  new storefront. The server keeps every catalog by its hash and never changes one; the latest upload is the
-  store's current catalog, which agents read.
+- The designer uploads the catalog of the storefront it previews when the server does not have that hash, and when
+  that hash is not the one of the store's current catalog, even if the server has it, so that the current catalog is
+  the one previewed last. The designer reads the current catalog's hash on open; when its preview loads before that
+  read answers, it checks again once the read answers. Uploading takes `builder:update`, the designer's own
+  permission, so an editor of templates or a publisher is not blocked by a new storefront. The server keeps every
+  catalog by its hash and never changes one; the latest upload is the store's current catalog, which agents read, and
+  which the designer uses until its preview sends `loaded`.
 - A save and a publication name the hash of the catalog the designer previewed. The server validates the theme files
-  against that catalog with the same rules (every section and block type is one the storefront has, a theme file
-  places no shared component, and every value of a field with a closed set of values is one of them) and answers 400
-  `{ error, errors }` when one does not fit or the hash is unknown; each error names the file, the item and the field.
+  against that catalog with the same rules and answers 400 `{ error, errors }` when one does not fit or the hash is
+  unknown; each error names the file, the item and the field. The rules:
+  - Every section and block is of a type the storefront has.
+  - In a template, the header or the footer, a section or block of another type is kept only when the live version of
+    the same file holds the same item: same kind, same id, the same content apart from its blocks (a number by its value,
+    so `3` equals `3.0`), and one placement per live item. So the sections of a storefront plugin that is off or removed stay as they are live. A custom section
+    type is checked as the theme holds it.
+  - A theme file places no shared component.
+  - Every value of a field with a closed set of values is one of them.
   A publication records the hash in the snapshot; one that names none is refused. A designer Save with theme files
   that names none is refused (400 `{ error }`); `api/site-builder/save` that names none is not checked against a
   catalog: it checks only what can run script, the [custom section types](custom-sections.md#validation) it writes,
-  which may then use no kit tag or behavior, and that a header or footer group places none. The first publication, from
-  the live files, names none and checks the shape only, but for the custom section types: it checks them against the
+  which may then use no kit tag or behavior, and that a header or footer group places none. The snapshot of the live files, answered
+  before the first publication, names none and checks the shape only, but for the custom section types: it checks them against the
   store's current catalog and leaves out those that fail. It finds the menus through the store's current catalog, when
   there is one.
 - The fields with a closed set of values, checked in sections and blocks and in the rows of their `list` and `object`
@@ -582,7 +667,10 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 | Method and route | Permission | Returns |
 |---|---|---|
 | `POST api/site-builder/theme/publish?storeId&catalogHash` | `builder:publish` | `{ publication }`; 400 `{ error, errors }` when it names no catalog or the theme does not fit it |
-| `GET api/site-builder/theme/status?storeId` | `builder:read` | `{ publication, drafts, newDrafts }`: the current publication, left out before the first, the theme files with a draft by their path in the theme (`templates/product.json`, `config/template_rules.json`), and those of them with no live file, whose Discard deletes the file, a custom section type's the type ([Discard](history-api.md#discard)) |
+| `GET api/site-builder/theme/templates?storeId&theme` | `builder:read` | `[{ key, type, isDefault, published, hasDraft, deleted }]`: the theme's templates by key, the store's theme without `theme`; a template with a draft only has `published` false, and one whose draft deletes it has `deleted` true ([Theme files](#theme-files)) |
+| `GET api/site-builder/theme/custom-sections?storeId&theme` | `builder:read` | the theme's custom section types, those with a draft only included |
+| `GET api/site-builder/theme/status?storeId` | `builder:read` | `{ publication, drafts, newDrafts, deletedDrafts }`: the current publication, left out before the first, the theme files with a draft by their path in the theme (`templates/product.json`, `config/template_rules.json`), those of them with no live file, whose Discard deletes the file, a custom section type's the type ([Discard](history-api.md#discard)), and those that delete a template ([Theme files](#theme-files)) |
+| `DELETE api/site-builder/theme/template?storeId&key&eTag` | `builder:read` for the store, `builder:update`, `builder:templates` | `{ key, path, published, references }`: deletes an alternate template in the theme's draft ([Theme files](#theme-files)); `eTag` is the version `designer/theme-file` answered, and only that version is deleted. 400 for `product`, `category` or `page`, a key that is not a template key, or an `eTag` that is not a version at all; 404 when the theme has no such template or its draft deletes it already; 409 `{ error, errors, references[] }` while a template rule (`{ kind: "rule", id, pageType, position, published: false }`) or a database page (`{ kind: "page", id, name, permalink, cultureName, published }`) names it, and nothing is deleted, unless the storefront has the template built in (`product.b2c`); 412 when the template is not at `eTag`, as it changed since it was read; 428 without `eTag` |
 | `POST api/site-builder/save?storeId&theme&draft&catalogHash`, the files as the body | `builder:update`; `builder:templates` or `builder:theme` by theme file | 200; 400 `{ error, errors }` when a theme file does not fit the catalog it names; 400 `{ error }` for a live theme write, for a theme file outside the store's theme folder, for a file under `snapshots/` or `catalogs/`, or for any other file the [table](#theme-files) does not list; a live write of a page needs `builder:publish` |
 | `GET api/site-builder/designer/theme-file?storeId&path` | `builder:read` | `{ path, content?, eTag }`: a theme file as the designer edits it and its version, see [Save](history-api.md#save) |
 | `POST api/site-builder/designer/save?storeId&catalogHash` | see [Save](history-api.md#save) | the designer's Save: the page and the theme files as drafts, all or nothing, one version; 400 when theme files go without `catalogHash`; 412 when one was saved by someone else since it was read |

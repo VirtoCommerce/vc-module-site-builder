@@ -57,7 +57,20 @@ public sealed class PublishThemeToolTests : IAsyncDisposable
         Assert.True(preview.DryRun);
         Assert.Equal(["default/templates/product.bicycles.json"], preview.Drafts.Select(x => x.Path));
         Assert.Equal(["default/templates/product.bicycles.json"], preview.ExpectedVersions.Keys);
-        Assert.Contains(preview.Changes, x => x.Field == "default/templates/product.bicycles.json" && x.To?.ToString() == "published");
+        Assert.Contains(preview.Changes, x => x.Field == "default/templates/product.bicycles.json" && x.To?.ToString() == "Published");
+    }
+
+    [Fact]
+    public async Task TheDryRun_ShowsADeletedTemplateAsRemoved_AndWarnsOfIt()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ThemeTemplateDeletion.Tombstone, draft: true);
+
+        var preview = await DryRunAsync();
+
+        Assert.Contains(preview.Changes, x => x.Field == "default/templates/product.video.json" && x.From?.ToString() == "Published" && x.To?.ToString() == "Removed");
+        Assert.Contains("default/templates/product.video.json: the publication removes the template from the live site.", preview.Warnings);
     }
 
     [Fact]
@@ -69,7 +82,7 @@ public sealed class PublishThemeToolTests : IAsyncDisposable
         var preview = await DryRunAsync();
 
         Assert.Equal(["default/custom-sections/custom-stats.json", "default/templates/product.bicycles.json"], preview.Drafts.Select(x => x.Path).Order(StringComparer.Ordinal));
-        Assert.Contains(preview.Changes, x => x.Field == "default/custom-sections/custom-stats.json" && x.To?.ToString() == "published");
+        Assert.Contains(preview.Changes, x => x.Field == "default/custom-sections/custom-stats.json" && x.To?.ToString() == "Published");
     }
 
     [Fact]
@@ -208,7 +221,7 @@ public sealed class PublishThemeToolTests : IAsyncDisposable
         const string removed = "Section type 'Stats' (custom-stats) will be removed: it is live now, but its file is no longer in the theme, so this " +
             "publication leaves it out. 2 pages place it and will show nothing in its place: 'Page about' (/about) and 'Page spring' (/spring).";
         Assert.Contains(removed, preview.Warnings);
-        Assert.Contains(preview.Changes, x => x.Field == "default/custom-sections/custom-stats.json" && x.From?.ToString() == "published" && x.To?.ToString() == "removed");
+        Assert.Contains(preview.Changes, x => x.Field == "default/custom-sections/custom-stats.json" && x.From?.ToString() == "Published" && x.To?.ToString() == "Removed");
         Assert.Equal(["default/templates/product.bicycles.json"], preview.ExpectedVersions.Keys);
         Assert.Equal(McpToolCallOutcome.PendingApproval, held.Outcome);
         Assert.Contains(removed, held.Read<ThemePublication>().Warnings);
@@ -239,7 +252,7 @@ public sealed class PublishThemeToolTests : IAsyncDisposable
         var first = await DryRunAsync();
         (await _context.CallAsync(Publisher(), Tool, new { store_id = StoreA, expected_versions = first.ExpectedVersions, expected_catalog_hash = first.CatalogHash },
             Approved)).EnsureSucceeded();
-        var snapshot = Assert.Single(_context.Blobs.Files.Keys, x => x.StartsWith($"themes/{StoreA}/default/snapshots/", StringComparison.Ordinal) &&
+        var snapshot = Assert.Single(_context.Blobs.Files.Keys, x => x.StartsWith($"sitebuilder/{StoreA}/default/snapshots/", StringComparison.Ordinal) &&
             x.EndsWith("/en-US.json", StringComparison.Ordinal));
         _context.Blobs.Files[snapshot] = "{ not json";
         _context.Blobs.Files.Remove(ThemeFileKey(StoreA, "custom-sections/custom-stats.json"));
@@ -262,7 +275,7 @@ public sealed class PublishThemeToolTests : IAsyncDisposable
         var preview = await DryRunAsync();
 
         Assert.DoesNotContain(preview.Warnings, x => x.Contains("custom-stats", StringComparison.Ordinal));
-        Assert.DoesNotContain(preview.Changes, x => x.To?.ToString() == "removed");
+        Assert.DoesNotContain(preview.Changes, x => x.To?.ToString() == "Removed");
     }
 
     [Fact]

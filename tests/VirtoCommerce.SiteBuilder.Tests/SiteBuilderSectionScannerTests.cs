@@ -45,7 +45,7 @@ public sealed class SiteBuilderSectionScannerTests
     }
 
     private SiteBuilderSectionScanner Scanner => new(_list.Object, _pages, _components.Object, _componentContents.Object,
-        new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs));
+        new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs, TestServices.ThemeMigration()));
 
     [Fact]
     public async Task TheCurrentShape_CountsSectionsAtSectionPositionsOnly()
@@ -269,7 +269,7 @@ public sealed class SiteBuilderSectionScannerTests
     [Fact]
     public async Task Templates_AreScannedInTheVersionAsked()
     {
-        var storage = await new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs).OpenAsync("s1");
+        var storage = await new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs, TestServices.ThemeMigration()).OpenAsync("s1", TestContext.Current.CancellationToken);
         await storage.WriteAsync("templates/product.json", """{ "settings": {}, "content": [ { "id": "h1", "type": "hero-banner" } ] }""");
         await storage.WriteAsync(storage.GetDraftPath("templates/product.json"), """{ "settings": {}, "content": [ { "id": "t1", "type": "text" } ] }""");
         await storage.WriteAsync(storage.GetDraftPath("templates/page.json"), """{ "settings": {}, "content": [ { "id": "h2", "type": "hero-banner" } ] }""");
@@ -285,6 +285,22 @@ public sealed class SiteBuilderSectionScannerTests
         Assert.Equal(3, draft.TemplateCount);
         var page = Assert.Single(draft.Templates);
         Assert.Equal(("page", true, "h2"), (page.Key, page.IsDraft, Assert.Single(page.Sections).SectionId));
+    }
+
+    [Fact]
+    public async Task Templates_DeletedInTheDraft_AreScannedOnlyInThePublishedVersion()
+    {
+        var storage = await new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs, TestServices.ThemeMigration()).OpenAsync("s1", TestContext.Current.CancellationToken);
+        await storage.WriteAsync("templates/product.with-video.json", """{ "settings": {}, "content": [ { "id": "h1", "type": "hero-banner" } ] }""");
+        await storage.WriteAsync(storage.GetDraftPath("templates/product.with-video.json"), ThemeTemplateDeletion.Tombstone);
+
+        var published = await Scanner.ScanTemplatesAsync(new SiteBuilderTemplateSectionScanCriteria { StoreId = "s1", Published = true, SectionType = Hero },
+            TestContext.Current.CancellationToken);
+        var draft = await Scanner.ScanTemplatesAsync(new SiteBuilderTemplateSectionScanCriteria { StoreId = "s1", SectionType = Hero },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("product.with-video", Assert.Single(published.Templates).Key);
+        Assert.Equal((0, 0, 0), (draft.TemplateCount, draft.Templates.Count, draft.UnreadTemplateKeys.Count));
     }
 
     private Task<SiteBuilderSectionScanResult> ScanAsync(Action<SiteBuilderSectionScanCriteria> configure = null)

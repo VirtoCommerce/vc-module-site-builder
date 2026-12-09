@@ -6,9 +6,12 @@ using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
+using VirtoCommerce.SiteBuilder.Data.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.Platform.Core.Common;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.ChangePreview;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
+using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
@@ -16,9 +19,12 @@ public class ThemeOperationService(
     IAuthorizationService authorizationService,
     IValidator<SiteBuilderStoreRequest> storeRequestValidator,
     IThemePublisher themePublisher,
-    IContentHistory contentHistory) : IThemeOperationService
+    IContentHistory contentHistory,
+    IThemeTemplateService themeTemplateService) : IThemeOperationService
 {
     private const string NoHistoryWarning = "The store keeps no content history, so who last changed the drafts is not known.";
+    private const string NotTemplateKeyError = "key must be a template key: product, category or page with an alternate name, such as 'product.with-video'.";
+    private const string TemplateVersionRequiredError = "Read the template with designer/theme-file and send its ETag before deleting it.";
 
     public virtual Task<SiteBuilderOperationResult<ThemePublicationPointer>> PublishAsync(ThemePublishOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default)
@@ -60,6 +66,69 @@ public class ThemeOperationService(
         }
     }
 
+    public virtual Task<SiteBuilderOperationResult<ThemeTemplateDeleteResult>> DeleteTemplateAsync(ThemeTemplateDeleteRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return DeleteTemplateInternalAsync(request, user, cancellationToken);
+    }
+
+    private async Task<SiteBuilderOperationResult<ThemeTemplateDeleteResult>> DeleteTemplateInternalAsync(ThemeTemplateDeleteRequest request,
+        ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        var storeRequest = new SiteBuilderStoreRequest { StoreId = request.StoreId };
+        // a template is a theme file and the delete a write: both permissions on top of builder:read for the store
+        var refused = await CheckRequestAsync(storeRequest, request.BindingErrors, user, cancellationToken)
+                      ?? await authorizationService.CheckStoreOperationAsync(user, storeRequest, Update)
+                      ?? await authorizationService.CheckStoreOperationAsync(user, storeRequest, Templates);
+        if (refused != null)
+        {
+            return refused.As<ThemeTemplateDeleteResult>();
+        }
+
+        if (request.Key == null || !ThemeStorage.IsTemplateKey(request.Key))
+        {
+            return SiteBuilderOperationResult.Invalid(NotTemplateKeyError).As<ThemeTemplateDeleteResult>();
+        }
+
+        if (!ThemeTemplateDeletion.IsDeletable(request.Key))
+        {
+            return SiteBuilderOperationResult.Invalid(ThemeTemplateService.NotDeletableMessage).As<ThemeTemplateDeleteResult>();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ETag))
+        {
+            return SiteBuilderOperationResult.VersionRequired(TemplateVersionRequiredError).As<ThemeTemplateDeleteResult>();
+        }
+
+        if (!SiteBuilderContentVersion.IsWellFormed(request.ETag.Trim()))
+        {
+            return SiteBuilderOperationResult.Invalid(SiteBuilderContentRules.VersionError).As<ThemeTemplateDeleteResult>();
+        }
+
+        try
+        {
+            var result = await themeTemplateService.DeleteAsync(request.StoreId, request.Key, request.ETag, cancellationToken);
+            if (result.References.Count > 0)
+            {
+                return SiteBuilderOperationResult.Invalid(result,
+                    $"Template '{request.Key}' is in use: change or remove the rules and pages that name it, then delete it.",
+                    ThemeTemplateDeletion.DescribeListed(result.References));
+            }
+
+            return SiteBuilderOperationResult.Success(result);
+        }
+        catch (KeyNotFoundException)
+        {
+            return SiteBuilderOperationResult.NotFound().As<ThemeTemplateDeleteResult>();
+        }
+        catch (SiteBuilderContentConflictException ex)
+        {
+            return SiteBuilderOperationResult.Conflict(ex.Message).As<ThemeTemplateDeleteResult>();
+        }
+    }
+
     public virtual Task<SiteBuilderOperationResult<ThemeStatus>> GetStatusAsync(SiteBuilderOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default)
     {
@@ -96,10 +165,21 @@ public class ThemeOperationService(
         var historyKept = true;
         foreach (var draft in publication.Drafts)
         {
-            var change = preview.AddObject(ThemeFile, draft.Path, draft.ETag).AddField(Status, Draft, Published);
-            if (historyKept)
+            var change = preview.AddObject(ThemeFile, draft.Path, draft.ETag);
+            if (draft.Deleted)
             {
-                historyKept = await AddAuthorAsync(storeId, change, preview, cancellationToken);
+                change.AddField(Status, Published, Removed);
+                preview.Warnings.Add(ThemeStorage.IsBuiltInTemplate(ThemeTemplateMainSections.GetTemplateKey(SiteBuilderContentPaths.GetPathInTheme(draft.Path)))
+                    ? $"{draft.Path}: the publication removes the theme's own template; the storefront's built-in one takes its place."
+                    : $"{draft.Path}: the publication removes the template from the live site.");
+            }
+            else
+            {
+                change.AddField(Status, Draft, Published);
+                if (historyKept)
+                {
+                    historyKept = await AddAuthorAsync(storeId, change, preview, cancellationToken);
+                }
             }
         }
 

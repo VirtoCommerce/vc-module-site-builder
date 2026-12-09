@@ -4,7 +4,9 @@ import { useDesigner, type Designer } from "../../src/modules/designer/useDesign
 import * as api from "../../src/modules/designer/api";
 import { ApiError, type FilePage } from "../../src/modules/designer/api";
 import { CatalogPendingError } from "../../src/modules/designer/designerSave";
+import { SaveConflictError, conflictVersions } from "../../src/modules/designer/saveConflict";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
+import { useTemplateRules } from "../../src/modules/designer/templateRules";
 import { themePublishButton } from "../../src/modules/designer/themePublication";
 import type { Handshake } from "../../src/modules/designer/previewMessages";
 import type { Item, Schemas } from "../../src/modules/designer/types";
@@ -13,7 +15,7 @@ import { fakePlatform, status, themeETag, themeFileAnswer, type FakePlatform, ty
 const STORE = "B2B-store";
 const LOCKED = "SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED";
 
-const HANDSHAKE: Handshake = { hash: "catalog-hash-1", capabilities: ["groups"], conditions: [], builtInTemplates: [], paletteTokens: { light: [], dark: [] } };
+const HANDSHAKE: Handshake = { hash: "catalog-hash-1", capabilities: ["groups"], conditions: [], builtInTemplates: [], paletteTokens: { light: [], dark: [] }, styleTokens: {} };
 
 const title = { id: "title", type: "string", label: "Title", translatable: true };
 const SCHEMAS: Schemas = {
@@ -26,7 +28,7 @@ const SCHEMAS: Schemas = {
     "site-header": { name: "Header", groups: ["header"], settings: [{ id: "announcement", type: "string", translatable: true }] },
     "site-footer": { name: "Footer", groups: ["footer"], settings: [] },
   },
-  blocks: {},
+  blocks: { link: { name: "Link" } },
   shared: {},
   objects: {},
 };
@@ -109,7 +111,7 @@ describe("useDesigner: opening", () => {
     ]);
     expect(designer.dirty.value).toBe(false);
     expect(designer.status.value).toEqual({ published: true, hasChanges: false });
-    expect(designer.themeStatus.value).toEqual({ publication: 3, drafts: [], newDrafts: [] });
+    expect(designer.themeStatus.value).toEqual({ publication: 3, drafts: [], newDrafts: [], deletedDrafts: [] });
     const read = platform.to("/api/site-builder-pages/grouped/g1/content")[0];
     expect(read.query).toEqual({ includeVersion: "true" });
   });
@@ -245,6 +247,100 @@ describe("useDesigner: editing and saving", () => {
     platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v9"' });
     expect(await designer.save()).toEqual({});
     expect((saves()[1].body as { page: { eTag: string } }).page.eTag).toBe('"v1"');
+  });
+
+  it("sends the page and the header with the content they were read at, which a merge compares both sides with", async () => {
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+
+    await designer.save();
+
+    const body = saves()[0].body as { page: { baseContent: string }; themeFiles: { path: string; baseContent: string }[]; merge?: boolean };
+    expect(JSON.parse(body.page.baseContent)).toEqual(PAGE);
+    expect(JSON.parse(body.themeFiles[0].baseContent)).toEqual(HEADER);
+    expect(body.merge).toBeUndefined();
+
+    // the next Save starts from what this one saved
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Again");
+    await designer.save();
+    expect(JSON.parse((saves()[1].body as { page: { baseContent: string } }).page.baseContent).content[0].title).toBe("Mine");
+  });
+
+  it("names header sections stored without an id by their place, as the server's merge does", async () => {
+    themeFiles["default/sections/header-group.json"] = { ...HEADER, content: [{ type: "site-header", announcement: "Free shipping" }] };
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "siteheader1" };
+    designer.setField("announcement", "Mine");
+
+    await designer.save();
+
+    const body = saves()[0].body as { themeFiles: { content: string; baseContent: string }[] };
+    expect(JSON.parse(body.themeFiles[0].baseContent).content[0].id).toBe("siteheader1");
+    expect(JSON.parse(body.themeFiles[0].content).content[0]).toMatchObject({ id: "siteheader1", announcement: "Mine" });
+  });
+
+  it("answers a 412 that tells what was saved meanwhile with a SaveConflictError; a merge sends the picks at the versions told, a Save over it those versions", async () => {
+    await openDatabasePage();
+    const conflict = {
+      error: "Someone else saved the page",
+      page: { id: "g1", eTag: '"v5"', content: "{}", changes: [{ key: "section:hero-1", kind: "section", id: "hero-1", type: "hero", mine: "changed", theirs: "changed", conflict: true }] },
+      themeFiles: [{ id: "default/sections/header-group.json", eTag: '"h5"', content: "{}", changes: [] }],
+    };
+    platform.on("POST", "/api/site-builder/designer/save", status(412, JSON.stringify(conflict)));
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+
+    const failed = await designer.save().catch((e: unknown) => e);
+
+    expect(failed).toBeInstanceOf(SaveConflictError);
+    const told = (failed as SaveConflictError).conflict;
+    expect(told.page).toMatchObject({ id: "g1", eTag: '"v5"' });
+    expect(designer.dirty.value).toBe(true);
+
+    platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v6"', merged: true });
+    await designer.save([], { merge: { "page\nsection:hero-1": "theirs" }, versions: conflictVersions(told) });
+    const merge = saves()[1].body as {
+      merge: boolean;
+      page: { eTag: string; baseContent: string; resolutions: Record<string, string> };
+      themeFiles: { eTag: string; resolutions?: unknown }[];
+    };
+    expect(merge.merge).toBe(true);
+    expect(merge.page).toMatchObject({ eTag: '"v5"', resolutions: { "section:hero-1": "theirs" } });
+    expect(JSON.parse(merge.page.baseContent)).toEqual(PAGE);
+    expect(merge.themeFiles[0]).toMatchObject({ eTag: '"h5"' });
+    expect(merge.themeFiles[0].resolutions).toBeUndefined();
+
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Over it");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Over it too");
+    await designer.save([], { versions: conflictVersions(told) });
+    const overwrite = saves()[2].body as { merge?: boolean; page: { eTag: string }; themeFiles: { eTag: string }[] };
+    expect(overwrite.merge).toBeUndefined();
+    expect([overwrite.page.eTag, overwrite.themeFiles[0].eTag]).toEqual(['"v5"', '"h5"']);
+  });
+
+  it("in a merge, sends a base only for what the conflict named", async () => {
+    await openDatabasePage();
+    const told = { error: "Someone else saved the page", page: { id: "g1", eTag: '"v5"', content: "{}", changes: [] }, themeFiles: [] };
+    platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v6"', merged: true });
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+
+    await designer.save([], { merge: {}, versions: conflictVersions(told) });
+
+    const body = saves()[0].body as { page: { eTag: string; baseContent?: string }; themeFiles: { baseContent?: string }[] };
+    expect(body.page.eTag).toBe('"v5"');
+    expect(body.page.baseContent).toBeDefined();
+    expect(body.themeFiles[0].baseContent).toBeUndefined();
   });
 
   it("sends each theme file with the version it was read at, and the next Save with the version returned", async () => {
@@ -390,6 +486,14 @@ describe("useDesigner: editing and saving", () => {
     await designer.discardDrafts({ page: false, theme: ["brand", "settingsData"] });
 
     expect(platform.to("/api/site-builder/designer/discard")[0].body).toEqual({ themeFiles: ["default/config/brand.json", "default/config/settings_data.json"] });
+  });
+
+  it("offers the styles' draft like the other theme parts, one never published too", async () => {
+    themeStatus = { publication: 3, drafts: ["config/styles.json"], newDrafts: ["config/styles.json"] };
+    await openDatabasePage();
+
+    expect(designer.discardable.value).toEqual({ page: false, theme: ["styles"] });
+    expect(designer.neverPublished.value).toEqual(["styles"]);
   });
 
   it("offers each custom section type with a draft, one never published too, and discards it as its theme file", async () => {
@@ -660,6 +764,78 @@ describe("useDesigner: translatable settings and the main section", () => {
     expect(designer.groupSectionTypes("header").map((x) => x.type)).toContain("site-header");
   });
 
+  it("copies and hides a page's section and block of a type the storefront lacks now, as the server checks no page's types, but not the header's", async () => {
+    const plugin = { id: "plugin-1", type: "sample-plugin-promo", title: "Sale" };
+    const hero = { ...PAGE.content[0], blocks: [{ id: "badge-1", type: "sample-plugin-badge" }] };
+    platform.on("GET", "/api/site-builder-pages/grouped/g1/content", { content: JSON.stringify({ ...PAGE, content: [hero, plugin] }), eTag: '"v1"' });
+    themeFiles["default/sections/header-group.json"] = { ...HEADER, content: [...HEADER.content, { id: "plugin-h", type: "sample-plugin-promo" }] };
+    await openDatabasePage();
+    const plugins = () => designer.doc.value.content.filter((x) => x.type === "sample-plugin-promo");
+
+    designer.duplicate({ kind: "section", id: "plugin-1" });
+    designer.toggleHidden({ kind: "section", id: "plugin-1" });
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    expect(designer.paste({ type: "section", content: plugin })).toBeUndefined();
+    designer.duplicate({ kind: "block", sectionId: "hero-1", id: "badge-1" });
+    designer.toggleHidden({ kind: "block", sectionId: "hero-1", id: "badge-1" });
+    expect(section("plugin-1").hidden).toBe(true);
+    expect(plugins()).toHaveLength(4);
+    expect(section("hero-1").blocks).toMatchObject([{ id: "badge-1", hidden: true }, { type: "sample-plugin-badge" }]);
+
+    designer.duplicate({ kind: "section", id: "plugin-h" });
+    designer.toggleHidden({ kind: "section", id: "plugin-h" });
+    expect(plugins()).toHaveLength(4);
+    expect(section("plugin-h").hidden).toBeUndefined();
+  });
+
+  it("keeps a template's section of a type the storefront lacks now as it is: no copy and no hiding, though it can be removed", async () => {
+    const plugin = { id: "plugin-1", type: "sample-plugin-promo", title: "Sale" };
+    themeFiles["default/templates/product.json"] = { ...PRODUCT_TEMPLATE, content: [...PRODUCT_TEMPLATE.content, plugin] };
+    await openTemplate();
+    const before = designer.doc.value.content;
+
+    designer.duplicate({ kind: "section", id: "plugin-1" });
+    designer.toggleHidden({ kind: "section", id: "plugin-1" });
+    designer.selection.value = { kind: "section", id: "hero-t" };
+    expect(designer.paste({ type: "section", content: plugin })).toBe("SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED");
+    expect(designer.doc.value.content).toEqual(before);
+
+    designer.remove({ kind: "section", id: "plugin-1" });
+    expect(section("plugin-1")).toBeUndefined();
+  });
+
+  it("keeps a template's block of a type the storefront lacks now as it is, so no new one, no copy of it or of its section, and no hiding of it, though it can be removed", async () => {
+    const hero = { ...PRODUCT_TEMPLATE.content[0], blocks: [{ id: "badge-1", type: "sample-plugin-badge" }] };
+    themeFiles["default/templates/product.json"] = { ...PRODUCT_TEMPLATE, content: [hero, PRODUCT_TEMPLATE.content[1]] };
+    await openTemplate();
+    designer.schemas.value = { ...SCHEMAS, sections: { ...SCHEMAS.sections, hero: { ...SCHEMAS.sections.hero, blocks: ["link", "sample-plugin-badge"] } } };
+    const before = designer.doc.value.content;
+
+    designer.duplicate({ kind: "block", sectionId: "hero-t", id: "badge-1" });
+    designer.toggleHidden({ kind: "block", sectionId: "hero-t", id: "badge-1" });
+    designer.addBlock("hero-t", "sample-plugin-badge");
+    designer.duplicate({ kind: "section", id: "hero-t" });
+    designer.selection.value = { kind: "section", id: "hero-t" };
+    expect(designer.paste({ type: "block", content: { id: "badge-2", type: "sample-plugin-badge" } })).toBe("SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED");
+    expect(designer.paste({ type: "section", content: hero })).toBe("SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED");
+    expect(designer.doc.value.content).toEqual(before);
+
+    designer.remove({ kind: "block", sectionId: "hero-t", id: "badge-1" });
+    expect(section("hero-t").blocks).toEqual([]);
+  });
+
+  it("hides and duplicates a template's block of a known type in a section of a type the storefront lacks now, as the server checks each block on its own", async () => {
+    const plugin = { id: "plugin-1", type: "sample-plugin-promo", blocks: [{ id: "link-1", type: "link" }] };
+    themeFiles["default/templates/product.json"] = { ...PRODUCT_TEMPLATE, content: [...PRODUCT_TEMPLATE.content, plugin] };
+    await openTemplate();
+
+    designer.toggleHidden({ kind: "block", sectionId: "plugin-1", id: "link-1" });
+    designer.duplicate({ kind: "block", sectionId: "plugin-1", id: "link-1" });
+
+    expect(section("plugin-1")).toMatchObject({ type: "sample-plugin-promo", blocks: [{ id: "link-1", hidden: true }, { type: "link", hidden: true }] });
+    expect(section("plugin-1").hidden).toBeUndefined();
+  });
+
   it("pastes a header section the header does not take into the page's own sections with the language's text", async () => {
     await openDatabasePage();
     designer.selection.value = { kind: "section", id: "header-1" };
@@ -847,6 +1023,23 @@ describe("api: theme files and what may not exist", () => {
     expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/brand.json"]);
   });
 
+  it("shows the styles of the theme's file in the preview and never saves them; null when the theme has none", async () => {
+    const styles = { tokens: { vc_radius: "4px" } };
+    themeFiles["default/config/styles.json"] = styles;
+    const look = scope.run(() => useThemeLook())!;
+
+    await look.load(STORE, "default");
+    look.setColor("light", "color_primary_500", "#000000");
+
+    expect(look.draft.value?.styles).toEqual(styles);
+    expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/palette.json"]);
+
+    delete themeFiles["default/config/styles.json"];
+    await look.load(STORE, "default");
+
+    expect(look.draft.value?.styles).toBeNull();
+  });
+
   it("reads no settings file for a theme with a brand file; a refusal is the server's, not a theme without a brand", async () => {
     themeFiles["default/config/brand.json"] = { logoUrl: "/b.svg" };
     themeFiles["default/config/settings_data.json"] = { current: { logo_image: "/l.svg" } };
@@ -873,5 +1066,135 @@ describe("api: a file page's preview link", () => {
     expect(id("о-нас.page")).toBe(server(`${STORE}::pages::о-нас.page`));
     expect(id("über-uns.page", true)).toBe(server(`${STORE}::pages::über-uns.page-draft`));
     expect(id("/blog\\post.page")).toBe(server(`${STORE}::pages::blog/post.page`));
+  });
+});
+
+describe("api: a storefront preview link", () => {
+  it("swaps the page id for the preview link's the server makes for the store, keeping the rest of the url", async () => {
+    platform.on("POST", "/api/site-builder/preview-auth/page-link", { pageId: "preview.signed", expiresInSeconds: 3600 });
+
+    const signed = await api.signPreviewUrl(STORE, "https://shop.test/designer-preview?pageId=g1&cultureName=de-DE");
+
+    expect(signed).toBe("https://shop.test/designer-preview?pageId=preview.signed&cultureName=de-DE");
+    expect(platform.to("/api/site-builder/preview-auth/page-link", "POST").map((x) => x.body)).toEqual([{ storeId: STORE, pageId: "g1" }]);
+  });
+
+  it("fails rather than open the page by its own id, which shows only what is published", async () => {
+    platform.on("POST", "/api/site-builder/preview-auth/page-link", status(403, "Forbidden"));
+
+    await expect(api.signPreviewUrl(STORE, "https://shop.test/designer-preview?pageId=g1")).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe("edits kept through a lost session, put back", () => {
+  const header = "default/sections/header-group.json";
+  const later = async () => {
+    scope.stop();
+    scope = effectScope();
+    designer = scope.run(() => useDesigner())!;
+    await openDatabasePage();
+  };
+
+  it("put the header and footer edits on the page as it opens now, and save them against the versions they were made against", async () => {
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Free returns");
+    const kept = JSON.parse(JSON.stringify(designer.groupsEdits.take())) as ReturnType<Designer["groupsEdits"]["take"]>;
+    kept.eTags[header] = '"h0"';
+
+    await later();
+    designer.groupsEdits.give(kept);
+
+    expect(designer.doc.value.content.map((x) => [x.type, x.__group])).toEqual([
+      ["site-header", "header"],
+      ["hero", undefined],
+      ["site-footer", "footer"],
+    ]);
+    expect(section("header-1").announcement).toBe("Free returns");
+    expect(designer.groupsEdits.dirty()).toBe(true);
+    await designer.save();
+    expect((saves()[0].body as { themeFiles: { path: string; eTag: string }[] }).themeFiles.map((x) => [x.path, x.eTag])).toEqual([[header, '"h0"']]);
+  });
+
+  it("save the page and the header against the content they were made on, which a merge compares the other side's changes with", async () => {
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+    const page = JSON.parse(JSON.stringify(designer.pageEdits.take())) as ReturnType<Designer["pageEdits"]["take"]>;
+    const groups = JSON.parse(JSON.stringify(designer.groupsEdits.take())) as ReturnType<Designer["groupsEdits"]["take"]>;
+
+    // both changed since
+    platform.on("GET", "/api/site-builder-pages/grouped/g1/content", { content: JSON.stringify({ ...PAGE, content: [{ id: "hero-1", type: "hero", title: "Theirs" }] }), eTag: '"v3"' });
+    themeFiles["default/sections/header-group.json"] = { ...HEADER, content: [{ id: "header-1", type: "site-header", announcement: "Theirs" }] };
+    await later();
+    designer.pageEdits.give(page);
+    designer.groupsEdits.give(groups);
+    await designer.save();
+
+    const body = saves()[0].body as { page: { eTag: string; baseContent: string }; themeFiles: { path: string; baseContent: string }[] };
+    expect([body.page.eTag, JSON.parse(body.page.baseContent)]).toEqual(['"v1"', PAGE]);
+    expect(body.themeFiles.map((x) => [x.path, JSON.parse(x.baseContent)])).toEqual([[header, HEADER]]);
+  });
+
+  it("send the theme look against the content it was made on, and not a file only the other side changed", async () => {
+    const palette = "default/config/palette.json";
+    themeFiles[palette] = { primary: "#000000", accent: "#000001" };
+    const look = scope.run(() => useThemeLook())!;
+    await look.load(STORE, "default");
+    look.setColor("light", "primary", "#112233");
+    const kept = look.unsavedEdits.take();
+
+    // the other side changed another token of the same file, and the dark palette
+    themeFiles[palette] = { primary: "#000000", accent: "#999999" };
+    themeFiles["default/config/palette.dark.json"] = { primary: "#ffffff" };
+    const now = scope.run(() => useThemeLook())!;
+    await now.load(STORE, "default");
+    now.unsavedEdits.give(kept);
+
+    expect(now.pending().map((x) => [x.file.path, x.file.eTag, x.file.base])).toEqual([[palette, kept.eTags[palette], { primary: "#000000", accent: "#000001" }]]);
+  });
+
+  it("put back the theme look with the versions it was made against, and nothing to undo", async () => {
+    const palette = "default/config/palette.json";
+    const dark = "default/config/palette.dark.json";
+    const look = scope.run(() => useThemeLook())!;
+    await look.load(STORE, "default");
+    look.setColor("light", "primary", "#112233");
+    look.setColor("dark", "primary", "#445566");
+    const kept = look.unsavedEdits.take();
+
+    // both palettes changed since
+    platform.on("GET", "/api/site-builder/designer/theme-file", (request: Request) => ({ path: request.query.path, content: "{}", eTag: '"changed"' }));
+    const now = scope.run(() => useThemeLook())!;
+    await now.load(STORE, "default");
+    now.unsavedEdits.give(kept);
+
+    expect(now.look.value.light).toEqual({ primary: "#112233" });
+    expect(now.look.value.dark).toEqual({ primary: "#445566" });
+    expect(now.canUndoColors.value).toBe(false);
+    expect(now.pending().map((x) => [x.file.path, x.file.eTag])).toEqual([
+      [palette, kept.eTags[palette]],
+      [dark, kept.eTags[dark]],
+    ]);
+    expect(Object.values(kept.eTags)).not.toContain('"changed"');
+  });
+
+  it("put back the template rules with the version they were made against", async () => {
+    const rule = { id: "faq", template: "page.faq", when: { property: { name: "Kind", equals: "faq" } } };
+    const rules = useTemplateRules();
+    await rules.load(STORE, "default");
+    rules.rules.value = { ...rules.rules.value, page: [rule] };
+    const kept = rules.unsavedEdits.take();
+
+    const now = useTemplateRules();
+    await now.load(STORE, "default");
+    now.unsavedEdits.give({ ...kept, eTag: '"r0"' });
+
+    expect(now.dirty.value).toBe(true);
+    const pending = now.pending()!;
+    expect(pending.file.eTag).toBe('"r0"');
+    expect((pending.file.content as { page: unknown[] }).page).toEqual([rule]);
   });
 });

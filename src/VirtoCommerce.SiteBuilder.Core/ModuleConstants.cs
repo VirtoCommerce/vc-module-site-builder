@@ -30,6 +30,15 @@ namespace VirtoCommerce.SiteBuilder.Core
             public const string DefaultThemeName = "default";
             public const string ThemeNamePropertyName = "DefaultThemeName";
             public const string FallbackLanguage = "en-US";
+
+            /// <summary>
+            /// The content type of the theme files the builder writes, as Content:PathMappings names it: they are kept apart from the theme
+            /// folder, which a storefront deploy replaces.
+            /// </summary>
+            public const string ContentType = "sitebuilder";
+
+            /// <summary>The content path of <see cref="ContentType"/> where Content:PathMappings sets none.</summary>
+            public static readonly string[] DefaultContentPath = ["SiteBuilder", "_storeId"];
         }
 
         public static class Palette
@@ -52,8 +61,15 @@ namespace VirtoCommerce.SiteBuilder.Core
             public const string PublishedSummary = "Published";
             public const string DiscardedSummary = "Discarded unpublished changes";
             public const string RestoredSummary = "Restored";
+            public const string PageSettingsMovedSummary = "Moved page settings to sections";
+            public const string PageSettingsRolledBackSummary = "Rolled back the move of page settings to sections";
 
             public const int RestoredVersionLength = 7;
+        }
+
+        public static class PageSettingsMigration
+        {
+            public const int DefaultPageSize = 20;
         }
 
         public static class Headers
@@ -84,6 +100,9 @@ namespace VirtoCommerce.SiteBuilder.Core
             public const string MultilanguagePageId = "multilanguagePageId";
             public const string OverriddenFields = "overriddenFields";
             public const string SourceRevisionDate = "sourceRevisionDate";
+
+            /// <summary>The status of what a publication takes off the live site; the other statuses are <see cref="PageStatuses"/>.</summary>
+            public const string Removed = "Removed";
         }
 
         public static class PageStatuses
@@ -186,6 +205,17 @@ namespace VirtoCommerce.SiteBuilder.Core
 
                 /// <summary>The sign-in log type of a preview token, at most 32 characters.</summary>
                 public const string SignInType = "SiteBuilderPreview";
+
+                public const string PageLinkPurpose = "VirtoCommerce.SiteBuilder.PreviewPageLink.v1";
+
+                /// <summary>
+                /// Starts the page id of a preview link. A page group or page id and a content document id (base64 with '-' for '=') never
+                /// hold a dot.
+                /// </summary>
+                public const string PageLinkPrefix = "preview.";
+
+                /// <summary>How long a preview link opened from the designer shows the draft: reloads of the tab work meanwhile.</summary>
+                public static readonly TimeSpan PageLinkLifetime = TimeSpan.FromHours(1);
             }
         }
 

@@ -36,18 +36,93 @@ public class SiteBuilderQueryServicesTests
     [Fact]
     public async Task ListTemplatesAsync_DefaultAndAlternateTemplates_TellsWhichArePublishedAndWhichHaveDrafts()
     {
-        _live.Files["themes/s1/default/templates/product.json"] = "{}";
-        _live.Files["themes/s1/default/templates/product.json-draft"] = "{}";
-        _live.Files["themes/s1/default/templates/product.with-video.json-draft"] = "{}";
-        _live.Files["themes/s1/default/templates/category.json"] = "{}";
-        _live.Files["themes/s1/default/templates/notes.txt"] = "";
-        _live.Files["themes/s1/default/templates/old/page.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.with-video.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/category.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/notes.txt"] = "";
+        _live.Files["sitebuilder/s1/default/templates/old/page.json"] = "{}";
 
         var result = await ContentQueries().ListTemplatesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
 
         Assert.Equal(
-            """[{"key":"category","type":"category","isDefault":true,"published":true,"hasDraft":false},{"key":"product","type":"product","isDefault":true,"published":true,"hasDraft":true},{"key":"product.with-video","type":"product","isDefault":false,"published":false,"hasDraft":true}]""",
+            """[{"key":"category","type":"category","isDefault":true,"published":true,"hasDraft":false,"deleted":false},{"key":"product","type":"product","isDefault":true,"published":true,"hasDraft":true,"deleted":false},{"key":"product.with-video","type":"product","isDefault":false,"published":false,"hasDraft":true,"deleted":false}]""",
             PlatformJson.Serialize(result.Value));
+    }
+
+    [Fact]
+    public async Task ListTemplatesAsync_TemplateWhoseDraftDeletesIt_IsMarkedDeleted()
+    {
+        _live.Files["sitebuilder/s1/default/templates/product.with-video.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.with-video.json-draft"] = ThemeTemplateDeletion.Tombstone;
+        _live.Files["sitebuilder/s1/default/templates/product.other.json-draft"] = "{}";
+
+        var result = await ContentQueries().ListTemplatesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
+
+        Assert.Equal([("product.other", false, true, false), ("product.with-video", true, true, true)],
+            result.Value.Select(x => (x.Key, x.Published, x.HasDraft, x.Deleted)));
+    }
+
+    [Fact]
+    public async Task ListCustomSectionTypesAsync_PublishedAndDraftOnlyTypes_ListsEachTypeOnce()
+    {
+        _live.Files["sitebuilder/s1/default/custom-sections/custom-promo.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/custom-sections/custom-promo.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/custom-sections/custom-hero.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/custom-sections/notes.txt"] = "";
+
+        var result = await ContentQueries().ListCustomSectionTypesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
+
+        Assert.Equal(["custom-hero", "custom-promo"], result.Value.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task ReadFileAsync_SettingsInTheThemeFolder_AreCopiedOnceAndADeployDoesNotRevertThem()
+    {
+        _live.Files["themes/s1/default/config/settings_data.json"] = "published before the upgrade";
+        var request = new SiteBuilderFileReadRequest { StoreId = "s1", ContentType = "themes", Path = "default/config/settings_data.json", Draft = true };
+
+        Assert.Equal("published before the upgrade", await ReadAsync(request));
+
+        _live.Files["themes/s1/default/config/settings_data.json"] = "deployed since";
+        Assert.Equal("published before the upgrade", await ReadAsync(request));
+
+        _live.Files["sitebuilder/s1/default/config/settings_data.json-draft"] = "draft";
+        Assert.Equal("draft", await ReadAsync(request));
+    }
+
+    [Fact]
+    public async Task ReadFileAsync_LiquidTemplateOfThePackage_IsReadFromTheThemeFolderAsADeployLeavesIt()
+    {
+        _live.Files["themes/s1/default/templates/index.liquid"] = "first";
+        var request = new SiteBuilderFileReadRequest { StoreId = "s1", ContentType = "themes", Path = "default/templates/index.liquid" };
+        Assert.Equal("first", await ReadAsync(request));
+
+        _live.Files["themes/s1/default/templates/index.liquid"] = "deployed since";
+
+        Assert.Equal("deployed since", await ReadAsync(request));
+        Assert.DoesNotContain(_live.Files.Keys, x => x.StartsWith("sitebuilder/s1/default/templates/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SearchFilesAsync_KeywordOverTheThemeFolder_LeavesOutTheCopiesOfTheBuildersFiles()
+    {
+        const string page = """{ "settings": { "name": "Product", "permalink": "/product" } }""";
+        _live.Files["themes/s1/default/templates/product.json"] = page;
+        _live.Files["themes/s1/default/content/pages/product.json"] = page;
+
+        var result = await ContentQueries().SearchFilesAsync(
+            new SiteBuilderFileSearchRequest { StoreId = "s1", ContentType = "themes", Folder = "default", Keyword = "product" }, User, Ct);
+
+        Assert.Equal(["default/content/pages/product.json"], result.Value.Select(x => x.Path));
+    }
+
+    private async Task<string> ReadAsync(SiteBuilderFileReadRequest request)
+    {
+        var result = await ContentQueries().ReadFileAsync(request, User, Ct);
+        using var reader = new StreamReader(result.Value.Stream);
+
+        return await reader.ReadToEndAsync(Ct);
     }
 
     [Fact]
@@ -204,7 +279,13 @@ public class SiteBuilderQueryServicesTests
 
         var result = await Previews().GetGroupedPagePreviewAsync(new GroupedPageQueryRequest { GroupId = "g1" }, User, Ct);
 
-        Assert.Equal("https://shop.example/designer-preview?pageId=g1", result.Value.Url);
+        // a preview link, which shows the draft to whoever opens it; the group id alone shows only what is published
+        var url = new Uri(result.Value.Url);
+        Assert.Equal("https://shop.example/designer-preview", url.GetLeftPart(UriPartial.Path));
+        var pageId = Uri.UnescapeDataString(url.Query["?pageId=".Length..]);
+        Assert.StartsWith(ModuleConstants.Security.PreviewAuth.PageLinkPrefix, pageId);
+        Assert.Equal("g1", TestServices.PreviewAccess().ReadPageLink("s1", pageId));
+        Assert.Null(TestServices.PreviewAccess().ReadPageLink("s2", pageId));
     }
 
     [Fact]
@@ -474,13 +555,14 @@ public class SiteBuilderQueryServicesTests
 
     private SiteBuilderPreviewQueryService Previews(FakeAuthorizationService authorization = null) =>
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _stores, new FakeSettingsManager(), _pages,
-            ContentQueries(authorization), new FakeGitContentPolicy(enabled: false), null, null, Options.Create(new GitContentOptions()), TestServices.CustomSectionUrlPolicy());
+            ContentQueries(authorization), new FakeGitContentPolicy(enabled: false), null, null, Options.Create(new GitContentOptions()), TestServices.CustomSectionUrlPolicy(),
+            TestServices.PreviewAccess(authorization, storeRequestValidator: RequestValidators.Stores("s1", "s2")));
 
     private SiteBuilderPublishStatusQueryService PublishStatuses(FakeAuthorizationService authorization = null) =>
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _pages, _live, new FakeGitContentPolicy(enabled: false),
             null, null, null, null, Options.Create(new GitContentOptions()));
 
-    private ThemeStorageFactory Themes() => new(_stores, _live, _live, _live);
+    private ThemeStorageFactory Themes() => new(_stores, _live, _live, _live, TestServices.ThemeMigration());
 
     private SiteBuilderController Controller(bool git = false, IGitContentHistory history = null)
     {

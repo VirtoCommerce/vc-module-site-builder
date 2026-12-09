@@ -258,7 +258,7 @@ public class SiteBuilderContentQueryService(
             return refused.As<IList<ThemeTemplate>>();
         }
 
-        var storage = themeStorageFactory.Open(request.StoreId, await GetCurrentThemeName(request.StoreId, request.Theme));
+        var storage = await themeStorageFactory.OpenAsync(request.StoreId, await GetCurrentThemeName(request.StoreId, request.Theme), cancellationToken);
         var templates = new SortedDictionary<string, ThemeTemplate>(StringComparer.Ordinal);
         foreach (var fileName in await storage.ListFilesAsync(ThemeStorage.TemplatesFolder))
         {
@@ -281,10 +281,33 @@ public class SiteBuilderContentQueryService(
             else
             {
                 template.HasDraft = true;
+                var file = ThemeStorage.GetTemplateFile(key);
+                template.Deleted = ThemeTemplateDeletion.IsDeletion(file, await storage.ReadAsync(storage.GetDraftPath(file)));
             }
         }
 
         return SiteBuilderOperationResult.Success<IList<ThemeTemplate>>([.. templates.Values]);
+    }
+
+    public virtual Task<SiteBuilderOperationResult<IList<string>>> ListCustomSectionTypesAsync(SiteBuilderThemeQueryRequest request,
+        ClaimsPrincipal user, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return ListCustomSectionTypesInternalAsync(request, user, cancellationToken);
+    }
+
+    private async Task<SiteBuilderOperationResult<IList<string>>> ListCustomSectionTypesInternalAsync(SiteBuilderThemeQueryRequest request,
+        ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        if (await CheckRequestAsync(ThemeRequest(request), request.BindingErrors, user, cancellationToken) is { } refused)
+        {
+            return refused.As<IList<string>>();
+        }
+
+        var storage = await themeStorageFactory.OpenAsync(request.StoreId, await GetCurrentThemeName(request.StoreId, request.Theme), cancellationToken);
+
+        return SiteBuilderOperationResult.Success(await ThemeCustomSections.ListTypesAsync(storage));
     }
 
     public virtual Task<SiteBuilderOperationResult<IList<SiteBuilderFileSearchItem>>> SearchFilesAsync(SiteBuilderFileSearchRequest request,
@@ -311,8 +334,14 @@ public class SiteBuilderContentQueryService(
             return refused.As<IList<SiteBuilderFileSearchItem>>();
         }
 
-        var storageProvider = blobContentStorageProviderFactory.CreateProvider(GetContentBasePath(request.StoreId, request.ContentType, request.Theme));
+        var storageProvider = blobContentStorageProviderFactory.CreateProvider(await GetContentBasePathAsync(request.StoreId, request.ContentType, request.Theme, request.Folder,
+            cancellationToken));
         var files = await FindFilesAsync(storageProvider, request.Folder, request.Keyword, request.Pattern);
+        if (!ThemeStorage.IsBuilderContent(request.ContentType, request.Folder))
+        {
+            // the theme folder still holds the pre-migration copies of the builder's files
+            files = files.Where(x => !ThemeStorage.IsBuilderContent(request.ContentType, x.RelativeUrl)).ToList();
+        }
 
         return SiteBuilderOperationResult.Success<IList<SiteBuilderFileSearchItem>>(ReadSearchItems(files, request.ContentType, storageProvider));
     }
@@ -488,7 +517,7 @@ public class SiteBuilderContentQueryService(
 
     protected virtual async Task<SiteBuilderOperationResult<SiteBuilderFileContent>> ReadFileFromBlobAsync(SiteBuilderFileReadRequest request)
     {
-        var basePath = GetContentBasePath(request.StoreId, request.ContentType, request.Theme);
+        var basePath = await GetContentBasePathAsync(request.StoreId, request.ContentType, request.Theme, request.Path);
         if (!string.IsNullOrEmpty(request.Path))
         {
             var storageProvider = blobContentStorageProviderFactory.CreateProvider(basePath);
@@ -580,6 +609,12 @@ public class SiteBuilderContentQueryService(
 
     protected virtual string GetContentBasePath(string storeId, string contentType, string theme) =>
         pathResolver.GetContentBasePath(contentType, storeId, theme);
+
+    protected virtual async Task<string> GetContentBasePathAsync(string storeId, string contentType, string theme, string path,
+        CancellationToken cancellationToken = default) =>
+        ThemeStorage.IsBuilderContent(contentType, path)
+            ? await themeStorageFactory.GetContentBasePathAsync(contentType, storeId, theme, path, cancellationToken)
+            : GetContentBasePath(storeId, contentType, theme);
 
     protected virtual async Task<string> GetCurrentThemeName(string storeId, string themeName) =>
         string.IsNullOrEmpty(themeName) ? await themeStorageFactory.GetThemeNameAsync(storeId) : themeName;

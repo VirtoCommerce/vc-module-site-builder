@@ -9,7 +9,7 @@ It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommer
 ## What it does
 * **Pages from sections.** Landing pages, content pages and blog articles are built from sections: add, reorder, copy, paste and hide them, and edit their settings while the preview updates.
 * **Catalog templates and rules.** Product, category and other storefront templates are edited the same way. Template rules decide which template a page gets, by category, product type or property, and the rule panel shows which rule a previewed product matches.
-* **Theme.** Header, footer, light and dark palettes, logos and favicon. The palette generator builds both palettes from one or two brand colors, with every text and background pair at WCAG 2.2 AA contrast.
+* **Theme.** Header, footer, light and dark palettes, logos and favicon, fonts (Google Fonts or your own files), corner radii, letter case, content width, spaces and the shadow of blocks. See [Fonts, styles and menus](docs/theme-styles.md). The palette generator builds both palettes from one or two brand colors, with every text and background pair at WCAG 2.2 AA contrast.
 * **Theme publishing.** One action puts every theme draft live as a versioned theme per language. A publication that fails validation leaves the previous one live.
 * **Multilanguage pages,** with per-language values for translatable fields. See [Multilanguage Pages](docs/multilanguage-pages.md).
 * **Version history on GitHub.** Each store can have its own repository: every save is a commit, any version can be restored, and pages can go live through a pull request. See [Version history](docs/version-history.md) and [Sites on GitHub](docs/sites-on-github.md).
@@ -22,7 +22,7 @@ It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommer
 
 * **Storefront.** vc-frontend with the theme snapshot and preview protocol 2 ([VCST-6572](https://virtocommerce.atlassian.net/browse/VCST-6572)), and `"site_builder_enabled": true` in its `client-app/config/settings_data.json`. A platform whose storefront lacks them stays on the Page Builder module.
 * **Modules.** The dependencies in `module.manifest`, among them Content, XCMS and xAPI. The **Pages** module (`VirtoCommerce.Pages`) is optional: it indexes database pages, so the storefront finds them by their address.
-* **File extensions whitelist.** Site Builder saves theme drafts as `.json-draft` files. If the platform setting **Settings › Platform › Security › File extensions whitelist** lists any extension, add `.json-draft`, or every theme draft save fails.
+* **File extensions whitelist.** Site Builder saves theme drafts as `.json-draft` files. If the platform setting **Settings › Platform › Security › File extensions whitelist** lists any extension, add `.json-draft`, or every theme draft save fails. Uploading images and fonts to the asset library goes through the same list: add the extensions the store uses, of `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.ico`, `.woff2`, `.woff`, `.ttf` and `.otf`, or their uploads, the theme's font files among them, are refused.
 * **Preview.** The designer shows the storefront in a frame. Its address is the global setting `SiteBuilder.General.StoreUrl`, or else the store's secure URL, or else its URL, followed by `SiteBuilder.General.StorePreviewPath` (`/designer-preview` by default). The storefront must let the platform's origin frame it:
 
   ```http
@@ -55,6 +55,19 @@ Roles keep working: the permissions are the same `builder:*` ones.
 
 Settings forced in configuration under `VirtoCommerce:Settings:Override` need a manual step: they are keyed by setting name, so rename `VirtoCommerce.PageBuilderModule.*` to `VirtoCommerce.SiteBuilder.*`.
 
+### Moving page settings to sections
+
+Pages keep their H1 and breadcrumbs in the page settings (`header`, `hideBreadcrumbs`): a page shows breadcrumbs unless its settings hide them, pages made in Site Builder included. A storefront with Site Builder draws the H1 and breadcrumbs only as sections, so these pages show neither until they are moved. A move turns the settings into a `page-heading` and a `breadcrumbs` section at the top of the page, so that the page looks as it did and the designer can edit them. It runs once per store, in a background job, and needs `builder:update` and `builder:publish`, and `builder:read` in the store. Open it with **Move page settings** above the store's page list.
+
+* **Before it.** The storefront needs the `page-heading` and `breadcrumbs` sections: update it, then open the designer once, which uploads the storefront's section catalog. Until then the move is refused. The check trusts the catalog the designer uploaded last, so update every storefront that shows the store first: one that is not updated shows no H1 or breadcrumbs after the move. Once the catalog has both sections, a new blank page is made as a move would leave it, with a `breadcrumbs` section and the breadcrumbs of its settings off, and the move leaves it alone. Move right after the update all the same: a page made before the designer uploads the catalog, or stored as a file, gets the breadcrumbs section too.
+* **Check.** A dry run that writes nothing and reports, page by page, what the move would change or skip and why.
+* **Move.** Changes the draft and the published version of every database page, each from its own content, and of every page and blog article stored as a file. The published versions change in place: nothing has to be published again. A page in the repository Site Builder created for the store is committed on the base branch and its live copy written. A page saved by someone in between is skipped; a second move picks it up and changes nothing else.
+* **Rollback.** Restores the pages of every move since the last completed rollback. A page edited after the move is left alone and reported. A rollback that failed or was interrupted can be run again.
+* **After it.** A version from before the move, restored from the history or imported, brings the old settings back, and the storefront shows that page without its H1 and breadcrumbs: run the move again.
+* **What it leaves alone.** Archived versions, unpublished drafts on editors' branches, pages in git with changes not live yet (such as a merge waiting for its publication, which the move would publish), file pages in a repository assigned by hand, all file pages while the store's repository cannot be used, and the theme's `content/templates/product.json`, which the storefront does not read. The report names them, except archived versions and pages that exist only on an editor's branch.
+
+The API is `api/site-builder/page-settings-migration`: `GET` for the state, `GET …/documents` for the report, `POST` to check (`dryRun=true`) or move, `POST …/rollback` to roll back.
+
 ## Getting started
 
 1. **Install** Site Builder in **Modules** of the back office, in place of Page Builder if it is installed. [Switching from Page Builder](#switching-from-page-builder) tells what carries over.
@@ -75,14 +88,14 @@ A role can hold `builder:read`, `builder:shared-components:read` and `builder:pr
 
 `builder:preview-as` lets an editor preview pages as one of the store's preview users (the store setting **Preview user IDs**), in the stores the role holds it for: the preview code endpoint checks it in the store in place of the read permission. Only customer accounts can be previewed: an administrator or a manager listed there is refused.
 
-The Vue designer lists a theme's alternate templates through the Content module's theme search (`GET api/content/themes/{storeId}/search`), so switching to one needs `content:read` as well; without it the template switcher offers only the default templates and says why.
+The Vue designer lists a theme's templates and custom section types through `GET api/site-builder/theme/templates` and `GET api/site-builder/theme/custom-sections`, which need `builder:read` in the store.
 
 ## AI agents (MCP)
 
 The module adds a Site Builder toolset to the back-office MCP endpoint of the [MCP module](https://github.com/VirtoCommerce/vc-module-mcp), `/admin/mcp`. It is for two kinds of work:
 
 * **The content author**, a marketer or content manager: landing pages, content pages, translations, SEO, and who sees a page.
-* **The site designer**, who owns how the site looks: product, category and page templates, the rules that choose a template, header, footer, brand and palette.
+* **The site designer**, who owns how the site looks: product, category and page templates, the rules that choose a template, header, footer, brand, palette and styles.
 
 They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words, and the agent works through the same checks as the designer: the store access of the user, page and theme validation, drafts and version history. Customers see nothing an agent publishes until a second person approves it.
 
@@ -93,9 +106,10 @@ They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words
 - **Languages.** Turn a landing page into a Multilanguage Page, link and unlink language versions, create the missing ones and fill them with translations bound to the version of the source they were made from.
 - **Content gaps.** Missing and outdated translations and pages without an SEO title or description, as findings with evidence and a fix.
 - **Bulk changes.** One change of a section on every page that matches a filter, and translations of many pages, run as background jobs.
-- **Templates and theme.** Create and edit templates, reorder, enable and disable template rules, edit the header, footer and brand, and generate the light and dark palette from brand colors with a contrast check.
+- **Templates and theme.** Create, edit and delete templates, reorder, enable and disable template rules, edit the header, footer and brand, generate the light and dark palette from brand colors with a contrast check, and change the menus that the header and footer name.
+- **Files.** Upload a logo, a favicon, a picture or a font file to the store's asset library from the user's computer (a file on the web is downloaded first, with the user's approval), and use its link in the theme or a page. A file is checked by its content and never written over another one.
 - **Before publishing.** What a publication would put live, who changed each part, what would refuse it, and who would see it, from the dry run of the publication itself.
-- **Safe changes.** Every change has a dry run. Publishing a page or the theme, and changing what a published page shows or who sees it, wait for a second person's approval. Restoring a version and discarding a draft ask the user to confirm.
+- **Safe changes.** Every change has a dry run. Publishing a page or the theme, and changing what a published page or a menu shows or who sees a page, wait for a second person's approval. Restoring a version and discarding a draft ask the user to confirm.
 
 ### Quick setup
 
@@ -126,10 +140,12 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | `builder:update` | Editing page drafts, page settings, language links, translations, bulk changes, restoring versions and discarding drafts |
 | `builder:create` | `create_page`; with `builder:update`, `convert_page_to_multilanguage` |
 | `builder:publish` | `publish_page`, `unpublish_page` and `publish_theme`, as requests for approval |
-| `builder:templates` | With `builder:update`: `edit_template` and `edit_template_rules` |
+| `builder:templates` | With `builder:update`: `edit_template`, `delete_template` and `edit_template_rules` |
 | `builder:theme` | With `builder:update`: `edit_theme_draft`, `create_section_type` and `change_section_type` |
 | `builder:shared-components:read`, `:create`, `:update` | `search_shared_components`; with it, `create_shared_component` and `change_shared_component` |
 | `platform:asset:read` | `search_assets` |
+| `platform:asset:create` | With `builder:update`: `upload_asset` |
+| `content:read`, `content:update` | `search_link_lists`, `change_link_lists`: the store's link lists belong to the Content module |
 | `platform:setting:read` | The store settings and user groups resources |
 | `customer:read` | The organizations resource, granted for every organization |
 | `mcp:approve` | Approving publications and changes of published pages in **Agent approvals** |
@@ -146,6 +162,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Search | `search_site_pages` | Pages from the database and, per store and folder, pages stored as files: the list, one page with its sections and version token, or the pages that use a section type | `builder:read` | — |
 | Search | `search_templates` | Templates, their drafts, the rules that give them pages, and every rule in order | `builder:read` | — |
 | Search | `search_assets` | Images and files of a folder with their public links, and where they are used | `platform:asset:read` | — |
+| Search | `search_link_lists` | The store's link lists, the menus that the header and footer name, with their links and sub-links | `content:read` | — |
 | Search | `search_shared_components` | Shared Components, their content and the pages they are placed on | `builder:shared-components:read` | — |
 | Search | `list_versions` | Saved versions of a page or of theme files, from the store's GitHub history; the commits of a page stored as a file in git | `builder:read` | — |
 | Analysis | `get_preview` | A storefront link to a draft or a version, and which template and rule a page, product pages or category pages get | `builder:read` | — |
@@ -163,8 +180,11 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Bulk | `set_translations` | Translations of many pages, bound to the source version | `builder:update` | Background job, dry run |
 | Bulk | `update_sections_bulk` | One change of a section on every page of a filter; the pages are fixed when the job is queued | `builder:update` | Background job, dry run |
 | Design | `edit_template` | Create a template as a copy, edit its sections and layout; the main section stays, and only sections the designer offers for the template go in | `builder:update`, `builder:templates` | Dry run, version token |
+| Design | `delete_template` | Delete an alternate template in the theme draft; refused while a rule or a page names it, unless the storefront has it built in (`product.b2c`); the live site keeps it until `publish_theme`, and `discard_draft` brings it back | `builder:update`, `builder:templates` | Confirmation (refused by a client that cannot ask), dry run with the references, version token |
 | Design | `edit_template_rules` | Add, change, reorder, enable or disable rules; a rule points to an existing template only | `builder:update`, `builder:templates` | Dry run, version token |
-| Design | `edit_theme_draft` | Header, footer, brand, and a palette generated from brand colors with a contrast check | `builder:update`, `builder:theme` | Dry run, version token |
+| Design | `edit_theme_draft` | Header, footer, brand, a palette generated from brand colors with a contrast check, and the styles: fonts (Google Fonts, or files of the asset library), corner radii, content width, spaces, letter case and shadow, from the closed list of tokens the storefront announces, basic ones for everyday use and advanced ones mostly for agents | `builder:update`, `builder:theme` | Dry run, version token |
+| Design | `upload_asset` | One image (JPEG, PNG, GIF, WebP, ICO) or font file (WOFF2, WOFF, TTF, OTF) into the store's asset library, checked by its first bytes, SVG refused; answers its public link for the brand, the styles or a section. Another file under a taken name, or under the name of a missing file that a page or a Shared Component names, is kept under that name with a content hash | `builder:update`, `platform:asset:create` | Dry run; never writes over a file, and changes nothing customers see until a publication names it, unless the live theme, a file page or another store's page already names a missing file of that name |
+| Design | `change_link_lists` | Creates and changes menus in one call: the links of every list with one level of sub-links, per language; a list has no draft, so the links show once approved | `content:update` | Approval bound to the reviewed lists |
 | Design | `create_section_type` | A custom section type: an HTML template, its CSS and its settings, which pages then place like any section | `builder:update`, `builder:theme` | Dry run with the errors and warnings |
 | Design | `change_section_type` | Replace a custom section type; every page that places it changes with it | `builder:update`, `builder:theme` | Dry run with the errors and warnings, version token |
 | Design | `publish_theme` | Publish every theme draft; refused when the palette, the header icons or a section's own colors fall below WCAG 2.2 AA contrast | `builder:publish` | Approval bound to the reviewed drafts |
@@ -172,6 +192,8 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Shared Components | `change_shared_component` | New content or name; the content changes everywhere the component is placed | `builder:shared-components:update` | Approval bound to the reviewed content when the content changes |
 
 Bulk jobs are followed with the MCP module's `get_job_status`. Tool calls are audited by the MCP module, and **Agent tools** switches any of them off.
+
+**Files from the computer.** `upload_asset` takes the file's bytes in base64 as `file`, which a model cannot type for a real file. In Claude Code, the [file hook](samples/claude-code-file-hook/README.md) lets the agent name a file of the user's computer as `file_path` instead. The hook reads only images and fonts, and asks the user before it sends a file, naming it with its type, size and store. A file on the web is saved on the computer first, by a download the user approves (such as `curl -o`), and given as `file_path`: the platform and the hook download nothing. A call is limited by the platform's `MCP:MaxRequestBodySize`; every answer of `upload_asset` gives that limit as `max_request_bytes` and the largest file a call carries as `max_file_bytes`. A file is at most 10 MB, and with the platform's default 1 MB `MCP:MaxRequestBodySize` a call carries one of up to about 765 KB.
 
 ### Prompts and resources
 
@@ -183,14 +205,14 @@ MCP clients show the prompts as slash commands, for example `/mcp__virto__weekly
 | `launch_landing_page` | Content author | From a brief to a landing page draft, its preview and its publication check |
 | `translate_site` | Content author | Missing and outdated translations of a language, created and translated once you agree |
 | `review_template_rules` | Site designer | Which template each kind of page gets, rules that never fire or point nowhere |
-| `rebrand_site` | Site designer | Palette from a brand color, logos, header and footer, up to the theme's publication check |
+| `rebrand_site` | Site designer | Palette from a brand color, logos, fonts and styles, header, footer and their menus, up to the theme's publication check |
 | `design_custom_section` | Site designer | From a description to a custom section type, placed on a page and checked for publication |
 | `review_theme_release` | Site designer | Every draft the theme's publication would take, who changed it, and what blocks it |
 | `review_site_change` | Approver | What a requested change would do, who made it, and what to check before approving |
 
 | Resource | What it holds | Permission |
 | --- | --- | --- |
-| `site-builder://stores/{store_id}/schemas` | Section, block, object and template types the storefront sent, and the theme's custom section types; not available until the storefront has sent its catalog | `builder:read` |
+| `site-builder://stores/{store_id}/schemas` | Section, block, object, shared settings and template types the storefront sent, and the theme's custom section types; not available until the storefront has sent its catalog | `builder:read` |
 | `site-builder://stores/{store_id}/schemas/{kind}/{key}` | One schema with its settings | `builder:read` |
 | `site-builder://stores/{store_id}/section-kit` | What a custom section type may hold: elements, bindings, setting types, CSS rules, palette tokens, the storefront's kit tags and behaviors, its guide and design tokens, the design rules, and an example | `builder:read` |
 | `site-builder://stores/{store_id}/section-kit/icons` | The storefront's icon names, which a kit attribute with `optionsFrom: "icons"` takes | `builder:read` |
@@ -206,8 +228,10 @@ These stay in the designer or with an administrator, on purpose:
 
 - Delete or archive pages, or delete an empty Multilanguage Page: it cannot be undone.
 - Delete Shared Components: it takes effect at once on every page.
+- Delete link lists: a header or footer may still name them.
 - Promote content to the production branch of a store's repository (`builder:promote`).
-- Upload, overwrite or delete assets and asset folders.
+- Overwrite or delete assets and asset folders, or upload anything but an image or a font file: SVG, documents and scripts stay with the designer.
+- Write free CSS into the theme, or load a font from anywhere but Google Fonts and the asset library.
 - Connect a store to GitHub, install the GitHub App, or clean up old drafts.
 - Preview the storefront as another user: it needs `loginOnBehalf`.
 - Check links to deleted products and categories, or section settings against the schemas: `find_content_gaps` says these are not checked, and why.
@@ -234,11 +258,11 @@ The REST API is in the platform's Swagger UI (`/docs`), under `VirtoCommerce.Sit
 * `IGroupedPageContentService` is registered separately from `IGroupedPageService`. The default registration uses a grouped-page service that implements it, or the built-in authoring implementation, so decorators of `IGroupedPageService` keep working. A replacement that changes how page content is stored registers `IGroupedPageContentService` too.
 * Settings saves from the Admin Shell go through `SaveGroupSettingsAsync`; override it to customize them. They read the current document inside the same write lock, and a visibility-only change keeps the document and its version.
 * `ISiteBuilderContentIndexRepository` is optional: repository decorators can keep the original queries, locks and asset index method.
-* Site Builder publishes `SiteBuilderContentChangedEvent` when it writes a page file or a theme file, and changed events for its pages (`GroupedSiteBuilderPageChangedEvent`, `SiteBuilderPageChangedEvent`) and Multilanguage Pages (`MultilanguagePageChangedEvent`).
+* Site Builder publishes `SiteBuilderContentChangedEvent` when it writes a page file or a theme file, and changed events for its pages (`GroupedSiteBuilderPageChangedEvent`, `SiteBuilderPageChangedEvent`) and Multilanguage Pages (`MultilanguagePageChangedEvent`). The event names a theme file as the content API does, by the `themes` content type and its path with the theme folder, such as `default/templates/product.json`; the file itself is under Site Builder's own root, which `IThemeStorageFactory.GetContentBasePathAsync` resolves.
 
 ### Backup and restore
 
-The platform export and import include Site Builder's database pages with every version (Draft, Published, Archived) and their content, Multilanguage Pages and Shared Components. Import keeps the exported ids and overwrites existing pages with the same ids. Pages stored as files and the theme live in the content storage (and in GitHub when a store uses it), so they are not part of the export.
+The platform export and import include Site Builder's database pages with every version (Draft, Published, Archived) and their content, Multilanguage Pages and Shared Components. Import keeps the exported ids and overwrites existing pages with the same ids. Pages stored as files and the theme live in the content storage (and in GitHub when a store uses it), so they are not part of the export. The Content module's export with binary data takes the `Themes` and `Pages` folders only, not Site Builder's own root (`SiteBuilder/` by default): back up that root with the content storage.
 
 To export or import, open **Settings → Platform → Export** (or **Import**) in the back office, select **Site Builder**, and run it.
 
@@ -247,18 +271,30 @@ To export or import, open **Settings → Platform → Export** (or **Import**) i
 Site Builder works with a vc-frontend theme in three places:
 
 * **Schemas and components** are part of the storefront build. Section, block, object and template schemas live in vc-frontend's `client-app/plugins/builder-preview/schemas/`; the components that render sections are registered in `client-app/shared/static-content/components/index.ts`.
-* **The schema catalog.** In the designer's preview the storefront sends its catalog: schemas, palette tokens, template rule conditions and built-in templates. The designer stores it in the theme's `catalogs/` folder, and the server validates and cleans page content against it. The MCP schema resources read it too.
-* **Theme state** that the designer edits is kept in the theme folder of the content storage (`Themes/{storeId}/{theme}/`):
+* **The schema catalog.** In the designer's preview the storefront sends its catalog: schemas, palette tokens, style tokens, template rule conditions and built-in templates. The designer stores it in the `catalogs/` folder of the theme state (below), and the server validates and cleans page content against it. The MCP schema resources read it too.
+* **Theme state** that the designer edits and publishes is kept in the content storage under Site Builder's own root, `SiteBuilder/{storeId}/{theme}/`, and not in the theme folder `Themes/{storeId}/{theme}/`. A storefront deploy installs the theme package in a new folder and switches the store to it, so state kept in the old one would be lost, and the store would fall back to the package's defaults. Site Builder still reads the package's own files, such as `config/schemas/`, `config/builder_settings.json` and the Liquid templates in `templates/`, from the theme folder. `config/settings_data.json` ships with the package as well, but Site Builder keeps its own copy, taken from the theme folder with the rest of its state: a later package's settings reach the store only through a publication of a draft of them, as the brand and the palette do. Site Builder reads them only for the brand of a theme without `config/brand.json`. To keep the theme state elsewhere, map the `sitebuilder` content type. Site Builder adds the theme name to the path, as it does for `themes`, so leave `_theme` out. Changing the mapping later does not move the files: move `SiteBuilder/{storeId}/{theme}/` yourself before you switch. A mapping onto the theme folder itself, `[ "Themes", "_storeId" ]`, keeps the state there as before, with nothing to copy, and a deploy of the theme package to a new folder loses it again.
+
+  ```json
+  "Content": {
+    "PathMappings": {
+      "sitebuilder": [ "SiteBuilder", "_storeId" ]
+    }
+  }
+  ```
+
+  A store whose theme folder holds state from an earlier version gets a copy of it in the new root the first time Site Builder opens the store's theme. The copy is finished when `theme-folder-copied.json` is in the theme's folder of the root, written after the last file; a copy that stopped before it, on an error or a restart, is made again in full on the next open, so a file it was writing when it stopped is not left cut short. Nothing writes to the root before the copy is finished: every save waits for it, before it takes the store's theme lock, and a node that finds another one copying waits until it is done. Storefront requests read the theme folder until it is done, except the snapshot of a store that has no publication yet, which is built from the live files once the copy is done. A theme with no folder yet when Site Builder first opens it for editing has nothing to copy: its state is Site Builder's from then on, and a folder deployed later is not copied over it. The platform log records the copy, and the theme folder keeps its files. Upgrade with theme editing paused: the copy is made once, so a change saved in the theme folder by a node still on the earlier version after it is not taken.
 
   ```text
   config/settings_data.json         theme settings
   config/brand.json                 logos and favicon
   config/palette.json               light palette
   config/palette.dark.json          dark palette
+  config/styles.json                fonts, styles and shadow
   config/template_rules.json        template rules
-  templates/                        catalog and page templates
+  templates/*.json                  catalog and page templates
   sections/header-group.json        header
   sections/footer-group.json        footer
+  custom-sections/                  custom section types
   catalogs/                         schema catalogs the storefront sent
   snapshots/                        published themes, per language
   ```
@@ -267,6 +303,7 @@ The [preview protocol](docs/contracts/preview-protocol.md) and the [theme snapsh
 
 ## Documentation
 
+* [Fonts, styles and menus](docs/theme-styles.md)
 * [Multilanguage Pages](docs/multilanguage-pages.md)
 * [Version history](docs/version-history.md) and [Sites on GitHub](docs/sites-on-github.md)
 * [AI Assistant for Site Builder (Virto OZ)](docs/ai-assistant.md)

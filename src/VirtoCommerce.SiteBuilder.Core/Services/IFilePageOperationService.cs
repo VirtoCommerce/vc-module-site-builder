@@ -56,7 +56,7 @@ public interface IFilePageOperationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes the draft in blob storage of a page, a blog article or a theme file; a theme file's in the content history too.
+    /// Deletes the draft in blob storage of a page, a blog article or a theme file, and records a published theme file in the content history.
     /// Refused, with a value telling why, for a page of a store that keeps its pages in git, and for a page's or a blog article's draft that is
     /// the only copy.
     /// </summary>

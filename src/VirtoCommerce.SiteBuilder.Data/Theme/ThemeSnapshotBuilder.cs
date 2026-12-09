@@ -69,11 +69,12 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
         snapshot.CatalogHash = catalogHash;
         snapshot.Rules = GetTemplateRules(source.Rules);
         snapshot.Templates = GetTemplates(source.Templates);
-        // The storefront renders only a group's own sections in it; a first publication leaves a custom type out of the live files' groups.
+        // The storefront renders only a group's own sections in it; the snapshot of the live files leaves a custom type out of the live files' groups.
         snapshot.Header = GetSectionGroup(ThemeCustomSections.WithoutPlacements(source.Header, catalog, source.CustomSections.Keys));
         snapshot.Footer = GetSectionGroup(ThemeCustomSections.WithoutPlacements(source.Footer, catalog, source.CustomSections.Keys));
         snapshot.Brand = GetBrand(source.Brand, source.SettingsData);
         snapshot.Palette = GetPalette(source.Palette, source.PaletteDark);
+        snapshot.Styles = GetStyles(source.Styles);
         snapshot.CustomSections = GetCustomSections(source.CustomSections);
         snapshot.AssetsBaseUrl = customSectionUrlPolicy.GetAssetsBaseUrl();
         snapshot.Menus = GetMenus(catalog, snapshot.Header, snapshot.Footer);
@@ -310,6 +311,8 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
 
         return palette;
     }
+
+    protected virtual JObject GetStyles(JToken styles) => ThemeStyles.Read(styles);
 
     protected virtual IList<string> GetMenus(JObject catalog, params JObject[] sectionGroups)
     {

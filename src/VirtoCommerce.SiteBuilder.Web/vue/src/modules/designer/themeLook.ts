@@ -2,6 +2,7 @@ import type { DesignerSaveFile } from "./designerSave";
 import { THEME_FILES, type ThemePart } from "./history";
 import { isRecord, isText } from "./json";
 import { humanize } from "./schema";
+import { stylesFile, type ThemeStyles } from "./themeStyles";
 
 export interface Brand {
   /** The logo on light backgrounds: the header in the light theme. */
@@ -15,6 +16,12 @@ export type BrandField = keyof Brand;
 
 export const BRAND_FIELDS: BrandField[] = ["logoUrl", "secondaryLogoUrl", "faviconUrl"];
 
+export const BRAND_LABELS: Record<BrandField, { label: string; hint: string }> = {
+  logoUrl: { label: "SITE_BUILDER.DESIGNER.THEME.LOGO", hint: "SITE_BUILDER.DESIGNER.THEME.LOGO_HINT" },
+  secondaryLogoUrl: { label: "SITE_BUILDER.DESIGNER.THEME.SECONDARY_LOGO", hint: "SITE_BUILDER.DESIGNER.THEME.SECONDARY_LOGO_HINT" },
+  faviconUrl: { label: "SITE_BUILDER.DESIGNER.THEME.FAVICON", hint: "SITE_BUILDER.DESIGNER.THEME.FAVICON_HINT" },
+};
+
 /** A token left out keeps the storefront preset's color. */
 export interface Palette {
   light: Record<string, string>;
@@ -26,11 +33,12 @@ export interface ThemeLook {
   brand: Brand;
   light: Record<string, string>;
   dark: Record<string, string>;
+  styles: ThemeStyles;
 }
 
 export type LookPart = keyof ThemeLook;
 
-export const LOOK_FILES: Readonly<Record<LookPart, ThemePart>> = { brand: "brand", light: "palette", dark: "darkPalette" };
+export const LOOK_FILES: Readonly<Record<LookPart, ThemePart>> = { brand: "brand", light: "palette", dark: "darkPalette", styles: "styles" };
 
 const LOOK_PARTS = Object.keys(LOOK_FILES) as LookPart[];
 
@@ -63,26 +71,31 @@ export const brandFile = (brand: Brand): Brand =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const fileContent = (look: ThemeLook, part: LookPart) => (part === "brand" ? brandFile(look.brand) : look[part]);
+export function lookFileContent(look: ThemeLook, part: LookPart) {
+  if (part === "brand") return brandFile(look.brand);
+  return part === "styles" ? stylesFile(look.styles) : look[part];
+}
 
 export function lookFiles(theme: string, look: ThemeLook, saved: ThemeLook): { part: LookPart; file: Omit<DesignerSaveFile, "eTag"> }[] {
-  return LOOK_PARTS.filter((part) => !same(fileContent(look, part), fileContent(saved, part))).map((part) => ({
+  return LOOK_PARTS.filter((part) => !same(lookFileContent(look, part), lookFileContent(saved, part))).map((part) => ({
     part,
-    file: { path: THEME_FILES[LOOK_FILES[part]](theme), content: fileContent(look, part) },
+    file: { path: THEME_FILES[LOOK_FILES[part]](theme), content: lookFileContent(look, part) },
   }));
 }
 
 /**
  * An empty brand is left out so that the published one shows, unless it is the theme's own. A palette without light
- * colors is null, because a publication then keeps none.
+ * colors and styles without a value are null, because a publication then keeps none.
  */
-export function lookDraft(look: ThemeLook, emptyBrand = false): { brand?: Brand; palette: Palette | null } {
+export function lookDraft(look: ThemeLook, emptyBrand = false): { brand?: Brand; palette: Palette | null; styles: ThemeStyles | null } {
   const brand = brandFile(look.brand);
   const hasLight = Object.keys(look.light).length > 0;
   const hasDark = Object.keys(look.dark).length > 0;
+  const styles = stylesFile(look.styles);
   return {
     ...(Object.keys(brand).length || emptyBrand ? { brand } : {}),
     palette: hasLight ? { light: look.light, ...(hasDark ? { dark: look.dark } : {}) } : null,
+    styles: Object.keys(styles).length ? styles : null,
   };
 }
 

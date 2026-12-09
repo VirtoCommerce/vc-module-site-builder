@@ -49,7 +49,7 @@ public class DesignerSaveTests
 
     public DesignerSaveTests()
     {
-        _themes = new ThemeStorageFactory(_live.StoreService, _live, _live, _live);
+        _themes = new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration());
         _pages.SeedGroup(new GroupedSiteBuilderPage { Id = "g1", StoreId = "s1", Pages = [new SiteBuilderPage { Id = "p1", StoreId = "s1", Status = ModuleConstants.PageStatuses.Published }] });
         _pages.SeedContent("p1", Published);
     }
@@ -746,9 +746,22 @@ public class DesignerSaveTests
 
         Assert.IsType<OkObjectResult>(result.Result);
         Assert.DoesNotContain(_live.Files.Keys, x => x.EndsWith("-draft"));
+        Assert.Equal("live header", _live.Files[Theme(Header)]);
         Assert.False(_live.Files.ContainsKey(Theme(Rules)));
         Assert.Equal([($"theme:{Header}", "live header")],
             Assert.Single(_history.Records).Record.Entries.Select(x => (x.Item.ToString(), x.Content)));
+    }
+
+    [Fact]
+    public async Task DiscardDesignerChanges_StylesNeverPublished_RemovesTheirDraft_AsTheDesignerHasNoFieldsToEmpty()
+    {
+        const string styles = "default/config/styles.json";
+        _live.Files[Theme($"{styles}-draft")] = """{ "shadow": "none" }""";
+
+        var result = await Builder().DiscardDesignerChanges("s1", Discard(null, styles));
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.False(_live.Files.ContainsKey(Theme($"{styles}-draft")));
     }
 
     [Fact]
@@ -1199,6 +1212,18 @@ public class DesignerSaveTests
     }
 
     [Fact]
+    public async Task SaveTemplates_DeletionMarkerInAnAlternateTemplate_ReturnsBadRequestAndWritesNothing()
+    {
+        const string alternate = "default/templates/product.with-video.json";
+
+        var result = await Builder().SaveTemplates("s1", null, ThemeFiles((alternate, ThemeTemplateDeletion.Tombstone)), draft: true);
+
+        const string error = "templates/product.with-video.json: a save cannot delete the template; delete it with DELETE theme/template";
+        Assert.Equal($$"""{"error":"The theme is not valid: {{error}}","errors":["{{error}}"]}""", PlatformJson.SerializeBody(Assert.IsType<BadRequestObjectResult>(result)));
+        Assert.False(_live.Files.ContainsKey(Theme($"{alternate}-draft")));
+    }
+
+    [Fact]
     public async Task SaveTemplates_DraftKeepingTheMainSectionTheDraftHidesAlready_SavesIt()
     {
         _live.Files[Theme(Template)] = TemplateOf(("product-info", false));
@@ -1282,7 +1307,7 @@ public class DesignerSaveTests
         ThemeFiles = themeFiles.Select(x => new DesignerSaveFile { Path = x.Path, Content = x.Content, ETag = ETagOf(x.Path) }).ToList(),
     };
 
-    private static string Theme(string path) => $"themes/s1/{path}";
+    private static string Theme(string path) => $"sitebuilder/s1/{path}";
 
     private static string Page(string path) => $"pages/s1/{path}";
 
@@ -1350,7 +1375,7 @@ public class DesignerSaveTests
     private ThemePublisher ThemePublisher() =>
         new(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _live.StoreService, new SchemaCatalogService(_themes),
             _lock, _live, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
 
     private SiteBuilderController Builder(IAuthorizationService authorization = null, IContentHistory history = null)
     {

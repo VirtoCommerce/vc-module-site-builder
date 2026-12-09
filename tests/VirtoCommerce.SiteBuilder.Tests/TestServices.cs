@@ -1,13 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 using VirtoCommerce.AssetsModule.Core.Assets;
 using VirtoCommerce.ContentModule.Core.Services;
+using VirtoCommerce.CustomerModule.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.GitContent;
 using VirtoCommerce.SiteBuilder.Core.History;
 using VirtoCommerce.SiteBuilder.Core.Models;
@@ -19,6 +25,7 @@ using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.Events;
+using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SiteBuilder.Web.Controllers.Api;
 using VirtoCommerce.StoreModule.Core.Services;
@@ -28,7 +35,7 @@ namespace VirtoCommerce.SiteBuilder.Tests;
 
 internal static class TestServices
 {
-    public static SiteBuilderContentGuard ContentGuard { get; } = new(new SiteBuilderHtmlSanitizer());
+    public static SiteBuilderContentGuard ContentGuard { get; } = new(new SiteBuilderHtmlSanitizer(), () => CustomSectionUrlPolicy());
 
     public const string AssetsUrl = "https://cdn.example/assets/";
 
@@ -44,8 +51,63 @@ internal static class TestServices
             Options.Create(options ?? new ThemeSnapshotOptions()), NullLogger<CustomSectionValidator>.Instance);
     }
 
+    /// <summary>One data protection key for every service it makes, as one platform has: a link one makes the others read.</summary>
+    public static IDataProtectionProvider DataProtection { get; } = new EphemeralDataProtectionProvider();
+
+    /// <summary>
+    /// Signs preview links; visitors have no member, so only a public page shows to them. Without <paramref name="pages"/>, every id is a page
+    /// of the store it is asked for.
+    /// </summary>
+    public static SiteBuilderPreviewAccessService PreviewAccess(IAuthorizationService authorizationService = null, IMemberService memberService = null,
+        Func<UserManager<ApplicationUser>> userManagerFactory = null, IValidator<SiteBuilderStoreRequest> storeRequestValidator = null,
+        IReadOnlyCollection<SiteBuilderPage> pages = null) =>
+        new(authorizationService ?? new FakeAuthorizationService(true), storeRequestValidator ?? RequestValidators.Stores(), DataProtection,
+            userManagerFactory ?? (() => throw new NotSupportedException("No member is looked up here.")),
+            memberService ?? new Mock<IMemberService>(MockBehavior.Strict).Object,
+            PageSearch(pages), GroupSearch(pages));
+
+    private static ISiteBuilderPageSearchService PageSearch(IReadOnlyCollection<SiteBuilderPage> pages)
+    {
+        var search = new Mock<ISiteBuilderPageSearchService>();
+        search
+            .Setup(x => x.SearchAsync(It.IsAny<SiteBuilderPageSearchCriteria>(), It.IsAny<bool>()))
+            .ReturnsAsync((SiteBuilderPageSearchCriteria criteria, bool _) =>
+            {
+                var results = pages?.Where(x => x.StoreId == criteria.StoreId && criteria.ObjectIds.Contains(x.Id)).ToList()
+                    ?? criteria.ObjectIds.Select(x => new SiteBuilderPage { Id = x, StoreId = criteria.StoreId }).ToList();
+                return new SiteBuilderPageSearchResult { TotalCount = results.Count, Results = results };
+            });
+
+        return search.Object;
+    }
+
+    private static IGroupedPageSearchService GroupSearch(IReadOnlyCollection<SiteBuilderPage> pages)
+    {
+        var search = new Mock<IGroupedPageSearchService>();
+        search
+            .Setup(x => x.SearchAsync(It.IsAny<SiteBuilderPageSearchCriteria>(), It.IsAny<bool>()))
+            .ReturnsAsync((SiteBuilderPageSearchCriteria criteria, bool _) =>
+            {
+                var results = (pages ?? [])
+                    .Where(x => x.StoreId == criteria.StoreId && criteria.ObjectIds.Contains(x.GroupId))
+                    .Select(x => new GroupedSiteBuilderPage { Id = x.GroupId, StoreId = x.StoreId })
+                    .DistinctBy(x => x.Id)
+                    .ToList();
+                return new GroupedSiteBuilderPageSearchResult { TotalCount = results.Count, Results = results };
+            });
+
+        return search.Object;
+    }
+
+    /// <summary>The page id of a preview link an editor of the store made.</summary>
+    public static async Task<string> PageLinkAsync(string storeId, string pageId) =>
+        (await PreviewAccess(storeRequestValidator: RequestValidators.Stores(storeId))
+            .CreatePageLinkAsync(new PreviewPageLinkOperationRequest { StoreId = storeId, PageId = pageId }, null)).Value.PageId;
+
     public static CustomSectionUrlPolicy CustomSectionUrlPolicy(string assetsUrl = AssetsUrl) =>
         new(new AssetUrls(assetsUrl), NullLogger<CustomSectionUrlPolicy>.Instance);
+
+    public static ThemeStorageMigration ThemeMigration() => new(new InProcessDistributedLock(), NullLogger<ThemeStorageMigration>.Instance);
 
     public static ThemeSnapshotBuilder ThemeSnapshotBuilder(string assetsUrl = AssetsUrl) => new(CustomSectionUrlPolicy(assetsUrl));
 
@@ -62,7 +124,7 @@ internal static class TestServices
         IPublishingService publishing = null,
         IEventPublisher events = null) =>
         new(policy, repository, history, provisioner ?? new FakeGitContentProvisioner(), connection, options,
-            new ThemeStorageFactory(storeService, pathResolver, blobs, publishing), pathResolver, blobs, publishing, events);
+            new ThemeStorageFactory(storeService, pathResolver, blobs, publishing, ThemeMigration()), blobs, publishing, events);
 
     public static FilePageDraftService FilePageDrafts(FakeBlobStorage live, IOptions<GitContentOptions> options, IGitHubConnectionService connection,
         IGitContentPolicy policy, IGitContentRepository repository = null, IGitContentHistory history = null, IGitContentProvisioner provisioner = null) =>
@@ -120,8 +182,9 @@ internal static class TestServices
             catalogs ?? new NoSchemaCatalogs());
 
     public static ThemeOperationService ThemeOperations(IAuthorizationService authorizationService, IThemePublisher themePublisher,
-        IContentHistory contentHistory = null, string storeId = "s1") =>
-        new(authorizationService, RequestValidators.Stores(storeId), themePublisher, contentHistory ?? new NoContentHistory());
+        IContentHistory contentHistory = null, string storeId = "s1", IThemeTemplateService themeTemplateService = null) =>
+        new(authorizationService, RequestValidators.Stores(storeId), themePublisher, contentHistory ?? new NoContentHistory(),
+            themeTemplateService ?? new Moq.Mock<IThemeTemplateService>(Moq.MockBehavior.Strict).Object);
 
     public static ContentHistoryOperationService ContentHistoryOperations(IAuthorizationService authorizationService, IContentHistory contentHistory,
         IGroupedPageService groupedPageService, IDesignerContentService designerContentService, string storeId = "s1") =>
@@ -193,7 +256,8 @@ internal static class TestServices
         var contentQueries = new SiteBuilderContentQueryService(authorizationService, requestValidator, pathResolver, blobContentStorageProviderFactory,
             publishingService, themeStorageFactory, gitContentPolicy, gitContentRepository, gitHubConnectionService, gitContentOptions, gitContentHistory);
         var previews = new SiteBuilderPreviewQueryService(authorizationService, requestValidator, storeService, settingsManager, groupedPageService,
-            contentQueries, gitContentPolicy, gitContentRepository, gitHubConnectionService, gitContentOptions, CustomSectionUrlPolicy());
+            contentQueries, gitContentPolicy, gitContentRepository, gitHubConnectionService, gitContentOptions, CustomSectionUrlPolicy(),
+            PreviewAccess(authorizationService, storeRequestValidator: new SiteBuilderStoreRequestValidator(storeService)));
         var publishStatuses = new SiteBuilderPublishStatusQueryService(authorizationService, requestValidator, groupedPageService, publishingService,
             gitContentPolicy, gitContentRepository, gitContentPublisher, gitLivePageService, gitHubConnectionService, gitContentOptions);
 
@@ -214,6 +278,12 @@ internal static class TestServices
         public Task<string> GetAsync(string storeId, string hash, CancellationToken cancellationToken = default) => Task.FromResult<string>(null);
 
         public Task<string> GetCurrentHashAsync(string storeId, CancellationToken cancellationToken = default) => Task.FromResult<string>(null);
+    }
+
+    internal sealed class NoTemplatePageReferences : IThemeTemplatePageReferenceService
+    {
+        public Task<IList<ThemeTemplateReference>> FindAsync(string storeId, string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IList<ThemeTemplateReference>>([]);
     }
 
     private sealed class AssetUrls(string publicUrl) : IBlobUrlResolver

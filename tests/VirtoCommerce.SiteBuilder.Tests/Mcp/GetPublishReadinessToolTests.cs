@@ -152,6 +152,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
     {
         var group = await _pages.GetByIdAsync("new");
         group.Visibility = false;
+        group.CultureName = "en-US";
         _pages.SeedGroup(group);
         _context.PageList
             .Setup(x => x.FindPermalinkUsageAsync(It.IsAny<PermalinkUsageRequest>(), It.IsAny<CancellationToken>()))
@@ -161,7 +162,9 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
 
         Assert.True(readiness.Ready);
         Assert.Contains(readiness.Findings, x => x.Id == "page-hidden" && x.Severity == McpFindingSeverities.Warning);
-        Assert.Contains(readiness.Findings, x => x.Id == "permalink-shared" && x.Evidence.Contains("other", StringComparison.Ordinal));
+        var shared = Assert.Single(readiness.Findings, x => x.Id == "permalink-shared");
+        Assert.Contains("other", shared.Evidence, StringComparison.Ordinal);
+        Assert.Contains("' in en-US, so the storefront picks one of them.", shared.Title, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -247,7 +250,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         Assert.Contains(finding.Title, publication.Warnings);
         var part = Assert.Single(readiness.Parts);
         Assert.Equal("default/custom-sections/custom-stats.json", part.ObjectId);
-        Assert.Equal([("status", "published", "removed")], part.Changes.Select(x => (x.Field, x.From, x.To)));
+        Assert.Equal([("status", "Published", "Removed")], part.Changes.Select(x => (x.Field, x.From, x.To)));
         Assert.DoesNotContain(readiness.Findings, x => x.Id == "nothing-to-publish");
         Assert.True(readiness.Ready);
     }
@@ -260,7 +263,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         Assert.Contains("a custom section type the theme does not hold, holds only as a draft or holds with unpublished changes", tool.Description,
             StringComparison.Ordinal);
         Assert.Contains("a section type that starts with custom- but is not a valid name", tool.Description, StringComparison.Ordinal);
-        Assert.Contains("palette and custom section types",
+        Assert.Contains("palette, styles and custom section types",
             tool.InputSchema.GetProperty("properties").GetProperty("theme").GetProperty("description").GetString(), StringComparison.Ordinal);
     }
 

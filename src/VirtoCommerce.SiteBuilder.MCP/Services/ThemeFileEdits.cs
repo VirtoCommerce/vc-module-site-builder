@@ -31,6 +31,10 @@ public sealed class ThemeFileChange : McpChangePreview
     [JsonPropertyName("values")]
     public JsonObject Values { get; set; }
 
+    // Only when the styles are read: the tokens the storefront takes, each with the type of its value and its level.
+    [JsonPropertyName("style_token_types")]
+    public JsonObject StyleTokenTypes { get; set; }
+
     [JsonPropertyName("contrast_failures")]
     public IList<ContrastFailureRow> ContrastFailures { get; set; }
 

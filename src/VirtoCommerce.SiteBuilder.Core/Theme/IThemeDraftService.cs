@@ -11,7 +11,7 @@ public interface IThemeDraftService
     Task<T> SaveDraftsAsync<T>(string storeId, IDictionary<string, string> files, IDictionary<string, string> eTags,
         Func<CancellationToken, Task<T>> saveOthersAsync, CancellationToken cancellationToken = default);
 
-    /// <summary>Under the store's theme lock, deletes the drafts, a file never published with its draft, and runs <paramref name="discardOthersAsync"/>; when it fails, puts the drafts back.</summary>
+    /// <summary>Under the store's theme lock, deletes the drafts (a file never published is deleted with its draft) and runs <paramref name="discardOthersAsync"/>; when it fails, puts the drafts back.</summary>
     /// <param name="eTags">
     /// The version each draft to delete was reviewed at, by its path, as <see cref="ReadAsync"/> answers it; null deletes the drafts whatever they hold.
     /// </param>

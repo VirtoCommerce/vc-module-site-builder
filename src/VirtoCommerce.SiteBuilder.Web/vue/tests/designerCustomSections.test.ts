@@ -5,14 +5,13 @@ import {
   customSectionTypeOf,
   draftedCustomSectionTypes,
   keptCustomSections,
-  namedSections,
   savedCustomSectionsReader,
   type CustomSectionType,
 } from "../src/modules/designer/customSections";
 import type { ThemeFileSource } from "../src/modules/designer/templateDrafts";
 import type { ThemeStatus } from "../src/modules/designer/themePublication";
 import type { ItemSchema } from "../src/modules/designer/types";
-import { customSectionGap } from "../src/modules/designer/customSections";
+import { storefrontBlockGap, storefrontSectionGap, customSectionGap } from "../src/modules/designer/customSections";
 
 const type = (name: string): CustomSectionType => ({ format: 1, name, schema: { settings: [] }, template: "<section></section>", css: "" });
 const status = (drafts: string[], publication?: number): ThemeStatus => ({ publication, drafts, newDrafts: [] });
@@ -128,15 +127,6 @@ test("a custom type keeps only the fields and keys its save takes, so a type fil
   });
 });
 
-test("a custom type's name by language is shown in the designer's language, else the store's default, else its first", () => {
-  const name = { "en-US": "Hero", "de-DE": "Held" } as unknown as string;
-  const sections: Record<string, ItemSchema> = { text: { name: "Text" }, "custom-hero": { name, custom: true }, "custom-plain": { custom: true } };
-  assert.deepEqual(namedSections(sections, "de", "en-US"), { text: { name: "Text" }, "custom-hero": { name: "Held", custom: true }, "custom-plain": { custom: true } });
-  assert.equal(namedSections(sections, "fr", "de-DE")["custom-hero"].name, "Held");
-  assert.equal(namedSections(sections, "fr", "")["custom-hero"].name, "Hero");
-  assert.equal(namedSections({ odd: { name: { title: "Hero" } as unknown as string } }, "en", "en-US").odd.name, undefined);
-});
-
 test("a type never published is gone from the draft once its draft is discarded, though the folder was listed with it", async () => {
   const { src, files } = source({ "custom-hero": type("Hero"), "custom-new": type("New") });
   const read = savedCustomSectionsReader();
@@ -179,6 +169,27 @@ test("a section of a custom type the theme does not hold, or holds only as a dra
   assert.equal(customSectionGap("custom-numbers", { status: drafted }), "unpublished");
 });
 
+test("a section of another type the catalog lacks, as when its plugin is off, is not in the storefront, once a catalog is known", () => {
+  const sections: Record<string, ItemSchema> = { hero: { name: "Hero" } };
+
+  assert.equal(storefrontSectionGap("sample-plugin-promo", sections), "notInStorefront");
+  assert.equal(storefrontSectionGap("hero", sections), undefined);
+  // A custom type is judged by the theme, which customSectionGap reads.
+  assert.equal(storefrontSectionGap("custom-gone", sections), undefined);
+  assert.equal(storefrontSectionGap("custom-Agent-Test", sections), undefined);
+  assert.equal(storefrontSectionGap("sample-plugin-promo", undefined), undefined);
+});
+
+test("a block's type is looked up among the blocks, then among the sections, as the server does", () => {
+  const catalog = { sections: { hero: { name: "Hero" } }, blocks: { link: { name: "Link" } } };
+
+  assert.equal(storefrontBlockGap("link", catalog), undefined);
+  assert.equal(storefrontBlockGap("hero", catalog), undefined);
+  assert.equal(storefrontBlockGap("sample-plugin-badge", catalog), "notInStorefront");
+  assert.equal(storefrontBlockGap("custom-gone", catalog), undefined);
+  assert.equal(storefrontBlockGap("sample-plugin-badge", undefined), undefined);
+});
+
 test("a section of a type named custom- that breaks the naming rule is missing at once: no type can have its name", () => {
   for (const type of ["custom-Agent-Test", "custom-agent-test-", "custom-agent--test", "custom-", `custom-${"a".repeat(58)}`]) assert.equal(customSectionGap(type, {}), "missing", type);
   // The prefix is case-sensitive, as the server's: such a type is the storefront's own.
@@ -192,7 +203,6 @@ test("the theme's custom types as the designer read them mark a missing type bef
   assert.equal(customSectionGap("custom-gone", { status: drafted, types }), "missing");
   assert.equal(customSectionGap("custom-hero", { status: drafted, types }), undefined);
   assert.equal(customSectionGap("custom-numbers", { status: drafted, types: ["custom-hero"] }), "unpublished");
-  // A theme with no custom type at all.
   assert.equal(customSectionGap("custom-hero", { status: drafted, types: [] }), "missing");
   // The preview still has the last word: a type its catalog lacks is not shown.
   assert.equal(customSectionGap("custom-hero", { sections: {}, status: drafted, types }), "missing");

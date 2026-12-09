@@ -37,8 +37,8 @@ public class PreviewTools(
     [McpServerTool(Name = "get_preview", ReadOnly = true, Destructive = false, Idempotent = true)]
     [McpPermission(Read)]
     [Description("Where to see a page or a template on the storefront, and which template the theme's rules give it and why. " +
-        "page_id: the storefront's preview of the page's draft, and the template its rules pick, evaluated on the page's path, " +
-        "language, source and settings. template_key: the storefront page that shows the template (the published theme; a draft " +
+        "page_id: the storefront's preview of the page's draft (a link that shows the draft to whoever opens it, for an hour), and " +
+        "the template its rules pick, evaluated on the page's path, language, source and settings. template_key: the storefront page that shows the template (the published theme; a draft " +
         "of a template shows only in the designer), and the rules that give it pages. page_type product or category: the rules " +
         "in order for product or category pages, with the conditions on catalog data (categories, product type, properties) " +
         "marked as not evaluated. The template choice is the server's calculation, not a rendering.")]
@@ -152,9 +152,9 @@ public class PreviewTools(
         bool draftTheme, CancellationToken cancellationToken)
     {
         var templates = (await ThemeTemplates.ListAsync(contentQueryService, user, storeId, cancellationToken))
-            .Where(x => x.Published || (draftTheme && x.HasDraft))
+            .Where(x => draftTheme ? !x.Deleted && (x.Published || x.HasDraft) : x.Published)
             .Select(x => x.Key)
-            .Concat(ThemeTemplates.BuiltIn)
+            .Concat(ThemeStorage.BuiltInTemplates)
             .ToHashSet(StringComparer.Ordinal);
         var (rules, path) = await ReadRulesAsync(user, storeId, draftTheme, cancellationToken);
 

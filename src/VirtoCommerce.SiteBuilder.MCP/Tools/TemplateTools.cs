@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using Newtonsoft.Json.Linq;
 using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.MCP.Core.Extensions;
@@ -35,7 +36,8 @@ public class TemplateTools(
     ISiteBuilderSectionScanner sectionScanner,
     IThemeStorageFactory themeStorageFactory,
     ISchemaCatalogService schemaCatalogService,
-    PageEditSourcesFactory editSourcesFactory)
+    PageEditSourcesFactory editSourcesFactory,
+    IThemeTemplateService themeTemplateService)
 {
     private const int MaxOperations = 100;
 
@@ -46,7 +48,8 @@ public class TemplateTools(
     [McpServerTool(Name = "search_templates", ReadOnly = true, Destructive = false, Idempotent = true)]
     [McpPermission(Read)]
     [Description("List the templates of a store's theme: key, page type (product, category, page), whether it is the type's " +
-        "default or an alternate one, whether it is published, whether it has an unpublished draft, and the template rules that " +
+        "default or an alternate one, whether it is published, whether it has an unpublished draft, whether the draft deletes it " +
+        "(deleted: the live site keeps it until publish_theme, and discard_draft brings it back), and the template rules that " +
         "give it pages. The answer also lists every rule in the order the storefront tries them, with rules_version_token for " +
         "edit_template_rules. Pass section_type to find the templates that use a section. Pass template_key to read one " +
         "template: its settings (layout), its sections with their ids and settings, and the version_token edit_template needs. " +
@@ -147,7 +150,7 @@ public class TemplateTools(
     public async Task<ThemeFileChange> EditTemplate(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
-        [Description("The template, for example 'product' or 'product.bicycles'. A key the theme does not have creates the template; pass copy_of with it.")] string template_key,
+        [Description("The template, for example 'product' or 'product.bicycles'. A key the theme does not have creates the template: from copy_of, or, for a default template such as 'product', from the storefront's built-in one.")] string template_key,
         [Description("version_token of the template as search_templates (template_key) returned it. Not used when the template is created.")] string version_token = null,
         [Description("When the template is created: the template of the same page type to copy, for example 'product'.")] string copy_of = null,
         [Description("The changes of sections and blocks, applied in order, as in edit_page_draft. set_page_settings sets the template's settings.")] PageEditOperation[] operations = null,
@@ -163,7 +166,8 @@ public class TemplateTools(
         var templates = await ThemeTemplates.ListAsync(contentQueryService, context.User, store_id, cancellationToken);
         var path = await ThemeFiles.GetPathAsync(themeStorageFactory, store_id, ThemeFiles.GetTemplateFile(key));
         var current = await ThemeFiles.ReadAsync(designerOperationService, context.User, store_id, path, cancellationToken);
-        var exists = templates.Any(x => x.Key == key);
+        // a template the draft deletes is created again, from copy_of
+        var exists = templates.Any(x => x.Key == key && !x.Deleted);
         var created = !exists;
 
         var editor = exists
@@ -187,12 +191,140 @@ public class TemplateTools(
             [new ThemeFileEdit(path, current, editor.Write())], cancellationToken);
 
         change.Sections = SectionRow.From(editor.Sections);
-        if (created && !ThemeTemplates.BuiltIn.Contains(key))
+        if (created && !ThemeStorage.BuiltInTemplates.Contains(key))
         {
             change.AddWarning($"Template '{key}' gets pages only through a template rule: add one with edit_template_rules (template '{key}').");
         }
 
         return change;
+    }
+
+    [McpServerTool(Name = "delete_template", ReadOnly = false, Destructive = true, Idempotent = false)]
+    [McpPermission(Read)]
+    [Authorize(Update)]
+    [Authorize(Templates)]
+    [McpRequiresConfirmation("Delete template {template_key} from the theme draft of store {store_id}?", Fallback = McpConfirmationFallback.Refuse)]
+    [Description("Delete an alternate template, such as 'product.bicycles', from a store's theme draft. The live site keeps it " +
+        "until the theme is published (publish_theme), and until then discard_draft (theme_file, the template's path) brings back its " +
+        "published version; its unpublished changes are lost. " +
+        "A template never published has no other copy, so its deletion cannot be undone. product, category and page cannot be " +
+        "deleted. A template that a template rule or a page names is not deleted: the dry run lists them in errors; give those rules " +
+        "(edit_template_rules) and pages (edit_page_draft, set_page_settings template; a published page then publish_page) another " +
+        "template first. product.b2c is deleted whatever names it: the storefront has a product.b2c of its own. Call it with " +
+        "dryRun first, show the user its warnings (the confirmation names only the call's arguments), and delete with the " +
+        "version_token it returns. The user confirms the deletion in the chat; a client that cannot ask refuses it, and the " +
+        "user deletes the template in the designer instead. Returns the deletion, with the template's path.")]
+    public async Task<ThemeFileChange> DeleteTemplate(
+        RequestContext<CallToolRequestParams> context,
+        [Description("Store id.")] string store_id,
+        [Description("The template to delete, for example 'product.bicycles'.")] string template_key,
+        [Description("version_token of the template as delete_template with dryRun or search_templates (template_key) returned it; a call without it is refused, and a template changed since is not deleted.")] string version_token = null,
+        [Description("true to check the deletion and return what refuses it and what it deletes, without deleting.")] bool dryRun = false,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureStoreAsync(context.User, store_id);
+        var key = template_key?.Trim();
+        ValidateDeletion(key);
+
+        var templates = await ThemeTemplates.ListAsync(contentQueryService, context.User, store_id, cancellationToken);
+        var template = templates.FirstOrDefault(x => x.Key == key && !x.Deleted)
+            ?? throw new McpException($"The theme draft of store '{store_id}' has no template '{key}'. Call search_templates for its templates.");
+        var path = await ThemeFiles.GetPathAsync(themeStorageFactory, store_id, ThemeFiles.GetTemplateFile(key));
+
+        var change = new ThemeFileChange
+        {
+            Action = "delete_template",
+            ObjectType = "template",
+            ObjectId = path,
+            ObjectName = $"Template '{key}'",
+            StoreId = store_id,
+            DryRun = dryRun,
+        };
+        change.AddChange("template", key, null);
+        if (!template.Published)
+        {
+            change.AddWarning($"Template '{key}' was never published: the deletion removes its only copy, and discard_draft cannot bring it back.");
+        }
+        else if (template.HasDraft)
+        {
+            change.AddWarning($"Template '{key}' has changes that are not published: the deletion drops them, and discard_draft brings back only the published version.");
+        }
+
+        if (dryRun)
+        {
+            await CheckDeletionAsync(change, context.User, key, version_token, cancellationToken);
+        }
+        else
+        {
+            await DeleteAsync(change, context.User, key, version_token, cancellationToken);
+        }
+
+        if (change.Errors == null && template.Published)
+        {
+            change.NextStep = $"Customers see template '{key}' until the theme is published (publish_theme), which a second person approves; discard_draft (theme_file '{path}') brings it back until then.";
+        }
+
+        return change;
+    }
+
+    private static void ValidateDeletion(string key)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            throw new McpException("Pass template_key, the template to delete, for example 'product.bicycles'.");
+        }
+
+        if (!ThemeStorage.IsTemplateKey(key))
+        {
+            throw new McpException("template_key must be a template key: product, category or page with an alternate name, such as 'product.bicycles'.");
+        }
+
+        if (!ThemeTemplateDeletion.IsDeletable(key))
+        {
+            throw new McpException(ThemeTemplateService.NotDeletableMessage);
+        }
+    }
+
+    private async Task CheckDeletionAsync(ThemeFileChange change, ClaimsPrincipal user, string key, string versionToken, CancellationToken cancellationToken)
+    {
+        var path = change.ObjectId;
+        var errors = (await themeTemplateService.FindReferencesAsync(change.StoreId, key, cancellationToken)).Select(ThemeTemplateDeletion.Describe).ToList();
+        if (ThemeStorage.IsBuiltInTemplate(key))
+        {
+            foreach (var reference in errors)
+            {
+                change.AddWarning($"{reference} gets the storefront's own '{key}' after publish_theme, without this theme's changes to it.");
+            }
+
+            errors.Clear();
+        }
+        var current = await ThemeFiles.ReadAsync(designerOperationService, user, change.StoreId, path, cancellationToken);
+        change.VersionTokens[path] = current.ETag;
+        if (!string.IsNullOrWhiteSpace(versionToken) && versionToken.Trim() != current.ETag)
+        {
+            errors.Insert(0, $"Template '{key}' changed since you read it: read it again with search_templates (template_key '{key}').");
+        }
+
+        change.Errors = errors.Count > 0 ? errors : null;
+    }
+
+    private async Task DeleteAsync(ThemeFileChange change, ClaimsPrincipal user, string key, string versionToken, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(versionToken))
+        {
+            throw new McpException($"Template '{key}' was not deleted: pass version_token, as delete_template with dryRun or search_templates " +
+                $"(template_key '{key}') returns it, so that the version reviewed is the one deleted.");
+        }
+
+        var result = await themeOperationService.DeleteTemplateAsync(
+            new ThemeTemplateDeleteRequest { StoreId = change.StoreId, Key = key, ETag = versionToken }, user, cancellationToken);
+        if (result.Status == SiteBuilderOperationStatus.Invalid && result.Value?.References.Count > 0)
+        {
+            throw new McpException($"{result.Error} Named by: {string.Join("; ", result.Errors)}.");
+        }
+
+        ThemeFiles.EnsureSaved(result, change.ObjectName, Templates, change.StoreId,
+            $"Read it again with search_templates (template_key '{key}') and delete that version.", "deleted");
     }
 
     private static void ValidateEdit(string key, string type, PageEditOperation[] operations, string layout)
@@ -246,41 +378,38 @@ public class TemplateTools(
             throw new McpException($"Template '{key}' exists already; copy_of creates a template. Edit it without copy_of, or pass a new key.");
         }
 
+        var editor = PageDocumentEditor.Read(current.Content, PageDocumentKind.Template);
         if (string.IsNullOrWhiteSpace(versionToken) || versionToken.Trim() != current.ETag)
         {
             throw new McpException($"Template '{key}' changed since you read it, or version_token is not its version. Read it again with " +
-                $"search_templates (template_key '{key}') and make the edit on that content with its version_token.");
+                $"search_templates (template_key '{key}') and make the edit on that content with its version_token." +
+                (editor == null ? string.Empty : StaleVersions.Describe(current.ETag, editor.Sections)));
         }
 
-        return PageDocumentEditor.Read(current.Content, PageDocumentKind.Template)
-            ?? throw new McpException($"Template '{key}' is not a template document, so it cannot be edited here. Open it in the designer.");
+        return editor ?? throw new McpException($"Template '{key}' is not a template document, so it cannot be edited here. Open it in the designer.");
     }
 
-    // As the designer does, a copy drops its source's version; it drops its source's name too, which would list it as the source.
+    // As the designer does, a template the theme lacks starts from the storefront's built-in one; a copy drops its source's version, and its
+    // name, which would list it as the source.
     private async Task<PageDocumentEditor> CreateAsync(ClaimsPrincipal user, string storeId, string key, string type, IList<ThemeTemplate> templates,
         string copyOf, CancellationToken cancellationToken)
     {
-        var content = ThemeFileEdits.EmptyDocument(PageDocumentKind.Template);
-        if (!string.IsNullOrWhiteSpace(copyOf))
-        {
-            content = await ReadCopySourceAsync(user, storeId, key, type, templates, copyOf, content, cancellationToken);
-        }
-        else if (!ThemeTemplates.BuiltIn.Contains(key))
-        {
-            throw new McpException($"The theme has no template '{key}'. To create it, pass copy_of, the {type} template to start from; to edit a " +
-                "template, pass a key search_templates lists.");
-        }
+        var main = ThemeTemplateMainSections.GetMainSection(key);
+        var schemas = await editSourcesFactory.Create(user, storeId).GetSchemasAsync([main], cancellationToken);
+        var builtIn = ThemeTemplateSections.GetBuiltInDocument(schemas == null ? null : JObject.Parse(schemas.ToJsonString()), type);
+        var content = string.IsNullOrWhiteSpace(copyOf)
+            ? GetBuiltInStart(key, type, builtIn)
+            : await ReadCopySourceAsync(user, storeId, key, type, templates, copyOf, builtIn, cancellationToken);
 
-        var root = JsonNode.Parse(content) as JsonObject;
+        var root = JsonNode.Parse(content ?? ThemeFileEdits.EmptyDocument(PageDocumentKind.Template)) as JsonObject;
         root?.Remove("version");
         var editor = PageDocumentEditor.Read(root?.ToJsonString(), PageDocumentKind.Template)
             ?? throw new McpException($"Template '{copyOf}' is not a template document, so it cannot be copied here.");
         editor.Settings.Remove("name");
 
-        var main = ThemeTemplateMainSections.GetMainSection(key);
         if (!editor.Sections.OfType<JsonObject>().Any(x => GetItemType(x) == main))
         {
-            editor.Sections.Add(new JsonObject { [IdKey] = NewId(main, CollectIds(editor.Sections)), [TypeKey] = main });
+            editor.Sections.Add(SchemaDefaults.CreateItem(schemas, main, block: false, CollectIds(editor.Sections)));
         }
 
         if (type == "page" && editor.Settings["layout"] == null)
@@ -291,8 +420,14 @@ public class TemplateTools(
         return editor;
     }
 
+    private static string GetBuiltInStart(string key, string type, string builtIn) =>
+        ThemeStorage.IsBuiltInTemplate(key)
+            ? builtIn
+            : throw new McpException($"The theme has no template '{key}'. To create it, pass copy_of, the {type} template to start from; to edit a " +
+                "template, pass a key search_templates lists.");
+
     private async Task<string> ReadCopySourceAsync(ClaimsPrincipal user, string storeId, string key, string type, IList<ThemeTemplate> templates,
-        string copyOf, string fallbackContent, CancellationToken cancellationToken)
+        string copyOf, string builtIn, CancellationToken cancellationToken)
     {
         var source = copyOf.Trim();
         if (TemplateRulesDocument.PageTypeOf(source) != type)
@@ -300,13 +435,15 @@ public class TemplateTools(
             throw new McpException($"copy_of must be a {type} template, as '{key}' lays out {type} pages.");
         }
 
-        if (templates.All(x => x.Key != source))
+        if (!templates.Any(x => x.Key == source && !x.Deleted))
         {
-            throw new McpException($"The theme has no template '{source}' to copy. Call search_templates for its templates.");
+            return source == type && builtIn != null
+                ? builtIn
+                : throw new McpException($"The theme has no template '{source}' to copy. Call search_templates for its templates.");
         }
 
         var sourcePath = await ThemeFiles.GetPathAsync(themeStorageFactory, storeId, ThemeFiles.GetTemplateFile(source));
-        return (await ThemeFiles.ReadAsync(designerOperationService, user, storeId, sourcePath, cancellationToken)).Content ?? fallbackContent;
+        return (await ThemeFiles.ReadAsync(designerOperationService, user, storeId, sourcePath, cancellationToken)).Content ?? builtIn;
     }
 
     private async Task<TemplateDetails> ReadTemplateAsync(ClaimsPrincipal user, string storeId, TemplateRow row, bool published, CancellationToken cancellationToken)
@@ -327,6 +464,9 @@ public class TemplateTools(
 
         var document = SiteBuilderPageDocument.Read(content);
         var main = ThemeTemplateMainSections.GetMainSection(row.Key);
+        var note = !published && row.Deleted == true
+            ? $"The theme draft deletes template '{row.Key}'. Read version 'published' for what customers see until publish_theme; discard_draft brings it back."
+            : GetNote(content, document);
 
         return new TemplateDetails
         {
@@ -338,7 +478,7 @@ public class TemplateTools(
             Sections = document?.Sections,
             MainSection = main,
             MainSectionState = document == null ? null : ThemeTemplateMainSections.GetState(Newtonsoft.Json.Linq.JToken.Parse(content), main)?.ToString(),
-            Note = GetNote(content, document),
+            Note = note,
         };
     }
 
@@ -376,9 +516,6 @@ public class TemplateTools(
 
 public static class ThemeTemplates
 {
-    // The storefront has these whatever the theme holds, so a rule may pick them without a theme file.
-    public static readonly string[] BuiltIn = ["product", "product.b2c", "category", "page"];
-
     public static async Task<IList<ThemeTemplate>> ListAsync(ISiteBuilderContentQueryService contentQueryService, ClaimsPrincipal user, string storeId,
         CancellationToken cancellationToken)
     {
@@ -445,6 +582,8 @@ public sealed class TemplateRow
 
     public bool HasDraft { get; init; }
 
+    public bool? Deleted { get; init; }
+
     public IList<string> Rules { get; init; } = [];
 
     public IList<SectionMatchRow> Sections { get; set; }
@@ -456,6 +595,7 @@ public sealed class TemplateRow
         IsDefault = template.IsDefault,
         Published = template.Published,
         HasDraft = template.HasDraft,
+        Deleted = template.Deleted ? true : null,
         Rules = rules.RulesOf(template.Type)
             .Where(x => TemplateRulesDocument.GetTemplate(x) == template.Key)
             .Select(x => TemplateRulesDocument.IsDisabled(x) ? $"{GetId(x)} (disabled)" : GetId(x))

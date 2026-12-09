@@ -59,10 +59,10 @@ public sealed class CustomSectionPublishTests : IDisposable
 
     public CustomSectionPublishTests()
     {
-        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage);
+        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage, TestServices.ThemeMigration());
         _publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory), _lock,
             _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), TestServices.CustomSectionValidator());
+            new ThemePaletteService(), TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
         _snapshots = new ThemeSnapshotService(_stores, _storageFactory, _publisher, _cache, Options.Create(new ThemeSnapshotOptions()));
     }
 
@@ -192,7 +192,7 @@ public sealed class CustomSectionPublishTests : IDisposable
     }
 
     [Fact]
-    public async Task FirstPublication_WithoutACatalog_LeavesOutATypeThatUsesTheKit()
+    public async Task UnpublishedTheme_WithoutACatalog_LeavesOutATypeThatUsesTheKit()
     {
         _storage.Files[Theme(Hero)] = HeroFile;
         _storage.Files[Theme("default/custom-sections/custom-cta.json")] = CtaFile;
@@ -203,7 +203,7 @@ public sealed class CustomSectionPublishTests : IDisposable
     }
 
     [Fact]
-    public async Task FirstPublication_WithoutACatalog_LeavesACustomTypeOutOfTheHeader()
+    public async Task UnpublishedTheme_WithoutACatalog_LeavesACustomTypeOutOfTheHeader()
     {
         _storage.Files[Theme(Hero)] = HeroFile;
         _storage.Files[Theme("default/sections/header-group.json")] = """{ "type": "header", "content": [ { "id": "h", "type": "site-header" }, { "id": "promo", "type": "custom-hero" } ] }""";
@@ -214,7 +214,7 @@ public sealed class CustomSectionPublishTests : IDisposable
     }
 
     [Fact]
-    public async Task FirstPublication_WithoutACatalog_LeavesACustomTypeOutOfTheBlocksOfTheHeader()
+    public async Task UnpublishedTheme_WithoutACatalog_LeavesACustomTypeOutOfTheBlocksOfTheHeader()
     {
         _storage.Files[Theme(Hero)] = HeroFile;
         _storage.Files[Theme("default/sections/header-group.json")] =
@@ -226,7 +226,7 @@ public sealed class CustomSectionPublishTests : IDisposable
     }
 
     [Fact]
-    public async Task FirstPublication_KeepsABlockNamedLikeACustomTypeTheThemeDoesNotHold()
+    public async Task UnpublishedTheme_KeepsABlockNamedLikeACustomTypeTheThemeDoesNotHold()
     {
         _storage.Files[Theme(Hero)] = HeroFile;
         _storage.Files[Theme("default/sections/footer-group.json")] =
@@ -250,12 +250,12 @@ public sealed class CustomSectionPublishTests : IDisposable
     }
 
     [Fact]
-    public async Task FirstPublication_TypesOverTheLimit_AreEachMeasuredOnce()
+    public async Task UnpublishedTheme_TypesOverTheLimit_AreEachMeasuredOnce()
     {
         var validator = new CountingValidator(TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 1024 }));
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), validator);
+            new ThemePaletteService(), validator, new TestServices.NoTemplatePageReferences());
         _storage.Files[Theme(Hero)] = HeroFile;
         var large = JObject.Parse(HeroFile);
         large["css"] = $":scope {{ color: var(--color-neutral-900); }} /* {new string('x', 2000)} */";
@@ -264,30 +264,30 @@ public sealed class CustomSectionPublishTests : IDisposable
             _storage.Files[Theme($"default/custom-sections/{type}.json")] = large.ToString();
         }
 
-        await publisher.PublishFirstAsync(StoreId, Ct);
+        var snapshot = await UnpublishedSnapshotAsync(publisher, "en-US");
 
-        Assert.Equal(["custom-hero"], ((JObject)(await SnapshotAsync("en-US"))["customSections"]!).Properties().Select(x => x.Name));
+        Assert.Equal(["custom-hero"], ((JObject)snapshot["customSections"]!).Properties().Select(x => x.Name));
         Assert.Equal(4, validator.Sized);
     }
 
     [Fact]
-    public async Task FirstPublication_LeavesOutTheTypeItsOwnResultFails_InWhateverOrderTheResultsCome()
+    public async Task UnpublishedTheme_LeavesOutTheTypeItsOwnResultFails_InWhateverOrderTheResultsCome()
     {
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), new ReversingValidator(TestServices.CustomSectionValidator()));
+            new ThemePaletteService(), new ReversingValidator(TestServices.CustomSectionValidator()), new TestServices.NoTemplatePageReferences());
         var broken = JObject.Parse(HeroFile);
         broken["template"] = "<section onclick=\"go()\"></section>";
         _storage.Files[Theme(Hero)] = HeroFile;
         _storage.Files[Theme("default/custom-sections/custom-broken.json")] = broken.ToString();
 
-        await publisher.PublishFirstAsync(StoreId, Ct);
+        var snapshot = await UnpublishedSnapshotAsync(publisher, "en-US");
 
-        Assert.Equal(["custom-hero"], ((JObject)(await SnapshotAsync("en-US"))["customSections"]!).Properties().Select(x => x.Name));
+        Assert.Equal(["custom-hero"], ((JObject)snapshot["customSections"]!).Properties().Select(x => x.Name));
     }
 
     [Fact]
-    public async Task FirstPublication_LeavesOutATypeTheContentGuardRefuses()
+    public async Task UnpublishedTheme_LeavesOutATypeTheContentGuardRefuses()
     {
         _storage.Files[Theme(Hero)] = HeroFile;
         _storage.Files[Theme("default/custom-sections/custom-promo.json")] = """
@@ -313,7 +313,8 @@ public sealed class CustomSectionPublishTests : IDisposable
         var catalog = await SaveCatalogAsync();
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 3 * 1024 }));
+            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 3 * 1024 }),
+            new TestServices.NoTemplatePageReferences());
         var padded = JObject.Parse(HeroFile);
         padded["css"] = $":scope {{ color: var(--color-neutral-900); }} /* {new string('x', 2000)} */";
         // each under the limit on its own: the live type and the draft only together are over it
@@ -329,23 +330,24 @@ public sealed class CustomSectionPublishTests : IDisposable
     }
 
     [Fact]
-    public async Task FirstPublication_LeavesOutTheLargestTypesUntilTheRestFit()
+    public async Task UnpublishedTheme_LeavesOutTheLargestTypesUntilTheRestFit()
     {
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 1024 }));
+            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 1024 }),
+            new TestServices.NoTemplatePageReferences());
         _storage.Files[Theme(Hero)] = HeroFile;
         var large = JObject.Parse(HeroFile);
         large["css"] = $":scope {{ color: var(--color-neutral-900); }} /* {new string('x', 2000)} */";
         _storage.Files[Theme("default/custom-sections/custom-large.json")] = large.ToString();
 
-        await publisher.PublishFirstAsync(StoreId, Ct);
+        var snapshot = await UnpublishedSnapshotAsync(publisher, "en-US");
 
-        Assert.Equal(["custom-hero"], ((JObject)(await SnapshotAsync("en-US"))["customSections"]!).Properties().Select(x => x.Name));
+        Assert.Equal(["custom-hero"], ((JObject)snapshot["customSections"]!).Properties().Select(x => x.Name));
     }
 
     [Fact]
-    public async Task FirstPublication_LeavesOutTheLargestTypesUntilTheRestFitTheCount()
+    public async Task UnpublishedTheme_LeavesOutTheLargestTypesUntilTheRestFitTheCount()
     {
         foreach (var type in Enumerable.Range(0, CustomSectionValidator.MaxTypes - 1).Select(x => $"custom-t{x}"))
         {
@@ -408,11 +410,12 @@ public sealed class CustomSectionPublishTests : IDisposable
     }
 
     [Fact]
-    public async Task FirstPublication_LeavesOutTheTypesLargestInBytes_AsTheLimitCountsThem()
+    public async Task UnpublishedTheme_LeavesOutTheTypesLargestInBytes_AsTheLimitCountsThem()
     {
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 2048 }));
+            new ThemePaletteService(), TestServices.CustomSectionValidator(options: new ThemeSnapshotOptions { CustomSectionsMaxSize = 2048 }),
+            new TestServices.NoTemplatePageReferences());
         // more characters, but fewer bytes in UTF-8
         var latin = JObject.Parse(HeroFile);
         latin["css"] = $":scope {{ color: var(--color-neutral-900); }} /* {new string('x', 1000)} */";
@@ -421,28 +424,28 @@ public sealed class CustomSectionPublishTests : IDisposable
         _storage.Files[Theme("default/custom-sections/custom-latin.json")] = latin.ToString();
         _storage.Files[Theme("default/custom-sections/custom-euro.json")] = euro.ToString();
 
-        await publisher.PublishFirstAsync(StoreId, Ct);
+        var snapshot = await UnpublishedSnapshotAsync(publisher, "en-US");
 
-        Assert.Equal(["custom-latin"], ((JObject)(await SnapshotAsync("en-US"))["customSections"]!).Properties().Select(x => x.Name));
+        Assert.Equal(["custom-latin"], ((JObject)snapshot["customSections"]!).Properties().Select(x => x.Name));
     }
 
     [Fact]
-    public async Task FirstPublication_ChecksEachTypeOnce_ReadingTheKitOnce()
+    public async Task UnpublishedTheme_ChecksEachTypeOnce_ReadingTheKitOnce()
     {
         var validator = new CountingValidator(TestServices.CustomSectionValidator());
         var publisher = new ThemePublisher(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_storageFactory),
             _lock, _storage, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
-            new ThemePaletteService(), validator);
+            new ThemePaletteService(), validator, new TestServices.NoTemplatePageReferences());
         _storage.Files[Theme(Hero)] = HeroFile;
         _storage.Files[Theme("default/custom-sections/custom-promo.json")] = HeroFile;
 
-        await publisher.PublishFirstAsync(StoreId, Ct);
+        await publisher.BuildUnpublishedAsync(StoreId, Ct);
 
         Assert.Equal((0, 1, 2), (validator.Validated, validator.Calls, validator.Checked));
     }
 
     [Fact]
-    public async Task FirstPublication_LeavesOutATypeThatIsNotJson()
+    public async Task UnpublishedTheme_LeavesOutATypeThatIsNotJson()
     {
         _storage.Files[Theme(Hero)] = HeroFile;
         _storage.Files[Theme("default/custom-sections/custom-broken.json")] = "{ \"format\": 1,";
@@ -464,7 +467,7 @@ public sealed class CustomSectionPublishTests : IDisposable
     }
 
     [Fact]
-    public async Task FirstPublication_ChecksTheTypesAgainstTheCurrentCatalog()
+    public async Task UnpublishedTheme_ChecksTheTypesAgainstTheCurrentCatalog()
     {
         await SaveCatalogAsync(kit: Kit);
         _storage.Files[Theme(Hero)] = HeroFile;
@@ -487,6 +490,9 @@ public sealed class CustomSectionPublishTests : IDisposable
         Assert.Equal(["custom-sections/custom-hero.json"], status.NewDrafts);
     }
 
+    private static async Task<JObject> UnpublishedSnapshotAsync(ThemePublisher publisher, string language) =>
+        JObject.Parse((await publisher.BuildUnpublishedAsync(StoreId, Ct)).Files[language]);
+
     private async Task<JObject> SnapshotAsync(string language) => JObject.Parse((await _snapshots.GetPublishedAsync(StoreId, language, Ct)).Content);
 
     private static (string Name, string Default) NameAndDefault(JObject snapshot)
@@ -500,7 +506,7 @@ public sealed class CustomSectionPublishTests : IDisposable
         new SchemaCatalogService(_storageFactory).SaveAsync(StoreId,
             $$"""{ "hash": "{{Catalog}}", "sections": { "product-info": {}{{sections}} }, "blocks": {}, "shared": {}{{kit}} }""", Ct);
 
-    private static string Theme(string path) => $"themes/{StoreId}/{path}";
+    private static string Theme(string path) => $"sitebuilder/{StoreId}/{path}";
 
     private static string TemplateOf(params string[] types) =>
         new JObject

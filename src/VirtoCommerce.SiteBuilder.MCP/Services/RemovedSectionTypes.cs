@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Theme;
+using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
@@ -8,8 +9,8 @@ namespace VirtoCommerce.SiteBuilder.MCP.Services;
 /// <param name="Warning">What the publication does to the type and to the pages that place it.</param>
 public sealed record RemovedSectionType(string Path, string Warning)
 {
-    public const string PublishedStatus = "published";
-    public const string RemovedStatus = "removed";
+    public const string PublishedStatus = PageStatuses.Published;
+    public const string RemovedStatus = ChangePreview.Removed;
 }
 
 /// <summary>The custom section types live now that the theme's next publication leaves out.</summary>
@@ -21,7 +22,7 @@ public class RemovedSectionTypes(
     // A type is published from its file, so one live now whose file is gone, deleted in storage or by restoring an older theme, is left out.
     public async Task<IList<RemovedSectionType>> FindAsync(ClaimsPrincipal user, string storeId, CancellationToken cancellationToken)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
         var live = await ThemeCustomSections.GetPublishedTypesAsync(storage);
         if (live.Count == 0)
         {

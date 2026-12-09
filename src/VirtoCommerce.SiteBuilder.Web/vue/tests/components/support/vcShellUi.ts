@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, inject, onMounted, provide, reactive, ref, toValue, watch, type InjectionKey, type PropType, type Ref } from "vue";
+import { computed, defineComponent, h, inject, onMounted, provide, reactive, ref, toValue, watch, type InjectionKey, type PropType, type Ref, type VNode } from "vue";
 import { usePermissions } from "./vcShell";
 
 type Option = Record<string, unknown>;
@@ -152,11 +152,18 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
         if (props.debounce === undefined) emit("update:modelValue", value);
         else timer = setTimeout(() => emit("update:modelValue", value), Number(props.debounce));
       };
+      // As the vc-shell form field: an error message alone makes the field invalid, and it then shows in place of the hint.
+      const invalid = () => props.error || !!props.errorMessage;
+      const note = () => {
+        if (props.errorMessage) return h("small", { role: "alert" }, props.errorMessage);
+        return props.hint ? h("small", props.hint) : null;
+      };
       return () =>
         h("label", { class: attrs.class }, [
           h("span", props.label),
           h(tag, {
             type: tag === "input" ? inputType() : undefined,
+            "aria-invalid": invalid() ? "true" : undefined,
             value: props.modelValue ?? "",
             placeholder: props.placeholder,
             disabled: props.disabled,
@@ -168,8 +175,7 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
           props.clearable && props.modelValue && !props.disabled && props.type !== "password"
             ? h("button", { type: "button", class: "vc-input__clear", "aria-label": "Clear", onClick: () => emit("update:modelValue", null) })
             : null,
-          props.hint ? h("small", props.hint) : null,
-          props.error && props.errorMessage ? h("small", { role: "alert" }, props.errorMessage) : null,
+          note(),
         ]);
     },
     inheritAttrs: false,
@@ -266,3 +272,39 @@ export const VcPopup = defineComponent({
 export const VcDropdown = defineComponent({ name: "VcDropdown", setup: (_, { slots }) => () => h("div", slots.default?.()) });
 
 export const VcForm = defineComponent({ name: "VcForm", setup: (_, { slots }) => () => h("form", slots.default?.()) });
+
+export const VcButtonGroup = defineComponent({ name: "VcButtonGroup", setup: (_, { slots }) => () => h("div", slots.default?.()) });
+
+export const VcSkeleton = defineComponent({ name: "VcSkeleton", props: { rows: Number }, setup: () => () => h("div", { class: "vc-skeleton" }) });
+
+export const VcProgress = defineComponent({
+  name: "VcProgress",
+  props: { value: Number, ariaLabel: String },
+  setup: (props) => () => h("div", { role: "progressbar", "aria-valuenow": props.value, "aria-label": props.ariaLabel }),
+});
+
+export const VcColumn = defineComponent({ name: "VcColumn", setup: () => () => null });
+
+// As VcDataTable: the columns are read from the default slot, and every row takes the focus and clicks.
+export const VcDataTable = defineComponent({
+  name: "VcDataTable",
+  props: { items: { type: Array as PropType<Option[]>, default: () => [] }, dataKey: { type: String, default: "id" }, loading: Boolean, pagination: Object, emptyState: Object, totalCount: Number },
+  emits: ["row-click", "pagination-click"],
+  setup: (props, { slots, emit }) => {
+    const cell = (column: VNode, data: Option) => {
+      const body = (column.children as { body?: (scope: { data: Option }) => VNode[] } | null)?.body;
+      return h("td", body ? body({ data }) : String(data[column.props?.field as string] ?? ""));
+    };
+    return () =>
+      h("table", { "aria-busy": props.loading || undefined }, [
+        ...props.items.map((data, index) =>
+          h(
+            "tr",
+            { key: String(data[props.dataKey]), role: "row", tabindex: 0, onClick: (originalEvent: Event) => emit("row-click", { data, index, originalEvent }) },
+            (slots.default?.() ?? []).map((column) => cell(column, data)),
+          ),
+        ),
+        props.items.length || props.loading ? null : h("caption", (props.emptyState as { title?: string } | undefined)?.title),
+      ]);
+  },
+});

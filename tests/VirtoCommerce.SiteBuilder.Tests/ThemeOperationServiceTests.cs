@@ -49,7 +49,7 @@ public class ThemeOperationServiceTests
 
     public ThemeOperationServiceTests()
     {
-        _themes = new ThemeStorageFactory(_stores, _storage, _storage, _storage);
+        _themes = new ThemeStorageFactory(_stores, _storage, _storage, _storage, TestServices.ThemeMigration());
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -104,6 +104,22 @@ public class ThemeOperationServiceTests
         Assert.Equal(before, _storage.Files);
         Assert.Empty(_storage.Written);
         Assert.Empty(history.Records);
+    }
+
+    [Fact]
+    public async Task PublishAsync_DryRunOfADeletedTemplate_CreditsTheRemovalToNoSaver()
+    {
+        const string alternate = "default/templates/product.with-video.json";
+        await SeedThemeAsync();
+        _storage.Files[Theme(alternate)] = Template("product-info");
+        _storage.Files[Theme(alternate + "-draft")] = ThemeTemplateDeletion.Tombstone;
+        var history = new AuthoredHistory();
+        history.Versions[alternate] = new ContentVersion { VersionId = "v1", Author = new ContentVersionAuthor { Name = "Bob", Login = "bob" }, Date = new DateTime(2026, 11, 1) };
+
+        var result = await Service(history: history).PublishAsync(DryRun(), User, Ct);
+
+        Assert.Null(result.Preview.Objects.Single(x => x.ObjectId == alternate).ChangedBy);
+        Assert.DoesNotContain($"The history records no author of the draft of {alternate}.", result.Preview.Warnings);
     }
 
     [Fact]
@@ -207,6 +223,68 @@ public class ThemeOperationServiceTests
         Assert.Equal([error], dryRun.Errors);
         AssertNothingPublished();
     }
+
+    [Fact]
+    public async Task PublishAsync_StylesDraft_GoesLiveOrIsRefusedWithTheReason()
+    {
+        const string styles = "default/config/styles.json";
+        await SeedThemeAsync();
+        _storage.Files[Theme(styles + "-draft")] = """{ "tokens": { "vc_radius": "4px;}" } }""";
+
+        var refused = await Service().PublishAsync(Publish(), User, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, refused.Status);
+        Assert.StartsWith("config/styles.json: 'vc_radius'", Assert.Single(refused.Errors));
+        AssertNothingPublished();
+
+        _storage.Files[Theme(styles + "-draft")] = """{ "tokens": { "vc_radius": "4px" } }""";
+
+        Assert.True((await Service().PublishAsync(Publish(), User, Ct)).Succeeded);
+        Assert.Contains("4px", _storage.Files[Theme(styles)]);
+        Assert.False(_storage.Files.ContainsKey(Theme(styles + "-draft")));
+        Assert.Contains("\"styles\":{\"tokens\":{\"vc_radius\":\"4px\"}}", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
+    public async Task PublishAsync_LiveStylesThatFail_StayLive_WhateverElseIsPublished_AndTheDryRunSaysSo()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
+
+        var dryRun = await Service().PublishAsync(DryRun(), User, Ct);
+        var result = await Service().PublishAsync(Publish(), User, Ct);
+
+        Assert.True(dryRun.Succeeded, dryRun.Error);
+        Assert.Contains(dryRun.Preview.Warnings, x => x.StartsWith("The live styles fail their checks and stay as they are: config/styles.json: ", StringComparison.Ordinal));
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+    }
+
+    [Fact]
+    public async Task BuildUnpublishedAsync_LiveStylesThatFail_GoOutAsTheyAre()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
+
+        var snapshot = await Publisher().BuildUnpublishedAsync(StoreId, Ct);
+
+        Assert.Contains("old.example", snapshot.Files["en-US"]);
+    }
+
+    [Fact]
+    public async Task BuildUnpublishedAsync_StylesThatAreNotJson_AreLeftOut()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme("default/config/styles.json")] = "{ \"fonts\": [";
+
+        var snapshot = await Publisher().BuildUnpublishedAsync(StoreId, Ct);
+
+        Assert.DoesNotContain("\"styles\"", snapshot.Files["en-US"]);
+    }
+
+    // the address of an asset library the store had before
+    private const string FailingStyles =
+        """{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://old.example/acme.woff2" } ] } ] }""";
 
     [Fact]
     public async Task PublishAsync_HeaderDraftWithColorsThatFailInTheDarkPalette_IsRefusedWithTheSection()
@@ -332,6 +410,27 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task GetStatusAsync_AfterADeployReplacedTheThemeFolder_AnswersThePublicationAndItsSnapshot()
+    {
+        await SeedThemeAsync();
+        Assert.True((await Service().PublishAsync(Publish(), User, Ct)).Succeeded);
+
+        foreach (var file in _storage.Files.Keys.Where(x => x.StartsWith($"themes/{StoreId}/", StringComparison.Ordinal)).ToList())
+        {
+            _storage.Files.Remove(file);
+        }
+
+        _storage.Files[$"themes/{StoreId}/default/index.html"] = "<html></html>";
+
+        var status = await Service().GetStatusAsync(new SiteBuilderOperationRequest { StoreId = StoreId }, User, Ct);
+        var storage = await _themes.OpenAsync(StoreId, Ct);
+
+        Assert.Equal(1, status.Value.Publication);
+        Assert.NotNull(await storage.ReadSnapshotAsync(1, "en-US"));
+        Assert.NotNull(await storage.ReadAsync("templates/product.json"));
+    }
+
+    [Fact]
     public async Task GetStatusAsync_UserOfAnotherStoreSendingABadRequest_IsForbidden()
     {
         var request = new SiteBuilderOperationRequest { StoreId = "unknown", BindingErrors = ["The value is not valid."] };
@@ -387,7 +486,7 @@ public class ThemeOperationServiceTests
     private ThemePublisher Publisher() =>
         new(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_themes), _lock, _storage, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
 
     private ThemeController Controller() =>
         new(Service(), new SchemaCatalogService(_themes), new ThemePaletteService(), new FakeAuthorizationService(true), RequestValidators.Stores(StoreId),
@@ -396,7 +495,7 @@ public class ThemeOperationServiceTests
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = User } },
         };
 
-    private static string Theme(string path) => $"themes/{StoreId}/{path}";
+    private static string Theme(string path) => $"sitebuilder/{StoreId}/{path}";
 
     private static string Template(params string[] sections) =>
         new JObject

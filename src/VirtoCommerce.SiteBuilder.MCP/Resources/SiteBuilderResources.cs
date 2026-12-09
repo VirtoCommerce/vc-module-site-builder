@@ -57,11 +57,16 @@ public class SiteBuilderResources(
     internal const string JsonMimeType = "application/json";
     private const string NameKey = "name";
 
-    private static readonly string[] SchemaKindsListed = [SchemaKinds.Sections, SchemaKinds.Blocks, SchemaKinds.Objects, SchemaKinds.Templates];
+    private static readonly string[] SchemaKindsListed = [SchemaKinds.Sections, SchemaKinds.Blocks, SchemaKinds.Objects, SchemaKinds.Shared, SchemaKinds.Templates];
+
+    private static readonly string[] SchemaTextKeys = [NameKey, "label", "info", "placeholder", "title", "tab"];
+
+    // data, not texts: a row of a default, a preview or a value may hold its own label or title per language
+    private static readonly string[] SchemaDataKeys = ["default", "preview", "request", "requests", "value"];
 
     [McpServerResource(UriTemplate = SchemasUri, Name = "section_schemas", MimeType = JsonMimeType)]
     [McpPermission(Read)]
-    [Description("The schemas the store's storefront sent: the section, block, object and template types with their names, " +
+    [Description("The schemas the store's storefront sent: the section, block, object, shared settings and template types with their names, " +
         "and the custom section types of the store's theme among the sections, marked custom. Read one schema in full at " +
         "site-builder://stores/{store_id}/schemas/{kind}/{key}. Until the storefront has sent its catalog (the designer's preview " +
         "sends it), the answer says the schemas are not available.")]
@@ -86,15 +91,16 @@ public class SiteBuilderResources(
             Note = $"Read one schema with its settings at site-builder://stores/{store_id}/schemas/{{kind}}/{{key}}, for example .../schemas/sections/hero-banner. " +
                 $"A custom section type is the theme's own: read it whole at site-builder://stores/{store_id}/custom-sections/{{type}} and change it with change_section_type; " +
                 $"create one with create_section_type after reading site-builder://stores/{store_id}/section-kit.",
-            StorefrontDataNote = "The names are the storefront's own, as its catalog sends them, and a custom section type's as its author wrote it: " +
-                $"{SectionKitGuide.StorefrontData}.",
+            StorefrontDataNote = $"The names are the storefront's own, or a custom section type's, in the store's default language: {SectionKitGuide.StorefrontData}.",
         });
     }
 
     [McpServerResource(UriTemplate = "site-builder://stores/{store_id}/schemas/{kind}/{key}", Name = "section_schema", MimeType = JsonMimeType)]
     [McpPermission(Read)]
-    [Description("One schema the store's storefront sent, or of a custom section type of the store's theme, with its settings and blocks: " +
-        "kind is sections, blocks, objects or templates; key is the type.")]
+    [Description("One schema the store's storefront sent, or of a custom section type of the store's theme, with its settings and blocks, " +
+        "its texts in the store's default language: kind is sections, blocks, objects, shared or templates; key is the type. A section or " +
+        "block also has the settings of the shared schemas its includeShared names, and those of shared/_sections or shared/_blocks, less its " +
+        "excludeShared.")]
     public async Task<string> SectionSchema(RequestContext<ReadResourceRequestParams> context, string store_id, string kind, string key, CancellationToken cancellationToken)
     {
         var catalog = await ReadThemeCatalogAsync(context.User, store_id, cancellationToken);
@@ -113,15 +119,17 @@ public class SiteBuilderResources(
             });
         }
 
+        var language = (await storeService.GetNoCloneAsync(store_id))?.DefaultLanguage;
+
         return Serialize(new
         {
             StoreId = store_id,
             Available = true,
             Kind = kind,
             Key = key,
-            Schema = JsonNode.Parse(schema.ToString(Formatting.None)),
-            StorefrontDataNote = "The schema's name, labels and other texts are the storefront's own, as its catalog sends them, or a custom section " +
-                $"type's as its author wrote it: {SectionKitGuide.StorefrontData}.",
+            Schema = JsonNode.Parse(TranslateTexts(schema, language).ToString(Formatting.None)),
+            StorefrontDataNote = "The schema's name, labels and other texts are the storefront's own, or a custom section type's, in the store's " +
+                $"default language: {SectionKitGuide.StorefrontData}.",
         });
     }
 
@@ -250,6 +258,20 @@ public class SiteBuilderResources(
             .Select(x => new SchemaRow(x.Name, ThemeCustomSections.GetName((x.Value as JObject)?[NameKey], language) ?? x.Name, x.Value is JObject schema && ThemeCustomSections.IsCustom(schema) ? true : null))
             .OrderBy(x => x.Key, StringComparer.Ordinal)
             .ToList() ?? [];
+
+    private static JToken TranslateTexts(JToken token, string language) => token switch
+    {
+        JArray items => new JArray(items.Select(x => TranslateTexts(x, language))),
+        JObject item => new JObject(item.Properties().Select(x => new JProperty(x.Name, TranslateText(x, language)))),
+        _ => token,
+    };
+
+    private static JToken TranslateText(JProperty property, string language) => property switch
+    {
+        _ when SchemaDataKeys.Contains(property.Name) => property.Value,
+        { Value: JObject texts } when SchemaTextKeys.Contains(property.Name) && ThemeTranslations.IsTranslation(texts) => ThemeTranslations.Translate(texts, language, language),
+        _ => TranslateTexts(property.Value, language),
+    };
 
     internal static string Serialize(object value) => JsonSerializer.Serialize(value, McpSerialization.Options);
 }

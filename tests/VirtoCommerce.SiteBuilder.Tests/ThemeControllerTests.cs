@@ -178,7 +178,7 @@ public class ThemeControllerTests
     {
         var controller = Controller(new FakeAuthorizationService(true));
 
-        Assert.Equal("""{"publication":3,"drafts":["sections/header-group.json"],"newDrafts":[]}""", PlatformJson.SerializeBody(await controller.GetStatus("s1", Ct)));
+        Assert.Equal("""{"publication":3,"drafts":["sections/header-group.json"],"newDrafts":[],"deletedDrafts":[]}""", PlatformJson.SerializeBody(await controller.GetStatus("s1", Ct)));
         Assert.Equal(["status s1"], _services.Calls);
     }
 
@@ -190,12 +190,34 @@ public class ThemeControllerTests
         Assert.Equal("""{"hash":"abcdefgh"}""", PlatformJson.SerializeBody(await controller.SaveCatalog("s1", Ct)));
     }
 
+    [Fact]
+    public async Task GetCatalog_NoHash_ReturnsTheCurrentCatalog()
+    {
+        _services.Catalog = """{ "sections": { "sample-plugin-promo": {} } }""";
+        var controller = Controller(new FakeAuthorizationService(true));
+
+        var result = Assert.IsType<ContentResult>(await controller.GetCatalog("s1", null, Ct));
+
+        Assert.Equal(_services.Catalog, result.Content);
+        Assert.Equal("application/json", result.ContentType);
+        Assert.Equal(["get s1 "], _services.Calls);
+    }
+
+    [Fact]
+    public async Task GetCatalog_StoreHasNone_ReturnsNotFound()
+    {
+        var controller = Controller(new FakeAuthorizationService(true));
+
+        Assert.IsType<NotFoundResult>(await controller.GetCatalog("s1", null, Ct));
+    }
+
     private ThemeController Controller(FakeAuthorizationService authorization, string body = "")
     {
         var http = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "alice")], "test")) };
         http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
         return new ThemeController(
-            new ThemeOperationService(authorization, RequestValidators.Stores("s1"), _services, new NoContentHistory()),
+            new ThemeOperationService(authorization, RequestValidators.Stores("s1"), _services, new NoContentHistory(),
+                new Moq.Mock<IThemeTemplateService>(Moq.MockBehavior.Strict).Object),
             _services,
             _services,
             authorization,
@@ -239,10 +261,10 @@ public class ThemeControllerTests
             return Task.FromResult(new ThemePublicationPreview());
         }
 
-        public Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken = default)
+        public Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default)
         {
-            Calls.Add($"publish first {storeId}");
-            return Task.FromResult(1);
+            Calls.Add($"build unpublished {storeId}");
+            return Task.FromResult(new ThemeSnapshotSet { Files = new Dictionary<string, string>() });
         }
 
         public Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
@@ -292,10 +314,12 @@ public class ThemeControllerTests
             };
         }
 
+        public string Catalog { get; set; }
+
         public Task<string> GetAsync(string storeId, string hash, CancellationToken cancellationToken = default)
         {
-            Calls.Add($"get {storeId}");
-            return Task.FromResult<string>(null);
+            Calls.Add($"get {storeId} {hash}");
+            return Task.FromResult(Catalog);
         }
 
         public Task<string> GetCurrentHashAsync(string storeId, CancellationToken cancellationToken = default)

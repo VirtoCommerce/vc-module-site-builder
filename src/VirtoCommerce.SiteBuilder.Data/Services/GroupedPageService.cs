@@ -23,7 +23,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Services
     public class GroupedPageService
         : CrudService<GroupedSiteBuilderPage, GroupedSiteBuilderPageEntity, GroupedSiteBuilderPageChangingEvent,
                 GroupedSiteBuilderPageChangedEvent>,
-          IGroupedPageService, IGroupedPageContentService
+          IGroupedPageService, IGroupedPageContentService, IGroupedPageContentReplacementService
     {
         private const int ExistingGroupsQueryBatchSize = 500;
 
@@ -79,6 +79,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Services
                 async Task SaveInternalAsync(CancellationToken ct)
                 {
                     var publishGroupedEvents = true;
+                    var contentOnly = false;
                     var existingEntities = await LoadExistingEntities(repository, models);
                     if (prepare != null)
                     {
@@ -89,12 +90,17 @@ namespace VirtoCommerce.SiteBuilder.Data.Services
                         }
                         models = [prepared.Model];
                         publishGroupedEvents = prepared.PublishGroupedEvents;
+                        contentOnly = prepared.ContentOnly;
                     }
-                    await PrepareModelsForSaveAsync(
-                        models,
-                        existingEntities,
-                        repository,
-                        ct);
+                    // a content-only replacement saves the group as it was just read: normalizing it could archive a page or rename the group
+                    if (!contentOnly)
+                    {
+                        await PrepareModelsForSaveAsync(
+                            models,
+                            existingEntities,
+                            repository,
+                            ct);
+                    }
                     if (condition != null)
                     {
                         await CheckSaveConditionAsync(repository, models.Single(), existingEntities, condition, ct);
@@ -609,6 +615,36 @@ namespace VirtoCommerce.SiteBuilder.Data.Services
             }, cancellationToken);
         }
 
+        public virtual Task ReplaceContentAsync(string storeId, string groupId, IList<GroupedPageContentReplacement> replacements,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(storeId);
+            ArgumentException.ThrowIfNullOrWhiteSpace(groupId);
+            ArgumentNullException.ThrowIfNull(replacements);
+
+            var requested = AbstractTypeFactory<GroupedSiteBuilderPage>.TryCreateInstance();
+            requested.Id = groupId;
+
+            return SaveChangesInternalAsync([requested], async (repository, entities, ct) =>
+            {
+                var entity = entities.SingleOrDefault();
+                var current = entity == null ? null : ToModel(entity, null);
+                foreach (var replacement in replacements)
+                {
+                    var page = current?.Pages.FirstOrDefault(x => x.Id == replacement.PageId);
+                    if (page == null || current.StoreId != storeId || page.Status != replacement.ExpectedStatus ||
+                        !string.Equals(await ReadPageContentAsync(repository, page.Id, ct), replacement.ExpectedContent, StringComparison.Ordinal))
+                    {
+                        throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.PageChangedMessage);
+                    }
+
+                    page.Content = replacement.Content;
+                }
+
+                return current == null ? null : new PreparedSave(current, ContentOnly: true);
+            }, cancellationToken);
+        }
+
         public virtual Task SaveGroupSettingsAsync(GroupedSiteBuilderPage group, CancellationToken cancellationToken = default)
         {
             return SaveGroupSettingsInternalAsync(group, condition: null, cancellationToken);
@@ -816,14 +852,19 @@ namespace VirtoCommerce.SiteBuilder.Data.Services
         {
             foreach (var pageId in SiteBuilderPageSelection.Order(group.Pages, draft).Select(page => page.Id))
             {
-                var content = await repository.SiteBuilderContents.AsNoTracking()
-                    .Where(x => x.Id == pageId).Select(x => x.PageContent).FirstOrDefaultAsync(cancellationToken);
+                var content = await ReadPageContentAsync(repository, pageId, cancellationToken);
                 if (content != null)
                 {
                     return new(pageId, content, SiteBuilderContentVersion.Create(group, content));
                 }
             }
             return new(null, null, SiteBuilderContentVersion.Create(group, null));
+        }
+
+        private static Task<string> ReadPageContentAsync(ISiteBuilderRepository repository, string pageId, CancellationToken cancellationToken)
+        {
+            return repository.SiteBuilderContents.AsNoTracking()
+                .Where(x => x.Id == pageId).Select(x => x.PageContent).FirstOrDefaultAsync(cancellationToken);
         }
 
         private static SiteBuilderPage GetOrAddDraft(GroupedSiteBuilderPage group)
@@ -841,7 +882,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Services
             return draft;
         }
 
-        private sealed record PreparedSave(GroupedSiteBuilderPage Model, bool PublishGroupedEvents = true);
+        private sealed record PreparedSave(GroupedSiteBuilderPage Model, bool PublishGroupedEvents = true, bool ContentOnly = false);
 
         public async Task<bool> LoadContentToStreamAsync(string pageId, Stream stream, CancellationToken cancellationToken = default)
         {

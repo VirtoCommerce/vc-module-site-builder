@@ -216,6 +216,23 @@ public sealed class DiscardDraftToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AThemeFileNeverPublished_ThatTheStoreKeeps_IsRefused_AndNotSaidToBeDeleted()
+    {
+        await using var context = new McpTestContext
+        {
+            CreateThemeDrafts = (themes, distributedLock, events) => new SiteBuilderControllerThemeFilesTests.KeepsNeverPublishedDrafts(themes, distributedLock, events),
+        };
+        await context.SeedThemeAsync(StoreA);
+        context.SeedThemeFile(StoreA, "config/brand.json", """{ "logo": "/logo.svg" }""", draft: true);
+
+        var result = await context.CallAsync(ThemeEditor(), Tool, new { kind = "theme_file", store_id = StoreA, theme_file = "default/config/brand.json", dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("'default/config/brand.json' was never published, so its draft is all there is and is not discarded", result.Error, StringComparison.Ordinal);
+        Assert.NotNull(context.ReadThemeFile(StoreA, "config/brand.json", draft: true));
+    }
+
+    [Fact]
     public async Task AFileTheBuilderDoesNotSave_IsRefusedAsSuch()
     {
         await _context.SeedThemeAsync(StoreA);
@@ -235,6 +252,20 @@ public sealed class DiscardDraftToolTests : IAsyncDisposable
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("\"other/config/palette.json\" is not in the store's theme folder \"default\"", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StylesNeverPublished_AreDiscarded()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "config/styles.json", """{ "shadow": "none" }""", draft: true);
+        var request = new { kind = "theme_file", store_id = StoreA, theme_file = "default/config/styles.json" };
+
+        var dryRun = (await _context.CallAsync(ThemeEditor(), Tool, new { request.kind, request.store_id, request.theme_file, dryRun = true })).EnsureSucceeded().Read<SiteBuilderChange>();
+
+        Assert.Contains(dryRun.Changes, x => x.Field == "shadow");
+        (await _context.CallAsync(ThemeEditor(), Tool, new { request.kind, request.store_id, request.theme_file, expected_versions = dryRun.ExpectedVersions })).EnsureSucceeded();
+        Assert.Null(_context.ReadThemeFile(StoreA, "config/styles.json", draft: true));
     }
 
     [Fact]

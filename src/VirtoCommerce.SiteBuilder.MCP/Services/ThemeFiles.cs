@@ -207,7 +207,8 @@ public static class ThemeFiles
         }, user, cancellationToken);
 
     // The save checks the file's own permission; the caller names it only for the refusal.
-    public static void EnsureSaved(SiteBuilderOperationResult result, string subject, string permission, string storeId, string readAgain)
+    public static void EnsureSaved(SiteBuilderOperationResult result, string subject, string permission, string storeId, string readAgain,
+        string verb = "saved")
     {
         switch (result.Status)
         {
@@ -217,13 +218,13 @@ public static class ThemeFiles
                 throw new McpForbiddenException($"You may not change {subject}: it needs builder:update and {permission}, and builder:read in store '{storeId}'.");
             case SiteBuilderOperationStatus.Conflict:
             case SiteBuilderOperationStatus.VersionRequired:
-                throw new McpException($"{subject} changed since you read it, so nothing was saved. {readAgain}");
+                throw new McpException($"{subject} changed since you read it, so nothing was {verb}. {readAgain}");
             case SiteBuilderOperationStatus.NotFound:
                 throw new McpException($"{subject} was not found.");
             default:
                 var errors = result.Errors ?? (result.Error == null ? [] : [result.Error]);
                 var details = errors.Count > 1 ? $" {string.Join("; ", errors)}" : string.Empty;
-                throw new McpException($"{subject} was not saved: {result.Error}{details}");
+                throw new McpException($"{subject} was not {verb}: {result.Error}{details}");
         }
     }
 
