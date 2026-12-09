@@ -3,7 +3,7 @@ import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { IBladeToolbar } from "@vc-shell/framework";
-import { VcBlade } from "@vc-shell/framework/ui";
+import { VcBlade, VcButton } from "@vc-shell/framework/ui";
 import SiteBuilderDesigner from "../../src/modules/pages/SiteBuilderDesigner.vue";
 import type { Designer } from "../../src/modules/designer/useDesigner";
 import { blade, notification, popup, signedIn } from "./support/vcShell";
@@ -14,7 +14,7 @@ const GROUP = "/api/site-builder-pages/grouped/g1";
 const SAVE = "/api/site-builder/designer/save";
 const PAGE = { settings: { type: "settings" }, content: [{ id: "hero-1", type: "hero", title: "Welcome" }] };
 const KEPT = `vc-page-designer-unsaved-edits/user-1/${STORE}/page/g1`;
-const OFFER = /^You have changes from .+ that weren't saved; this browser tab kept them\. Restore them\? If you don't, they are deleted\.$/;
+const OFFER = /^You have changes from .+ that weren't saved; this browser tab kept them\. Restore them, or discard them for good\./;
 const CONFLICT = "This page changed while you were editing it. Reopen it to get the latest version; your changes weren't saved.";
 
 let platform: FakePlatform;
@@ -36,9 +36,17 @@ beforeEach(() => {
 async function openPage() {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:any(.*)*", component: { render: () => null } }] });
   await router.push("/");
-  const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [router], stubs: { VcBlade: false } } });
+  const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [router], stubs: { VcBlade: false, VcPopup: false, VcButton: false } } });
   await flushPromises();
   return { wrapper, designer: (wrapper.vm as unknown as { designer: Designer }).designer };
+}
+
+const offer = (wrapper: VueWrapper) => wrapper.find('[role="dialog"][aria-label="Restore unsaved changes?"]');
+async function answerOffer(wrapper: VueWrapper, answer: "Restore" | "Discard" | "Esc" | "Close") {
+  const dialog = offer(wrapper);
+  if (answer === "Esc") await dialog.trigger("keydown", { key: "Escape" });
+  else await dialog.findAll("button").find((x) => (x.attributes("aria-label") ?? x.text()) === answer)!.trigger("click");
+  await flushPromises();
 }
 
 const titled = (title: string) => ({ ...PAGE, content: PAGE.content.map((x) => ({ ...x, title })) });
@@ -57,13 +65,14 @@ const savedPage = () => (platform.to(SAVE, "POST").at(-1)?.body as { page?: { eT
 
 describe("unsaved edits kept in the tab", () => {
   it("are kept per user, store and page, with the version they started from, once edits pause", async () => {
-    const { designer } = await openPage();
+    const { wrapper, designer } = await openPage();
 
     edit(designer, "Mine");
     await paused();
 
     expect(kept()?.value).toEqual({ doc: titled("Mine"), eTag: '"v1"' });
     expect(popup.showConfirmation).not.toHaveBeenCalled();
+    expect(offer(wrapper).exists()).toBe(false);
   });
 
   it("are offered when the page opens again, and once restored save against the version they started from", async () => {
@@ -71,8 +80,12 @@ describe("unsaved edits kept in the tab", () => {
 
     const { wrapper, designer } = await openPage();
 
-    expect(popup.showConfirmation).toHaveBeenCalledTimes(1);
-    expect(popup.showConfirmation.mock.calls[0][0]).toMatch(OFFER);
+    expect(offer(wrapper).find(".vc-popup__content").text()).toMatch(OFFER);
+    expect(offer(wrapper).findAll(".vc-popup__footer button").map((x) => x.text())).toEqual(["Discard", "Restore"]);
+    expect(wrapper.findAllComponents(VcButton).find((x) => x.text() === "Restore")!.props("variant")).toBe("primary");
+    await answerOffer(wrapper, "Restore");
+
+    expect(offer(wrapper).exists()).toBe(false);
     expect(heroTitle(designer)).toBe("Mine");
     expect(designer.dirty.value).toBe(true);
 
@@ -87,6 +100,7 @@ describe("unsaved edits kept in the tab", () => {
     keep(titled("Mine"), '"v0"');
     platform.on("POST", SAVE, status(412, "Precondition Failed"));
     const { wrapper, designer } = await openPage();
+    await answerOffer(wrapper, "Restore");
 
     await save(wrapper);
 
@@ -116,24 +130,46 @@ describe("unsaved edits kept in the tab", () => {
     expect(kept()).toBeNull();
   });
 
-  it("are deleted when the user declines them, and the page opens as saved", async () => {
+  it("are deleted only when the user discards them, and the page opens as saved", async () => {
     keep(titled("Mine"), '"v1"');
-    popup.confirm = false;
 
-    const { designer } = await openPage();
+    const { wrapper, designer } = await openPage();
+    await answerOffer(wrapper, "Discard");
 
+    expect(offer(wrapper).exists()).toBe(false);
     expect(heroTitle(designer)).toBe("Welcome");
     expect(designer.dirty.value).toBe(false);
     expect(kept()).toBeNull();
+  });
+
+  it.each(["Esc", "Close"] as const)("stay kept when the offer is closed with %s, and are offered again when the page opens again", async (dismissal) => {
+    keep(titled("Mine"), '"v1"');
+
+    const first = await openPage();
+    await answerOffer(first.wrapper, dismissal);
+
+    expect(offer(first.wrapper).exists()).toBe(false);
+    expect(heroTitle(first.designer)).toBe("Welcome");
+    expect(first.designer.dirty.value).toBe(false);
+    edit(first.designer, "Typed after closing the offer");
+    await paused();
+    expect(kept()?.value).toEqual({ doc: titled("Mine"), eTag: '"v1"' });
+    first.wrapper.unmount();
+    expect(kept()?.value).toEqual({ doc: titled("Mine"), eTag: '"v1"' });
+
+    const again = await openPage();
+    expect(offer(again.wrapper).find(".vc-popup__content").text()).toMatch(OFFER);
+    await answerOffer(again.wrapper, "Restore");
+    expect(heroTitle(again.designer)).toBe("Mine");
   });
 
   it("are not offered to another user", async () => {
     keep(titled("Mine"), '"v1"', `vc-page-designer-unsaved-edits/user-2/${STORE}/page/g1`);
     signedIn.value = { id: "user-1", userName: "admin" };
 
-    const { designer } = await openPage();
+    const { wrapper, designer } = await openPage();
 
-    expect(popup.showConfirmation).not.toHaveBeenCalled();
+    expect(offer(wrapper).exists()).toBe(false);
     expect(heroTitle(designer)).toBe("Welcome");
   });
 
@@ -142,8 +178,9 @@ describe("unsaved edits kept in the tab", () => {
     blade.param.value = undefined;
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:any(.*)*", component: { render: () => null } }] });
     await router.push(`/site-builder-draft/site-builder-designer?storeId=${STORE}&sharedComponentId=c1`);
-    shallowMount(SiteBuilderDesigner, { global: { plugins: [router], stubs: { VcBlade: false } } });
+    const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [router], stubs: { VcBlade: false, VcPopup: false, VcButton: false } } });
     await flushPromises();
+    return wrapper;
   }
 
   it.each([
@@ -154,9 +191,9 @@ describe("unsaved edits kept in the tab", () => {
     const value = { look: { brand: {}, light: { primary: "#112233" }, dark: {} }, eTags: {} };
     sessionStorage.setItem(look, JSON.stringify({ format: 1, savedAt: "2026-12-08T10:15:00.000Z", value }));
 
-    await openSharedComponent(info);
+    const wrapper = await openSharedComponent(info);
 
-    expect(popup.showConfirmation).not.toHaveBeenCalled();
+    expect(offer(wrapper).exists()).toBe(false);
     await blade.onBeforeClose.mock.calls[0][0]();
     expect(JSON.parse(sessionStorage.getItem(look)!).value).toEqual(value);
   });
@@ -255,9 +292,10 @@ describe("unsaved edits kept in the tab, when another template opens in the desi
 
     wrapper.findComponent({ name: "TemplateSwitcher" }).vm.$emit("open", "product");
     await flushPromises();
+    expect(confirmations()).toEqual([SWITCH]);
+    expect(offer(wrapper).find(".vc-popup__content").text()).toMatch(OFFER);
+    await answerOffer(wrapper, "Restore");
 
-    expect(confirmations()[0]).toBe(SWITCH);
-    expect(confirmations()[1]).toMatch(OFFER);
     expect(designer.templateKey.value).toBe("product");
     expect(heroTitle(designer)).toBe("From before");
     expect(kept()).toBeNull();

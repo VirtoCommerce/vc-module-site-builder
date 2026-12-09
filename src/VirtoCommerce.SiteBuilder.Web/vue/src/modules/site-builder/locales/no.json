@@ -336,7 +336,12 @@
       "CONFLICT": "Denne siden ble endret mens du redigerte den. Åpne den på nytt for å få siste versjon; endringene dine ble ikke lagret.",
       "NO_VERSION": "Denne siden kan ikke lagres: versjonen er ukjent. Åpne den på nytt og prøv igjen.",
       "ASSISTANT_CHANGED": "AI-assistenten endret denne siden. Endringene dine som ikke er lagret, beholdes: kopier det du trenger, og åpne siden på nytt for å se assistentens endringer.",
-      "RESTORE_SESSION_DRAFT": "Du har endringer fra {time} som ikke ble lagret; denne nettleserfanen tok vare på dem. Vil du gjenopprette dem? Hvis ikke, slettes de.",
+      "KEPT_EDITS": {
+        "TITLE": "Gjenopprette endringer som ikke er lagret?",
+        "MESSAGE": "Du har endringer fra {time} som ikke ble lagret; denne nettleserfanen tok vare på dem. Gjenopprett dem eller forkast dem for godt. Lukk denne meldingen for å bestemme deg senere: endringene blir værende i denne fanen, og du blir spurt igjen neste gang du åpner siden.",
+        "RESTORE": "Gjenopprett",
+        "DISCARD": "Forkast"
+      },
       "CATALOG_PENDING": "Temaendringer lagres når forhåndsvisningen av nettbutikken er lastet inn: den angir skjemaene de kontrolleres mot.",
       "SAVE_FAILED": "Siden kunne ikke lagres.",
       "SAVE_FORBIDDEN": "Du har ikke tilgang til å lagre: {parts}. Ingenting ble lagret.",

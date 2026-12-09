@@ -527,6 +527,35 @@
     />
 
     <VcPopup
+      v-if="keptOffer"
+      :model-value="true"
+      :title="$t('SITE_BUILDER.DESIGNER.KEPT_EDITS.TITLE')"
+      @close="keptOffer?.answer()"
+    >
+      <template #content>
+        <div class="pd-dialog">
+          <p>{{ $t("SITE_BUILDER.DESIGNER.KEPT_EDITS.MESSAGE", { time: keptOffer.time }) }}</p>
+        </div>
+      </template>
+      <template #footer>
+        <div class="tw-flex tw-flex-wrap tw-justify-end tw-gap-3">
+          <VcButton
+            variant="secondary"
+            @click="keptOffer?.answer('discard')"
+          >
+            {{ $t("SITE_BUILDER.DESIGNER.KEPT_EDITS.DISCARD") }}
+          </VcButton>
+          <VcButton
+            variant="primary"
+            @click="keptOffer?.answer('restore')"
+          >
+            {{ $t("SITE_BUILDER.DESIGNER.KEPT_EDITS.RESTORE") }}
+          </VcButton>
+        </div>
+      </template>
+    </VcPopup>
+
+    <VcPopup
       v-if="creating"
       :model-value="true"
       :title="$t('SITE_BUILDER.DESIGNER.TEMPLATES.CREATE_TITLE')"
@@ -730,12 +759,20 @@ const keptEdits = useKeptEdits(
   () => user.value?.id,
   [designer.pageEdits, designer.groupsEdits, outsideShared(look.unsavedEdits), outsideShared(rules.unsavedEdits)],
 );
+type KeptEditsChoice = "restore" | "discard";
+// The open offer of kept edits. Closing it answers nothing: only Discard deletes them, so a stray Esc cannot.
+const keptOffer = ref<{ time: string; answer: (choice?: KeptEditsChoice) => void }>();
 async function offerKeptEdits() {
   const kept = keptEdits.found();
   if (!kept.length) return;
   const time = new Date(Math.max(...kept.map((x) => x.savedAt.getTime()))).toLocaleString(locale.value);
-  if (await showConfirmation(t("SITE_BUILDER.DESIGNER.RESTORE_SESSION_DRAFT", { time }))) keptEdits.restore(kept);
-  else keptEdits.discard(kept);
+  const choice = await new Promise<KeptEditsChoice | undefined>((answer) => {
+    keptOffer.value = { time, answer };
+  });
+  keptOffer.value = undefined;
+  if (choice === "restore") keptEdits.restore(kept);
+  else if (choice === "discard") keptEdits.discard(kept);
+  else keptEdits.postpone(kept);
 }
 const rulesActive = computed(() => !!designer.templateKey.value && rules.loaded.value);
 

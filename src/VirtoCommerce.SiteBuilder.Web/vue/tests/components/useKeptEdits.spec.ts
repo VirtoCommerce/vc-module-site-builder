@@ -73,6 +73,25 @@ describe("useKeptEdits", () => {
     expect(sessionStorage.getItem(PREFIX + "s/page/1")).toBeNull();
   });
 
+  it("leaves put-off kept edits as they are, writes nothing over them, and offers them again", async () => {
+    vi.useFakeTimers();
+    const page = source("s/page/1");
+    keep("s/page/1", "kept");
+    const { kept, scope } = setUp(page);
+
+    kept.postpone(kept.found());
+    page.value.value = "edited";
+    await nextTick();
+    vi.runAllTimers();
+    kept.flush();
+    expect(kept.held()).toEqual([]);
+    expect(stored("s/page/1")).toBe("kept");
+    expect(kept.found().map((x) => x.value)).toEqual(["kept"]);
+
+    scope.stop();
+    expect(stored("s/page/1")).toBe("kept");
+  });
+
   it("ignores a kept entry it cannot read, or one another version kept", () => {
     sessionStorage.setItem(PREFIX + "s/page/1", "{not json");
     keep("s/page/2", "kept", 0);
