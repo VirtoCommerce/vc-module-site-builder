@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Only they changed (kept by a merge)",
         "KEEP_MINE": "Mine ({action})",
         "KEEP_THEIRS": "Theirs ({action})",
+        "YOURS": "Yours",
+        "THEIRS": "Theirs",
         "RELOAD_NOTE": "Loading the other version discards your unsaved changes. Saving over it replaces what they saved.",
         "CANCEL": "Cancel",
         "RELOAD": "Load their version",
@@ -361,6 +363,17 @@
           "CHANGED": "changed",
           "REMOVED": "removed",
           "MOVED": "moved"
+        },
+        "VALUES": {
+          "EMPTY": "(empty)",
+          "ON": "On",
+          "OFF": "Off",
+          "ITEMS": "Items: {count}",
+          "VISIBILITY": "Visibility",
+          "HIDDEN": "Hidden",
+          "SHOWN": "Shown",
+          "ABSENT": "Not on the page",
+          "PRESENT": "On the page"
         }
       },
       "ASSISTANT_CHANGED": "The AI assistant changed this page. Your unsaved edits are kept: save to merge them with its changes.",

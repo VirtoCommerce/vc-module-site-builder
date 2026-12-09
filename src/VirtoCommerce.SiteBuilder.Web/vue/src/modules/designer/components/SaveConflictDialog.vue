@@ -60,6 +60,29 @@
                   {{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.KEEP_THEIRS", { action: actionText(row.change.theirs) }) }}
                 </label>
               </span>
+              <div
+                v-if="valuesOf(row).shown.length"
+                class="pd-conflict__values"
+                data-test="conflict-values"
+              >
+                <span />
+                <span class="pd-conflict__head">{{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.YOURS") }}</span>
+                <span class="pd-conflict__head">{{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.THEIRS") }}</span>
+                <template
+                  v-for="(change, i) in valuesOf(row).shown"
+                  :key="i"
+                >
+                  <span class="pd-conflict__field">{{ change.label }}</span>
+                  <span class="pd-conflict__value">{{ change.mine }}</span>
+                  <span class="pd-conflict__value">{{ change.theirs }}</span>
+                </template>
+                <span
+                  v-if="valuesOf(row).more"
+                  class="pd-conflict__more"
+                >
+                  {{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.MORE", { count: valuesOf(row).more }) }}
+                </span>
+              </div>
             </li>
           </ul>
         </section>
@@ -84,6 +107,29 @@
               :key="pickKey(row)"
             >
               {{ describe(row) }} — {{ actionText(row.change.theirs) }}
+              <div
+                v-if="valuesOf(row).shown.length"
+                class="pd-conflict__values"
+                data-test="conflict-values"
+              >
+                <span />
+                <span class="pd-conflict__head">{{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.YOURS") }}</span>
+                <span class="pd-conflict__head">{{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.THEIRS") }}</span>
+                <template
+                  v-for="(change, i) in valuesOf(row).shown"
+                  :key="i"
+                >
+                  <span class="pd-conflict__field">{{ change.label }}</span>
+                  <span class="pd-conflict__value">{{ change.mine }}</span>
+                  <span class="pd-conflict__value">{{ change.theirs }}</span>
+                </template>
+                <span
+                  v-if="valuesOf(row).more"
+                  class="pd-conflict__more"
+                >
+                  {{ $t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.MORE", { count: valuesOf(row).more }) }}
+                </span>
+              </div>
             </li>
           </ul>
         </section>
@@ -133,6 +179,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcButton, VcPopup } from "@vc-shell/framework/ui";
+import type { ValueChange } from "../conflictValues";
 import type { MergeSide } from "../designerSave";
 import { allPicked, canMerge, conflictRows, conflictVersions, pickKey, rowName, type ConflictPicks, type ConflictRow, type MergeChange, type SaveConflict } from "../saveConflict";
 
@@ -142,6 +189,8 @@ const props = defineProps<{
   partLabel: (row: ConflictRow) => string;
   /** The name of the page or of a theme file, by "page" or the file's path. */
   objectLabel: (object: string) => string;
+  /** What differs between my version of a row's part and theirs; nothing when the part has no values to show. */
+  changesOf?: (row: ConflictRow) => ValueChange[];
   busy?: boolean;
 }>();
 const emit = defineEmits<{ merge: [picks: ConflictPicks]; overwrite: []; reload: []; close: [] }>();
@@ -173,6 +222,17 @@ const pick = (row: ConflictRow, side: MergeSide) => (picks.value = { ...picks.va
 const actionText = (action: MergeChange["mine"]) => (action ? t(`SITE_BUILDER.DESIGNER.SAVE_CONFLICT.ACTIONS.${action.toUpperCase()}`) : "");
 
 const describe = (row: ConflictRow) => rowName(props.conflict, row, props);
+
+// A row shows its first few values; the rest are counted.
+const VALUES_SHOWN = 4;
+const values = computed(() => {
+  const all = [...rows.value.conflicts, ...rows.value.theirs];
+  return new Map(all.map((row) => [pickKey(row), props.changesOf?.(row) ?? []]));
+});
+const valuesOf = (row: ConflictRow) => {
+  const changes = values.value.get(pickKey(row)) ?? [];
+  return { shown: changes.slice(0, VALUES_SHOWN), more: Math.max(0, changes.length - VALUES_SHOWN) };
+};
 </script>
 
 <style lang="scss" scoped>
@@ -229,6 +289,35 @@ const describe = (row: ConflictRow) => rowName(props.conflict, row, props);
     input {
       accent-color: var(--primary-500);
     }
+  }
+
+  &__values {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: minmax(96px, max-content) 1fr 1fr;
+    gap: 2px 12px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--neutrals-50);
+    font-size: 12px;
+  }
+
+  &__head {
+    color: var(--neutrals-500);
+    font-weight: 600;
+  }
+
+  &__field {
+    color: var(--neutrals-600);
+  }
+
+  &__value {
+    overflow-wrap: anywhere;
+  }
+
+  &__more {
+    grid-column: 1 / -1;
+    color: var(--neutrals-500);
   }
 
   &__hint {

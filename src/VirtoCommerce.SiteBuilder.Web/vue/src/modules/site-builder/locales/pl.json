@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Zmienione tylko przez drugą osobę (zachowane przy scalaniu)",
         "KEEP_MINE": "Moja ({action})",
         "KEEP_THEIRS": "Ich ({action})",
+        "YOURS": "Twoja",
+        "THEIRS": "Ich",
         "RELOAD_NOTE": "Wczytanie drugiej wersji odrzuci Twoje niezapisane zmiany. Zapis na niej zastąpi to, co zapisała druga osoba.",
         "CANCEL": "Anuluj",
         "RELOAD": "Wczytaj ich wersję",
@@ -361,6 +363,17 @@
           "CHANGED": "zmieniono",
           "REMOVED": "usunięto",
           "MOVED": "przeniesiono"
+        },
+        "VALUES": {
+          "EMPTY": "(puste)",
+          "ON": "Wł.",
+          "OFF": "Wył.",
+          "ITEMS": "Elementy: {count}",
+          "VISIBILITY": "Widoczność",
+          "HIDDEN": "Ukryte",
+          "SHOWN": "Widoczne",
+          "ABSENT": "Nie ma na stronie",
+          "PRESENT": "Na stronie"
         }
       },
       "ASSISTANT_CHANGED": "Asystent AI zmienił tę stronę. Twoje niezapisane zmiany zostały zachowane: zapisz, aby scalić je ze zmianami asystenta.",

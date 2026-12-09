@@ -522,6 +522,7 @@
       v-if="saveConflict"
       :conflict="saveConflict"
       v-bind="conflictLabels(saveConflict)"
+      :changes-of="(row: ConflictRow) => conflictChanges(saveConflict!, row)"
       :busy="!!designer.busy.value"
       @merge="(picks) => save({ merge: picks, versions: conflictVersions(saveConflict!) })"
       @overwrite="save({ versions: conflictVersions(saveConflict!) })"
@@ -673,7 +674,8 @@ import {
   type NamedEntity,
   type SharedComponent,
 } from "../designer/api";
-import { humanize, itemTitle, newItem } from "../designer/schema";
+import { fieldsOf, humanize, itemTitle, newItem } from "../designer/schema";
+import { sectionChanges, settingChange, type ValueChange, type ValueWords } from "../designer/conflictValues";
 import {
   PAGE_CONTENT,
   PAGE_TYPES,
@@ -1219,6 +1221,53 @@ function conflictItem(conflict: SaveConflict, row: ConflictRow): Item | undefine
   } catch {
     return undefined;
   }
+}
+
+// Their version of an object, as the conflict told it, read once per conflict.
+const theirDocs = new WeakMap<SaveConflict, Map<string, PageDocument | undefined>>();
+function theirDocument(conflict: SaveConflict, object: string): PageDocument | undefined {
+  const docs = theirDocs.get(conflict) ?? new Map<string, PageDocument | undefined>();
+  theirDocs.set(conflict, docs);
+  if (!docs.has(object)) {
+    const stored = object === "page" ? conflict.page : conflict.themeFiles.find((x) => x.id === object);
+    try {
+      docs.set(object, stored?.content ? toDocument(stored.content) : undefined);
+    } catch {
+      docs.set(object, undefined);
+    }
+  }
+  return docs.get(object);
+}
+
+const valueWords = (): ValueWords => ({
+  empty: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.EMPTY"),
+  on: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.ON"),
+  off: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.OFF"),
+  items: (count) => t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.ITEMS", { count }),
+  visibility: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.VISIBILITY"),
+  hidden: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.HIDDEN"),
+  shown: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.SHOWN"),
+  absent: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.ABSENT"),
+  present: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.PRESENT"),
+});
+
+/** What differs between my version of a row's section or page setting and theirs, so that a side is picked knowing both. */
+function conflictChanges(conflict: SaveConflict, row: ConflictRow): ValueChange[] {
+  const { kind, id } = row.change;
+  const theirs = theirDocument(conflict, row.object);
+  if (!theirs || !id) return [];
+  if (kind === "setting") return settingChange(humanize(id), designer.doc.value.settings?.[id], theirs.settings?.[id], valueWords());
+  if (kind !== "section") return [];
+  const schemas = designer.schemas.value;
+  return sectionChanges(
+    designer.doc.value.content.find((x) => x.id === id),
+    theirs.content.find((x) => x.id === id),
+    {
+      fields: (item, itemKind) => fieldsOf(itemKind === "section" ? designer.sectionSchema(item.type) : designer.blockSchema(item.type), itemKind, schemas),
+      title: (item) => itemTitle(item, designer.blockSchema(item.type)),
+    },
+    valueWords(),
+  );
 }
 
 function conflictPartLabel(conflict: SaveConflict, row: ConflictRow): string {

@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Bare den andre endret (beholdes ved sammenslåing)",
         "KEEP_MINE": "Min ({action})",
         "KEEP_THEIRS": "Deres ({action})",
+        "YOURS": "Din",
+        "THEIRS": "Deres",
         "RELOAD_NOTE": "Å laste inn den andre versjonen forkaster endringene du ikke har lagret. Å lagre over erstatter det den andre lagret.",
         "CANCEL": "Avbryt",
         "RELOAD": "Last inn deres versjon",
@@ -361,6 +363,17 @@
           "CHANGED": "endret",
           "REMOVED": "fjernet",
           "MOVED": "flyttet"
+        },
+        "VALUES": {
+          "EMPTY": "(tom)",
+          "ON": "På",
+          "OFF": "Av",
+          "ITEMS": "Elementer: {count}",
+          "VISIBILITY": "Synlighet",
+          "HIDDEN": "Skjult",
+          "SHOWN": "Vises",
+          "ABSENT": "Ikke på siden",
+          "PRESENT": "På siden"
         }
       },
       "ASSISTANT_CHANGED": "AI-assistenten endret denne siden. Endringene dine som ikke er lagret, beholdes: lagre for å slå dem sammen med assistentens endringer.",

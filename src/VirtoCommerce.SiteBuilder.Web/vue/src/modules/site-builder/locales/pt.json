@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Só a outra pessoa alterou (mantido na mesclagem)",
         "KEEP_MINE": "A minha ({action})",
         "KEEP_THEIRS": "A outra ({action})",
+        "YOURS": "Sua",
+        "THEIRS": "Deles",
         "RELOAD_NOTE": "Carregar a outra versão descarta suas alterações não salvas. Salvar por cima substitui o que a outra pessoa salvou.",
         "CANCEL": "Cancelar",
         "RELOAD": "Carregar a outra versão",
@@ -361,6 +363,17 @@
           "CHANGED": "alterado",
           "REMOVED": "removido",
           "MOVED": "movido"
+        },
+        "VALUES": {
+          "EMPTY": "(vazio)",
+          "ON": "Sim",
+          "OFF": "Não",
+          "ITEMS": "Itens: {count}",
+          "VISIBILITY": "Visibilidade",
+          "HIDDEN": "Oculto",
+          "SHOWN": "Visível",
+          "ABSENT": "Fora da página",
+          "PRESENT": "Na página"
         }
       },
       "ASSISTANT_CHANGED": "O assistente de IA alterou esta página. Suas alterações não salvas foram mantidas: salve para mesclá-las com as alterações do assistente.",

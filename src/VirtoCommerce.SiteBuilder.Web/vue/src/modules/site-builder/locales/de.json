@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Nur von den anderen geändert (bleibt beim Zusammenführen)",
         "KEEP_MINE": "Meine ({action})",
         "KEEP_THEIRS": "Die andere ({action})",
+        "YOURS": "Ihre",
+        "THEIRS": "Deren",
         "RELOAD_NOTE": "Wenn Sie die andere Version laden, gehen Ihre ungespeicherten Änderungen verloren. Speichern darüber ersetzt, was die anderen gespeichert haben.",
         "CANCEL": "Abbrechen",
         "RELOAD": "Andere Version laden",
@@ -361,6 +363,17 @@
           "CHANGED": "geändert",
           "REMOVED": "entfernt",
           "MOVED": "verschoben"
+        },
+        "VALUES": {
+          "EMPTY": "(leer)",
+          "ON": "An",
+          "OFF": "Aus",
+          "ITEMS": "Elemente: {count}",
+          "VISIBILITY": "Sichtbarkeit",
+          "HIDDEN": "Ausgeblendet",
+          "SHOWN": "Sichtbar",
+          "ABSENT": "Nicht auf der Seite",
+          "PRESENT": "Auf der Seite"
         }
       },
       "ASSISTANT_CHANGED": "Der KI-Assistent hat diese Seite geändert. Ihre nicht gespeicherten Änderungen bleiben erhalten: Speichern Sie, um sie mit seinen Änderungen zusammenzuführen.",
