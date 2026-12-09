@@ -533,7 +533,7 @@
       @close="keptOffer?.answer()"
     >
       <template #content>
-        <div class="pd-dialog">
+        <div class="pd-dialog pd-dialog--fit">
           <p>{{ $t("SITE_BUILDER.DESIGNER.KEPT_EDITS.MESSAGE", { time: keptOffer.time }) }}</p>
         </div>
       </template>
