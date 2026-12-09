@@ -73,8 +73,20 @@
                   :key="i"
                 >
                   <span class="pd-conflict__field">{{ change.label }}</span>
-                  <span class="pd-conflict__value">{{ change.mine }}</span>
-                  <span class="pd-conflict__value">{{ change.theirs }}</span>
+                  <span class="pd-conflict__value">
+                    <i
+                      v-if="change.swatches?.mine"
+                      class="pd-conflict__swatch"
+                      :style="{ background: change.swatches.mine }"
+                    />{{ change.mine }}
+                  </span>
+                  <span class="pd-conflict__value">
+                    <i
+                      v-if="change.swatches?.theirs"
+                      class="pd-conflict__swatch"
+                      :style="{ background: change.swatches.theirs }"
+                    />{{ change.theirs }}
+                  </span>
                 </template>
                 <span
                   v-if="valuesOf(row).more"
@@ -120,8 +132,20 @@
                   :key="i"
                 >
                   <span class="pd-conflict__field">{{ change.label }}</span>
-                  <span class="pd-conflict__value">{{ change.mine }}</span>
-                  <span class="pd-conflict__value">{{ change.theirs }}</span>
+                  <span class="pd-conflict__value">
+                    <i
+                      v-if="change.swatches?.mine"
+                      class="pd-conflict__swatch"
+                      :style="{ background: change.swatches.mine }"
+                    />{{ change.mine }}
+                  </span>
+                  <span class="pd-conflict__value">
+                    <i
+                      v-if="change.swatches?.theirs"
+                      class="pd-conflict__swatch"
+                      :style="{ background: change.swatches.theirs }"
+                    />{{ change.theirs }}
+                  </span>
                 </template>
                 <span
                   v-if="valuesOf(row).more"
@@ -313,6 +337,16 @@ const valuesOf = (row: ConflictRow) => {
 
   &__value {
     overflow-wrap: anywhere;
+  }
+
+  &__swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 6px;
+    border: 1px solid var(--neutrals-300);
+    border-radius: 3px;
+    vertical-align: -2px;
   }
 
   &__more {

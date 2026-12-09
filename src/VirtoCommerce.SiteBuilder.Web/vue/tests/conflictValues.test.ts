@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { plainText, sectionChanges, settingChange, shownValue, type ItemSchemas, type ValueWords } from "../src/modules/designer/conflictValues";
+import { plainText, propertyChange, sectionChanges, settingChange, shownValue, type ItemSchemas, type ValueWords } from "../src/modules/designer/conflictValues";
 import type { Field, Item } from "../src/modules/designer/types";
 
 const WORDS: ValueWords = {
@@ -91,4 +91,28 @@ test("a page setting shows both values, or nothing when they are the same", () =
 
 test("markup is dropped from text and entities are read", () => {
   assert.equal(plainText("<h2>Spring&nbsp;week</h2>\n<p>Save <em>10%</em></p>"), "Spring week Save 10%");
+});
+
+test("a palette color shows both codes with a swatch for each side that has a color", () => {
+  assert.deepEqual(propertyChange("Primary", "color", "#1F6FEB", "#e5484d", WORDS), [
+    { label: "Primary", mine: "#1F6FEB", theirs: "#e5484d", swatches: { mine: "#1F6FEB", theirs: "#e5484d" } },
+  ]);
+  assert.deepEqual(propertyChange("Accent", "color", undefined, "rgb(1, 2, 3)", WORDS), [
+    { label: "Accent", mine: "(empty)", theirs: "rgb(1, 2, 3)", swatches: { mine: undefined, theirs: "rgb(1, 2, 3)" } },
+  ]);
+  assert.deepEqual(propertyChange("Primary", "color", "#fff", "#fff", WORDS), []);
+});
+
+test("a brand image is shown by its file name", () => {
+  assert.deepEqual(propertyChange("Logo", "image", "https://cdn.example/assets/b2b/logo%20old.svg?v=2", "/assets/logo-new.png", WORDS), [
+    { label: "Logo", mine: "logo old.svg", theirs: "logo-new.png" },
+  ]);
+});
+
+test("a page type's rules are shown by the templates they pick, rules switched off left out", () => {
+  const name = (key: string) => (key === "product.b2c" ? "B2C" : key === "product.sale" ? "Sale" : key);
+  const mine = [{ id: "a", template: "product.b2c" }];
+  const theirs = [{ id: "a", template: "product.b2c" }, { id: "b", template: "product.sale" }, { id: "c", template: "product.old", disabled: true }];
+  assert.deepEqual(propertyChange("Product pages", "rules", mine, theirs, WORDS, name), [{ label: "Product pages", mine: "B2C", theirs: "B2C, Sale" }]);
+  assert.deepEqual(propertyChange("Product pages", "rules", [], mine, WORDS, name), [{ label: "Product pages", mine: "(empty)", theirs: "B2C" }]);
 });

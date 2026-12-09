@@ -7,6 +7,8 @@ export interface ValueChange {
   label: string;
   mine: string;
   theirs: string;
+  /** Colors drawn beside the values: a palette color on each side that has one. */
+  swatches?: { mine?: string; theirs?: string };
 }
 
 /** The words a shown value is made of where it is not text itself. */
@@ -115,4 +117,35 @@ export function sectionChanges(mine: Item | undefined, theirs: Item | undefined,
 /** A page setting on each side, or nothing when both show the same. */
 export function settingChange(label: string, mine: unknown, theirs: unknown, words: ValueWords): ValueChange[] {
   return same(mine, theirs) ? [] : [{ label, mine: shownValue(mine, undefined, words), theirs: shownValue(theirs, undefined, words) }];
+}
+
+/** How a property of a theme file without sections is shown: a palette color, a brand image or a page type's template rules. */
+export type PropertyKind = "color" | "image" | "rules";
+
+const COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([^)]*\))$/i;
+const colorOf = (value: unknown) => (typeof value === "string" && COLOR.test(value.trim()) ? value.trim() : undefined);
+
+// An image by its file name: the rest of the URL is the same for every asset.
+const fileName = (value: unknown) => (typeof value === "string" ? decodeURIComponent(value.split(/[?#]/)[0].split("/").pop() ?? "") : value);
+
+/** A page type's rules by the templates they pick, in their order; a rule switched off is left out. */
+function templatesOf(value: unknown, templateName: (key: string) => string): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.filter((x) => isRecord(x) && !x.disabled && typeof x.template === "string").map((x) => templateName((x as { template: string }).template));
+}
+
+/** A property of a theme file without sections on each side, or nothing when both are the same. */
+export function propertyChange(label: string, kind: PropertyKind, mine: unknown, theirs: unknown, words: ValueWords, templateName: (key: string) => string = (x) => x): ValueChange[] {
+  if (same(mine, theirs)) return [];
+  const shown = (value: unknown) => {
+    if (kind === "image") return shownValue(fileName(value), undefined, words);
+    if (kind === "rules") {
+      const templates = templatesOf(value, templateName);
+      return Array.isArray(templates) && !templates.length ? words.empty : shownValue(templates, undefined, words);
+    }
+    return shownValue(value, undefined, words);
+  };
+  const change: ValueChange = { label, mine: shown(mine), theirs: shown(theirs) };
+  if (kind === "color") change.swatches = { mine: colorOf(mine), theirs: colorOf(theirs) };
+  return [change];
 }

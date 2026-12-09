@@ -675,7 +675,7 @@ import {
   type SharedComponent,
 } from "../designer/api";
 import { fieldsOf, humanize, itemTitle, newItem } from "../designer/schema";
-import { sectionChanges, settingChange, type ValueChange, type ValueWords } from "../designer/conflictValues";
+import { propertyChange, sectionChanges, settingChange, type PropertyKind, type ValueChange, type ValueWords } from "../designer/conflictValues";
 import {
   PAGE_CONTENT,
   PAGE_TYPES,
@@ -703,6 +703,7 @@ import {
   type HistoryFile,
   type HistoryStatus,
   type HistoryVersion,
+  type ThemePart,
 } from "../designer/history";
 import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
@@ -720,7 +721,7 @@ import { useSharedComponentDesigner } from "../site-builder/composables/usePageD
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
 import { usePreviewUser } from "../designer/usePreviewUser";
-import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, tokenLabel, type BrandField } from "../designer/themeLook";
+import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, brandFile, tokenLabel, type BrandField } from "../designer/themeLook";
 import { PERMISSIONS, refusedParts } from "../designer/permissions";
 import { discardOptions, removedParts, type DiscardOption, type DiscardThemePart } from "../designer/discard";
 import DiscardDialog from "../designer/components/DiscardDialog.vue";
@@ -1251,9 +1252,38 @@ const valueWords = (): ValueWords => ({
   present: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.PRESENT"),
 });
 
-/** What differs between my version of a row's section or page setting and theirs, so that a side is picked knowing both. */
+// Their version of a theme file without sections (the palette, the brand, the template rules), as the conflict told it.
+function theirFile(conflict: SaveConflict, object: string): Record<string, unknown> | undefined {
+  const content = conflict.themeFiles.find((x) => x.id === object)?.content;
+  try {
+    const parsed: unknown = content ? JSON.parse(content) : undefined;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const PROPERTY_KINDS: Partial<Record<ThemePart, PropertyKind>> = { palette: "color", darkPalette: "color", brand: "image", rules: "rules" };
+
+// My version of such a file: what the designer holds now, saved or not.
+function myFile(part: ThemePart): Record<string, unknown> | undefined {
+  if (part === "palette") return look.look.value.light;
+  if (part === "darkPalette") return look.look.value.dark;
+  if (part === "brand") return { ...brandFile(look.look.value.brand) };
+  if (part === "rules") return rules.rules.value;
+  return undefined;
+}
+
+/** What differs between my version of a row's section, page setting or theme property and theirs, so that a side is picked knowing both. */
 function conflictChanges(conflict: SaveConflict, row: ConflictRow): ValueChange[] {
   const { kind, id } = row.change;
+  if (kind === "property") {
+    const part = themePartOf(row.object);
+    const propertyKind = part && PROPERTY_KINDS[part];
+    if (!part || !propertyKind || !id) return [];
+    const label = propertyLabel(row.object, id);
+    return propertyChange(label, propertyKind, myFile(part)?.[id], theirFile(conflict, row.object)?.[id], valueWords(), templateName);
+  }
   const theirs = theirDocument(conflict, row.object);
   if (!theirs || !id) return [];
   if (kind === "setting") return settingChange(humanize(id), designer.doc.value.settings?.[id], theirs.settings?.[id], valueWords());
