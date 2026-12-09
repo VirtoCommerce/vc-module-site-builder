@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Solo lo cambió la otra persona (se conserva al combinar)",
         "KEEP_MINE": "La mía ({action})",
         "KEEP_THEIRS": "La otra ({action})",
+        "YOURS": "Suya",
+        "THEIRS": "De ellos",
         "RELOAD_NOTE": "Cargar la otra versión descarta tus cambios sin guardar. Guardar encima reemplaza lo que la otra persona guardó.",
         "CANCEL": "Cancelar",
         "RELOAD": "Cargar la otra versión",
@@ -361,6 +363,17 @@
           "CHANGED": "cambiado",
           "REMOVED": "eliminado",
           "MOVED": "movido"
+        },
+        "VALUES": {
+          "EMPTY": "(vacío)",
+          "ON": "Sí",
+          "OFF": "No",
+          "ITEMS": "Elementos: {count}",
+          "VISIBILITY": "Visibilidad",
+          "HIDDEN": "Oculto",
+          "SHOWN": "Visible",
+          "ABSENT": "No está en la página",
+          "PRESENT": "En la página"
         }
       },
       "ASSISTANT_CHANGED": "El asistente de IA cambió esta página. Tus cambios sin guardar se conservan: guarda para combinarlos con los cambios del asistente.",

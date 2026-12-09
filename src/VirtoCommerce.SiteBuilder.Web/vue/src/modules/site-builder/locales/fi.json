@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Vain toinen muutti (säilyy yhdistettäessä)",
         "KEEP_MINE": "Minun ({action})",
         "KEEP_THEIRS": "Heidän ({action})",
+        "YOURS": "Sinun",
+        "THEIRS": "Heidän",
         "RELOAD_NOTE": "Toisen version lataaminen hylkää tallentamattomat muutoksesi. Päälle tallentaminen korvaa sen, mitä toinen tallensi.",
         "CANCEL": "Peruuta",
         "RELOAD": "Lataa heidän versionsa",
@@ -361,6 +363,17 @@
           "CHANGED": "muutettu",
           "REMOVED": "poistettu",
           "MOVED": "siirretty"
+        },
+        "VALUES": {
+          "EMPTY": "(tyhjä)",
+          "ON": "Päällä",
+          "OFF": "Pois",
+          "ITEMS": "Kohteita: {count}",
+          "VISIBILITY": "Näkyvyys",
+          "HIDDEN": "Piilotettu",
+          "SHOWN": "Näkyvissä",
+          "ABSENT": "Ei sivulla",
+          "PRESENT": "Sivulla"
         }
       },
       "ASSISTANT_CHANGED": "Tekoälyavustaja muutti tätä sivua. Tallentamattomat muutoksesi säilyvät: tallenna, niin ne yhdistetään avustajan muutoksiin.",

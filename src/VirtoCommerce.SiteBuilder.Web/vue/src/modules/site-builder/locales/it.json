@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Modificato solo dall'altra persona (mantenuto dall'unione)",
         "KEEP_MINE": "La mia ({action})",
         "KEEP_THEIRS": "La loro ({action})",
+        "YOURS": "La tua",
+        "THEIRS": "La loro",
         "RELOAD_NOTE": "Caricare l'altra versione scarta le modifiche non salvate. Salvare sopra sostituisce ciò che l'altra persona ha salvato.",
         "CANCEL": "Annulla",
         "RELOAD": "Carica la loro versione",
@@ -361,6 +363,17 @@
           "CHANGED": "modificato",
           "REMOVED": "rimosso",
           "MOVED": "spostato"
+        },
+        "VALUES": {
+          "EMPTY": "(vuoto)",
+          "ON": "Sì",
+          "OFF": "No",
+          "ITEMS": "Elementi: {count}",
+          "VISIBILITY": "Visibilità",
+          "HIDDEN": "Nascosto",
+          "SHOWN": "Visibile",
+          "ABSENT": "Non nella pagina",
+          "PRESENT": "Nella pagina"
         }
       },
       "ASSISTANT_CHANGED": "L’assistente IA ha modificato questa pagina. Le tue modifiche non salvate sono state mantenute: salva per unirle alle sue modifiche.",

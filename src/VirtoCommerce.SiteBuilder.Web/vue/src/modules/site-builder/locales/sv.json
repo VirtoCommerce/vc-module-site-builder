@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Bara den andra ändrade (behålls vid sammanslagning)",
         "KEEP_MINE": "Min ({action})",
         "KEEP_THEIRS": "Deras ({action})",
+        "YOURS": "Din",
+        "THEIRS": "Deras",
         "RELOAD_NOTE": "Att läsa in den andra versionen slänger dina osparade ändringar. Att spara över ersätter det den andra sparade.",
         "CANCEL": "Avbryt",
         "RELOAD": "Läs in deras version",
@@ -361,6 +363,17 @@
           "CHANGED": "ändrad",
           "REMOVED": "borttagen",
           "MOVED": "flyttad"
+        },
+        "VALUES": {
+          "EMPTY": "(tom)",
+          "ON": "På",
+          "OFF": "Av",
+          "ITEMS": "Objekt: {count}",
+          "VISIBILITY": "Synlighet",
+          "HIDDEN": "Dold",
+          "SHOWN": "Visas",
+          "ABSENT": "Inte på sidan",
+          "PRESENT": "På sidan"
         }
       },
       "ASSISTANT_CHANGED": "AI-assistenten ändrade sidan. Dina osparade ändringar finns kvar: spara för att slå samman dem med assistentens ändringar.",

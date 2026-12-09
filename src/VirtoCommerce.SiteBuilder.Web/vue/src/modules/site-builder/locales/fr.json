@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "Modifié par l'autre personne seule (conservé par la fusion)",
         "KEEP_MINE": "La mienne ({action})",
         "KEEP_THEIRS": "La leur ({action})",
+        "YOURS": "La vôtre",
+        "THEIRS": "La leur",
         "RELOAD_NOTE": "Charger l'autre version annule vos modifications non enregistrées. Enregistrer par-dessus remplace ce que l'autre personne a enregistré.",
         "CANCEL": "Annuler",
         "RELOAD": "Charger leur version",
@@ -361,6 +363,17 @@
           "CHANGED": "modifié",
           "REMOVED": "supprimé",
           "MOVED": "déplacé"
+        },
+        "VALUES": {
+          "EMPTY": "(vide)",
+          "ON": "Oui",
+          "OFF": "Non",
+          "ITEMS": "Éléments : {count}",
+          "VISIBILITY": "Visibilité",
+          "HIDDEN": "Masqué",
+          "SHOWN": "Affiché",
+          "ABSENT": "Absent de la page",
+          "PRESENT": "Sur la page"
         }
       },
       "ASSISTANT_CHANGED": "L'assistant IA a modifié cette page. Vos modifications non enregistrées sont conservées : enregistrez pour les fusionner avec ses modifications.",

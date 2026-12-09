@@ -522,6 +522,7 @@
       v-if="saveConflict"
       :conflict="saveConflict"
       v-bind="conflictLabels(saveConflict)"
+      :changes-of="(row: ConflictRow) => conflictChanges(saveConflict!, row)"
       :busy="!!designer.busy.value"
       @merge="(picks) => save({ merge: picks, versions: conflictVersions(saveConflict!) })"
       @overwrite="save({ versions: conflictVersions(saveConflict!) })"
@@ -673,7 +674,8 @@ import {
   type NamedEntity,
   type SharedComponent,
 } from "../designer/api";
-import { humanize, itemTitle, newItem } from "../designer/schema";
+import { fieldsOf, humanize, itemTitle, newItem } from "../designer/schema";
+import { propertyChange, sectionChanges, settingChange, type PropertyKind, type ValueChange, type ValueWords } from "../designer/conflictValues";
 import {
   PAGE_CONTENT,
   PAGE_TYPES,
@@ -701,6 +703,7 @@ import {
   type HistoryFile,
   type HistoryStatus,
   type HistoryVersion,
+  type ThemePart,
 } from "../designer/history";
 import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
@@ -718,7 +721,7 @@ import { useSharedComponentDesigner } from "../site-builder/composables/usePageD
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
 import { usePreviewUser } from "../designer/usePreviewUser";
-import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, tokenLabel, type BrandField } from "../designer/themeLook";
+import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, brandFile, tokenLabel, type BrandField } from "../designer/themeLook";
 import { PERMISSIONS, refusedParts } from "../designer/permissions";
 import { discardOptions, removedParts, type DiscardOption, type DiscardThemePart } from "../designer/discard";
 import DiscardDialog from "../designer/components/DiscardDialog.vue";
@@ -1219,6 +1222,82 @@ function conflictItem(conflict: SaveConflict, row: ConflictRow): Item | undefine
   } catch {
     return undefined;
   }
+}
+
+// Their version of an object, as the conflict told it, read once per conflict.
+const theirDocs = new WeakMap<SaveConflict, Map<string, PageDocument | undefined>>();
+function theirDocument(conflict: SaveConflict, object: string): PageDocument | undefined {
+  const docs = theirDocs.get(conflict) ?? new Map<string, PageDocument | undefined>();
+  theirDocs.set(conflict, docs);
+  if (!docs.has(object)) {
+    const stored = object === "page" ? conflict.page : conflict.themeFiles.find((x) => x.id === object);
+    try {
+      docs.set(object, stored?.content ? toDocument(stored.content) : undefined);
+    } catch {
+      docs.set(object, undefined);
+    }
+  }
+  return docs.get(object);
+}
+
+const valueWords = (): ValueWords => ({
+  empty: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.EMPTY"),
+  on: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.ON"),
+  off: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.OFF"),
+  items: (count) => t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.ITEMS", { count }),
+  visibility: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.VISIBILITY"),
+  hidden: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.HIDDEN"),
+  shown: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.SHOWN"),
+  absent: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.ABSENT"),
+  present: t("SITE_BUILDER.DESIGNER.SAVE_CONFLICT.VALUES.PRESENT"),
+});
+
+// Their version of a theme file without sections (the palette, the brand, the template rules), as the conflict told it.
+function theirFile(conflict: SaveConflict, object: string): Record<string, unknown> | undefined {
+  const content = conflict.themeFiles.find((x) => x.id === object)?.content;
+  try {
+    const parsed: unknown = content ? JSON.parse(content) : undefined;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const PROPERTY_KINDS: Partial<Record<ThemePart, PropertyKind>> = { palette: "color", darkPalette: "color", brand: "image", rules: "rules" };
+
+// My version of such a file: what the designer holds now, saved or not.
+function myFile(part: ThemePart): Record<string, unknown> | undefined {
+  if (part === "palette") return look.look.value.light;
+  if (part === "darkPalette") return look.look.value.dark;
+  if (part === "brand") return { ...brandFile(look.look.value.brand) };
+  if (part === "rules") return rules.rules.value;
+  return undefined;
+}
+
+/** What differs between my version of a row's section, page setting or theme property and theirs, so that a side is picked knowing both. */
+function conflictChanges(conflict: SaveConflict, row: ConflictRow): ValueChange[] {
+  const { kind, id } = row.change;
+  if (kind === "property") {
+    const part = themePartOf(row.object);
+    const propertyKind = part && PROPERTY_KINDS[part];
+    if (!part || !propertyKind || !id) return [];
+    const label = propertyLabel(row.object, id);
+    return propertyChange(label, propertyKind, myFile(part)?.[id], theirFile(conflict, row.object)?.[id], valueWords(), templateName);
+  }
+  const theirs = theirDocument(conflict, row.object);
+  if (!theirs || !id) return [];
+  if (kind === "setting") return settingChange(humanize(id), designer.doc.value.settings?.[id], theirs.settings?.[id], valueWords());
+  if (kind !== "section") return [];
+  const schemas = designer.schemas.value;
+  return sectionChanges(
+    designer.doc.value.content.find((x) => x.id === id),
+    theirs.content.find((x) => x.id === id),
+    {
+      fields: (item, itemKind) => fieldsOf(itemKind === "section" ? designer.sectionSchema(item.type) : designer.blockSchema(item.type), itemKind, schemas),
+      title: (item) => itemTitle(item, designer.blockSchema(item.type)),
+    },
+    valueWords(),
+  );
 }
 
 function conflictPartLabel(conflict: SaveConflict, row: ConflictRow): string {

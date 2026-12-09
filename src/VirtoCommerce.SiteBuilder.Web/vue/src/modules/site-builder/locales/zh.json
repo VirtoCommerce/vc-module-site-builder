@@ -345,6 +345,8 @@
         "THEIRS_ONLY": "仅对方更改（合并时保留）",
         "KEEP_MINE": "我的（{action}）",
         "KEEP_THEIRS": "对方的（{action}）",
+        "YOURS": "您的",
+        "THEIRS": "对方的",
         "RELOAD_NOTE": "加载对方的版本会丢弃您未保存的更改。覆盖保存会替换对方保存的内容。",
         "CANCEL": "取消",
         "RELOAD": "加载对方的版本",
@@ -361,6 +363,17 @@
           "CHANGED": "已更改",
           "REMOVED": "已删除",
           "MOVED": "已移动"
+        },
+        "VALUES": {
+          "EMPTY": "(空)",
+          "ON": "开",
+          "OFF": "关",
+          "ITEMS": "项目：{count}",
+          "VISIBILITY": "可见性",
+          "HIDDEN": "已隐藏",
+          "SHOWN": "已显示",
+          "ABSENT": "不在页面上",
+          "PRESENT": "在页面上"
         }
       },
       "ASSISTANT_CHANGED": "AI 助手更改了此页面。您未保存的编辑仍然保留：保存即可将其与助手的更改合并。",
