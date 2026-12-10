@@ -36,15 +36,16 @@ Designer to preview: `{ source: "builder", type, ...payload }`. Preview to desig
 1. The designer loads the iframe.
 2. On every iframe `load` the designer sends `connect`.
 3. The storefront answers `loaded` once its schemas are ready. It also sends `loaded` unasked when it starts, in case
-   `connect` came before its listener, and again whenever what the catalog carries of the custom section types or the
-   kit changes: a type added or removed by a `draft`, a type's name, settings, target templates, limit or icon, or a
-   kit tag or a behavior registered late.
-4. On every `loaded` the designer uploads the catalog when the server does not have it, then sends `auth`,
-   `inspector`, `colorScheme`, `draft` and `render`, in that order: after a reload the frame has lost them all. The
-   server names a catalog by the SHA-256 of the JSON text uploaded, which the designer computes too and names in its
-   saves and publications; the catalog's own `hash` only tells the designer that it changed. The designer uploads it
-   without the sections marked `custom`, which the server reads from the theme, so a storefront uploads one text
-   whatever its draft holds.
+   `connect` came before its listener, and again whenever what the catalog carries of the custom section types, the
+   plugins' section types or the kit changes: a type added or removed by a `draft`, a type's name, settings, target
+   templates, limit or icon, a plugin's section types declared or withdrawn, or a kit tag or a behavior registered late.
+4. On every `loaded` the designer uploads the catalog when the server does not have it or when it is not the store's
+   [current catalog](theme-snapshot.md#section-schema-catalog), then sends `auth`, `inspector`, `colorScheme`, `draft`
+   and `render`, in that order: after a reload the frame has lost them all. The server names a catalog by the SHA-256
+   of the JSON text uploaded, which the designer computes too and names in its saves and publications; the catalog's
+   own `hash` only tells the designer that it changed. The designer uploads it without the sections marked `custom`,
+   which the server reads from the theme, so a storefront uploads one text whatever its draft holds. The designer
+   uploads one catalog at a time, in the order the `loaded` messages came, so the current catalog is the last one's.
 5. The storefront shows the page after the first `render`; until then the frame stays blank. Until told otherwise
    it is anonymous, light, with the inspector off: no outlines, clicks blocked.
 
@@ -144,7 +145,7 @@ has it, saved or not, and is in `render` too. The designer leaves `templates` ou
 (the snapshot then holds them as they are live, and `render` carries the open one) and for a storefront without the
 `templates` capability. It sends `customSections` whenever the theme has a custom section type, with a saved draft or
 not, since the snapshot holds the types in one language and the designer takes a type's name and defaults from the
-catalog; a type whose file it cannot read, or that is not JSON, is left out, as the first publication leaves out a type
+catalog; a type whose file it cannot read, or that is not JSON, is left out, as the snapshot of the live files leaves out a type
 that is not JSON. It leaves `customSections` out for a theme with none, and until it has listed the theme's types: the
 preview then shows the published ones.
 
@@ -246,11 +247,22 @@ login events are left alone, and the sign-in log records it as `SiteBuilderPrevi
 The storefront still accepts `{ token: { access_token: string }, userId: string }`, which the released Page Builder
 designer sends.
 
+### Preview in a new tab
+
+The designer's **Preview** opens `/designer-preview?pageId=…` in a new tab, where the storefront loads the page with the
+x-cms `builderPage` query. That query is anonymous, so it shows a visitor only the published page the storefront would
+show them (status, audience and dates), and of a page kept as a file any file of the store's pages and blogs but a
+draft, as the storefront's `page` query does. For a draft, the designer first asks the platform for a preview link:
+`POST /api/site-builder/preview-auth/page-link` (`{ storeId, pageId }` → `{ pageId, expiresInSeconds }`), which asks for
+`builder:read` in the store. The `pageId` it returns starts with `preview.`, is signed with the platform's Data
+Protection keys, and opens the page's draft in that store only, for one hour. A signed-in caller with `builder:read`
+in the store gets drafts without a link.
+
 ## Preview to designer
 
 | Type | Data | When |
 |---|---|---|
-| `loaded` | see [Handshake](#handshake) | in answer to `connect`, once unasked, and when the catalog's custom section types or kit change |
+| `loaded` | see [Handshake](#handshake) | in answer to `connect`, once unasked, and when the catalog's custom section types, plugin section types or kit change |
 | `select` | `{ sectionId: string, blockId?: string }` | the visitor clicked a section or a block while the inspector is on |
 | `hover` | `{ sectionId: string \| null }` | the pointer entered or left a section |
 | `edit` | `{ itemId: string, path: (string \| number)[], value: string, cultureName?: string }` | a text edited in place changed |
@@ -343,6 +355,12 @@ Schemas are data, never code.
   (`previewMessage.templateKey` names the template). The designer opens such a template from it, and a template
   created as a copy of the default one starts from it.
 - A field may be `"translatable": true` ([theme snapshot](theme-snapshot.md#translatable-fields)).
+- A schema's `name`, a field's `label`, `info`, `placeholder`, `title` and `tab`, and an option's `label`, an `element`
+  field's included, may be a text per language, keyed by culture names as a
+  [translatable field](theme-snapshot.md#translatable-fields) is. The designer shows the one of its own language (any
+  culture of it, such as `de-DE` for `de`), else of English, else of the store's default language, else the first, and
+  leaves out a `name` of any other shape. `default`, `preview`, `request`, `requests` and `value` hold values, which it
+  never resolves.
 - A `string` field holding a link is `"format": "url"`.
 - A section may have a `limit`: the designer adds, duplicates or pastes no more sections of its type than that on a
   page, its header and footer counted in. `site-header`, `announcement-bar` and `site-footer` have `"limit": 1`, since

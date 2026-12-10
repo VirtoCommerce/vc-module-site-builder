@@ -82,7 +82,7 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
         string[] writes =
         [
             "change_link_lists", "change_page_settings", "change_section_type", "change_shared_component", "convert_page_to_multilanguage", "create_page", "create_section_type",
-            "create_shared_component", "discard_draft",
+            "create_shared_component", "delete_template", "discard_draft",
             "edit_page_draft", "edit_template", "edit_template_rules", "edit_theme_draft", "link_page_language", "publish_page", "publish_theme",
             "reset_language_overrides", "restore_version", "set_translations", "unlink_page_language", "unpublish_page", "update_sections_bulk",
             "upload_asset",

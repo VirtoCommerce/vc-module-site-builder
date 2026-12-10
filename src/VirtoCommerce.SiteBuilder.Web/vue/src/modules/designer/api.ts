@@ -1,6 +1,6 @@
 import type { DesignerSaveResult } from "../../api_client/virtocommerce.sitebuilder";
 import type { Item, PageDocument, SectionGroup } from "./types";
-import { fromDocument, toDocument } from "./document";
+import { fromDocument, toDocument, withPlaceIds } from "./document";
 import { templateKeyOf } from "./templates";
 import { byCodeUnit, isRecord } from "./json";
 import { customSectionPath, customSectionTypeOf, type CustomSectionType } from "./customSections";
@@ -16,16 +16,18 @@ import {
   type DesignerSavePage,
 } from "./designerSave";
 import { storefrontPage } from "./preview";
+import { parseSaveConflict, SaveConflictError } from "./saveConflict";
 import { storeMenusUrl } from "./storeMenus";
 import { previewCodeBody, previewCodeUrl, previewUserIds, previewUsers, readPreviewCode, type PreviewUser } from "./previewUsers";
 import { parseThemeStatus, publishThemeUrl, type ThemeStatus } from "./themePublication";
 import { checkBody, checkPaletteUrl, generateBody, generatePaletteUrl, parseCheck, parseGenerated, type GeneratedPalettes, type PaletteCheck } from "./paletteContrast";
 import type { PaletteTokens } from "./previewMessages";
 import type { ThemeLook } from "./themeLook";
+import { deleteTemplateUrl, parseDeletion, parseReferences, type TemplateDeletion, type TemplateReference } from "./templateDelete";
 
 // The generated client types the content endpoints as void, so these calls are written by hand.
 
-async function call(url: string, init: RequestInit = {}) {
+export async function call(url: string, init: RequestInit = {}) {
   const res = await fetch(url, init);
   if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ""));
   return res;
@@ -218,6 +220,12 @@ export async function hasCatalog(storeId: string, hash: string): Promise<boolean
   return !!(await find(catalogUrl({ storeId, hash })));
 }
 
+/** The store's current catalog, the one uploaded last, as the server stores it; undefined when the store has none. */
+export async function currentCatalog(storeId: string): Promise<unknown> {
+  const res = await find(catalogUrl({ storeId }));
+  return res && jsonOf(res);
+}
+
 /** The server names the catalog by the SHA-256 of this exact text. */
 export async function uploadCatalog(storeId: string, catalog: string) {
   await call(catalogUrl({ storeId }), { method: "PUT", headers: { "Content-Type": "application/json" }, body: catalog });
@@ -258,6 +266,23 @@ async function findLiveThemeFile(storeId: string, path: string): Promise<unknown
   return res && jsonOf(res);
 }
 
+export class TemplateInUseError extends Error {
+  constructor(readonly references: TemplateReference[]) {
+    super("The template is in use");
+  }
+}
+
+export async function deleteTemplate(storeId: string, key: string, eTag: string): Promise<TemplateDeletion> {
+  const res = await fetch(deleteTemplateUrl(storeId, key, eTag), { method: "DELETE" });
+  if (res.status === 409) {
+    const body = await res.json().catch(() => undefined);
+    const references = parseReferences(body);
+    if (references.length) throw new TemplateInUseError(references);
+  }
+  if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ""));
+  return parseDeletion(await res.json().catch(() => undefined), key);
+}
+
 export async function themeStatus(storeId: string): Promise<ThemeStatus> {
   return parseThemeStatus(await (await call(`/api/site-builder/theme/status?${new URLSearchParams({ storeId })}`)).json());
 }
@@ -271,7 +296,7 @@ export async function loadSectionGroup(storeId: string, theme: string, group: Se
   const file = await loadThemeFile(storeId, groupPath(theme, group));
   const content = file.content as { content?: unknown } | undefined;
   if (content === undefined) return { eTag: file.eTag };
-  return { items: Array.isArray(content?.content) ? (content.content as Item[]) : [], eTag: file.eTag };
+  return { items: Array.isArray(content?.content) ? withPlaceIds(content.content as Item[]) : [], eTag: file.eTag };
 }
 
 export const sectionGroupFiles = (
@@ -284,21 +309,28 @@ export const sectionGroupFiles = (
     return { path, eTag: eTags[path] ?? "", content: { type: group, name: group === "header" ? "Header" : "Footer", content } };
   });
 
+/** A 412 that tells what was saved meanwhile throws a {@link SaveConflictError}. */
 export async function saveDesigner(
   storeId: string,
-  save: { page?: DesignerSavePage; themeFiles: DesignerSaveFile[] },
+  save: { page?: DesignerSavePage; themeFiles: DesignerSaveFile[]; merge?: boolean },
   catalogHash?: string,
 ): Promise<DesignerSaveResult> {
   if (save.themeFiles.length && !catalogHash) throw new CatalogPendingError();
-  const res = await call(designerSaveUrl(storeId, catalogHash), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(designerSaveBody(save)),
-  });
+  let res: Response;
+  try {
+    res = await call(designerSaveUrl(storeId, catalogHash), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(designerSaveBody(save)),
+    });
+  } catch (e) {
+    const conflict = e instanceof ApiError && e.status === 412 ? parseSaveConflict(e.body) : undefined;
+    throw conflict ? new SaveConflictError(conflict) : e;
+  }
   return ((await res.json().catch(() => ({}))) ?? {}) as DesignerSaveResult;
 }
 
-/** A file never published keeps its draft, its only copy. */
+/** A theme file never published is deleted with its draft, its only copy. */
 export async function discardDesigner(storeId: string, discard: { page?: DesignerDiscardPage; themeFiles: string[] }) {
   await call(designerDiscardUrl(storeId), {
     method: "POST",
@@ -434,6 +466,20 @@ export function filePreviewUrl(page: FilePage, git: boolean, storefront?: { url?
   const raw = `${page.storeId}::${page.type || "pages"}::${path}${draft && !path.endsWith("-draft") ? "-draft" : ""}`;
   const id = btoa(Array.from(new TextEncoder().encode(raw), (byte) => String.fromCharCode(byte)).join("")).replace(/=/g, "-");
   url.searchParams.set("pageId", id);
+  return url.toString();
+}
+
+export const previewPageLinkUrl = "/api/site-builder/preview-auth/page-link";
+
+/** The storefront's preview page shows a draft only for a page id the server signed, so the page's own id is swapped for one. */
+export async function signPreviewUrl(storeId: string, href: string): Promise<string> {
+  const url = new URL(href);
+  const pageId = url.searchParams.get("pageId");
+  if (!pageId) return href;
+  const res = await call(previewPageLinkUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, pageId }) });
+  const body = (await jsonOf(res)) as { pageId?: string };
+  if (!body?.pageId) throw new ApiError(res.status, "The server gave no preview link.");
+  url.searchParams.set("pageId", body.pageId);
   return url.toString();
 }
 

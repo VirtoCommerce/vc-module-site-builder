@@ -49,7 +49,7 @@ public class CustomSectionValidator(
         ObjectType,
     ];
 
-    private static readonly string[] TextKeys = ["label", "info", "placeholder"];
+    private static readonly string[] TextKeys = ["label", "info", "placeholder", "tab"];
 
     private static readonly HashSet<string> TypeKeys = new(StringComparer.Ordinal)
     {
@@ -357,10 +357,9 @@ public class CustomSectionValidator(
             check.AddError($"{setting} has a key a custom section's setting does not take, '{Quote(key)}'");
         }
 
-        // the designer shows these as they are
-        foreach (var key in TextKeys.Where(x => field[x] is { Type: not (JTokenType.String or JTokenType.Null) }))
+        foreach (var key in TextKeys.Where(x => !IsText(field[x])))
         {
-            check.AddError($"{setting} has {(key == "info" ? "an" : "a")} {key} that is not a text");
+            check.AddError($"{setting} has {(key == "info" ? "an" : "a")} {key} that is not a text, or a text per language");
         }
     }
 
@@ -431,9 +430,9 @@ public class CustomSectionValidator(
             {
                 check.AddError($"{setting} is a select without a list of options, each with a value");
             }
-            else if (options.Any(x => x["label"] is { Type: not (JTokenType.String or JTokenType.Null) }))
+            else if (options.Any(x => !IsText(x["label"])))
             {
-                check.AddError($"{setting} has an option with a label that is not a text");
+                check.AddError($"{setting} has an option with a label that is not a text, or a text per language");
             }
         }
         else if (field["options"] != null)
@@ -633,6 +632,13 @@ public class CustomSectionValidator(
     };
 
     private static bool IsNameText(string text) => !string.IsNullOrWhiteSpace(text) && text.Length <= MaxNameLength;
+
+    private static bool IsText(JToken text) => text switch
+    {
+        null or { Type: JTokenType.String or JTokenType.Null } => true,
+        JObject translations => ThemeTranslations.IsTranslation(translations),
+        _ => false,
+    };
 
     private static bool IsSettingOption(JToken option) =>
         option is JObject { } item && item["value"] is JValue { Type: JTokenType.String or JTokenType.Integer or JTokenType.Float };

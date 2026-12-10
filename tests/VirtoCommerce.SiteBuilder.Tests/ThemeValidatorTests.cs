@@ -35,6 +35,224 @@ public class ThemeValidatorTests
     }
 
     [Fact]
+    public void Validate_ItemTheLiveFileHolds_IsAccepted()
+    {
+        // A plugin's types leave the catalog when the plugin is off, and its sections stay in the theme until it is back.
+        var catalog = JObject.Parse("""{ "sections": { "banner": {}, "site-header": {} }, "blocks": {}, "shared": {} }""");
+        var template = JObject.Parse("""
+            { "settings": {}, "content": [
+              { "id": "a", "type": "banner" },
+              { "id": "p", "type": "sample-plugin-promo", "title": "Sale", "blocks": [ { "id": "b", "type": "banner" } ] } ] }
+            """);
+        var header = JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header", "sticky": true, "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }""");
+        var source = Source(templates: new() { ["product"] = template }, header: header);
+        source.Live = Source(
+            templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "title": "Sale" } ] }""") },
+            header: JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }"""));
+
+        Assert.Empty(_validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_ItemTheLiveFileHoldsMovedWithinTheFile_IsAccepted()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "site-header": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(header: JObject.Parse("""
+            { "content": [
+              { "id": "p", "type": "sample-plugin-bar" },
+              { "id": "h1", "type": "site-header", "blocks": [] },
+              { "id": "h2", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }
+            """));
+        source.Live = Source(header: JObject.Parse("""
+            { "content": [
+              { "id": "h1", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] },
+              { "id": "h2", "type": "site-header" },
+              { "id": "p", "type": "sample-plugin-bar" } ] }
+            """));
+
+        Assert.Empty(_validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_NewItemOfATypeTheLiveFileHolds_IsRefused()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(templates: new()
+        {
+            ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" }, { "id": "p2", "type": "sample-plugin-promo" } ] }"""),
+        });
+        source.Live = Source(templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" } ] }""") });
+
+        Assert.Equal(["templates/product.json: 'p2' has a type the storefront does not have, 'sample-plugin-promo'"], _validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_ItemTheLiveFileHoldsWithASettingChanged_IsRefused()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(templates: new()
+        {
+            ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "text": "<img src=x onerror=alert(1)>" } ] }"""),
+        });
+        source.Live = Source(templates: new()
+        {
+            ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "text": "Sale" } ] }"""),
+        });
+
+        Assert.Equal(["templates/product.json: 'p' has a type the storefront does not have, 'sample-plugin-promo'"], _validator.Validate(source, catalog));
+    }
+
+    [Theory]
+    [InlineData("""{ "id": "p", "type": "sample-plugin-promo", "tags": [ "a", "b" ] }""")]
+    [InlineData("""{ "id": "p", "type": "sample-plugin-promo", "title": "Sale", "tags": [ "a" ] }""")]
+    [InlineData("""{ "id": "p", "type": "sample-plugin-promo", "title": "Sale", "tags": [ "a", "b", "c" ] }""")]
+    public void Validate_ItemTheLiveFileHoldsWithASettingOrAListEntryRemovedOrAdded_IsRefused(string item)
+    {
+        var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(templates: new() { ["product"] = JObject.Parse($$"""{ "settings": {}, "content": [ {{item}} ] }""") });
+        source.Live = Source(templates: new()
+        {
+            ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "title": "Sale", "tags": [ "a", "b" ] } ] }"""),
+        });
+
+        Assert.Equal(["templates/product.json: 'p' has a type the storefront does not have, 'sample-plugin-promo'"], _validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_ItemTheLiveFileHoldsPlacedTwice_IsRefusedTheSecondTime()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "site-header": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(
+            templates: new()
+            {
+                ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" }, { "id": "p", "type": "sample-plugin-promo" } ] }"""),
+            },
+            header: JObject.Parse("""
+                { "content": [
+                  { "id": "h1", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] },
+                  { "id": "h2", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }
+                """));
+        source.Live = Source(
+            templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" } ] }""") },
+            header: JObject.Parse("""{ "content": [ { "id": "h1", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }"""));
+
+        Assert.Equal(
+            [
+                "templates/product.json: 'p' has a type the storefront does not have, 'sample-plugin-promo'",
+                "sections/header-group.json: 'x' has a type the storefront does not have, 'sample-plugin-badge'",
+            ],
+            _validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_BlockTheLiveFileHoldsInsideABlock_IsAccepted()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "site-header": {} }, "blocks": { "banner": {} }, "shared": {} }""");
+        const string header = """{ "content": [ { "id": "h", "type": "site-header", "blocks": [ { "id": "b", "type": "banner", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] } ] }""";
+        var source = Source(header: JObject.Parse(header));
+        source.Live = Source(header: JObject.Parse(header));
+
+        Assert.Empty(_validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_ItemTheLiveFileHoldsMovedToAnotherFile_IsRefused()
+    {
+        var catalog = JObject.Parse("""{ "sections": {}, "blocks": {}, "shared": {} }""");
+        var source = Source(header: JObject.Parse("""{ "content": [] }"""), footer: JObject.Parse("""{ "content": [ { "id": "p", "type": "sample-plugin-bar" } ] }"""));
+        source.Live = Source(header: JObject.Parse("""{ "content": [ { "id": "p", "type": "sample-plugin-bar" } ] }"""));
+
+        Assert.Equal(["sections/footer-group.json: 'p' has a type the storefront does not have, 'sample-plugin-bar'"], _validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_ItemTheLiveFileHoldsWithItsNumberWrittenWithoutAFraction_IsAccepted()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(templates: new()
+        {
+            ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "columns": 3, "ratio": [ 1, 1.5 ] } ] }"""),
+        });
+        source.Live = Source(templates: new()
+        {
+            ["product"] = ThemeJson.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "columns": 3.0, "ratio": [ 1.0, 1.5 ] } ] }"""),
+        });
+
+        Assert.Empty(_validator.Validate(source, catalog));
+    }
+
+    [Theory]
+    [InlineData("3.5")]
+    [InlineData("\"3\"")]
+    public void Validate_ItemTheLiveFileHoldsWithAnotherNumber_IsRefused(string liveColumns)
+    {
+        var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(templates: new()
+        {
+            ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "columns": 3 } ] }"""),
+        });
+        source.Live = Source(templates: new()
+        {
+            ["product"] = ThemeJson.Parse($$"""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo", "columns": {{liveColumns}} } ] }"""),
+        });
+
+        Assert.Equal(["templates/product.json: 'p' has a type the storefront does not have, 'sample-plugin-promo'"], _validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_SectionTheLiveFileHoldsAsABlock_IsRefused()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "site-header": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(header: JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header" }, { "id": "x", "type": "sample-plugin-badge" } ] }"""));
+        source.Live = Source(header: JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header", "blocks": [ { "id": "x", "type": "sample-plugin-badge" } ] } ] }"""));
+
+        Assert.Equal(["sections/header-group.json: 'x' has a type the storefront does not have, 'sample-plugin-badge'"], _validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_TypeTheChangeBringsIn_IsRefused()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
+        var source = Source(
+            templates: new()
+            {
+                ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" }, { "id": "t", "type": "sample-plugin-promp" } ] }"""),
+                ["page"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "q", "type": "sample-plugin-promo" } ] }"""),
+            });
+        source.Live = Source(templates: new() { ["product"] = JObject.Parse("""{ "settings": {}, "content": [ { "id": "p", "type": "sample-plugin-promo" } ] }""") });
+
+        Assert.Equal(
+            [
+                "templates/product.json: 't' has a type the storefront does not have, 'sample-plugin-promp'",
+                "templates/page.json: 'q' has a type the storefront does not have, 'sample-plugin-promo'",
+            ],
+            _validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_CustomTypeTheLiveFileHolds_IsStillRefused()
+    {
+        var catalog = JObject.Parse("""{ "sections": { "banner": {} }, "blocks": {}, "shared": {} }""");
+        var template = JObject.Parse("""{ "settings": {}, "content": [ { "id": "s1", "type": "custom-old" } ] }""");
+        var source = Source(templates: new() { ["product"] = template });
+        source.Live = Source(templates: new() { ["product"] = template.DeepClone() });
+
+        Assert.Equal(["templates/product.json: 's1' has a type the storefront does not have, 'custom-old'"], _validator.Validate(source, catalog));
+    }
+
+    [Fact]
+    public void Validate_KnownTypeTheLiveFileHolds_IsCheckedAgainstTheCatalog()
+    {
+        var header = JObject.Parse("""{ "content": [ { "id": "h", "type": "site-header", "blocks": [ { "id": "b", "type": "banner", "size": "xl" } ] } ] }""");
+        var source = Source(header: header);
+        source.Live = Source(header: header.DeepClone());
+
+        Assert.Equal(
+            ["sections/header-group.json: 'b' has a value in 'size' the storefront does not have, 'xl'"],
+            _validator.Validate(source, CatalogWithBlockAsSection));
+    }
+
+    [Fact]
     public void Validate_ValuesOfClosedSets_ReturnsAnErrorForEachValueTheCatalogLacks()
     {
         var catalog = JObject.Parse("""

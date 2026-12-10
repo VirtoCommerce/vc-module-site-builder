@@ -1,4 +1,4 @@
-import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "./types";
+import { SCHEMA_KINDS, type Field, type Item, type PageDocument, type Schemas, type SectionGroup, type Selection } from "./types";
 import type { SharedBoundary } from "./document";
 import { isRecord, isText, isTextList } from "./json";
 import { rulesOf, type TemplateRules } from "./rules";
@@ -131,7 +131,8 @@ export type PreviewEvent =
   | { type: "resolved"; resolved: Resolved }
   | { type: "authRenew"; userId: string };
 
-const SCHEMA_KINDS = ["sections", "blocks", "shared", "objects"] as const;
+const isSchemas = (data: unknown): data is Schemas & Record<string, unknown> =>
+  isRecord(data) && SCHEMA_KINDS.every((kind) => isRecord(data[kind])) && (data.templates === undefined || isRecord(data.templates));
 
 const isCondition = (value: unknown): value is ConditionDescriptor =>
   isRecord(value) && isText(value.name) && isTextList(value.pageTypes) && (value.label === undefined || typeof value.label === "string") && isRecord(value.value);
@@ -142,9 +143,8 @@ export function parseLoaded(data: unknown): Loaded | "unsupported" | undefined {
   const { protocol: _protocol, capabilities, conditions, builtInTemplates, ...catalog } = data;
   const tokens = catalog.paletteTokens;
   if (
+    !isSchemas(catalog) ||
     !isText(catalog.hash) ||
-    !SCHEMA_KINDS.every((kind) => isRecord(catalog[kind])) ||
-    (catalog.templates !== undefined && !isRecord(catalog.templates)) ||
     !isRecord(tokens) ||
     !isTextList(tokens.light) ||
     !isTextList(tokens.dark) ||
@@ -164,6 +164,11 @@ export function parseLoaded(data: unknown): Loaded | "unsupported" | undefined {
     paletteTokens: { light: tokens.light, dark: tokens.dark },
     styleTokens: readStyleTokens(catalog.styleTokens),
   };
+}
+
+/** A catalog the server stored from an earlier `loaded`, with the storefront's hash of it; undefined for anything else. */
+export function parseStoredCatalog(data: unknown): (Schemas & { hash?: string }) | undefined {
+  return isSchemas(data) && (data.hash === undefined || isText(data.hash)) ? (data as Schemas & { hash?: string }) : undefined;
 }
 
 const templateChoice = (data: Record<string, unknown>): TemplateChoice | undefined =>
@@ -341,6 +346,8 @@ export function rulesPick(resolved: Resolved, rules: TemplateRules | undefined):
 export interface CatalogApi {
   has(storeId: string, hash: string): Promise<boolean>;
   upload(storeId: string, catalog: string): Promise<void>;
+  /** The storefront's hash of the catalog the server holds as current, as far as the caller knows: another one replaces it. */
+  current?: string;
 }
 
 /** Of each store, the storefront's hash of a catalog and the server's name for it. */
@@ -352,24 +359,29 @@ async function sha256(text: string): Promise<string> {
 }
 
 /**
- * The server checks the theme against this catalog, under the SHA-256 of the text uploaded, which this answers. A failed upload is
- * retried on the next `loaded`.
+ * The server checks the theme against this catalog, under the SHA-256 of the text uploaded, which this answers. A catalog other than the
+ * current one is uploaded even when the server has it, which makes it current. `settled` is false when an upload failed other than for want
+ * of permission: the catalog is not current then, and the next `loaded` tries again.
  */
-export async function ensureCatalog(storeId: string, catalog: Catalog, api: CatalogApi, known = knownCatalogs): Promise<string> {
+export async function ensureCatalog(storeId: string, catalog: Catalog, api: CatalogApi, known = knownCatalogs): Promise<{ hash: string; settled: boolean }> {
   const hashes = known.get(storeId) ?? new Map<string, string>();
   known.set(storeId, hashes);
+  const replaces = api.current !== undefined && api.current !== catalog.hash;
   const knownHash = hashes.get(catalog.hash);
-  if (knownHash) return knownHash;
+  if (knownHash && !replaces) return { hash: knownHash, settled: true };
   // the server reads a custom type from the theme, so one storefront uploads one text whatever types the preview's draft holds
   const text = JSON.stringify({ ...catalog, sections: Object.fromEntries(Object.entries(catalog.sections).filter(([, schema]) => !schema.custom)) });
   const hash = await sha256(text);
   try {
-    if (!(await api.has(storeId, hash))) await api.upload(storeId, text);
+    if (replaces || !(await api.has(storeId, hash))) await api.upload(storeId, text);
     hashes.set(catalog.hash, hash);
   } catch (e) {
     // An editor without the update permission leaves the upload to one who has it.
-    if ((e as { status?: unknown } | undefined)?.status === 403) hashes.set(catalog.hash, hash);
-    else console.warn("[site-builder] The storefront's schema catalog was not uploaded; it is tried again when the preview reloads", e);
+    if ((e as { status?: unknown } | undefined)?.status !== 403) {
+      console.warn("[site-builder] The storefront's schema catalog was not uploaded; it is tried again when the preview reloads", e);
+      return { hash, settled: false };
+    }
+    hashes.set(catalog.hash, hash);
   }
-  return hash;
+  return { hash, settled: true };
 }

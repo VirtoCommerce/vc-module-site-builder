@@ -16,6 +16,12 @@ export type BrandField = keyof Brand;
 
 export const BRAND_FIELDS: BrandField[] = ["logoUrl", "secondaryLogoUrl", "faviconUrl"];
 
+export const BRAND_LABELS: Record<BrandField, { label: string; hint: string }> = {
+  logoUrl: { label: "SITE_BUILDER.DESIGNER.THEME.LOGO", hint: "SITE_BUILDER.DESIGNER.THEME.LOGO_HINT" },
+  secondaryLogoUrl: { label: "SITE_BUILDER.DESIGNER.THEME.SECONDARY_LOGO", hint: "SITE_BUILDER.DESIGNER.THEME.SECONDARY_LOGO_HINT" },
+  faviconUrl: { label: "SITE_BUILDER.DESIGNER.THEME.FAVICON", hint: "SITE_BUILDER.DESIGNER.THEME.FAVICON_HINT" },
+};
+
 /** A token left out keeps the storefront preset's color. */
 export interface Palette {
   light: Record<string, string>;
@@ -65,15 +71,15 @@ export const brandFile = (brand: Brand): Brand =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function fileContent(look: ThemeLook, part: LookPart) {
+export function lookFileContent(look: ThemeLook, part: LookPart) {
   if (part === "brand") return brandFile(look.brand);
   return part === "styles" ? stylesFile(look.styles) : look[part];
 }
 
 export function lookFiles(theme: string, look: ThemeLook, saved: ThemeLook): { part: LookPart; file: Omit<DesignerSaveFile, "eTag"> }[] {
-  return LOOK_PARTS.filter((part) => !same(fileContent(look, part), fileContent(saved, part))).map((part) => ({
+  return LOOK_PARTS.filter((part) => !same(lookFileContent(look, part), lookFileContent(saved, part))).map((part) => ({
     part,
-    file: { path: THEME_FILES[LOOK_FILES[part]](theme), content: fileContent(look, part) },
+    file: { path: THEME_FILES[LOOK_FILES[part]](theme), content: lookFileContent(look, part) },
   }));
 }
 

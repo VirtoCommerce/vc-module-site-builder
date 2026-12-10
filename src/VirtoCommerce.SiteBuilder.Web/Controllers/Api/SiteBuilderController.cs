@@ -301,7 +301,8 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
 
             try
             {
-                var parsed = JsonConvert.DeserializeObject<List<SaveFileModel>>(value.Files);
+                // a string that looks like a date stays as sent, as the other parsers of theme content keep it
+                var parsed = JsonConvert.DeserializeObject<List<SaveFileModel>>(value.Files, new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
                 files = parsed ?? [];
                 return parsed != null;
             }
@@ -368,7 +369,7 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
         [ProducesResponseType(typeof(DesignerSaveResult), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+        [ProducesResponseType(typeof(DesignerSaveConflict), StatusCodes.Status412PreconditionFailed)]
         [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
         public async Task<ActionResult<DesignerSaveResult>> SaveDesignerChanges([FromQuery] string storeId, [FromBody] DesignerSaveRequest value,
             [FromQuery] string catalogHash = null)

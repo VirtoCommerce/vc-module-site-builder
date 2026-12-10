@@ -38,7 +38,8 @@ public class ThemePublisher(
     ILogger<ThemePublisher> logger,
     ISiteBuilderContentGuard contentGuard,
     IThemePaletteService themePaletteService,
-    ICustomSectionValidator customSectionValidator) : IThemePublisher
+    ICustomSectionValidator customSectionValidator,
+    IThemeTemplatePageReferenceService templatePageReferenceService) : IThemePublisher
 {
     private const string PaletteTokensKey = "paletteTokens";
 
@@ -80,7 +81,10 @@ public class ThemePublisher(
         var source = await GetThemeSourceAsync(storage, includeDrafts: true);
         var result = AbstractTypeFactory<ThemePublicationPreview>.TryCreateInstance();
         result.Drafts = GetDraftVersions(storeId, storage, source);
-        var errors = ValidateThemeSource(source, catalog, includeDrafts: true).Concat(ValidateCustomSections(source, catalog)).ToList();
+        var errors = ValidateThemeSource(source, catalog, includeDrafts: true)
+            .Concat(ValidateCustomSections(source, catalog))
+            .Concat(await ValidateDeletedTemplatesAsync(storeId, source, cancellationToken))
+            .ToList();
         if (errors.Count > 0)
         {
             throw new ThemeValidationException([.. errors]);
@@ -105,26 +109,20 @@ public class ThemePublisher(
         return result;
     }
 
-    public virtual Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken = default)
+    public virtual async Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        return distributedLock.ExecuteAsync(
-            ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
-            {
-                var storage = await themeStorageFactory.OpenAsync(storeId);
-                if (await storage.GetCurrentPublicationAsync() is { } publication)
-                {
-                    return publication;
-                }
+        var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
+        var storage = await themeStorageFactory.OpenAsync(storeId);
 
-                // Live files may predate the storefront schemas, so only their shape is validated.
-                var currentCatalog = await schemaCatalogService.GetAsync(storeId, hash: null, lockToken);
-                var catalog = currentCatalog == null ? null : ThemeJson.ParseObject(currentCatalog);
-                var result = await PublishUnderLockAsync(storeId, catalog, catalogHash: null, includeDrafts: false, expectedVersions: null, lockToken, cancellationToken);
+        // read without the theme lock: nothing is written, and a publication meanwhile resets the cache the snapshot is kept in
+        var catalog = await GetCurrentCatalogAsync(storeId, cancellationToken);
+        var source = await GetThemeSourceAsync(storage, includeDrafts: false);
+        // Live files may predate the storefront schemas, so only their shape is validated.
+        CheckThemeSource(storeId, source, catalog, catalogHash: null, includeDrafts: false);
 
-                return result.Publication;
-            },
-            cancellationToken: cancellationToken);
+        var languages = store.Languages?.ToList() ?? [];
+        return themeSnapshotBuilder.Build(source, catalog, catalogHash: null, languages, store.GetThemeDefaultLanguage(), ThemeSnapshot.UnpublishedPublication,
+            DateTime.UtcNow);
     }
 
     public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
@@ -135,6 +133,7 @@ public class ThemePublisher(
         result.Publication = await storage.GetCurrentPublicationAsync();
         result.Drafts = await GetDraftsAsync(storage);
         result.NewDrafts = await GetNewDraftsAsync(storage, result.Drafts);
+        result.DeletedDrafts = await GetDeletedDraftsAsync(storage, result.Drafts);
 
         return result;
     }
@@ -143,17 +142,22 @@ public class ThemePublisher(
     {
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
 
+        var storage = await themeStorageFactory.OpenAsync(storeId);
         var source = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
+        source.Live = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         foreach (var (file, content) in files)
         {
             AddThemeFile(source, file, content);
+            if (PlacesSections(file))
+            {
+                AddThemeFile(source.Live, file, await ReadThemeFileAsync(storage, source.Live, file, includeDrafts: false));
+            }
         }
 
         // the validator counts the source's custom types in place of the catalog's, so a type a file places is read as the theme holds it
         var placed = files.Values.SelectMany(ThemeCustomSections.GetPlacedTypes).Where(x => !source.CustomSections.ContainsKey(x)).ToHashSet(StringComparer.Ordinal);
         if (placed.Count > 0)
         {
-            var storage = await themeStorageFactory.OpenAsync(storeId);
             // only the folder's own types are read, so what the files name costs no read of a type the theme does not hold
             foreach (var file in (await GetCustomSectionTypesAsync(storage)).Where(placed.Contains).Select(ThemeStorage.GetCustomSectionFile))
             {
@@ -162,6 +166,7 @@ public class ThemePublisher(
             }
         }
 
+        GuardLiveFiles(source, ThemeCustomSections.AddToCatalog(catalog, source.CustomSections));
         var errors = themeValidator.Validate(source, catalog);
         if (errors.Count > 0)
         {
@@ -181,20 +186,7 @@ public class ThemePublisher(
         var source = await GetThemeSourceAsync(storage, includeDrafts);
         // before the drafts are sanitized: a version is of the draft as it is stored
         CheckDraftVersions(expectedVersions, GetDraftVersions(storeId, storage, source));
-        var validationCatalog = catalogHash == null ? null : catalog;
-        if (catalogHash == null)
-        {
-            LeaveOutFailingCustomSections(storeId, source, catalog);
-        }
-
-        // a first publication has left out what fails, so a second pass, whose verdict could differ, would only fail it
-        IList<string> customSectionErrors = catalogHash == null ? [] : ValidateCustomSections(source, catalog);
-
-        var errors = ValidateThemeSource(source, validationCatalog, includeDrafts).Concat(customSectionErrors).ToList();
-        if (errors.Count > 0)
-        {
-            throw new ThemeValidationException([.. errors]);
-        }
+        CheckThemeSource(storeId, source, catalog, catalogHash, includeDrafts, await ValidateDeletedTemplatesAsync(storeId, source, cancellationToken));
 
         var languages = store.Languages?.ToList() ?? [];
         var defaultLanguage = store.GetThemeDefaultLanguage();
@@ -230,6 +222,8 @@ public class ThemePublisher(
                 await RemovePublicationAsync(storeId, storage, publication);
             }
 
+            // a store with no publication yet is answered from its live files, which a read may have caught half written
+            ThemeSnapshotCacheRegion.ExpireTokenForKey(storeId, propagate: true);
             throw;
         }
 
@@ -243,19 +237,67 @@ public class ThemePublisher(
         return result;
     }
 
+    /// <summary>Without a catalog hash, as for the live files, the custom sections that fail are left out of <paramref name="source"/>.</summary>
+    /// <exception cref="ThemeValidationException">The source fails the checks.</exception>
+    private void CheckThemeSource(string storeId, ThemeSource source, JObject catalog, string catalogHash, bool includeDrafts,
+        IList<string> deletedTemplateErrors = null)
+    {
+        var validationCatalog = catalogHash == null ? null : catalog;
+        if (catalogHash == null)
+        {
+            LeaveOutFailingCustomSections(storeId, source, catalog);
+        }
+
+        // the live files have left out what fails, so a second pass, whose verdict could differ, would only fail it
+        IList<string> customSectionErrors = catalogHash == null ? [] : ValidateCustomSections(source, catalog);
+
+        var errors = ValidateThemeSource(source, validationCatalog, includeDrafts)
+            .Concat(customSectionErrors)
+            .Concat(deletedTemplateErrors ?? [])
+            .ToList();
+        if (errors.Count > 0)
+        {
+            throw new ThemeValidationException([.. errors]);
+        }
+    }
+
     /// <summary>Also sanitizes the HTML of the files, see <see cref="GuardThemeSource"/>.</summary>
     protected virtual IList<string> ValidateThemeSource(ThemeSource source, JObject catalog, bool includeDrafts)
     {
         var themeCatalog = catalog == null ? null : ThemeCustomSections.AddToCatalog(catalog, source.CustomSections);
+        GuardLiveFiles(source, themeCatalog);
         var errors = GuardThemeSource(source, themeCatalog)
             .Concat(themeValidator.Validate(source, catalog));
 
-        // A palette and styles are refused when they are published: live ones that fail stay live whatever else is published, and a
-        // first publication puts the live files out as they are.
+        // A palette and styles are refused when they are published: live ones that fail stay live whatever else is published, as they are
+        // in the snapshot of the live files.
         return (includeDrafts && HasPaletteDraft(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
             .Concat(includeDrafts && source.Drafts.ContainsKey(ThemeStorage.StylesFile) ? ValidateStyles(source, catalog) : [])
             .Concat(includeDrafts ? ValidateSectionColors(source) : [])
             .ToList();
+    }
+
+    /// <summary>
+    /// A template the publication deletes must be named by no rule it puts live and by no page of the store, as a page or a rule naming it would
+    /// get the default template without a word; one the storefront has built in may stay named.
+    /// </summary>
+    protected virtual async Task<IList<string>> ValidateDeletedTemplatesAsync(string storeId, ThemeSource source, CancellationToken cancellationToken)
+    {
+        var errors = new List<string>();
+        foreach (var key in source.DeletedTemplates.Where(x => !ThemeStorage.IsBuiltInTemplate(x)).Order(StringComparer.Ordinal))
+        {
+            var references = ThemeTemplateDeletion.FindRules(source.Rules, key)
+                .Concat(await templatePageReferenceService.FindAsync(storeId, key, cancellationToken))
+                .ToList();
+
+            if (references.Count > 0)
+            {
+                errors.Add($"{ThemeStorage.GetTemplateFile(key)}: the draft deletes the template, but these still name it: " +
+                           string.Join("; ", ThemeTemplateDeletion.DescribeListed(references)));
+            }
+        }
+
+        return errors;
     }
 
     /// <summary>Each type's own rules, and their size together.</summary>
@@ -263,10 +305,10 @@ public class ThemePublisher(
         ThemeCustomSections.GetErrors(customSectionValidator.ValidateTypes(source.CustomSections, source.CustomSections.Keys, catalog)).ToList();
 
     /// <summary>
-    /// A first publication puts the live files out as they are, and a failure keeps the store's storefront from any theme: custom section
-    /// types and styles that are not JSON are left out, and so is a type that fails against the current catalog or the content guard, or
-    /// uses the kit when there is none, as a shared component is, and so are the largest types until the rest fit the size and the count
-    /// the snapshot carries.
+    /// The snapshot of the live files answers the storefront before a first publication, and a failure keeps the storefront from any theme:
+    /// custom section types and styles that are not JSON are left out, and so is a type that fails against the current catalog or the
+    /// content guard, or uses the kit when there is none, as a shared component is, and so are the largest types until the rest fit the
+    /// size and the count the snapshot carries.
     /// </summary>
     protected virtual void LeaveOutFailingCustomSections(string storeId, ThemeSource source, JObject catalog)
     {
@@ -439,7 +481,7 @@ public class ThemePublisher(
             $"{file}: '{failure.Pair}' has a contrast of {failure.Ratio:0.##}:1 ({failure.Text} {failure.TextColor} on {failure.Background} {failure.BackgroundColor}), less than the {failure.MinimumRatio:0.##}:1 WCAG 2.2 AA asks for");
     }
 
-    /// <summary>Each draft by its path with the theme folder, at the version the designer reads it at.</summary>
+    /// <summary>Each draft by its path with the theme folder, at the version of the draft as it is stored.</summary>
     protected virtual IList<ThemeFileVersion> GetDraftVersions(string storeId, IThemeStorage storage, ThemeSource source)
     {
         return source.Drafts
@@ -448,6 +490,7 @@ public class ThemePublisher(
                 var version = AbstractTypeFactory<ThemeFileVersion>.TryCreateInstance();
                 version.Path = storage.GetPath(x.Key);
                 version.ETag = SiteBuilderContentVersion.CreateForThemeFile(storeId, version.Path, x.Value);
+                version.Deleted = ThemeTemplateDeletion.IsDeletion(x.Key, x.Value);
 
                 return version;
             })
@@ -520,6 +563,42 @@ public class ThemePublisher(
         return errors;
     }
 
+    /// <summary>
+    /// Sanitizes the live copies the validator compares the files with, as the files are sanitized, so that an item kept as it is live equals
+    /// its copy. What the guard finds in them refuses nothing: they are live already.
+    /// </summary>
+    protected virtual void GuardLiveFiles(ThemeSource source, JObject catalog)
+    {
+        if (source.Live == null)
+        {
+            return;
+        }
+
+        foreach (var (key, live) in source.Live.Templates)
+        {
+            GuardLive(ThemeStorage.GetTemplateFile(key), live, source.Templates.TryGetValue(key, out var document) ? document : null);
+        }
+
+        GuardLive(ThemeStorage.HeaderGroupFile, source.Live.Header, source.Header);
+        GuardLive(ThemeStorage.FooterGroupFile, source.Live.Footer, source.Footer);
+
+        // a file without a draft is live as the source holds it, and is sanitized with it
+        void GuardLive(string file, JToken live, JToken content)
+        {
+            if (live != null && !ReferenceEquals(live, content))
+            {
+                contentGuard.GuardThemeFile(file, live, catalog);
+            }
+        }
+    }
+
+    private async Task<JObject> GetCurrentCatalogAsync(string storeId, CancellationToken cancellationToken)
+    {
+        var catalog = await schemaCatalogService.GetAsync(storeId, hash: null, cancellationToken);
+
+        return catalog == null ? null : ThemeJson.ParseObject(catalog);
+    }
+
     protected virtual async Task<JObject> GetCatalogAsync(string storeId, string catalogHash, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(catalogHash))
@@ -537,14 +616,25 @@ public class ThemePublisher(
     {
         var source = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         source.ThemeName = storage.ThemeName;
+        source.Live = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
 
         foreach (var file in await GetThemeFilesAsync(storage))
         {
-            AddThemeFile(source, file, await ReadThemeFileAsync(storage, source, file, includeDrafts));
+            var content = await ReadThemeFileAsync(storage, source, file, includeDrafts);
+            AddThemeFile(source, file, content);
+            if (PlacesSections(file))
+            {
+                // a file without a draft is live as the source holds it
+                var live = source.Drafts.ContainsKey(file) ? await ReadThemeFileAsync(storage, source.Live, file, includeDrafts: false) : content;
+                AddThemeFile(source.Live, file, live);
+            }
         }
 
         return source;
     }
+
+    /// <summary>A template, the header or the footer: a file whose sections the validator checks against the catalog.</summary>
+    protected virtual bool PlacesSections(string file) => GetTemplateKey(file) != null || ThemeCustomSections.IsSectionGroupFile(file);
 
     protected virtual async Task<IList<string>> GetThemeFilesAsync(IThemeStorage storage)
     {
@@ -622,12 +712,33 @@ public class ThemePublisher(
         return newDrafts;
     }
 
+    protected virtual async Task<IList<string>> GetDeletedDraftsAsync(IThemeStorage storage, IEnumerable<string> drafts)
+    {
+        var deleted = new List<string>();
+        foreach (var file in drafts.Where(x => GetTemplateKey(x) != null))
+        {
+            if (ThemeTemplateDeletion.IsDeletion(file, await storage.ReadAsync(storage.GetDraftPath(file))))
+            {
+                deleted.Add(file);
+            }
+        }
+
+        return deleted;
+    }
+
     protected virtual async Task<JToken> ReadThemeFileAsync(IThemeStorage storage, ThemeSource source, string file, bool includeDrafts)
     {
         var draft = includeDrafts ? await storage.ReadAsync(storage.GetDraftPath(file)) : null;
         if (draft != null)
         {
             source.Drafts[file] = draft;
+        }
+
+        // a deleted template is left out of the source, and its draft goes live as the removal of the live file
+        if (ThemeTemplateDeletion.IsDeletion(file, draft))
+        {
+            source.DeletedTemplates.Add(GetTemplateKey(file));
+            return null;
         }
 
         var content = draft ?? await storage.ReadAsync(file);
@@ -667,7 +778,14 @@ public class ThemePublisher(
         {
             cancellationToken.ThrowIfCancellationRequested();
             replaced.Add(new LiveFile(file, await storage.ReadAsync(file)));
-            await storage.WriteAsync(file, content);
+            if (ThemeTemplateDeletion.IsDeletion(file, content))
+            {
+                await storage.RemoveAsync([file]);
+            }
+            else
+            {
+                await storage.WriteAsync(file, content);
+            }
         }
     }
 
@@ -708,7 +826,7 @@ public class ThemePublisher(
         }
     }
 
-    /// <summary>A draft left behind holds what is live, so a failure does not fail the publication.</summary>
+    /// <summary>A draft left behind changes nothing when it is published again, so a failure does not fail the publication.</summary>
     protected virtual async Task RemoveDraftsAsync(string storeId, IThemeStorage storage, ICollection<string> files)
     {
         if (files.Count == 0)
@@ -722,7 +840,7 @@ public class ThemePublisher(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Could not remove the published drafts of theme {Theme} (store {StoreId}); they hold what is live.",
+            logger.LogWarning(ex, "Could not remove the published drafts of theme {Theme} (store {StoreId}); publishing them again changes nothing.",
                 storage.ThemeName, storeId);
         }
     }
@@ -734,7 +852,8 @@ public class ThemePublisher(
             {
                 var file = AbstractTypeFactory<PublishedThemeFile>.TryCreateInstance();
                 file.Path = storage.GetPath(x.Key);
-                file.Content = x.Value;
+                // a removed file has no content for the history to keep
+                file.Content = ThemeTemplateDeletion.IsDeletion(x.Key, x.Value) ? null : x.Value;
 
                 return file;
             })
@@ -748,7 +867,7 @@ public class ThemePublisher(
             return;
         }
 
-        var changedEntries = files.Select(x => CreateChangedEntry(x.Path, EntryState.Modified)).ToList();
+        var changedEntries = files.Select(x => CreateChangedEntry(x.Path, x.Content == null ? EntryState.Deleted : EntryState.Modified)).ToList();
         await eventPublisher.Publish(new SiteBuilderContentChangedEvent(ContentConstants.ContentTypes.Themes, changedEntries), cancellationToken);
 
         var record = ContentHistoryRecord.Create(ModuleConstants.GitHistory.PublishedSummary, Guid.NewGuid().ToString("N"), user);

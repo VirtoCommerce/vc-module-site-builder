@@ -50,6 +50,12 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     public static IReadOnlyList<string> PartFiles { get; } =
         [TemplateRulesFile, HeaderGroupFile, FooterGroupFile, BrandFile, SettingsDataFile, PaletteFile, DarkPaletteFile, StylesFile];
 
+    /// <summary>
+    /// The templates the storefront has whatever the theme holds: a rule or a page that names one gets it with no theme file, and its built-in
+    /// one when the theme's own is deleted.
+    /// </summary>
+    public static IReadOnlyList<string> BuiltInTemplates { get; } = ["product", "product.b2c", "category", "page"];
+
     public string ThemeName { get; } = themeName;
 
     /// <summary>
@@ -67,6 +73,8 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
         lockToken.IsCancellationRequested && !requestToken.IsCancellationRequested;
 
     public static bool IsTemplateKey(string key) => TemplateKeyPattern.IsMatch(key);
+
+    public static bool IsBuiltInTemplate(string key) => BuiltInTemplates.Contains(key, StringComparer.Ordinal);
 
     public static string GetTemplateFile(string key) => $"{TemplatesFolder}/{key}{JsonExtension}";
 

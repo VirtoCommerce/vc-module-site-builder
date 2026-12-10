@@ -21,12 +21,46 @@ public static class SiteBuilderPermalinkConflicts
             : "/" + permalink.Trim().TrimStart('/').ToLowerInvariant();
     }
 
+    /// <summary>The store and permalink a page competes for: a publication is locked and checked by them.</summary>
+    public static string GetPlace(GroupedSiteBuilderPage page)
+    {
+        return $"{page.StoreId?.ToLowerInvariant()}:{Normalize(page.Permalink)}";
+    }
+
     public static bool HasSamePermalink(GroupedSiteBuilderPage page, GroupedSiteBuilderPage other)
     {
         var permalink = Normalize(page.Permalink);
         return permalink != null &&
             permalink == Normalize(other.Permalink) &&
             string.Equals(page.StoreId, other.StoreId, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The settings that decide where and to whom the storefront shows a page differ: its store, permalink, language, organization,
+    /// visibility, user groups or dates. Changing them on a published page can make it replace another published page, as publishing it can.
+    /// </summary>
+    public static bool ChangesWhereShown(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
+    {
+        return ChangesAddress(page, changed) || ChangesAudience(page, changed) || ChangesDates(page, changed);
+    }
+
+    private static bool ChangesAddress(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
+    {
+        return !string.Equals(page.StoreId, changed.StoreId, StringComparison.OrdinalIgnoreCase) ||
+            Normalize(page.Permalink) != Normalize(changed.Permalink) ||
+            !AreSameOrBothAny(page.CultureName, changed.CultureName);
+    }
+
+    private static bool ChangesAudience(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
+    {
+        return !AreSameOrBothAny(page.OrganizationId, changed.OrganizationId) ||
+            page.Visibility != changed.Visibility ||
+            !GetUserGroups(page).SetEquals(GetUserGroups(changed));
+    }
+
+    private static bool ChangesDates(GroupedSiteBuilderPage page, GroupedSiteBuilderPage changed)
+    {
+        return page.StartDate != changed.StartDate || page.EndDate != changed.EndDate;
     }
 
     /// <summary>

@@ -107,6 +107,22 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_DryRunOfADeletedTemplate_CreditsTheRemovalToNoSaver()
+    {
+        const string alternate = "default/templates/product.with-video.json";
+        await SeedThemeAsync();
+        _storage.Files[Theme(alternate)] = Template("product-info");
+        _storage.Files[Theme(alternate + "-draft")] = ThemeTemplateDeletion.Tombstone;
+        var history = new AuthoredHistory();
+        history.Versions[alternate] = new ContentVersion { VersionId = "v1", Author = new ContentVersionAuthor { Name = "Bob", Login = "bob" }, Date = new DateTime(2026, 11, 1) };
+
+        var result = await Service(history: history).PublishAsync(DryRun(), User, Ct);
+
+        Assert.Null(result.Preview.Objects.Single(x => x.ObjectId == alternate).ChangedBy);
+        Assert.DoesNotContain($"The history records no author of the draft of {alternate}.", result.Preview.Warnings);
+    }
+
+    [Fact]
     public async Task PublishAsync_DryRunOfAStoreWithoutHistory_SaysWhoChangedTheDraftsIsNotKnown()
     {
         await SeedThemeAsync();
@@ -450,7 +466,7 @@ public class ThemeOperationServiceTests
     private ThemePublisher Publisher() =>
         new(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_themes), _lock, _storage, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
 
     private ThemeController Controller() =>
         new(Service(), new SchemaCatalogService(_themes), new ThemePaletteService(), new FakeAuthorizationService(true), RequestValidators.Stores(StoreId),

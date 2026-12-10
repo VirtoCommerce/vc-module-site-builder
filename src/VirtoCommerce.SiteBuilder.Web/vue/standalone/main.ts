@@ -9,8 +9,9 @@ import SharedComponents from "../src/modules/shared-components";
 import SiteBuilderDesigner from "../src/modules/pages/SiteBuilderDesigner.vue";
 import SiteBuilderGit from "../src/modules/pages/SiteBuilderGit.vue";
 import SiteBuilderGitHub from "../src/modules/pages/SiteBuilderGitHub.vue";
+import SiteBuilderMigration from "../src/modules/pages/SiteBuilderMigration.vue";
 
-const Designer = defineAppModule({ blades: { SiteBuilderDesigner, SiteBuilderGit, SiteBuilderGitHub } });
+const Designer = defineAppModule({ blades: { SiteBuilderDesigner, SiteBuilderGit, SiteBuilderGitHub, SiteBuilderMigration } });
 
 import "@vc-shell/framework/dist/index.css";
 

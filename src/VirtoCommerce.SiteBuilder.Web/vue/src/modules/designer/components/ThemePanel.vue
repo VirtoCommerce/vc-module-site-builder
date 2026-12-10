@@ -249,7 +249,7 @@ import * as api from "../api";
 import { PALETTE_CHECK_DEBOUNCE_MS, failureCount, failureRows, type PaletteCheck } from "../paletteContrast";
 import type { ThemeLookState } from "../useThemeLook";
 import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens } from "../previewMessages";
-import { BRAND_FIELDS, paletteFamilies, tokenLabel, type BrandField } from "../themeLook";
+import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel } from "../themeLook";
 import { brandField, isOverridden } from "../whiteLabeling";
 import { assetTypes } from "../assetTypes";
 import type { StyleTokens } from "../themeStyles";
@@ -265,11 +265,6 @@ const props = defineProps<{
 }>();
 
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
-const BRAND_LABELS: Record<BrandField, { label: string; hint: string }> = {
-  logoUrl: { label: "SITE_BUILDER.DESIGNER.THEME.LOGO", hint: "SITE_BUILDER.DESIGNER.THEME.LOGO_HINT" },
-  secondaryLogoUrl: { label: "SITE_BUILDER.DESIGNER.THEME.SECONDARY_LOGO", hint: "SITE_BUILDER.DESIGNER.THEME.SECONDARY_LOGO_HINT" },
-  faviconUrl: { label: "SITE_BUILDER.DESIGNER.THEME.FAVICON", hint: "SITE_BUILDER.DESIGNER.THEME.FAVICON_HINT" },
-};
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);

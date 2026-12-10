@@ -185,8 +185,17 @@ public class ThemeDraftService(
         return new ThemeDraft(storage, file, await storage.ReadAsync(file));
     }
 
-    protected virtual async Task<string> ReadEditedAsync(ThemeDraft draft) =>
-        draft.Content ?? await draft.Storage.ReadAsync(draft.Storage.GetLivePath(draft.File));
+    /// <summary>A template whose draft deletes it reads as no file: a save over it writes the template again.</summary>
+    protected virtual async Task<string> ReadEditedAsync(ThemeDraft draft)
+    {
+        var file = draft.Storage.GetLivePath(draft.File);
+        if (ThemeTemplateDeletion.IsDeletion(file, draft.Content))
+        {
+            return null;
+        }
+
+        return draft.Content ?? await draft.Storage.ReadAsync(file);
+    }
 
     /// <summary>The content sent being there already is a retried save, and passes.</summary>
     protected virtual async Task CheckVersionAsync(string storeId, string path, ThemeDraft draft, string content, string eTag)
@@ -217,7 +226,7 @@ public class ThemeDraftService(
         }
     }
 
-    /// <summary>A draft of a file never published goes as well, and the file with it.</summary>
+    /// <summary>Every draft is discarded; for a file never published, the draft is its only copy, so the file is deleted.</summary>
     protected virtual DraftDiscardStatus GetDiscardStatus(ThemeDraft draft, string publishedContent) =>
         draft.Content == null ? DraftDiscardStatus.NoDraft : DraftDiscardStatus.Discarded;
 

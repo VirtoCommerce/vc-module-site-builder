@@ -92,6 +92,15 @@ public class SiteBuilderDbContext : DbContextBase
         modelBuilder.Entity<SiteBuilderSharedComponentAssetReferenceEntity>()
             .HasIndex(x => new { x.SharedComponentId, x.NormalizedAssetUrlHash }).IsUnique();
 
+        modelBuilder.Entity<PageSettingsMigrationRunEntity>().ToTable("PageBuilderPageSettingsMigrationRun").HasKey(x => x.Id);
+        modelBuilder.Entity<PageSettingsMigrationRunEntity>().Property(x => x.Id).HasMaxLength(IdLength).ValueGeneratedOnAdd();
+        modelBuilder.Entity<PageSettingsMigrationRunEntity>().HasIndex(x => new { x.StoreId, x.CreatedDate });
+
+        modelBuilder.Entity<PageSettingsMigrationBackupEntity>().ToTable("PageBuilderPageSettingsMigrationBackup").HasKey(x => x.Id);
+        modelBuilder.Entity<PageSettingsMigrationBackupEntity>().Property(x => x.Id).HasMaxLength(IdLength).ValueGeneratedOnAdd();
+        modelBuilder.Entity<PageSettingsMigrationBackupEntity>().HasOne<PageSettingsMigrationRunEntity>().WithMany()
+            .HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+
         switch (Database.ProviderName)
         {
             case "Pomelo.EntityFrameworkCore.MySql":

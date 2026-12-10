@@ -46,8 +46,21 @@ public class SiteBuilderQueryServicesTests
         var result = await ContentQueries().ListTemplatesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
 
         Assert.Equal(
-            """[{"key":"category","type":"category","isDefault":true,"published":true,"hasDraft":false},{"key":"product","type":"product","isDefault":true,"published":true,"hasDraft":true},{"key":"product.with-video","type":"product","isDefault":false,"published":false,"hasDraft":true}]""",
+            """[{"key":"category","type":"category","isDefault":true,"published":true,"hasDraft":false,"deleted":false},{"key":"product","type":"product","isDefault":true,"published":true,"hasDraft":true,"deleted":false},{"key":"product.with-video","type":"product","isDefault":false,"published":false,"hasDraft":true,"deleted":false}]""",
             PlatformJson.Serialize(result.Value));
+    }
+
+    [Fact]
+    public async Task ListTemplatesAsync_TemplateWhoseDraftDeletesIt_IsMarkedDeleted()
+    {
+        _live.Files["themes/s1/default/templates/product.with-video.json"] = "{}";
+        _live.Files["themes/s1/default/templates/product.with-video.json-draft"] = ThemeTemplateDeletion.Tombstone;
+        _live.Files["themes/s1/default/templates/product.other.json-draft"] = "{}";
+
+        var result = await ContentQueries().ListTemplatesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
+
+        Assert.Equal([("product.other", false, true, false), ("product.with-video", true, true, true)],
+            result.Value.Select(x => (x.Key, x.Published, x.HasDraft, x.Deleted)));
     }
 
     [Fact]
@@ -204,7 +217,13 @@ public class SiteBuilderQueryServicesTests
 
         var result = await Previews().GetGroupedPagePreviewAsync(new GroupedPageQueryRequest { GroupId = "g1" }, User, Ct);
 
-        Assert.Equal("https://shop.example/designer-preview?pageId=g1", result.Value.Url);
+        // a preview link, which shows the draft to whoever opens it; the group id alone shows only what is published
+        var url = new Uri(result.Value.Url);
+        Assert.Equal("https://shop.example/designer-preview", url.GetLeftPart(UriPartial.Path));
+        var pageId = Uri.UnescapeDataString(url.Query["?pageId=".Length..]);
+        Assert.StartsWith(ModuleConstants.Security.PreviewAuth.PageLinkPrefix, pageId);
+        Assert.Equal("g1", TestServices.PreviewAccess().ReadPageLink("s1", pageId));
+        Assert.Null(TestServices.PreviewAccess().ReadPageLink("s2", pageId));
     }
 
     [Fact]
@@ -474,7 +493,8 @@ public class SiteBuilderQueryServicesTests
 
     private SiteBuilderPreviewQueryService Previews(FakeAuthorizationService authorization = null) =>
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _stores, new FakeSettingsManager(), _pages,
-            ContentQueries(authorization), new FakeGitContentPolicy(enabled: false), null, null, Options.Create(new GitContentOptions()), TestServices.CustomSectionUrlPolicy());
+            ContentQueries(authorization), new FakeGitContentPolicy(enabled: false), null, null, Options.Create(new GitContentOptions()), TestServices.CustomSectionUrlPolicy(),
+            TestServices.PreviewAccess(authorization, storeRequestValidator: RequestValidators.Stores("s1", "s2")));
 
     private SiteBuilderPublishStatusQueryService PublishStatuses(FakeAuthorizationService authorization = null) =>
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _pages, _live, new FakeGitContentPolicy(enabled: false),

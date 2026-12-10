@@ -47,6 +47,7 @@ import { PagesList, type ExposedPagesList } from "../site-builder/components";
 import { PageLifecycleFilters, pageCounts, refreshMenuBadges, useUrlParams } from "../site-builder/composables";
 import { usePagesListToolbar } from "../site-builder/composables/usePagesListToolbar";
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
+import { useMigrationBanner } from "../site-builder/composables/useMigrationBanner";
 
 defineBlade({
   name: "SiteBuilderPages",
@@ -103,6 +104,7 @@ const bladeToolbar = computed((): IBladeToolbar[] => [
 ]);
 
 useGitHubMissingBanner(param, (closed) => openBlade({ name: "SiteBuilderGit", param: param.value, onClose: closed }));
+useMigrationBanner(param);
 
 onMounted(refreshMenuBadges);
 </script>

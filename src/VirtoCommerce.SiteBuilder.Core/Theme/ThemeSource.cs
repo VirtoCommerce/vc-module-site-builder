@@ -29,4 +29,13 @@ public class ThemeSource
     public IDictionary<string, string> Drafts { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     public IList<string> InvalidFiles { get; set; } = new List<string>();
+
+    /// <summary>
+    /// The live templates, header and footer of the files read, which the validator compares as the content guard leaves them: only those and
+    /// their <see cref="InvalidFiles"/> are set. Null keeps no item of a type the catalog lacks.
+    /// </summary>
+    public ThemeSource Live { get; set; }
+
+    /// <summary>The templates whose draft deletes them, by key: they are in <see cref="Drafts"/>, and not in <see cref="Templates"/>.</summary>
+    public ISet<string> DeletedTemplates { get; set; } = new HashSet<string>(StringComparer.Ordinal);
 }

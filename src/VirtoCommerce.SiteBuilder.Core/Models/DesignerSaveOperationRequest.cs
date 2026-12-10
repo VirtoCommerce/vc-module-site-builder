@@ -1,6 +1,8 @@
+using VirtoCommerce.Platform.Core.Common;
+
 namespace VirtoCommerce.SiteBuilder.Core.Models;
 
-public class DesignerSaveOperationRequest : SiteBuilderOperationRequest
+public class DesignerSaveOperationRequest : SiteBuilderOperationRequest, ICloneable
 {
     public DesignerSaveRequest Changes { get; set; }
 
@@ -18,4 +20,13 @@ public class DesignerSaveOperationRequest : SiteBuilderOperationRequest
     /// refused once the draft changed; <c>null</c> saves over whatever it holds. A database page is versioned by <see cref="DesignerSavePage.ETag"/>.
     /// </summary>
     public string ExpectedFilePageVersion { get; set; }
+
+    public virtual object Clone()
+    {
+        var result = (DesignerSaveOperationRequest)MemberwiseClone();
+        result.Changes = Changes?.CloneTyped();
+        result.BindingErrors = BindingErrors?.ToList();
+
+        return result;
+    }
 }

@@ -5,7 +5,8 @@ import { THEME_FILES } from "./history";
 import { clone, isRecord } from "./json";
 import { addFont, readStyles, removeFont, setShadow, setStyleToken, type StyleTokens, type ThemeFont, type ThemeStyles } from "./themeStyles";
 import type { ColorScheme } from "./previewMessages";
-import { LOOK_FILES, brandFile, lookDraft, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
+import { LOOK_FILES, brandFile, lookDraft, lookFileContent, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
+import type { EditsSource } from "./useKeptEdits";
 import { undoStep, withGenerated, withStep, type GeneratedPalettes, type PaletteStep } from "./paletteContrast";
 
 const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {}, styles: {} });
@@ -108,7 +109,7 @@ export function useThemeLook() {
     const sent = clone(look.value);
     return lookFiles(at.theme, sent, saved.value).map(({ part, file }) => ({
       part: LOOK_FILES[part],
-      file: { ...file, eTag: eTags[file.path] ?? "" },
+      file: { ...file, eTag: eTags[file.path] ?? "", base: lookFileContent(saved.value, part) },
       // What was sent, part by part, so that an edit made while it was on its way stays unsaved.
       saved: (eTag?: string) => {
         saved.value = { ...saved.value, [part]: sent[part] };
@@ -118,7 +119,19 @@ export function useThemeLook() {
     }));
   }
 
-  return { look, loaded, loadError, dirty, draft, load, setBrand, setColor, styles, applyGenerated, canUndoColors, undoColors, revert, pending };
+  const unsavedEdits: EditsSource<{ look: ThemeLook; eTags: Record<string, string> }> = {
+    key: () => (loaded.value && at ? `${at.storeId}/${at.theme}/look` : undefined),
+    dirty: () => dirty.value,
+    take: () => ({ look: clone(look.value), eTags: { ...eTags } }),
+    give: (kept) => {
+      look.value = clone(kept.look);
+      eTags = { ...kept.eTags };
+      steps.value = [];
+      lastEdited = undefined;
+    },
+  };
+
+  return { look, loaded, loadError, dirty, draft, unsavedEdits, load, setBrand, setColor, styles, applyGenerated, canUndoColors, undoColors, revert, pending };
 }
 
 export type ThemeLookState = ReturnType<typeof useThemeLook>;

@@ -76,8 +76,9 @@ public class TemplateRuleTools(
         }
 
         var templates = (await ThemeTemplates.ListAsync(contentQueryService, context.User, store_id, cancellationToken))
+            .Where(x => !x.Deleted)
             .Select(x => x.Key)
-            .Concat(ThemeTemplates.BuiltIn)
+            .Concat(ThemeStorage.BuiltInTemplates)
             .ToHashSet(StringComparer.Ordinal);
 
         var change = new ThemeFileChange

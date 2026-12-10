@@ -165,7 +165,10 @@ describe("RulesPanel", () => {
       path: "default/config/template_rules.json",
       eTag: themeETag("default/config/template_rules.json"),
       content: expect.objectContaining({ version: 2 }),
+      // the rules as read: a merge compares both sides with them
+      base: expect.objectContaining({ version: 2 }),
     });
+    expect(rules.pending()!.file.base).not.toEqual(rules.pending()!.file.content);
   });
 
   it("edits a rule in place: its id and its place stay, a condition the site doesn't know is kept", async () => {
