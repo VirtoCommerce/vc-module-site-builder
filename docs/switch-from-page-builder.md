@@ -4,13 +4,7 @@ Site Builder replaces Page Builder ([vc-module-pagebuilder](https://github.com/V
 
 ## Why move
 
-From the Site Builder release, Page Builder gets fixes only; every new feature goes into Site Builder. Site Builder adds:
-
-* catalog templates for products, categories and pages, and template rules that pick a template by category, product type or property;
-* a theme editor for the header, footer, logos and the light and dark palettes, published in one step;
-* [multilanguage pages](multilanguage-pages.md), one page with a version per store language;
-* [version history on GitHub](version-history.md), with preview and one-click restore;
-* the [AI assistant](ai-assistant.md), and tools for AI agents through the MCP module.
+From the Site Builder release, Page Builder gets fixes only; every new feature goes into Site Builder. What Site Builder does: [README](../README.md#what-it-does).
 
 ## What carries over, and what you do by hand
 

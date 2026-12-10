@@ -4,7 +4,7 @@ Site Builder replaces Page Builder ([vc-module-pagebuilder](https://github.com/V
 
 ## What Page Builder gets from now on
 
-**Page Builder is in maintenance.** It gets bug fixes and security fixes only. It gets no new features: every new feature goes into Site Builder, such as catalog templates and template rules, the theme editor, multilanguage pages, version history on GitHub and tools for AI agents. The date Page Builder support ends will be announced separately.
+**Page Builder is in maintenance.** It gets bug fixes and security fixes only. It gets no new features: every new feature goes into [Site Builder](../README.md#what-it-does). The date Page Builder support ends will be announced separately.
 
 Plan the move to Site Builder: [Moving from Page Builder to Site Builder](switch-from-page-builder.md). Your pages carry over, because Site Builder uses Page Builder's database as it is.
 
