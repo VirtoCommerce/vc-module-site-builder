@@ -108,16 +108,9 @@ The designer shows the storefront in a frame, as Page Builder's designer did, so
 
 These headers are set where the storefront is served, not in vc-frontend: the web server (nginx, IIS), the hosting (Azure App Service, Kubernetes ingress) or the CDN in front of it.
 
-### The log warns about Page Builder's configuration names
+### The log says the configuration forces Page Builder settings
 
-After Step 2, the platform log may say *"Site Builder read Page Builder's configuration, whose names are deprecated: …"*, followed by each old name and the name to rename it to. Nothing is broken: Site Builder still reads the old names. Rename them when convenient, before a future version stops reading them. They are in the platform's `appsettings.json`, its environment variables, or the secret store they come from (Azure App Service configuration, Kubernetes secrets, Azure Key Vault); Site Builder cannot rename them itself, so whoever deploys the platform does.
-
-| Old name | New name | Who has it |
-|---|---|---|
-| `PageBuilder:GitContent` (environment variables `PageBuilder__GitContent__…`) | `SiteBuilder:GitContent` (`SiteBuilder__GitContent__…`) | Stores whose pages are kept on GitHub: the GitHub App id and key, the organization, the repositories |
-| `PageBuilder:ThemeSnapshot` (`PageBuilder__ThemeSnapshot__…`) | `SiteBuilder:ThemeSnapshot` (`SiteBuilder__ThemeSnapshot__…`) | Platforms that changed the theme cache time or size limits |
-| Connection string `VirtoCommerce.PageBuilderModule` (`ConnectionStrings__VirtoCommerce.PageBuilderModule`) | `VirtoCommerce.SiteBuilder` | Platforms that keep Page Builder's tables in a database of their own |
-| A setting forced under `VirtoCommerce:Settings:Override` by its Page Builder name | The same key with the Site Builder name (table below) | Platforms that force Page Builder settings in configuration |
+After Step 2, the platform log may say *"The configuration forces Page Builder settings, which do not apply to Site Builder: …"*, followed by each key and the key to rename it to. These are settings forced in configuration under `VirtoCommerce:Settings:Override`. The platform finds them by the setting's name, and Site Builder's settings have new names, so these values are not applied until you rename the keys:
 
 | Old setting name | New setting name |
 |---|---|
@@ -128,7 +121,17 @@ After Step 2, the platform log may say *"Site Builder read Page Builder's config
 | `VirtoCommerce.PageBuilderModule.Store.GitContentEnabled` | `SiteBuilder.Store.GitContentEnabled` |
 | `VirtoCommerce.PageBuilderModule.Store.GitContentRepository` | `SiteBuilder.Store.GitContentRepository` |
 
-For example, `VirtoCommerce:Settings:Override:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.StoreUrl` becomes `VirtoCommerce:Settings:Override:CurrentValue:Global:SiteBuilder.General.StoreUrl`.
+For example, `VirtoCommerce:Settings:Override:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.StoreUrl` becomes `VirtoCommerce:Settings:Override:CurrentValue:Global:SiteBuilder.General.StoreUrl`. The keys are in the platform's `appsettings.json`, its environment variables, or the secret store they come from (Azure App Service configuration, Kubernetes secrets, Azure Key Vault): whoever deploys the platform renames them. To avoid a gap, rename them together with Step 2.
+
+### The log warns about Page Builder's configuration names
+
+After Step 2, the platform log may say *"Site Builder read Page Builder's configuration, whose names are deprecated: …"*, followed by each old name and the name to rename it to. Nothing is broken: Site Builder still reads these names. Rename them when convenient, before a future version stops reading them; they are in the same places as above.
+
+| Old name | New name | Who has it |
+|---|---|---|
+| `PageBuilder:GitContent` (environment variables `PageBuilder__GitContent__…`) | `SiteBuilder:GitContent` (`SiteBuilder__GitContent__…`) | Stores whose pages are kept on GitHub: the GitHub App id and key, the organization, the repositories |
+| `PageBuilder:ThemeSnapshot` (`PageBuilder__ThemeSnapshot__…`) | `SiteBuilder:ThemeSnapshot` (`SiteBuilder__ThemeSnapshot__…`) | Platforms that changed the theme cache time or size limits |
+| Connection string `VirtoCommerce.PageBuilderModule` (`ConnectionStrings__VirtoCommerce.PageBuilderModule`) | `VirtoCommerce.SiteBuilder` | Platforms that keep Page Builder's tables in a database of their own |
 
 ### The file extensions whitelist lists extensions
 
@@ -181,4 +184,5 @@ Site Builder keeps its own settings: if you switch to it again later, it uses th
 | **Check** says the storefront does not have the sections yet. | Update every storefront that shows the store, open the designer once ([Step 3](#step-3-open-the-designer-once-in-each-store)), then check again. |
 | Every theme draft save fails. | Add `.json-draft` to the file extensions whitelist ([whitelist](#the-file-extensions-whitelist-lists-extensions)). |
 | Version history or publishing through GitHub stopped working. | The GitHub App connection could not be copied: the platform log names the setting. Connect the GitHub App again. |
+| A setting forced in configuration no longer applies. | Rename its key from the Page Builder name to the Site Builder name ([forced settings](#the-log-says-the-configuration-forces-page-builder-settings)). |
 | A page shows no heading or breadcrumbs. | It was restored, copied or imported from before the move, or skipped by it: run **Check** and **Move pages** again. |
