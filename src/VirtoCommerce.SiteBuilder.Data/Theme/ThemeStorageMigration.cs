@@ -7,7 +7,7 @@ using VirtoCommerce.Platform.Core.DistributedLock;
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
-/// Copies the files the builder kept in a theme folder, before it had its own root, to that root, once per store and theme. The copy is done when
+/// Copies the builder's files out of a store's theme folder into the builder's own root, once per store and theme. The copy is done when
 /// its marker, written after the last file, is there: until then every run copies every file again, as a stopped run may have cut one short.
 /// </summary>
 public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<ThemeStorageMigration> logger)
@@ -21,14 +21,15 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
     public static string GetLockResource(string storeId) => $"SiteBuilder:ThemeMigration:{storeId}";
 
     /// <summary>
-    /// Waits for the copy before the builder's root is opened for editing. A theme with no folder has nothing to copy, so it is marked as copied:
+    /// Waits for the copy before the builder's root is opened. The store's own theme with no folder has nothing to copy, so it is marked as copied:
     /// what the builder writes is its own from then on, and a folder deployed later is not copied over it.
     /// </summary>
-    public virtual async Task MigrateAsync(string storeId, string themeName, Func<IBlobContentStorageProvider> themeFolder,
+    /// <param name="isStoresTheme">Whether the theme is the store's own, the only one the builder writes to; another theme with no folder is not marked.</param>
+    public virtual async Task MigrateAsync(string storeId, string themeName, bool isStoresTheme, Func<IBlobContentStorageProvider> themeFolder,
         Func<IBlobContentStorageProvider> builderRoot, CancellationToken cancellationToken = default)
     {
         // one request's cancellation must not fail the copy the store's other requests wait for
-        if (!await StartAsync(storeId, themeName, themeFolder, builderRoot).WaitAsync(cancellationToken))
+        if (!await StartAsync(storeId, themeName, themeFolder, builderRoot).WaitAsync(cancellationToken) && isStoresTheme)
         {
             await CopyUnderLockAsync(storeId, themeName, themeFolder(), builderRoot(), cancellationToken);
         }
@@ -49,8 +50,9 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
             return true;
         }
 
-        // nobody may wait for it: its failure is logged and the next request tries again
-        _ = migration.ContinueWith(x => x.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        // nobody waits for it, so its failure is logged here; the next request tries again
+        _ = migration.ContinueWith(x => logger.LogError(x.Exception, "Could not copy the Site Builder files of store {StoreId} from theme folder {ThemeName}.",
+            storeId, themeName), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
 
         // another node may have finished it
         return await IsMarkedAsync(builderRoot(), themeName) || !await HasFolderAsync(themeFolder(), themeName);
@@ -103,11 +105,17 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
         var files = await ListBuilderFilesAsync(themeFolder, themeName);
         foreach (var file in files)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            using var content = new MemoryStream();
+            await using (var source = await themeFolder.OpenReadAsync(file.RelativeUrl))
+            {
+                await source.CopyToAsync(content, cancellationToken);
+            }
 
-            await using var source = await themeFolder.OpenReadAsync(file.RelativeUrl);
+            // a file cut short would be committed over the whole copy a node holding the lock since then may have written
+            cancellationToken.ThrowIfCancellationRequested();
+            content.Position = 0;
             await using var target = await builderRoot.OpenWriteAsync(file.RelativeUrl);
-            await source.CopyToAsync(target, cancellationToken);
+            await content.CopyToAsync(target, CancellationToken.None);
         }
 
         // written last, and only under the lock: a copy that stopped or lost its lock before it is run again
@@ -172,12 +180,6 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
         {
             done = await MigrateUnderLockAsync(storeId, themeName, themeFolder(), builderRoot());
             return done;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Could not copy the Site Builder files of store {StoreId} from theme folder {ThemeName}; the next request tries again.",
-                storeId, themeName);
-            throw;
         }
         finally
         {

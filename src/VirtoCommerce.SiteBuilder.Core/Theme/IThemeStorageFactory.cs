@@ -2,8 +2,13 @@ namespace VirtoCommerce.SiteBuilder.Core.Theme;
 
 public interface IThemeStorageFactory
 {
+    /// <summary>
+    /// Waits for the one-time copy of the builder's files out of the theme folder. A writer opens it before it takes the theme lock, so that a
+    /// server still copying holds up no other theme write.
+    /// </summary>
     Task<IThemeStorage> OpenAsync(string storeId, CancellationToken cancellationToken = default);
 
+    /// <inheritdoc cref="OpenAsync(string, CancellationToken)"/>
     Task<IThemeStorage> OpenAsync(string storeId, string themeName, CancellationToken cancellationToken = default);
 
     /// <summary>

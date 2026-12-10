@@ -251,7 +251,7 @@
     "DESIGNER": {
       "SECTIONS": "Sekcje",
       "CUSTOM_SECTIONS": "Sekcje niestandardowe",
-      "CUSTOM_SECTIONS_LIST_FORBIDDEN": "Sekcje niestandardowe są wyświetlane w wersji opublikowanej: wyświetlenie sekcji niestandardowych motywu wymaga uprawnienia do odczytu zawartości witryny.",
+      "CUSTOM_SECTIONS_LIST_FAILED": "Sekcje niestandardowe są wyświetlane w wersji opublikowanej: nie udało się wyświetlić sekcji niestandardowych motywu.",
       "GROUPS": {
         "HEADER": "Nagłówek",
         "TEMPLATE": "Szablon",
@@ -491,7 +491,6 @@
         "CREATE_BUTTON": "Utwórz",
         "CREATE_FAILED": "Nie udało się utworzyć szablonu.",
         "OPEN_FAILED": "Nie udało się otworzyć szablonu, więc ponownie otwarto stronę.",
-        "LIST_FORBIDDEN": "Wyświetlane są tylko szablony domyślne: wyświetlenie szablonów motywu wymaga uprawnienia do odczytu zawartości witryny.",
         "LIST_FAILED": "Nie udało się wyświetlić szablonów motywu.",
         "CONFIRM_SWITCH": "Masz niezapisane zmiany. Przełączyć mimo to? Zostaną utracone.",
         "PRODUCT_TITLE": "Szablon produktu: {name}",

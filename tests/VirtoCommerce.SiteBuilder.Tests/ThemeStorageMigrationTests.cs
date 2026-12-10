@@ -112,7 +112,7 @@ public class ThemeStorageMigrationTests
     public async Task OpenAsync_TwoNodesOpeningAtOnce_CopyEachFileOnce()
     {
         SeedThemeFolder();
-        _lock.Hold();
+        _lock.Hold(callers: 2);
         var first = Factory().OpenAsync("s1", Ct);
         var second = Factory().OpenAsync("s1", Ct);
         await _lock.Waiting.Task.WaitAsync(Ct);
@@ -156,6 +156,15 @@ public class ThemeStorageMigrationTests
 
         Assert.Equal("written before the deploy", await storage.ReadAsync(ThemeStorage.PaletteFile));
         Assert.Null(await storage.GetCurrentPublicationAsync());
+    }
+
+    [Fact]
+    public async Task OpenAsync_ThemeOtherThanTheStoresWithNoFolder_MarksNothing()
+    {
+        await Factory().OpenAsync("s1", "other", Ct);
+
+        Assert.Empty(_storage.Written);
+        Assert.Empty(_lock.Timeouts);
     }
 
     [Fact]

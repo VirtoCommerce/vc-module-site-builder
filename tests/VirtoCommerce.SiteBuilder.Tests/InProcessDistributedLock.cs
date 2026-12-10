@@ -12,10 +12,13 @@ internal sealed class InProcessDistributedLock : IDistributedLock
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _semaphores = new(StringComparer.Ordinal);
     private CancellationTokenSource _lost = new();
     private TaskCompletionSource _gate;
+    private int _awaited;
 
     /// <summary>Makes callers wait as if another holder had the lock, until <see cref="Release"/>.</summary>
-    public void Hold()
+    /// <param name="callers">How many callers <see cref="Waiting"/> waits for.</param>
+    public void Hold(int callers = 1)
     {
+        _awaited = callers;
         _gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -24,7 +27,7 @@ internal sealed class InProcessDistributedLock : IDistributedLock
         _gate?.TrySetResult();
     }
 
-    /// <summary>Completes when a caller is waiting at the gate.</summary>
+    /// <summary>Completes when the callers <see cref="Hold"/> names are waiting at the gate.</summary>
     public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public bool LoseLocks { get; set; }
@@ -41,7 +44,11 @@ internal sealed class InProcessDistributedLock : IDistributedLock
         Timeouts.Enqueue(timeout);
         if (_gate != null)
         {
-            Waiting.TrySetResult();
+            if (Interlocked.Decrement(ref _awaited) <= 0)
+            {
+                Waiting.TrySetResult();
+            }
+
             await _gate.Task.WaitAsync(cancellationToken);
         }
 

@@ -68,11 +68,17 @@ public class ThemeStorageFactory(
         return new ThemeStorage(provider, publishingService, themeName);
     }
 
-    protected virtual Task MigrateAsync(string storeId, string themeName, CancellationToken cancellationToken) =>
-        IsBuilderRootTheThemeFolder(storeId, themeName)
-            ? Task.CompletedTask
-            : themeStorageMigration.MigrateAsync(storeId, themeName, () => CreateThemeFolderProvider(storeId, themeName),
-                () => CreateBuilderProvider(storeId, themeName), cancellationToken);
+    protected virtual async Task MigrateAsync(string storeId, string themeName, CancellationToken cancellationToken)
+    {
+        if (IsBuilderRootTheThemeFolder(storeId, themeName))
+        {
+            return;
+        }
+
+        var isStoresTheme = string.Equals(themeName, await GetThemeNameAsync(storeId), StringComparison.Ordinal);
+        await themeStorageMigration.MigrateAsync(storeId, themeName, isStoresTheme, () => CreateThemeFolderProvider(storeId, themeName),
+            () => CreateBuilderProvider(storeId, themeName), cancellationToken);
+    }
 
     /// <summary>A builder's root mapped onto the theme folder holds its files already: a copy of a file onto itself would empty it.</summary>
     protected virtual bool IsBuilderRootTheThemeFolder(string storeId, string themeName) =>

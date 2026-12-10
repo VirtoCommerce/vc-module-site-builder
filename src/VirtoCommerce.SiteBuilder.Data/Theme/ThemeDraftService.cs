@@ -87,11 +87,7 @@ public class ThemeDraftService(
         return result;
     }
 
-    /// <summary>
-    /// Opened before the theme lock: a server still copying the store's files out of a theme folder holds up no other theme write, and the drafts
-    /// read under the lock wait for nothing.
-    /// </summary>
-    private Task OpenThemesAsync(string storeId, IEnumerable<string> paths, CancellationToken cancellationToken) =>
+    protected virtual Task OpenThemesAsync(string storeId, IEnumerable<string> paths, CancellationToken cancellationToken) =>
         Task.WhenAll(paths.Select(SiteBuilderContentPaths.GetThemeName).Distinct(StringComparer.Ordinal)
             .Select(themeName => themeStorageFactory.OpenAsync(storeId, themeName, cancellationToken)));
 

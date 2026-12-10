@@ -1870,8 +1870,8 @@ watch([() => designer.themeStatus.value, themeName], async ([status, theme]) => 
         designer.customSectionTypes.value = readSavedCustomSections.keysOf(scope, status);
         customSectionsNotice.value = undefined;
       })
-      .catch((e) => {
-        if (request === themeFilesRead && e instanceof ApiError && e.status === 403) customSectionsNotice.value = t("SITE_BUILDER.DESIGNER.CUSTOM_SECTIONS_LIST_FORBIDDEN");
+      .catch(() => {
+        if (request === themeFilesRead) customSectionsNotice.value = t("SITE_BUILDER.DESIGNER.CUSTOM_SECTIONS_LIST_FAILED");
       }),
   ]);
 });
@@ -1899,10 +1899,9 @@ async function loadTemplateKeys() {
   try {
     templateKeyList.value = await templateKeys(storeId, themeName.value);
     templateKeysNotice.value = undefined;
-  } catch (e) {
+  } catch {
     // The keys read before stay listed; the switcher always lists the default templates.
-    const forbidden = e instanceof ApiError && e.status === 403;
-    templateKeysNotice.value = t(forbidden ? "SITE_BUILDER.DESIGNER.TEMPLATES.LIST_FORBIDDEN" : "SITE_BUILDER.DESIGNER.TEMPLATES.LIST_FAILED");
+    templateKeysNotice.value = t("SITE_BUILDER.DESIGNER.TEMPLATES.LIST_FAILED");
   }
 }
 

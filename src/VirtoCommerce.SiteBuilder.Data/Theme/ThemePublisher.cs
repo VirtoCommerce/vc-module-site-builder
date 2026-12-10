@@ -60,6 +60,7 @@ public class ThemePublisher(
         CancellationToken cancellationToken = default)
     {
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
+        await themeStorageFactory.OpenAsync(storeId, cancellationToken);
         var result = await distributedLock.ExecuteAsync(
             ThemeStorage.GetLockResource(storeId),
             lockToken => PublishUnderLockAsync(storeId, catalog, catalogHash, includeDrafts: true, expectedVersions, lockToken, cancellationToken),
@@ -99,7 +100,6 @@ public class ThemePublisher(
 
     public virtual async Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        // opened before the lock: a server still copying the store's files out of its theme folder holds up no other theme write
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         return await distributedLock.ExecuteAsync(

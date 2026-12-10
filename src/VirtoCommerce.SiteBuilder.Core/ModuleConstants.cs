@@ -37,8 +37,7 @@ namespace VirtoCommerce.SiteBuilder.Core
             /// </summary>
             public const string ContentType = "sitebuilder";
 
-            /// <summary>The content path of <see cref="ContentType"/> where Content:PathMappings sets none.</summary>
-            public static readonly string[] DefaultContentPath = ["SiteBuilder", "_storeId"];
+            public static IReadOnlyList<string> DefaultContentPath { get; } = ["SiteBuilder", "_storeId"];
         }
 
         public static class Palette

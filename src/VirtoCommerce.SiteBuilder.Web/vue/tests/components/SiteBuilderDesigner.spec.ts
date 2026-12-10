@@ -601,13 +601,10 @@ describe("the template switcher", () => {
     expect(items(wrapper)).not.toContain("Printers");
   });
 
-  it.each([
-    [403, "Only the default templates are shown: listing the theme's templates needs permission to read the site content."],
-    [500, "The theme's templates couldn't be listed."],
-  ])("says why it lists only the default templates when the theme's templates answer %i", async (code, message) => {
+  it.each([403, 500])("says why it lists only the default templates when the theme's templates answer %i", async (code) => {
     const wrapper = await openWithTemplates(status(code));
 
-    expect(wrapper.find(".pd-switch__notice").text()).toBe(message);
+    expect(wrapper.find(".pd-switch__notice").text()).toBe("The theme's templates couldn't be listed.");
     expect(items(wrapper).filter((x) => x === "Default")).toHaveLength(3);
   });
 
@@ -980,10 +977,10 @@ describe("the theme's custom section types", () => {
   });
 
   it("say in the picker why they show as published while the theme's types may not be listed, until a listing succeeds", async () => {
-    const page = await openPage([], { listed: () => status(403) });
+    const page = await openPage([], { listed: () => status(500) });
     await page.load("0badc0de");
 
-    expect(page.notice()).toBe("Custom sections are shown as published: listing the theme's custom sections needs permission to read the site content.");
+    expect(page.notice()).toBe("Custom sections are shown as published: the theme's custom sections couldn't be listed.");
     expect(page.lastDraft()?.theme).not.toHaveProperty("customSections");
 
     platform.on("GET", CUSTOM_SECTIONS, ["custom-hero"]);

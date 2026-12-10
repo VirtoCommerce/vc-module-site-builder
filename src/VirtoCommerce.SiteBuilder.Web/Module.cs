@@ -238,7 +238,7 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.PostConfigure<ContentOptions>(options =>
             {
                 options.PathMappings ??= new Dictionary<string, string[]>();
-                options.PathMappings.TryAdd(ModuleConstants.Theme.ContentType, ModuleConstants.Theme.DefaultContentPath);
+                options.PathMappings.TryAdd(ModuleConstants.Theme.ContentType, [.. ModuleConstants.Theme.DefaultContentPath]);
             });
 
             return pageBuilderKeys;
