@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -13,6 +14,8 @@ namespace VirtoCommerce.SiteBuilder.Tests;
 
 public class PageBuilderConfigurationFallbackTests
 {
+    private const string OverrideRoot = "VirtoCommerce:Settings:Override";
+
     [Fact]
     public void AddSiteBuilderOptions_BothSections_SiteBuilderWins()
     {
@@ -71,6 +74,46 @@ public class PageBuilderConfigurationFallbackTests
         Assert.Equal(LogLevel.Warning, warning.Level);
         Assert.Contains("PageBuilder:GitContent -> SiteBuilder:GitContent", warning.Message);
         Assert.Contains("PageBuilder:ThemeSnapshot -> SiteBuilder:ThemeSnapshot", warning.Message);
+    }
+
+    [Fact]
+    public void GetPageBuilderSettingsOverrideKeys_ListsOnlyTheOnesInUse()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
+        {
+            [$"{OverrideRoot}:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.StoreUrl"] = "https://old.example.com",
+            [$"{OverrideRoot}:CurrentValue:Tenants:Store:B2B-store:VirtoCommerce_PageBuilderModule_Store_PreviewUserIds:0"] = "user-1",
+            [$"{OverrideRoot}:CurrentValue:Tenants:Store:B2B-store:VirtoCommerce_PageBuilderModule_Store_PreviewUserIds:1"] = "user-2",
+            // the Site Builder name is set too, so nothing is lost
+            [$"{OverrideRoot}:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.OzAgentUrl"] = "https://old-oz.example.com",
+            [$"{OverrideRoot}:CurrentValue:Global:SiteBuilder.General.OzAgentUrl"] = "https://oz.example.com",
+            [$"{OverrideRoot}:CurrentValue:Global:Platform.SendDiagnosticData"] = "true",
+        }).Build();
+
+        var keys = Module.GetPageBuilderSettingsOverrideKeys(configuration).OrderBy(x => x.PageBuilderKey).ToList();
+
+        Assert.Equal(
+            [
+                new($"{OverrideRoot}:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.StoreUrl", $"{OverrideRoot}:CurrentValue:Global:SiteBuilder.General.StoreUrl"),
+                new($"{OverrideRoot}:CurrentValue:Tenants:Store:B2B-store:VirtoCommerce_PageBuilderModule_Store_PreviewUserIds", $"{OverrideRoot}:CurrentValue:Tenants:Store:B2B-store:SiteBuilder_Store_PreviewUserIds"),
+            ],
+            keys);
+    }
+
+    [Fact]
+    public void WarnAboutPageBuilderSettingsOverrides_KeysFound_LogsOneWarning()
+    {
+        var logger = new RecordingLogger();
+
+        Module.WarnAboutPageBuilderSettingsOverrides(logger, [
+            new($"{OverrideRoot}:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.StoreUrl", $"{OverrideRoot}:CurrentValue:Global:SiteBuilder.General.StoreUrl"),
+        ]);
+        Module.WarnAboutPageBuilderSettingsOverrides(logger, []);
+
+        var warning = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Contains("do not apply to Site Builder", warning.Message);
+        Assert.Contains("VirtoCommerce.PageBuilderModule.General.StoreUrl -> " + OverrideRoot + ":CurrentValue:Global:SiteBuilder.General.StoreUrl", warning.Message);
     }
 
     private static (ServiceProvider Services, List<Module.RenamedConfigurationKey> Keys) AddOptions(Dictionary<string, string> values)

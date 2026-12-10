@@ -62,6 +62,7 @@ namespace VirtoCommerce.SiteBuilder.Web
 
         private IApplicationBuilder _appBuilder;
         private List<RenamedConfigurationKey> _pageBuilderConfigurationKeys = [];
+        private List<RenamedConfigurationKey> _pageBuilderSettingsOverrideKeys = [];
 
         public ManifestModuleInfo ModuleInfo { get; set; }
         public IConfiguration Configuration { get; set; }
@@ -142,8 +143,7 @@ namespace VirtoCommerce.SiteBuilder.Web
                     $"ConnectionStrings:{ModuleInfo.Id}"));
             }
 
-            serviceCollection.AddSingleton<ISettingsOverrideProvider, PageBuilderSettingsOverrideProvider>();
-            _pageBuilderConfigurationKeys.AddRange(GetPageBuilderSettingsOverrideKeys(Configuration));
+            _pageBuilderSettingsOverrideKeys = GetPageBuilderSettingsOverrideKeys(Configuration);
 
             serviceCollection.AddTransient<IGitHubConnectionService, GitHubConnectionService>();
             serviceCollection.AddTransient<IGitHubApiClient, GitHubApiClient>();
@@ -247,15 +247,16 @@ namespace VirtoCommerce.SiteBuilder.Web
         }
 
         /// <summary>
-        /// The overrides under a Page Builder setting name that apply because the Site Builder name has none, for the
-        /// startup warning. Virto Cloud writes a setting name with underscores in place of dots; both forms are found.
+        /// The settings forced in configuration under a Page Builder setting name, which the platform no longer applies
+        /// after the switch, and the key each one is renamed to. Virto Cloud writes a setting name with underscores in
+        /// place of dots; both forms are found. A key whose Site Builder name is set as well is left out.
         /// </summary>
-        internal static IEnumerable<RenamedConfigurationKey> GetPageBuilderSettingsOverrideKeys(IConfiguration configuration)
+        internal static List<RenamedConfigurationKey> GetPageBuilderSettingsOverrideKeys(IConfiguration configuration)
         {
             const string root = "VirtoCommerce:Settings:Override";
 
             var siteBuilderNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (siteBuilderName, pageBuilderName) in PageBuilderSettingsOverrideProvider.PageBuilderNames)
+            foreach (var (siteBuilderName, pageBuilderName) in PageBuilderSettingsMigrationService.PageBuilderSettingNames)
             {
                 siteBuilderNames[pageBuilderName] = siteBuilderName;
                 siteBuilderNames[pageBuilderName.Replace('.', '_')] = siteBuilderName.Replace('.', '_');
@@ -275,6 +276,15 @@ namespace VirtoCommerce.SiteBuilder.Web
             static bool HasContent(IConfigurationSection section)
             {
                 return !string.IsNullOrEmpty(section.Value) || section.GetChildren().Any();
+            }
+        }
+
+        internal static void WarnAboutPageBuilderSettingsOverrides(ILogger logger, IList<RenamedConfigurationKey> overrideKeys)
+        {
+            if (overrideKeys.Count > 0)
+            {
+                logger.LogWarning("The configuration forces Page Builder settings, which do not apply to Site Builder: {Keys}. Rename them to the Site Builder names.",
+                    string.Join(", ", overrideKeys.Select(x => $"{x.PageBuilderKey} -> {x.SiteBuilderKey}")));
             }
         }
 
@@ -299,7 +309,9 @@ namespace VirtoCommerce.SiteBuilder.Web
             _appBuilder = appBuilder;
             var serviceProvider = appBuilder.ApplicationServices;
 
-            WarnAboutPageBuilderConfiguration(serviceProvider.GetRequiredService<ILogger<Module>>(), _pageBuilderConfigurationKeys);
+            var logger = serviceProvider.GetRequiredService<ILogger<Module>>();
+            WarnAboutPageBuilderConfiguration(logger, _pageBuilderConfigurationKeys);
+            WarnAboutPageBuilderSettingsOverrides(logger, _pageBuilderSettingsOverrideKeys);
 
             var settingsRegistrar = serviceProvider.GetRequiredService<ISettingsRegistrar>();
             settingsRegistrar.RegisterSettings(ModuleConstants.Settings.AllSettings, ModuleInfo.Id);
