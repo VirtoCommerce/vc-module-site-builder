@@ -55,7 +55,6 @@ public static class SchemaDefaults
     }
 
     // Sorted as the designer sorts them: the sort sets the order of the setting keys and which of two shared fields with one id gives the value.
-    // The shared fields are picked as the designer and the theme reader pick them, so an agent's item has the fields theirs have.
     private static IEnumerable<JsonObject> GetFields(JsonObject catalog, JsonObject schema, bool block)
     {
         if (schema == null)

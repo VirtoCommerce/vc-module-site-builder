@@ -668,8 +668,13 @@ export function useDesigner() {
       if (groupId.value) return api.publishStatus(groupId.value).catch(known);
       return themeFileOpen.value ? undefined : api.filePublishStatus(page!).catch(known);
     };
+    const ownTemplateStatus = () => {
+      const result = templateStatus(themeStatus.value, page!.theme, page!.path);
+      // A default template with no file shows the built-in layout; an alternate one with no file is on no page.
+      return templateIsNew.value && templateKey.value?.includes(".") ? { ...result, published: false } : result;
+    };
     const [, own] = await Promise.all([refreshThemeStatus(), ownStatus()]);
-    status.value = own ?? templateStatus(themeStatus.value, page!.theme, page!.path);
+    status.value = own ?? ownTemplateStatus();
   }
 
   /** Whether a discard was sent. */

@@ -402,6 +402,19 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ALanguageForANewSectionOfAPageWithoutOne_IsRefusedWithoutTheMissingSchemaCatalogAsItsCause()
+    {
+        _context.SeedDraft("n1", StoreA, Content, language: null);
+        object[] operations = [new { op = "add_section", type = "faq", language = "fr-FR", settings = new Dictionary<string, object> { ["title"] = "Questions" } }];
+
+        var refused = await _context.CallAsync(Editor(), Tool, new { page_id = "n1", version_token = await _context.DraftVersionAsync("n1"), operations, dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, refused.Outcome);
+        Assert.Contains("'title' holds one text for every language, so language does not apply", refused.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("schema catalog", refused.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AnEditThatAddsNothing_OrAnAddOnAStoreWithASchemaCatalog_HasNoSchemaCatalogWarning()
     {
         var token = await _context.DraftVersionAsync("a1");

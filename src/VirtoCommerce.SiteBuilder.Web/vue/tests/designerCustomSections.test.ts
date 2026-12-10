@@ -182,7 +182,6 @@ test("the theme's custom types as the designer read them mark a missing type bef
   assert.equal(customSectionGap("custom-gone", { status: drafted, types }), "missing");
   assert.equal(customSectionGap("custom-hero", { status: drafted, types }), undefined);
   assert.equal(customSectionGap("custom-numbers", { status: drafted, types: ["custom-hero"] }), "unpublished");
-  // A theme with no custom type at all.
   assert.equal(customSectionGap("custom-hero", { status: drafted, types: [] }), "missing");
   // The preview still has the last word: a type its catalog lacks is not shown.
   assert.equal(customSectionGap("custom-hero", { sections: {}, status: drafted, types }), "missing");
