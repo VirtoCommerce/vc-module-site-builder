@@ -39,11 +39,12 @@ Site Builder talks to the storefront in a newer way than Page Builder: it reads 
    ```
 
    It is `true` by default from 2.64.0. If you set it to `false` earlier, turn it on.
-3. Let the platform show the storefront in a frame. The storefront must answer with:
+3. Check that the storefront can be shown in a frame on the platform's site. The designer shows the storefront in a frame, as Page Builder's designer did, so a storefront that worked with Page Builder needs nothing here. Otherwise, open the storefront and look at its response headers (the browser's developer tools, **Network**, the first request):
+   * **Neither `Content-Security-Policy` with `frame-ancestors` nor `X-Frame-Options`**: nothing to do, framing is allowed.
+   * **`Content-Security-Policy` with `frame-ancestors`**: add the platform's address to it, for example `frame-ancestors 'self' https://admin.example.com`.
+   * **`X-Frame-Options: DENY` or `SAMEORIGIN`**: remove it and send `frame-ancestors` as above instead. `X-Frame-Options` cannot name another site.
 
-   ```http
-   Content-Security-Policy: frame-ancestors 'self' https://<platform>
-   ```
+   These headers are set where the storefront is served, not in vc-frontend: the web server (nginx, IIS), the hosting (Azure App Service, Kubernetes ingress) or the CDN in front of it.
 
 The storefront can go live before the platform changes: until the store has a Site Builder theme, it looks and works as before.
 
@@ -167,7 +168,7 @@ Site Builder keeps its own settings: if you switch to it again later, it uses th
 | What you see | Why, and what to do |
 |---|---|
 | The designer says *"This storefront does not support the new Site Builder designer"*. | The storefront in the preview is older than 2.64.0, or `site_builder_enabled` is off there. Update it ([Step 1](#step-1-update-the-storefront)). |
-| The preview stays blank. | The storefront does not let the platform frame it: add the `frame-ancestors` header ([Step 1](#step-1-update-the-storefront)). |
+| The preview stays blank, and the browser console says the page refused to be framed. | The storefront's `Content-Security-Policy` or `X-Frame-Options` forbids the platform's site: allow it ([Step 1](#step-1-update-the-storefront)). |
 | **Check** says the storefront does not have the sections yet. | Update every storefront that shows the store, open the designer once ([Step 4](#step-4-open-the-designer-once-in-each-store)), then check again. |
 | Every theme draft save fails. | Add `.json-draft` to the file extensions whitelist ([Step 2](#step-2-update-the-platform-configuration)). |
 | Version history or publishing through GitHub stopped working. | The GitHub App connection could not be copied: the platform log names the setting. Connect the GitHub App again. |
