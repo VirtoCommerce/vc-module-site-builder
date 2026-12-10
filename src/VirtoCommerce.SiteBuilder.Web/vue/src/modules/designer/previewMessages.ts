@@ -57,7 +57,7 @@ export interface ThemeDraft {
   brand?: Brand;
   /** null: the theme has no palette, so the storefront's preset shows. */
   palette?: Palette | null;
-  /** The theme's styles; null: the theme sets none, so the design's own show. */
+  /** null: the theme sets no styles, so the design's own show. */
   styles?: ThemeStyles | null;
   customSections?: Record<string, CustomSectionType>;
   /** The asset library's base, which the storefront takes while its published snapshot has none. */

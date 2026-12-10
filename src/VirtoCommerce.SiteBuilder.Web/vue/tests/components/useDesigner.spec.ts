@@ -6,6 +6,7 @@ import { ApiError, type FilePage } from "../../src/modules/designer/api";
 import { CatalogPendingError } from "../../src/modules/designer/designerSave";
 import { SaveConflictError, conflictVersions } from "../../src/modules/designer/saveConflict";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
+import type { ThemeLook } from "../../src/modules/designer/themeLook";
 import { useTemplateRules } from "../../src/modules/designer/templateRules";
 import { themePublishButton } from "../../src/modules/designer/themePublication";
 import type { Handshake } from "../../src/modules/designer/previewMessages";
@@ -1122,6 +1123,24 @@ describe("edits kept through a lost session, put back", () => {
       [dark, kept.eTags[dark]],
     ]);
     expect(Object.values(kept.eTags)).not.toContain('"changed"');
+  });
+
+  it("keeps the styles as loaded when the kept look has none, as one kept by a build without them", async () => {
+    const styles = "default/config/styles.json";
+    const look = scope.run(() => useThemeLook())!;
+    await look.load(STORE, "default");
+    look.setColor("light", "primary", "#112233");
+    const { brand, light, dark } = look.unsavedEdits.take().look;
+
+    platform.on("GET", "/api/site-builder/designer/theme-file", (request: Request) =>
+      request.query.path === styles ? { path: styles, content: JSON.stringify({ shadow: "strong" }), eTag: '"s1"' } : { path: request.query.path, content: "{}", eTag: '"changed"' },
+    );
+    const now = scope.run(() => useThemeLook())!;
+    await now.load(STORE, "default");
+    now.unsavedEdits.give({ look: { brand, light, dark } as ThemeLook, eTags: {} });
+
+    expect(now.look.value.styles).toEqual({ shadow: "strong" });
+    expect(now.pending().map((x) => x.file.path)).toEqual(["default/config/palette.json"]);
   });
 
   it("put back the template rules with the version they were made against", async () => {

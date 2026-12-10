@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { plainText, propertyChange, sectionChanges, settingChange, shownValue, type ItemSchemas, type ValueWords } from "../src/modules/designer/conflictValues";
+import { plainText, propertyChange, propertyValue, sectionChanges, settingChange, shownValue, type ItemSchemas, type ValueWords } from "../src/modules/designer/conflictValues";
 import type { Field, Item } from "../src/modules/designer/types";
 
 const WORDS: ValueWords = {
@@ -115,4 +115,14 @@ test("a page type's rules are shown by the templates they pick, rules switched o
   const theirs = [{ id: "a", template: "product.b2c" }, { id: "b", template: "product.sale" }, { id: "c", template: "product.old", disabled: true }];
   assert.deepEqual(propertyChange("Product pages", "rules", mine, theirs, WORDS, name), [{ label: "Product pages", mine: "B2C", theirs: "B2C, Sale" }]);
   assert.deepEqual(propertyChange("Product pages", "rules", [], mine, WORDS, name), [{ label: "Product pages", mine: "(empty)", theirs: "B2C" }]);
+});
+
+test("a style token is found by the id the merge gives it, and the fonts are shown by their families", () => {
+  const styles = { fonts: [{ source: "google", family: "Inter" }], tokens: { vc_radius: "4px" }, shadow: "soft" };
+  assert.equal(propertyValue(styles, "tokens/vc_radius"), "4px");
+  assert.equal(propertyValue(styles, "tokens/vc_gap"), undefined);
+  assert.equal(propertyValue(styles, "shadow"), "soft");
+  assert.deepEqual(propertyChange("Fonts", "style", styles.fonts, [...styles.fonts, { source: "file", family: "Acme Sans" }], WORDS), [
+    { label: "Fonts", mine: "Inter", theirs: "Inter, Acme Sans" },
+  ]);
 });

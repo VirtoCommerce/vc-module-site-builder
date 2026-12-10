@@ -679,12 +679,38 @@ internal sealed class FakeMenuLinkLists
 
     public Mock<IMenuLinkListSearchService> Search { get; } = new();
 
+    private readonly TaskCompletionSource _searchesMet = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _concurrentSearches;
+    private int _searches;
+
+    // The next searches wait, a short while at most, until this many have come, as calls at once would.
+    public int ConcurrentSearches
+    {
+        get => _concurrentSearches;
+        set
+        {
+            _concurrentSearches = value;
+            _searches = 0;
+        }
+    }
+
     public FakeMenuLinkLists()
     {
         Search
             .Setup(x => x.SearchAsync(It.IsAny<MenuLinkListSearchCriteria>(), It.IsAny<bool>()))
-            .ReturnsAsync((MenuLinkListSearchCriteria criteria, bool clone) =>
+            .Returns(async (MenuLinkListSearchCriteria criteria, bool clone) =>
             {
+                var search = Interlocked.Increment(ref _searches);
+                if (search <= ConcurrentSearches)
+                {
+                    if (search == ConcurrentSearches)
+                    {
+                        _searchesMet.TrySetResult();
+                    }
+
+                    await Task.WhenAny(_searchesMet.Task, Task.Delay(TimeSpan.FromMilliseconds(500)));
+                }
+
                 var found = Saved.Where(x => x.StoreId == criteria.StoreId).ToList();
                 return new MenuLinkListSearchResult
                 {

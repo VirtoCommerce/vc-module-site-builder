@@ -55,7 +55,7 @@ public sealed class LinkListToolsTests : IAsyncDisposable
         _context.LinkLists.Seed(StoreA, "caps", "en-US", ("Round", "/caps/round"));
         _context.LinkLists.Seed(StoreB, "Main menu", "en-US", ("Other", "/other"));
 
-        var page = (await _context.CallAsync(MenuEditor(), Search, new { store_id = StoreA, name = "main" })).EnsureSucceeded().Read<McpPage<LinkListRow>>();
+        var page = (await _context.CallAsync(MenuEditor(), Search, new { store_id = StoreA, keyword = "main" })).EnsureSucceeded().Read<McpPage<LinkListRow>>();
 
         var list = Assert.Single(page.Items);
         Assert.Equal("Main menu", list.Name);
@@ -160,6 +160,22 @@ public sealed class LinkListToolsTests : IAsyncDisposable
 
         Assert.Equal(McpToolCallOutcome.Failed, stale.Outcome);
         Assert.Equal(0, _context.LinkLists.Saves);
+    }
+
+    [Fact]
+    public async Task TwoApprovedCallsAtOnce_OfOneReview_SaveOnce()
+    {
+        _context.LinkLists.Seed(StoreA, "Main menu", "en-US", ("Caps", "/caps"));
+        var call = Call(new { name = "Main menu", links = new[] { Link("Plugs", "/plugs") } });
+        var versions = (await DryRunAsync(call)).ExpectedVersions;
+        var other = Call(new { name = "Main menu", links = new[] { Link("Hats", "/hats") } });
+        _context.LinkLists.ConcurrentSearches = 2;
+
+        var results = await Task.WhenAll(ApproveAsync(call, versions), ApproveAsync(other, versions));
+
+        Assert.Single(results, x => x.Outcome == McpToolCallOutcome.Succeeded);
+        Assert.Single(results, x => x.Outcome == McpToolCallOutcome.Failed);
+        Assert.Equal(1, _context.LinkLists.Saves);
     }
 
     [Fact]

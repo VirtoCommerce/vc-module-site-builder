@@ -14,10 +14,9 @@ using VirtoCommerce.SiteBuilder.MCP.Tools;
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
 /// <summary>
-/// A file an agent puts into a store's asset library, for the theme or a page: checked by its content, kept in the folder the
-/// designer's Assets Library opens, and never written over a file, nor under a name that a page or a Shared Component of the store
-/// names, so an upload changes nothing a customer sees. What Site Builder does not index, the theme, file pages and other stores'
-/// pages, shows a missing file of that name at once.
+/// Puts a file into a store's asset library without changing what customers see: never over a file, nor under a name a page or a
+/// Shared Component of the store names. The theme, file pages and other stores' pages are not indexed, so a missing file they name
+/// shows at once.
 /// </summary>
 public class AssetUploads(
     IBlobStorageProvider blobStorageProvider,
@@ -29,11 +28,10 @@ public class AssetUploads(
     private const int Kilobyte = 1024;
     private const int Megabyte = Kilobyte * Kilobyte;
 
-    // Base64 carries 3 bytes in 4 characters.
     private const int Base64Chars = 4;
     private const int Base64Bytes = 3;
 
-    // The decoded file, not its base64.
+    /// <summary>Of the decoded file.</summary>
     public const int MaxFileBytes = 10 * Megabyte;
 
     // What a call adds to the file's base64: the JSON-RPC envelope and the other arguments.
@@ -42,7 +40,6 @@ public class AssetUploads(
     public const string Added = "added";
     public const string Unchanged = "unchanged";
 
-    // The length of the content hash a taken name gets.
     private const int HashLength = 8;
 
     private const int MaxFileNameLength = 100;
@@ -113,7 +110,7 @@ public class AssetUploads(
             SizeBytes = file.Length,
             Outcome = outcome,
             MaxRequestBytes = MaxRequestBytes,
-            MaxFileBytes = MaxCallFileBytes,
+            MaxCallFileBytes = MaxCallFileBytes,
         };
 
         if (outcome == Added)
@@ -256,8 +253,10 @@ public class AssetUploads(
         return target;
     }
 
-    // The path the file is kept under, never one that holds other content or that content names: that name gets a hash of the
-    // content, and the note says why.
+    /// <summary>
+    /// The path to keep the file under. A name that holds other content, or that a page or a Shared Component of the store names, gets
+    /// a hash of the content, and the note says why.
+    /// </summary>
     protected virtual async Task<(string Path, string Outcome, string Note)> GetTargetAsync(string storeId, string folderUrl, string name, byte[] file,
         CancellationToken cancellationToken)
     {

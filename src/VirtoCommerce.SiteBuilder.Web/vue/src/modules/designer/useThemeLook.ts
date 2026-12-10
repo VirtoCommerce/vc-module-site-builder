@@ -68,8 +68,7 @@ export function useThemeLook() {
     look.value = { ...look.value, styles: change(look.value.styles) };
   }
 
-  // The name of a style field that shows a value out of range: its token keeps another value, so a save would store
-  // what the field does not show.
+  // The label of a style field whose typed value is out of range; the designer saves nothing while it is set.
   const outOfRange = ref<string>();
 
   const styles = {
@@ -124,8 +123,9 @@ export function useThemeLook() {
     dirty: () => dirty.value,
     take: () => ({ look: clone(look.value), eTags: { ...eTags } }),
     give: (kept) => {
-      look.value = clone(kept.look);
-      eTags = { ...kept.eTags };
+      // A part the kept look lacks, such as one an earlier build did not have, stays as loaded.
+      look.value = { ...clone(saved.value), ...clone(kept.look) };
+      eTags = { ...eTags, ...kept.eTags };
       steps.value = [];
       lastEdited = undefined;
     },

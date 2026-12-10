@@ -5,11 +5,10 @@ using ModelContextProtocol;
 using VirtoCommerce.ContentModule.Core.Model;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.SiteBuilder.Data.Validation;
-using VirtoCommerce.SiteBuilder.MCP.Tools;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
-/// <summary>A link list as a call asks for it. The sub-links of a link are another list, named as the link's title in the same language.</summary>
+/// <summary>The sub-links of a link are another link list, named as the link's title, in the same language.</summary>
 public sealed record LinkListDocument(string Name, string Language, IList<LinkInput> Links)
 {
     public const int MaxLists = 50;
@@ -117,7 +116,6 @@ public sealed record LinkListDocument(string Name, string Language, IList<LinkIn
         return link;
     }
 
-    // The list and a list for the sub-links of each of its links that has them.
     private static List<LinkListDocument> Read(LinkListInput list, string defaultLanguage, ICollection<string> languages)
     {
         var name = list?.Name?.Trim();

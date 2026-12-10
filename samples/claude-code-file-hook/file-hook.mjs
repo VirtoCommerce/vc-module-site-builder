@@ -16,9 +16,17 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const TYPES = { jpg: 'JPEG', jpeg: 'JPEG', png: 'PNG', gif: 'GIF', webp: 'WebP', ico: 'ICO', woff2: 'WOFF2', woff: 'WOFF', ttf: 'TTF', otf: 'OTF' };
 
 // The platform's MCP:MaxRequestBodySize, which upload_asset's answers give as max_request_bytes. The hook cannot ask the
-// platform for it, so MCP_MAX_REQUEST_BYTES tells it that number, and without it the platform's default, 1 MB: a bigger call
-// is refused here, with the reason, rather than answered by the platform with an empty 413.
-export const MAX_REQUEST_BYTES = Number(process.env.MCP_MAX_REQUEST_BYTES) > 0 ? Number(process.env.MCP_MAX_REQUEST_BYTES) : 1_048_576;
+// platform for it, so MCP_MAX_REQUEST_BYTES tells it that number, 0 for no limit as on the platform, and without it the
+// platform's default, 1 MB: a bigger call is refused here, with the reason, rather than answered by the platform with an empty 413.
+export const MAX_REQUEST_BYTES = getMaxRequestBytes(process.env.MCP_MAX_REQUEST_BYTES);
+
+export function getMaxRequestBytes(value) {
+  if (value?.trim() === '0') {
+    return null;
+  }
+
+  return Number(value) > 0 ? Number(value) : 1_048_576;
+}
 
 // What the call adds to the file's base64: the JSON-RPC envelope and the other arguments.
 const REQUEST_OVERHEAD_BYTES = 4 * 1024;
@@ -123,7 +131,6 @@ function getType(name, what) {
   return TYPES[extension];
 }
 
-// 12 bytes, 245.5 KB, 3.2 MB.
 function formatSize(bytes) {
   if (bytes < 1024) {
     return `${bytes} bytes`;
@@ -132,10 +139,8 @@ function formatSize(bytes) {
   return bytes < 1024 * 1024 ? `${Number((bytes / 1024).toFixed(1))} KB` : `${Number((bytes / 1024 / 1024).toFixed(1))} MB`;
 }
 
-// Reads the hook's event from stdin and answers on stdout: the input to send instead, a refusal with its reason, or nothing
-// for a call it leaves alone. A rewritten call asks the user, naming the file, its type and size, and where it goes: it sends
-// a file of the user's computer. It comes with that decision because in auto mode Claude Code may deny a rewrite
-// that comes without one. Deny rules still apply, and a call left alone goes through the usual permission check.
+// A rewritten call carries permissionDecision 'ask', naming the file, its type and size and where it goes: in auto mode Claude
+// Code may deny a rewrite that comes without a decision. Deny rules still apply.
 export async function main(stdin = process.stdin, stdout = process.stdout) {
   const chunks = [];
   for await (const chunk of stdin) {

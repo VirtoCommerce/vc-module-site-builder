@@ -188,6 +188,47 @@ public class ContentMergeTests
     }
 
     [Fact]
+    public void Merge_PropertyOfPlainValues_IsMergedByItsKeys()
+    {
+        const string baseContent = """{"fonts":[{"family":"Inter"}],"shadow":"soft"}""";
+        const string mine = """{"fonts":[{"family":"Inter"}],"tokens":{"vc_radius":"8px","vc_frame_gap":"0"},"shadow":"soft"}""";
+        const string theirs = """{"fonts":[{"family":"Inter"}],"tokens":{"vc_base_font_family":"Inter","vc_frame_gap":"16px"},"shadow":"soft"}""";
+
+        var result = ContentMerge.Merge(baseContent, mine, theirs, new Dictionary<string, string> { ["property:tokens/vc_frame_gap"] = "theirs" });
+
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{"fonts":[{"family":"Inter"}],"tokens":{"vc_radius":"8px","vc_frame_gap":"16px","vc_base_font_family":"Inter"},"shadow":"soft"}"""),
+            JsonNode.Parse(result.Content)));
+        Assert.Equal(
+            [("property:tokens/vc_base_font_family", false), ("property:tokens/vc_frame_gap", true), ("property:tokens/vc_radius", false)],
+            result.Changes.Select(x => (x.Key, x.Conflict)).Order());
+    }
+
+    [Fact]
+    public void Merge_PropertyOfPlainValuesRemovedOnOneSide_RemovesTheKeysTheOtherDidNotChange()
+    {
+        const string baseContent = """{"tokens":{"vc_radius":"8px","vc_frame_gap":"0"}}""";
+        const string mine = """{"tokens":{"vc_radius":"8px","vc_frame_gap":"0","vc_widget_radius":"4px"}}""";
+
+        var result = ContentMerge.Merge(baseContent, mine, "{}");
+
+        Assert.False(result.HasConflicts);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"tokens":{"vc_widget_radius":"4px"}}"""), JsonNode.Parse(result.Content)));
+    }
+
+    [Fact]
+    public void Merge_PropertyThatIsNotAnObjectOfPlainValuesOnEverySide_IsMergedWhole()
+    {
+        const string baseContent = """{"tokens":{"a":"1"}}""";
+        const string mine = """{"tokens":{"a":"1","b":"2"}}""";
+        const string theirs = """{"tokens":{"a":"1","c":{"d":"3"}}}""";
+
+        var result = ContentMerge.Merge(baseContent, mine, theirs);
+
+        Assert.Equal([("property:tokens", true)], result.Changes.Select(x => (x.Key, x.Conflict)));
+    }
+
+    [Fact]
     public void Merge_DocumentThatDidNotExist_TakesBothSidesSections()
     {
         const string mine = """{"type":"footer","name":"Footer","content":[{"id":"m","type":"site-footer"}]}""";

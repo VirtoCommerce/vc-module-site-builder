@@ -89,8 +89,7 @@ public class AssetTools(
             new McpPaging(result.Skip, paging.Take));
     }
 
-    // It only adds a file, never over another one, and platform:asset:create, which it needs, already writes any file of the
-    // library through the platform's asset API: an approval per logo or font would add a step and guard nothing.
+    // No approval: it only adds a file, and platform:asset:create, which it needs, already lets the user write any file of the library.
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
         Justification = "Each parameter is an argument of the MCP tool's input schema.")]
     [McpServerTool(Name = UploadAction, ReadOnly = false, Destructive = false, Idempotent = true)]
@@ -122,7 +121,7 @@ public class AssetTools(
             "as file. Without the hook, send file instead.")][McpSensitive] string file_path = null,
         [Description("A folder in the store's library, such as brand or fonts; omit it for the library's own folder. Latin letters, " +
             "digits, '-' and '_', with '/' between folders.")] string folder = null,
-        bool dryRun = false,
+        [Description("true to check the file and return the name it would be kept under, without keeping it.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(store_id))
@@ -200,7 +199,6 @@ public sealed class AssetUpload : McpChangePreview
     [JsonPropertyName("file_name")]
     public string FileName { get; set; }
 
-    // The file's public link, the one to put in a page or the theme.
     [JsonPropertyName("url")]
     public string Url { get; set; }
 
@@ -214,14 +212,12 @@ public sealed class AssetUpload : McpChangePreview
     [JsonPropertyName("size_bytes")]
     public long SizeBytes { get; set; }
 
-    // The platform's MCP:MaxRequestBodySize, the largest call in bytes; null when it sets none. A file hook that checks a file's size
-    // before the call is told this number (MCP_MAX_REQUEST_BYTES).
+    // null when the platform sets no limit.
     [JsonPropertyName("max_request_bytes")]
     public long? MaxRequestBytes { get; set; }
 
-    // The largest file one call carries: 10 MB, or less when max_request_bytes leaves less room for its base64.
     [JsonPropertyName("max_file_bytes")]
-    public long MaxFileBytes { get; set; }
+    public long MaxCallFileBytes { get; set; }
 
     // added, or unchanged when the file is already there with this content.
     [JsonPropertyName("outcome")]

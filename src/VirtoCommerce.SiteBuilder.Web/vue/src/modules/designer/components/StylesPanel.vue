@@ -177,7 +177,6 @@
 import { computed, inject, onUnmounted, ref, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcButton, VcHint, VcInput, VcSelect } from "@vc-shell/framework/ui";
-import { humanize } from "../schema";
 import { tokenOptions, type TokenOption } from "../themeLook";
 import {
   FONT_FAMILY,
@@ -192,7 +191,9 @@ import {
   otherTokenCount,
   sameFace,
   styleRange,
+  styleTokenLabel,
   styleValueError,
+  withCurrentOption,
   type StyleTokens,
   type ThemeFont,
 } from "../themeStyles";
@@ -229,22 +230,23 @@ const fields = computed<StyleField[]>(() => {
   const basic = basicTokens(tokens);
   const unknown = basic.length ? Object.keys(values.value).filter((token) => !tokens[token]) : [];
   return [
-    ...basic.map((token) => ({ token, type: tokens[token].type, label: tokenName(token), options: optionsOf(tokens[token].type, values.value[token]) })),
+    ...basic.map((token) => ({ token, type: tokens[token].type, label: styleTokenLabel(token, translated), options: optionsOf(tokens[token].type, values.value[token]) })),
     ...unknown.map((token) => ({ token, type: "", label: [token, t(`${THEME}.STYLE_UNKNOWN`)].join(" · ") })),
   ];
 });
 const shadowOptions = computed(() => SHADOWS.map((value) => ({ value, label: t(`${THEME}.SHADOWS.${value}`) })));
 
-/** A token newer than this designer reads as words. */
-function tokenName(token: string) {
-  const key = `${THEME}.STYLE_TOKENS.${token}`;
-  return te(key) || te(key, "en") ? t(key) : humanize(token.replace(/^vc_/, ""));
+function translated(key: string) {
+  return te(key) || te(key, "en") ? t(key) : undefined;
 }
 
 function optionsOf(type: string, current?: string) {
-  if (type === "font") return fonts.value.map(({ family }) => ({ value: family, label: family }));
   if (type === "color") return tokenOptions(palette?.value.tokens ?? [], palette?.value.colors ?? {}, current);
-  return STYLE_CHOICES[type]?.map((value) => ({ value, label: type === "text-transform" ? t(`${THEME}.LETTER_CASES.${value}`) : value }));
+  const options =
+    type === "font"
+      ? fonts.value.map(({ family }) => ({ value: family, label: family }))
+      : STYLE_CHOICES[type]?.map((value) => ({ value, label: type === "text-transform" ? t(`${THEME}.LETTER_CASES.${value}`) : value }));
+  return withCurrentOption(options, current);
 }
 
 const tokenOptionValue = (x: TokenOption) => x.value;

@@ -147,7 +147,7 @@ describe("ThemePanel: styles", () => {
     expect((input.element as HTMLInputElement).value).toBe("12px");
   });
 
-  it("marks no valid or empty field invalid, and shows a length's range and the font family's rule as hints", async () => {
+  it("leaves valid and empty fields unmarked, and shows a length's range and the font family's rule as hints", async () => {
     const { wrapper } = await mountStyles({ tokens: { vc_radius: "4px" } });
     const radius = wrapper.find('[data-style-token="vc_radius"]');
     const family = wrapper.find("[data-font-family]");

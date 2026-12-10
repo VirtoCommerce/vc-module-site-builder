@@ -7,6 +7,7 @@ using Moq;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.MCP.Services;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using Xunit;
 using static VirtoCommerce.SiteBuilder.Tests.Mcp.McpTestContext;
@@ -89,7 +90,7 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
         var upload = await UploadedAsync(new { store_id = StoreA, file_name = "logo.png", file = Convert.ToBase64String(_png) });
 
         Assert.Equal(McpOptions.DefaultMaxRequestBodySize, upload.MaxRequestBytes);
-        Assert.Equal(LargestFile(McpOptions.DefaultMaxRequestBodySize), upload.MaxFileBytes);
+        AssertLargestThatFits(McpOptions.DefaultMaxRequestBodySize, upload.MaxCallFileBytes);
     }
 
     [Fact]
@@ -99,13 +100,13 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
         var raised = await UploadedAsync(new { store_id = StoreA, file_name = "logo.png", file = Convert.ToBase64String(_png) });
 
         Assert.Equal(3 * 1024 * 1024, raised.MaxRequestBytes);
-        Assert.Equal(LargestFile(3 * 1024 * 1024), raised.MaxFileBytes);
+        AssertLargestThatFits(3 * 1024 * 1024, raised.MaxCallFileBytes);
 
         _context.McpOptions.MaxRequestBodySize = 0;
         var unlimited = await UploadedAsync(new { store_id = StoreA, file_name = "logo.png", file = Convert.ToBase64String(_png) });
 
         Assert.Null(unlimited.MaxRequestBytes);
-        Assert.Equal(10 * 1024 * 1024, unlimited.MaxFileBytes);
+        Assert.Equal(10 * 1024 * 1024, unlimited.MaxCallFileBytes);
     }
 
     [Fact]
@@ -119,8 +120,14 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
         Assert.Contains("calls of up to 2,097,152 bytes (MCP:MaxRequestBodySize)", result.Error);
     }
 
-    // The base64 of the file and the call around it fit the limit.
-    private static long LargestFile(long limit) => (limit - 4 * 1024) / 4 * 3;
+    // The file's base64 and the call around it fit the limit, and three bytes more would not.
+    private static void AssertLargestThatFits(long limit, long file)
+    {
+        Assert.True(Base64Length(file) + AssetUploads.RequestOverheadBytes <= limit);
+        Assert.True(Base64Length(file + 3) + AssetUploads.RequestOverheadBytes > limit);
+    }
+
+    private static long Base64Length(long bytes) => (bytes + 2) / 3 * 4;
 
     [Fact]
     public async Task ADryRun_ChecksTheFile_AndWritesNothing()

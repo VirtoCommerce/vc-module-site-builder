@@ -12,15 +12,15 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 public static class ThemeStyles
 {
     public const string CatalogTokensKey = "styleTokens";
-    public const string TokenType = "type";
     public const string Fonts = "fonts";
     public const string Tokens = "tokens";
     public const string Shadow = "shadow";
-    public const string GoogleSource = "google";
-    public const string FileSource = "file";
-    public const int MaxFonts = 4;
-    public const int MaxFontFiles = 8;
 
+    private const string TokenType = "type";
+    private const string GoogleSource = "google";
+    private const string FileSource = "file";
+    private const int MaxFonts = 4;
+    private const int MaxFontFiles = 8;
     private const string FontType = "font";
     private const string ColorType = "color";
     private const string Family = "family";
@@ -66,7 +66,6 @@ public static class ThemeStyles
     /// <param name="file">The name the errors start with.</param>
     /// <param name="catalog">Without the storefront's tokens in it, only the shape of a token and its value is checked.</param>
     /// <param name="paletteTokens">The tokens a palette may hold; without them, only the shape of a token's name is checked.</param>
-    /// <param name="isAssetUrl">Whether an address is one of the asset library.</param>
     public static IList<string> Validate(JToken styles, string file, JObject catalog, ISet<string> paletteTokens, Func<string, bool> isAssetUrl)
     {
         if (styles is null or { Type: JTokenType.Null })
@@ -258,7 +257,6 @@ public static class ThemeStyles
         }
     }
 
-    // Why the token or its value is not taken, else null.
     private static string GetTokenError(JObject announced, string token, JToken content, HashSet<string> families, ISet<string> paletteTokens)
     {
         if (announced == null)
@@ -271,7 +269,6 @@ public static class ThemeStyles
             : GetValueError(token, GetTokenType(announced, token), content, families, paletteTokens);
     }
 
-    // Why the value does not suit the token's type, else null.
     private static string GetValueError(string token, string type, JToken content, HashSet<string> families, ISet<string> paletteTokens)
     {
         var value = GetText(content);
@@ -285,7 +282,6 @@ public static class ThemeStyles
         };
     }
 
-    // Without the storefront's tokens, a token is checked by the shape of its name and value only.
     private static string GetShapeError(string token, JToken content)
     {
         if (!ThemePaletteValues.IsTokenName(token))

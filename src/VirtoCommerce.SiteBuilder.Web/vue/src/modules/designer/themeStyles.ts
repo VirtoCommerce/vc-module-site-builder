@@ -1,4 +1,5 @@
 import { isRecord, isText } from "./json";
+import { humanize } from "./schema";
 
 export interface StyleToken {
   type: string;
@@ -75,6 +76,14 @@ export const stylesFile = ({ fonts, tokens, ...rest }: ThemeStyles): ThemeStyles
   ...(tokens && Object.keys(tokens).length ? { tokens } : {}),
   ...rest,
 });
+
+/** A token's name: the designer's own, or, for a token newer than this designer, its name as words. */
+export const styleTokenLabel = (token: string, label: (key: string) => string | undefined): string =>
+  label(`SITE_BUILDER.DESIGNER.THEME.STYLE_TOKENS.${token}`) ?? humanize(token.replace(/^vc_/, ""));
+
+/** A value that is not an option, such as a font removed since, comes first as it is, so that its field shows it rather than nothing. */
+export const withCurrentOption = (options: { value: string; label: string }[] | undefined, current?: string) =>
+  options && current && !options.some((x) => x.value === current) ? [{ value: current, label: current }, ...options] : options;
 
 export const otherTokenCount = (styles: ThemeStyles, tokens: StyleTokens): number =>
   Object.keys(styles.tokens ?? {}).filter((token) => tokens[token] && tokens[token].level !== "basic").length;

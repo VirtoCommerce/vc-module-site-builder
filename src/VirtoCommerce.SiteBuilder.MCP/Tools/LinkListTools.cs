@@ -15,6 +15,7 @@ using VirtoCommerce.MCP.Core.Extensions;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using VirtoCommerce.StoreModule.Core.Services;
@@ -28,7 +29,8 @@ public class LinkListTools(
     IAuthorizationService authorizationService,
     IStoreService storeService,
     IMenuLinkListService linkListService,
-    IMenuLinkListSearchService linkListSearchService)
+    IMenuLinkListSearchService linkListSearchService,
+    IDistributedLock distributedLock)
 {
     public const string ObjectType = "link-lists";
     private const string ChangeAction = "change_link_lists";
@@ -43,7 +45,7 @@ public class LinkListTools(
         RequestContext<CallToolRequestParams> context,
         IMcpPageSizeResolver pageSizeResolver,
         [Description("Store id.")] string store_id,
-        [Description("Text in the list's name.")] string name = null,
+        [Description("Text in the list's name.")] string keyword = null,
         [Description("Only lists of this language, for example 'en-US'.")] string language = null,
         [Description("Rows to skip, from 0. Use next_skip of the previous page.")] int? skip = null,
         [Description("Rows to return. Omit it for the default page size.")] int? take = null)
@@ -52,7 +54,7 @@ public class LinkListTools(
 
         var lists = await linkListSearchService.SearchAllNoClone(store_id.Trim());
         var rows = lists
-            .Where(x => string.IsNullOrWhiteSpace(name) || x.Name.Contains(name.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Where(x => string.IsNullOrWhiteSpace(keyword) || x.Name.Contains(keyword.Trim(), StringComparison.OrdinalIgnoreCase))
             .Where(x => string.IsNullOrWhiteSpace(language) || x.Language.EqualsIgnoreCase(language.Trim()))
             .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Language, StringComparer.OrdinalIgnoreCase)
@@ -90,17 +92,27 @@ public class LinkListTools(
         var storeId = store_id.Trim();
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new McpException($"Store '{storeId}' was not found.");
         var documents = LinkListDocument.Read(link_lists, store.DefaultLanguage, store.Languages ?? []);
-        var lists = await linkListSearchService.SearchAll(store.Id);
+
+        // A store's calls take turns, so two approved calls never both find the reviewed versions and save; the back office's
+        // own editor does not take the lock.
+        return dryRun
+            ? await ChangeAsync(store.Id, documents, expected_versions, dryRun)
+            : await distributedLock.ExecuteAsync(GetLockResource(store.Id), _ => ChangeAsync(store.Id, documents, expected_versions, dryRun));
+    }
+
+    private async Task<LinkListsChange> ChangeAsync(string storeId, IList<LinkListDocument> documents, Dictionary<string, string> expectedVersions, bool dryRun)
+    {
+        var lists = await linkListSearchService.SearchAll(storeId);
 
         var change = new LinkListsChange
         {
             Action = ChangeAction,
             ObjectType = ObjectType,
-            ObjectId = store.Id,
-            ObjectName = $"Link lists of store '{store.Id}'",
+            ObjectId = storeId,
+            ObjectName = $"Link lists of store '{storeId}'",
             DryRun = dryRun,
         };
-        ReviewedVersions.Pin(change, documents.Select(x => KeyValuePair.Create(x.Key, LinkListDocument.GetVersion(x.Find(lists)))), expected_versions, dryRun);
+        ReviewedVersions.Pin(change, documents.Select(x => KeyValuePair.Create(x.Key, LinkListDocument.GetVersion(x.Find(lists)))), expectedVersions, dryRun);
 
         var changed = documents.Where(x => !x.Matches(x.Find(lists))).ToList();
         foreach (var document in changed)
@@ -120,13 +132,15 @@ public class LinkListTools(
             return change;
         }
 
-        await linkListService.SaveChangesAsync(changed.Select(x => x.Apply(x.Find(lists), store.Id)).ToList());
+        await linkListService.SaveChangesAsync(changed.Select(x => x.Apply(x.Find(lists), storeId)).ToList());
 
         return change;
     }
 
     // Without the reviewed versions a call is a dry run or is refused, so only a call that names them waits for approval.
     public static bool NeedsApproval(IReadOnlyDictionary<string, JsonElement> arguments) => ReviewedVersions.AreGiven(arguments);
+
+    private static string GetLockResource(string storeId) => $"SiteBuilder:LinkLists:{storeId}";
 
     private Task EnsureStoreAllowedAsync(RequestContext<CallToolRequestParams> context, string storeId) =>
         string.IsNullOrWhiteSpace(storeId)
@@ -190,30 +204,6 @@ public sealed class LinkRow
         Url = link.Url,
         Links = subLinks == null ? null : LinkListDocument.InOrder(subLinks).Select(x => From(x)).ToList(),
     };
-}
-
-public sealed class LinkListInput
-{
-    [Description("Name of the list, the one a 'menu' setting holds. The same name in another language is the same menu in that language.")]
-    public string Name { get; set; }
-
-    [Description("Language of the list, for example 'en-US'. Omit it for the store's default language.")]
-    public string Language { get; set; }
-
-    [Description("All links of the list, in order.")]
-    public LinkInput[] Links { get; set; }
-}
-
-public sealed class LinkInput
-{
-    [Description("Text of the link.")]
-    public string Title { get; set; }
-
-    [Description("Address: a path of the store such as '/catalog', an http or https address, or a mailto: or tel: link.")]
-    public string Url { get; set; }
-
-    [Description("Sub-links, one level; they are saved as the list named as this link's title. Omit it to leave that list as it is, pass an empty list to show none.")]
-    public LinkInput[] Links { get; set; }
 }
 
 public sealed class LinkListsChange : McpChangePreview, IReviewedChange

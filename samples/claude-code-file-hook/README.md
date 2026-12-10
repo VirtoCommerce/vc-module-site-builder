@@ -18,8 +18,9 @@ when the user then says no.
 
 The hook refuses a call, with a reason the model sees, when the file's name or the `file_name` sent does not end in an
 extension `upload_asset` takes (`jpg`, `jpeg`, `png`, `gif`, `webp`, `ico`, `woff2`, `woff`, `ttf`, `otf`: the hook
-reads no other file), the file is missing, the path is a network or device one on Windows (`\\host\share`,
-`//host/share`, `\\?\UNC\…`, `\\.\pipe\…`: Windows would connect with the user's sign-in before the user is asked), the
+reads no other file), the file is missing, the path given is a network or device one on Windows (`\\host\share`,
+`//host/share`, `\\?\UNC\…`, `\\.\pipe\…`: Windows would connect with the user's sign-in before the user is asked; a link
+is followed to its target, so give the file's own path), the
 file is over 10 MB or over the platform's limit ([Request size](#request-size)), or the call names a file and its content
 both. The platform checks the file's type itself: an image or a font, by its first bytes.
 
@@ -44,7 +45,7 @@ With the platform's default `MCP:MaxRequestBodySize` of 1 MB (1,048,576 bytes), 
 The hook cannot ask the platform for the limit. It takes the environment variable `MCP_MAX_REQUEST_BYTES`, the
 `max_request_bytes` of an answer, and without it the platform's default, 1,048,576; it refuses a bigger file before the
 call, with the reason. To send bigger pictures, an administrator raises `MCP:MaxRequestBodySize`, and the variable is set
-to the same number.
+to the same number; `0` turns the check off, as it turns the platform's limit off (`max_request_bytes` is then `null`).
 
 ## Install
 

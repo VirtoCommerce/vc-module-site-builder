@@ -69,6 +69,14 @@ test("a file over the platform's request limit is refused before the call", asyn
   await writeFile(join(folder, "hero.png"), new Uint8Array(800 * 1024));
 
   await assert.rejects(hook.rewrite(call({ file_path: "hero.png" }, folder), 1_048_576), /MCP calls of up to 1024 KB/);
+  assert.equal((await hook.rewrite(call({ file_path: "hero.png" }, folder), null))?.input.file_name, "hero.png");
+});
+
+test("MCP_MAX_REQUEST_BYTES gives the platform's limit, 0 none, and without it the platform's default", () => {
+  assert.equal(hook.getMaxRequestBytes("2097152"), 2_097_152);
+  assert.equal(hook.getMaxRequestBytes("0"), null);
+  assert.equal(hook.getMaxRequestBytes(undefined), 1_048_576);
+  assert.equal(hook.getMaxRequestBytes("lots"), 1_048_576);
 });
 
 test("a rewritten call asks the user, naming the file, its type, size and store, and sends the file's bytes", async (t) => {

@@ -1,8 +1,8 @@
 # Theme snapshot
 
 The storefront gets the published theme of a store in one anonymous GraphQL request: the snapshot. It holds the
-template rules, every template, the header and footer groups, the brand, the palette, the theme's custom section types
-and the address of the store's asset library, with texts in one language.
+template rules, every template, the header and footer groups, the brand, the palette, the styles, the theme's custom
+section types and the address of the store's asset library, with texts in one language.
 The storefront does not read theme files from `/cms-content`.
 
 Until the store's theme is first published, a read answers from the theme's live files without publishing them: the
@@ -548,8 +548,9 @@ server asks Google for nothing, so it accepts a family that Google does not have
 The storefront sets the tokens as CSS custom properties (`vc_radius` is `--vc-radius`) in `<style id="vc-theme-styles">`,
 over a design's value of the same token; a component radius that a design sets itself stays. `shadow` also covers a
 design's own widget shadow. A publication refuses drafted styles that fail and keeps live ones, as it does a palette: the
-snapshot carries the font objects of `fonts`, the tokens of a text value and a text `shadow`, and leaves out any other part; the first
-publication leaves out styles that are not JSON. White-labeling does not replace them. The designer's Theme tab has the fonts,
+snapshot carries the font objects of `fonts`, the tokens of a text value and a text `shadow`, and leaves out any other part. Before
+the first publication, the snapshot of the live files leaves out styles that are not JSON; a publication refuses them until
+they are fixed or a styles draft replaces them, as it does a palette. White-labeling does not replace them. The designer's Theme tab has the fonts,
 the `basic` tokens and the shadow; agents set every token, and the designer keeps what it has no field for.
 
 ### Contrast pairs
@@ -627,7 +628,7 @@ take it.
   catalog: it checks only what can run script, the [custom section types](custom-sections.md#validation) it writes,
   which may then use no kit tag or behavior, and that a header or footer group places none. The snapshot of the live files, answered
   before the first publication, names none and checks the shape only, but for the custom section types: it checks them against the
-  store's current catalog and leaves out those that fail. It finds the menus through the store's current catalog, when
+  store's current catalog and leaves out those that fail, as it leaves out styles that are not JSON. It finds the menus through the store's current catalog, when
   there is one.
 - The fields with a closed set of values, checked in sections and blocks and in the rows of their `list` and `object`
   fields: a `color-token` holds a token of the catalog's `paletteTokens` (light or dark; not checked when the catalog

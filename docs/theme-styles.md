@@ -18,7 +18,7 @@ The theme holds more than colors and logos. This page describes how to change th
 1. Pick a font for the text and one for the headings, and set the other fields. An empty field keeps the storefront's own value.
 1. Click **Save**. The preview shows each change before you save it; customers see it after **Publish theme**.
 
-Fields with a length take `px` or `rem`, and a bare number becomes `px`. A value outside the field's range is marked under the field, and the server refuses it on save.
+Fields with a length take `px` or `rem`, and a bare number becomes `px`. A value outside the field's range is marked under the field, and the designer saves nothing until it is corrected or cleared.
 
 **Side space** and **Space around header and footer** (`vc_frame_padding_x`, `vc_frame_gap`) apply at every screen width; a design's responsive steps give way to them.
 

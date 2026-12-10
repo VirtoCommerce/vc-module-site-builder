@@ -384,7 +384,7 @@ describe("saving while a style field shows a value out of range", () => {
     await flushPromises();
     const { designer, look } = wrapper.vm as unknown as { designer: Designer; look: ThemeLookState };
     designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
-    // As the styles panel does while "200px" shows in Button radius and its token keeps "20px", typed on the way.
+    // The styles panel's mark while Button radius shows "200px" and its token keeps "20px".
     look.styles.markOutOfRange("Button radius");
     await flushPromises();
 

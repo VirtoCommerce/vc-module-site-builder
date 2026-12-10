@@ -8,8 +8,10 @@ import {
   readStyles,
   removeFont,
   setStyleToken,
+  styleTokenLabel,
   styleValueError,
   stylesFile,
+  withCurrentOption,
   otherTokenCount,
   type FileFont,
   type ThemeStyles,
@@ -90,4 +92,17 @@ test("a bare number gets px; a value the server would refuse is an error", () =>
   assert.equal(normalizeStyleValue("letter-spacing", "0.1"), "0.1");
   for (const [type, value] of [["length", "0"], ["length", "64px"], ["length", "0.5rem"], ["width", "640px"], ["width", "160rem"]] as const) assert.equal(styleValueError(type, value), false, value);
   for (const [type, value] of [["length", "65px"], ["length", "-1px"], ["length", "4"], ["length", "big"], ["width", "0"], ["width", "300px"]] as const) assert.equal(styleValueError(type, value), true, value);
+});
+
+test("a value that is not an option comes first as it is, so that its field is not empty", () => {
+  const options = [{ value: "Inter", label: "Inter" }];
+  assert.deepEqual(withCurrentOption(options, "Acme Sans"), [{ value: "Acme Sans", label: "Acme Sans" }, ...options]);
+  assert.equal(withCurrentOption(options, "Inter"), options);
+  assert.equal(withCurrentOption(options, undefined), options);
+});
+
+test("a token is named by the designer's label, or by its name as words when the designer has none", () => {
+  const labels: Record<string, string> = { "SITE_BUILDER.DESIGNER.THEME.STYLE_TOKENS.vc_base_font_family": "Text font" };
+  assert.equal(styleTokenLabel("vc_base_font_family", (key) => labels[key]), "Text font");
+  assert.equal(styleTokenLabel("vc_frame_gap", (key) => labels[key]), "Frame gap");
 });
