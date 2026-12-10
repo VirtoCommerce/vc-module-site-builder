@@ -53,7 +53,7 @@ The `PageBuilder:GitContent` and `PageBuilder:ThemeSnapshot` configuration secti
 
 Roles keep working: the permissions are the same `builder:*` ones.
 
-Settings forced in configuration under `VirtoCommerce:Settings:Override` need a manual step: they are keyed by setting name, so rename `VirtoCommerce.PageBuilderModule.*` to `VirtoCommerce.SiteBuilder.*`.
+Settings forced in configuration under `VirtoCommerce:Settings:Override` are keyed by setting name, and Site Builder's settings have names of their own: `VirtoCommerce.PageBuilderModule.General.StoreUrl` is `SiteBuilder.General.StoreUrl`, and so on for the settings listed above. An override under a Page Builder name no longer applies, so rename it with the switch. A startup warning lists each one it finds, in either form (dots, or underscores as Virto Cloud writes them), with the key to rename it to.
 
 ## Getting started
 

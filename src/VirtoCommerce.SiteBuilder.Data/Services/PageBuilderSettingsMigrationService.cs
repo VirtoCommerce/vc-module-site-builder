@@ -52,6 +52,11 @@ public class PageBuilderSettingsMigrationService(
         new("VirtoCommerce.PageBuilderModule.Store.GitContentRepository", StoreLevelSettings.GitContentRepository),
     ];
 
+    /// <summary>Site Builder name to Page Builder name, for the settings the switch copies.</summary>
+    public static IReadOnlyDictionary<string, string> PageBuilderSettingNames { get; } =
+        GlobalMappings.Concat(StoreMappings)
+            .ToDictionary(x => x.Descriptor.Name, x => x.PageBuilderName, StringComparer.OrdinalIgnoreCase);
+
     private static readonly object LockObject = new();
 
     public void StartMigration()
