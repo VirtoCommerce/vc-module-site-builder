@@ -62,6 +62,7 @@ namespace VirtoCommerce.SiteBuilder.Web
 
         private IApplicationBuilder _appBuilder;
         private List<RenamedConfigurationKey> _pageBuilderConfigurationKeys = [];
+        private List<RenamedConfigurationKey> _pageBuilderSettingsOverrideKeys = [];
 
         public ManifestModuleInfo ModuleInfo { get; set; }
         public IConfiguration Configuration { get; set; }
@@ -141,6 +142,8 @@ namespace VirtoCommerce.SiteBuilder.Web
                     $"ConnectionStrings:{SiteBuilderRepositoryRegistration.PageBuilderModuleId}",
                     $"ConnectionStrings:{ModuleInfo.Id}"));
             }
+
+            _pageBuilderSettingsOverrideKeys = GetPageBuilderSettingsOverrideKeys(Configuration);
 
             serviceCollection.AddTransient<IGitHubConnectionService, GitHubConnectionService>();
             serviceCollection.AddTransient<IGitHubApiClient, GitHubApiClient>();
@@ -243,6 +246,68 @@ namespace VirtoCommerce.SiteBuilder.Web
             }
         }
 
+        /// <summary>
+        /// The settings forced in configuration under a Page Builder name, which the platform no longer applies after
+        /// the switch, each with the key to rename it to. Follows the platform's layout,
+        /// <c>VirtoCommerce:Settings:Override:{CurrentValue|DefaultValue}:{Global|Tenants:{type}:{id}}:{name}</c>, and its
+        /// two forms of a name: with dots, and with underscores as Virto Cloud writes it. A key is left out when the
+        /// Site Builder name is set next to it, in either form.
+        /// </summary>
+        internal static List<RenamedConfigurationKey> GetPageBuilderSettingsOverrideKeys(IConfiguration configuration)
+        {
+            var keys = new List<RenamedConfigurationKey>();
+            var root = configuration.GetSection("VirtoCommerce:Settings:Override");
+
+            foreach (var bucket in new[] { "CurrentValue", "DefaultValue" }.Select(root.GetSection))
+            {
+                AddKeys(bucket.GetSection("Global"));
+
+                foreach (var tenant in bucket.GetSection("Tenants").GetChildren().SelectMany(x => x.GetChildren()))
+                {
+                    AddKeys(tenant);
+                }
+            }
+
+            return keys;
+
+            void AddKeys(IConfigurationSection settings)
+            {
+                foreach (var (siteBuilderName, pageBuilderName) in PageBuilderSettingsMigrationService.PageBuilderSettingNames)
+                {
+                    if (GetNameForms(siteBuilderName).Any(x => HasContent(settings.GetSection(x))))
+                    {
+                        continue;
+                    }
+
+                    keys.AddRange(GetNameForms(pageBuilderName)
+                        .Zip(GetNameForms(siteBuilderName))
+                        .Where(x => HasContent(settings.GetSection(x.First)))
+                        .Select(x => new RenamedConfigurationKey(
+                            ConfigurationPath.Combine(settings.Path, x.First),
+                            ConfigurationPath.Combine(settings.Path, x.Second))));
+                }
+            }
+
+            static string[] GetNameForms(string name)
+            {
+                return [name, name.Replace('.', '_')];
+            }
+
+            static bool HasContent(IConfigurationSection section)
+            {
+                return !string.IsNullOrEmpty(section.Value) || section.GetChildren().Any();
+            }
+        }
+
+        internal static void WarnAboutPageBuilderSettingsOverrides(ILogger logger, IList<RenamedConfigurationKey> overrideKeys)
+        {
+            if (overrideKeys.Count > 0)
+            {
+                logger.LogWarning("The configuration forces Page Builder settings, which do not apply to Site Builder: {Keys}. Rename them to the Site Builder names.",
+                    string.Join(", ", overrideKeys.Select(x => $"{x.PageBuilderKey} -> {x.SiteBuilderKey}")));
+            }
+        }
+
         internal static void WarnAboutPageBuilderConfiguration(ILogger logger, IList<RenamedConfigurationKey> pageBuilderKeys)
         {
             if (pageBuilderKeys.Count > 0)
@@ -264,7 +329,9 @@ namespace VirtoCommerce.SiteBuilder.Web
             _appBuilder = appBuilder;
             var serviceProvider = appBuilder.ApplicationServices;
 
-            WarnAboutPageBuilderConfiguration(serviceProvider.GetRequiredService<ILogger<Module>>(), _pageBuilderConfigurationKeys);
+            var logger = serviceProvider.GetRequiredService<ILogger<Module>>();
+            WarnAboutPageBuilderConfiguration(logger, _pageBuilderConfigurationKeys);
+            WarnAboutPageBuilderSettingsOverrides(logger, _pageBuilderSettingsOverrideKeys);
 
             var settingsRegistrar = serviceProvider.GetRequiredService<ISettingsRegistrar>();
             settingsRegistrar.RegisterSettings(ModuleConstants.Settings.AllSettings, ModuleInfo.Id);
