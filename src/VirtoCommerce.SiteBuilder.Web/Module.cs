@@ -247,31 +247,51 @@ namespace VirtoCommerce.SiteBuilder.Web
         }
 
         /// <summary>
-        /// The settings forced in configuration under a Page Builder setting name, which the platform no longer applies
-        /// after the switch, and the key each one is renamed to. Virto Cloud writes a setting name with underscores in
-        /// place of dots; both forms are found. A key whose Site Builder name is set as well is left out.
+        /// The settings forced in configuration under a Page Builder name, which the platform no longer applies after
+        /// the switch, each with the key to rename it to. Follows the platform's layout,
+        /// <c>VirtoCommerce:Settings:Override:{CurrentValue|DefaultValue}:{Global|Tenants:{type}:{id}}:{name}</c>, and its
+        /// two forms of a name: with dots, and with underscores as Virto Cloud writes it. A key is left out when the
+        /// Site Builder name is set next to it, in either form.
         /// </summary>
         internal static List<RenamedConfigurationKey> GetPageBuilderSettingsOverrideKeys(IConfiguration configuration)
         {
-            const string root = "VirtoCommerce:Settings:Override";
+            var keys = new List<RenamedConfigurationKey>();
+            var root = configuration.GetSection("VirtoCommerce:Settings:Override");
 
-            var siteBuilderNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (siteBuilderName, pageBuilderName) in PageBuilderSettingsMigrationService.PageBuilderSettingNames)
+            foreach (var bucket in new[] { "CurrentValue", "DefaultValue" }.Select(root.GetSection))
             {
-                siteBuilderNames[pageBuilderName] = siteBuilderName;
-                siteBuilderNames[pageBuilderName.Replace('.', '_')] = siteBuilderName.Replace('.', '_');
+                AddKeys(bucket.GetSection("Global"));
+
+                foreach (var tenant in bucket.GetSection("Tenants").GetChildren().SelectMany(x => x.GetChildren()))
+                {
+                    AddKeys(tenant);
+                }
             }
 
-            return configuration.GetSection(root).AsEnumerable()
-                .Select(x => x.Key.Split(ConfigurationPath.KeyDelimiter))
-                .Select(segments => Array.FindIndex(segments, x => siteBuilderNames.ContainsKey(x)) is var index and >= 0
-                    ? new RenamedConfigurationKey(
-                        ConfigurationPath.Combine(segments[..(index + 1)]),
-                        ConfigurationPath.Combine([.. segments[..index], siteBuilderNames[segments[index]]]))
-                    : null)
-                .Where(x => x != null && !HasContent(configuration.GetSection(x.SiteBuilderKey)))
-                .Distinct()
-                .ToList();
+            return keys;
+
+            void AddKeys(IConfigurationSection settings)
+            {
+                foreach (var (siteBuilderName, pageBuilderName) in PageBuilderSettingsMigrationService.PageBuilderSettingNames)
+                {
+                    if (GetNameForms(siteBuilderName).Any(x => HasContent(settings.GetSection(x))))
+                    {
+                        continue;
+                    }
+
+                    keys.AddRange(GetNameForms(pageBuilderName)
+                        .Zip(GetNameForms(siteBuilderName))
+                        .Where(x => HasContent(settings.GetSection(x.First)))
+                        .Select(x => new RenamedConfigurationKey(
+                            ConfigurationPath.Combine(settings.Path, x.First),
+                            ConfigurationPath.Combine(settings.Path, x.Second))));
+                }
+            }
+
+            static string[] GetNameForms(string name)
+            {
+                return [name, name.Replace('.', '_')];
+            }
 
             static bool HasContent(IConfigurationSection section)
             {

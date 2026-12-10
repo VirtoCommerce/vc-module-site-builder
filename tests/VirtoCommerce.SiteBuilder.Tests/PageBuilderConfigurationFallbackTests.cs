@@ -88,6 +88,11 @@ public class PageBuilderConfigurationFallbackTests
             [$"{OverrideRoot}:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.OzAgentUrl"] = "https://old-oz.example.com",
             [$"{OverrideRoot}:CurrentValue:Global:SiteBuilder.General.OzAgentUrl"] = "https://oz.example.com",
             [$"{OverrideRoot}:CurrentValue:Global:Platform.SendDiagnosticData"] = "true",
+            // the Site Builder name in the other form counts as set
+            [$"{OverrideRoot}:DefaultValue:Global:VirtoCommerce.PageBuilderModule.General.StorePreviewPath"] = "/old",
+            [$"{OverrideRoot}:DefaultValue:Global:SiteBuilder_General_StorePreviewPath"] = "/new",
+            // a store whose id is a setting name is not a setting
+            [$"{OverrideRoot}:CurrentValue:Tenants:Store:VirtoCommerce.PageBuilderModule.General.StoreUrl:Platform.SendDiagnosticData"] = "true",
         }).Build();
 
         var keys = Module.GetPageBuilderSettingsOverrideKeys(configuration).OrderBy(x => x.PageBuilderKey).ToList();
