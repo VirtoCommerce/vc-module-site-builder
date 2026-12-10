@@ -190,6 +190,27 @@ public class ThemeControllerTests
         Assert.Equal("""{"hash":"abcdefgh"}""", PlatformJson.SerializeBody(await controller.SaveCatalog("s1", Ct)));
     }
 
+    [Fact]
+    public async Task GetCatalog_NoHash_ReturnsTheCurrentCatalog()
+    {
+        _services.Catalog = """{ "sections": { "sample-plugin-promo": {} } }""";
+        var controller = Controller(new FakeAuthorizationService(true));
+
+        var result = Assert.IsType<ContentResult>(await controller.GetCatalog("s1", null, Ct));
+
+        Assert.Equal(_services.Catalog, result.Content);
+        Assert.Equal("application/json", result.ContentType);
+        Assert.Equal(["get s1 "], _services.Calls);
+    }
+
+    [Fact]
+    public async Task GetCatalog_StoreHasNone_ReturnsNotFound()
+    {
+        var controller = Controller(new FakeAuthorizationService(true));
+
+        Assert.IsType<NotFoundResult>(await controller.GetCatalog("s1", null, Ct));
+    }
+
     private ThemeController Controller(FakeAuthorizationService authorization, string body = "")
     {
         var http = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "alice")], "test")) };
@@ -293,10 +314,12 @@ public class ThemeControllerTests
             };
         }
 
+        public string Catalog { get; set; }
+
         public Task<string> GetAsync(string storeId, string hash, CancellationToken cancellationToken = default)
         {
-            Calls.Add($"get {storeId}");
-            return Task.FromResult<string>(null);
+            Calls.Add($"get {storeId} {hash}");
+            return Task.FromResult(Catalog);
         }
 
         public Task<string> GetCurrentHashAsync(string storeId, CancellationToken cancellationToken = default)

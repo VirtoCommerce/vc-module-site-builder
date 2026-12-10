@@ -26,7 +26,7 @@ import type { Capability, Handshake } from "./previewMessages";
 import { hasThemeDraft, isNewThemeDraft, templateStatus, type ThemeStatus } from "./themePublication";
 import { CatalogPendingError, type DesignerDiscardPage, type DesignerSaveFile, type DesignerSavePage } from "./designerSave";
 import { resolutionsOf, type ConflictPicks } from "./saveConflict";
-import { customSectionGap, customSectionPath, draftedCustomSectionTypes, isCustomSectionPart } from "./customSections";
+import { customSectionGap, customSectionPath, draftedCustomSectionTypes, isCustomSectionPart, storefrontBlockGap, storefrontSectionGap, type SectionGap } from "./customSections";
 import type { DiscardPart, DiscardThemePart } from "./discard";
 import type { EditsSource } from "./useKeptEdits";
 
@@ -55,6 +55,8 @@ export function useDesigner() {
   const savedGroupsJson = ref<Record<SectionGroup, string>>({ header: "[]", footer: "[]" });
   const doc = ref<PageDocument>({ settings: {} as Item, content: [] });
   const schemas = shallowRef<Schemas>(EMPTY_SCHEMAS);
+  /** The schemas of the store's stored catalog, which the designer starts with until the preview names its own; they hold no custom type. */
+  const storedSchemas = shallowRef<Schemas>();
   const handshake = shallowRef<Handshake>();
   const can = (capability: Capability) => !!handshake.value?.capabilities.includes(capability);
   const selection = ref<Selection | null>(null);
@@ -117,7 +119,7 @@ export function useDesigner() {
   const blockTypes = (section: Item) =>
     (sectionSchema(section.type)?.blocks ?? [])
       .map((type) => ({ type, schema: blockSchema(type) ?? { name: type } }))
-      .filter((x) => !x.schema.hidden);
+      .filter((x) => !x.schema.hidden && !isKeptAsLive(section, x));
   const canHoldBlocks = (section: Item) => !isComponentRef(section) && (blockTypes(section).length > 0 || !!section.blocks?.length);
 
   const templateKey = computed(() => (file.value?.type === "themes" ? templateKeyOf(file.value.path) : undefined));
@@ -149,6 +151,7 @@ export function useDesigner() {
     return type && state ? { type: MAIN_SECTIONS[type], state } : undefined;
   });
   const MAIN_LOCKED = "SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED";
+  const NOT_IN_STOREFRONT_LOCKED = "SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED";
   const isMainKept = (id: string) => !!keptMainSection(doc.value.content, pageType.value, [id]);
   const isMainShown = (id: string) => hidingLosesMain(doc.value.content, pageType.value, id);
 
@@ -273,7 +276,7 @@ export function useDesigner() {
 
   function addBlock(sectionId: string, type: string) {
     const section = findSection(sectionId);
-    if (!section) return;
+    if (!section || isKeptAsLive(section, { type })) return;
     const block = settled(newItem(type, "block", schemas.value), section);
     updateSection(sectionId, (x) => ({ ...x, blocks: [...(x.blocks ?? []), block] }));
     selection.value = { kind: "block", sectionId, id: block.id };
@@ -291,7 +294,7 @@ export function useDesigner() {
       const index = doc.value.content.findIndex((x) => x.id === sel.id);
       if (index < 0) return;
       const original = doc.value.content[index];
-      if ((isComponentRef(original) && !canPlaceShared.value) || isAtLimit(original.type)) return;
+      if ((isComponentRef(original) && !canPlaceShared.value) || isAtLimit(original.type) || isCopyLocked(original)) return;
       const copy = isComponentRef(original) ? { ...original, id: placementId() } : copyItem(original);
       const content = [...doc.value.content];
       content.splice(index + 1, 0, copy);
@@ -300,7 +303,7 @@ export function useDesigner() {
     } else if (sel.kind === "block") {
       const blocks = findSection(sel.sectionId)?.blocks ?? [];
       const index = blocks.findIndex((b) => b.id === sel.id);
-      if (index < 0) return;
+      if (index < 0 || isKeptAsLive(findSection(sel.sectionId), blocks[index])) return;
       const copy = copyItem(blocks[index]);
       updateSection(sel.sectionId, (x) => ({ ...x, blocks: [...blocks.slice(0, index + 1), copy, ...blocks.slice(index + 1)] }));
       selection.value = { kind: "block", sectionId: sel.sectionId, id: copy.id };
@@ -340,6 +343,7 @@ export function useDesigner() {
     if (!(group && fits) && groups?.length) return "SITE_BUILDER.DESIGNER.CLIPBOARD.GROUP_ONLY";
     if (group && fits) copy.__group = group;
     else delete copy.__group;
+    if (isCopyLocked(copy)) return NOT_IN_STOREFRONT_LOCKED;
     const item = settled(copy);
     const at = target && fits ? doc.value.content.indexOf(target) + 1 : pageEnd();
     const content = [...doc.value.content];
@@ -357,6 +361,7 @@ export function useDesigner() {
     const sectionId = sel.kind === "block" ? sel.sectionId : sel.id;
     const section = findSection(sectionId);
     if (!section || !sectionSchema(section.type)?.blocks?.includes(copied.content.type)) return "SITE_BUILDER.DESIGNER.CLIPBOARD.BLOCK_NOT_ALLOWED";
+    if (isKeptAsLive(section, copied.content)) return NOT_IN_STOREFRONT_LOCKED;
     const block = settled(copyItem(copied.content), section);
     const blocks = [...(section.blocks ?? [])];
     blocks.splice(sel.kind === "block" ? blocks.findIndex((b) => b.id === sel.id) + 1 : blocks.length, 0, block);
@@ -421,8 +426,8 @@ export function useDesigner() {
 
   function toggleHidden(sel: Selection): string | undefined {
     if (sel.kind === "section" && isMainShown(sel.id)) return MAIN_LOCKED;
-    if (sel.kind === "section") updateSection(sel.id, (x) => (isComponentRef(x) ? x : { ...x, hidden: !x.hidden }));
-    else if (sel.kind === "block") updateSection(sel.sectionId, (x) => ({ ...x, blocks: x.blocks?.map((b) => (b.id === sel.id ? { ...b, hidden: !b.hidden } : b)) }));
+    if (sel.kind === "section") updateSection(sel.id, (x) => (isComponentRef(x) || isKeptAsLive(x) ? x : { ...x, hidden: !x.hidden }));
+    else if (sel.kind === "block") updateSection(sel.sectionId, (x) => ({ ...x, blocks: x.blocks?.map((b) => (b.id === sel.id && !isKeptAsLive(x, b) ? { ...b, hidden: !b.hidden } : b)) }));
     return undefined;
   }
 
@@ -522,6 +527,7 @@ export function useDesigner() {
   /** Groups whose file the theme did not have when read: a merge has no base for them. */
   const missingGroupFiles = new Set<SectionGroup>();
   function seedGroups() {
+    if (schemas.value === storedSchemas.value) return;
     const seeds = [...unseeded].filter((g) => schemas.value.sections[DEFAULT_SECTION[g]] && !groupItems(doc.value, g).length);
     if (!seeds.length || dirty.value) return;
     const groups = currentGroups();
@@ -549,6 +555,7 @@ export function useDesigner() {
   let templateSeeded = false;
   const mainItem = (type: string) => newItem(type, "section", schemas.value);
   function seedTemplate() {
+    if (schemas.value === storedSchemas.value) return;
     const type = pageType.value;
     if (!templateIsNew.value || templateSeeded || !type || dirty.value || !Object.keys(schemas.value.sections).length) return;
     templateSeeded = true;
@@ -625,13 +632,34 @@ export function useDesigner() {
   const themeStatus = ref<ThemeStatus>();
   /** The theme's custom section types, known before the preview names its catalog. */
   const customSectionTypes = shallowRef<readonly string[]>();
-  const sectionGap = (type: string) =>
-    customSectionGap(type, {
-      sections: schemas.value === EMPTY_SCHEMAS ? undefined : schemas.value.sections,
-      status: themeStatus.value,
-      types: customSectionTypes.value,
-    });
+  const knownSchemas = () => (schemas.value === EMPTY_SCHEMAS ? undefined : schemas.value);
+  const sectionGap = (type: string): SectionGap | undefined => {
+    const sections = knownSchemas()?.sections;
+    const custom = schemas.value === storedSchemas.value ? undefined : sections;
+    return storefrontSectionGap(type, sections) ?? customSectionGap(type, { sections: custom, status: themeStatus.value, types: customSectionTypes.value });
+  };
+  const isSectionNotInStorefront = (section: Item) => !isComponentRef(section) && sectionGap(section.type) === "notInStorefront";
+  const isBlockNotInStorefront = (block: Pick<Item, "type">) => storefrontBlockGap(block.type, knownSchemas()) === "notInStorefront";
   const themeFileOpen = computed(() => file.value?.type === "themes");
+  /**
+   * The server checks the types of a template, header and footer, and keeps an item of a type the storefront lacks there only as it is
+   * live: no copy of it, no change to it, and no move to another file. It checks each block on its own, and neither a page's types nor a
+   * shared component's.
+   */
+  const inThemeFile = (section: Partial<Item> | undefined) => themeFileOpen.value || !!section?.__group;
+  /** The section, or its block when given, is kept as it is live. */
+  const isKeptAsLive = (section: Item | undefined, block?: Pick<Item, "type">) =>
+    !!section && inThemeFile(section) && (block ? isBlockNotInStorefront(block) : isSectionNotInStorefront(section));
+  /** A copy of a section is a new item for the section and for each of its blocks. */
+  const isCopyLocked = (section: Item | undefined, block?: Pick<Item, "type">) =>
+    block ? isKeptAsLive(section, block) : isKeptAsLive(section) || !!section?.blocks?.some((b) => isKeptAsLive(section, b));
+  /** A new file has no live copy that could keep a section or block of a type the storefront lacks. */
+  const withoutNotInStorefront = (page: PageDocument): PageDocument => ({
+    ...page,
+    content: page.content
+      .filter((x) => !isSectionNotInStorefront(x))
+      .map((x) => (x.blocks ? { ...x, blocks: x.blocks.filter((b) => !isBlockNotInStorefront(b)) } : x)),
+  });
   const themePartPath = (themeName: string, part: DiscardThemePart) => (isCustomSectionPart(part) ? customSectionPath(themeName, part) : THEME_FILES[part](themeName));
   const discardable = computed<{ page: boolean; theme: DiscardThemePart[] }>(() => ({
     page: !!status.value.hasChanges && (themeFileOpen.value || !!status.value.published),
@@ -901,6 +929,7 @@ export function useDesigner() {
     gitFlow,
     doc,
     schemas,
+    storedSchemas,
     handshake,
     can,
     selection,
@@ -941,6 +970,10 @@ export function useDesigner() {
     extraPageFields,
     sectionSchema,
     sectionGap,
+    isSectionNotInStorefront,
+    isKeptAsLive,
+    isCopyLocked,
+    withoutNotInStorefront,
     blockSchema,
     canHoldBlocks,
     blockTypes,
