@@ -119,7 +119,7 @@ internal sealed class PageSettingsMigrationFixture : IAsyncDisposable
             NullLogger<PageSettingsMigrationFilePages>.Instance);
 
         return new PageSettingsMigrationRunner(runService, databasePages, filePages, History,
-            new ThemeStorageFactory(Blobs.StoreService, Blobs, Blobs, Blobs, TestServices.ThemeMigration()), Blobs, Blobs, NullLogger<PageSettingsMigrationRunner>.Instance);
+            new ThemeStorageFactory(Blobs.StoreService, Blobs, Blobs, Blobs, TestServices.ThemeMigration()), NullLogger<PageSettingsMigrationRunner>.Instance);
     }
 
     public PageSettingsMigrationOperationService CreateOperations()

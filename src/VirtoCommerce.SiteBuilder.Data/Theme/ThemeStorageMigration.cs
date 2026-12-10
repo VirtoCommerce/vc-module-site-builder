@@ -103,10 +103,10 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
         }
 
         var files = await ListBuilderFilesAsync(themeFolder, themeName);
-        foreach (var file in files)
+        foreach (var path in files.Select(x => x.RelativeUrl))
         {
             using var content = new MemoryStream();
-            await using (var source = await themeFolder.OpenReadAsync(file.RelativeUrl))
+            await using (var source = await themeFolder.OpenReadAsync(path))
             {
                 await source.CopyToAsync(content, cancellationToken);
             }
@@ -114,7 +114,7 @@ public class ThemeStorageMigration(IDistributedLock distributedLock, ILogger<The
             // a file cut short would be committed over the whole copy a node holding the lock since then may have written
             cancellationToken.ThrowIfCancellationRequested();
             content.Position = 0;
-            await using var target = await builderRoot.OpenWriteAsync(file.RelativeUrl);
+            await using var target = await builderRoot.OpenWriteAsync(path);
             await content.CopyToAsync(target, CancellationToken.None);
         }
 

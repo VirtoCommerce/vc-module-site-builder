@@ -1,12 +1,9 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Logging;
-using VirtoCommerce.ContentModule.Core;
-using VirtoCommerce.ContentModule.Core.Services;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.History;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
-using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
@@ -18,8 +15,6 @@ public class PageSettingsMigrationRunner(
     PageSettingsMigrationFilePages filePages,
     IContentHistory contentHistory,
     IThemeStorageFactory themeStorageFactory,
-    IBlobContentStorageProviderFactory blobContentStorageProviderFactory,
-    IPublishingService publishingService,
     ILogger<PageSettingsMigrationRunner> logger)
 {
     /// <summary>The product template of Page Builder, which the storefront does not read: publishing it could change every product page.</summary>
@@ -244,13 +239,7 @@ public class PageSettingsMigrationRunner(
     {
         try
         {
-            // a file of Page Builder, so it is in the theme folder, not in the builder's own root
-            var themeName = await themeStorageFactory.GetThemeNameAsync(storeId);
-            var basePath = await themeStorageFactory.GetContentBasePathAsync(ContentConstants.ContentTypes.Themes, storeId, themeName,
-                $"{themeName}/{ProductTemplateFile}");
-            var theme = new ThemeStorage(blobContentStorageProviderFactory.CreateProvider(basePath), publishingService, themeName);
-
-            return await theme.ExistsAsync(ProductTemplateFile) || await theme.ExistsAsync(theme.GetDraftPath(ProductTemplateFile));
+            return await filePages.HasThemeFileAsync(storeId, await themeStorageFactory.GetThemeNameAsync(storeId), ProductTemplateFile);
         }
         // only a hint of the report
         catch (Exception ex)
