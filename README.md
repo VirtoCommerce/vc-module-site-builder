@@ -2,7 +2,7 @@
 
 Site Builder lets a merchandiser build the storefront's pages, catalog templates and theme in a visual designer, next to a live preview of the real storefront.
 
-It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)). The two cannot be installed together, and Site Builder uses Page Builder's database as it is, so existing pages stay after the switch.
+It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)). The two cannot be installed together, and Site Builder uses Page Builder's database as it is, so existing pages stay after the switch. Page Builder now gets fixes only: see [Moving from Page Builder to Site Builder](docs/switch-from-page-builder.md), or [Staying on Page Builder for now](docs/stay-on-page-builder.md).
 
 ![A landing page in the Site Builder designer](docs/media/site-builder-designer.png)
 
@@ -40,6 +40,8 @@ It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommer
   ```
 
 ## Switching from Page Builder
+
+The step-by-step guide, from the storefront update to moving page headings and breadcrumbs to sections, is [Moving from Page Builder to Site Builder](docs/switch-from-page-builder.md). This section is a summary of what carries over.
 
 On its first start, Site Builder copies Page Builder's settings to its own names in a background job:
 
@@ -267,6 +269,7 @@ The [preview protocol](docs/contracts/preview-protocol.md) and the [theme snapsh
 
 ## Documentation
 
+* [Moving from Page Builder to Site Builder](docs/switch-from-page-builder.md) and [Staying on Page Builder for now](docs/stay-on-page-builder.md)
 * [Multilanguage Pages](docs/multilanguage-pages.md)
 * [Version history](docs/version-history.md) and [Sites on GitHub](docs/sites-on-github.md)
 * [AI Assistant for Site Builder (Virto OZ)](docs/ai-assistant.md)
