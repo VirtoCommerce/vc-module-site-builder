@@ -448,7 +448,7 @@
         "DISCARD_REMOVE_PART_TITLE": "Eliminare «{name}»?",
         "DISCARD_REMOVE_PART": "Il file non è mai stato pubblicato e non ne esiste un'altra copia, quindi non può essere ripristinato. Il sito pubblicato non cambia.",
         "DISCARD_REMOVE_CONFIRM": "Annulla ed elimina",
-        "DISCARD_CONFIRM": "Annulla",
+        "DISCARD_CONFIRM": "Scarta",
         "DISCARD_CANCEL": "Annulla",
         "DISCARDED": "Modifiche non pubblicate annullate",
         "DISCARD_FAILED": "Non è stato possibile annullare le modifiche.",

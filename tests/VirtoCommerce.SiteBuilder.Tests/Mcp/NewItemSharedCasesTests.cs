@@ -11,7 +11,7 @@ namespace VirtoCommerce.SiteBuilder.Tests.Mcp;
 
 public sealed class NewItemSharedCasesTests
 {
-    // Cases shared with the site builder shell tests, so an agent and the designer create the same item.
+    // Cases shared with the designer tests, so an agent and the designer create the same item.
     private static readonly JsonObject Fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "new-item-cases.json"))).AsObject();
 
     // The theme's default blocks are shared by every item made from them, so a new item may not take their ids.

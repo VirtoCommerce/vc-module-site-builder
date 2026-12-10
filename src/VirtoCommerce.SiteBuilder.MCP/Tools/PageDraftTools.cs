@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using VirtoCommerce.ContentModule.Data.Extensions;
 using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.MCP.Core.Models;
@@ -150,6 +151,7 @@ public class PageDraftTools(
 
         var editor = PageDocumentEditor.Read(current, PageDocumentKind.FilePage)
             ?? throw new McpException($"The content of page '{page.PageId}' is not a page document, so it cannot be edited here. Open it in the designer.");
+        editor.PageLanguage = page.Path.GetLanguage();
         var before = PageDocumentEditor.Read(current, PageDocumentKind.FilePage);
         var templateWarnings = await CheckTemplatesAsync(operations, context.User, page.StoreId, cancellationToken);
 

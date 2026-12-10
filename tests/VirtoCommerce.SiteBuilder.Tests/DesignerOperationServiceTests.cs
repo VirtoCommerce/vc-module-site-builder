@@ -628,6 +628,18 @@ public class DesignerOperationServiceTests
     }
 
     [Fact]
+    public async Task DiscardAsync_DryRun_SaysADraftTheStoreKeepsAsTheOnlyCopyIsKept()
+    {
+        _live.Files[Theme($"{Rules}-draft")] = RulesFile;
+
+        var result = await Operations(themeDrafts: new SiteBuilderControllerThemeFilesTests.KeepsNeverPublishedDrafts(_themes, _lock, _live))
+            .DiscardAsync(DiscardRequest(page: null, Rules), _user, Ct);
+
+        Assert.Empty(result.Preview.Objects);
+        Assert.Equal([$"{Rules} has never been published: it keeps its draft."], result.Preview.Warnings);
+    }
+
+    [Fact]
     public async Task DiscardAsync_DryRunOfAFilePage_KeepsItsDraft()
     {
         _live.Files[Page("about.page")] = "live about";
@@ -847,13 +859,13 @@ public class DesignerOperationServiceTests
         Assert.Equal((Header, HeaderFile, ETagOf(Header)), (result.Value.Path, result.Value.Content, result.Value.ETag));
     }
 
-    private DesignerOperationService Operations(IAuthorizationService authorization = null)
+    private DesignerOperationService Operations(IAuthorizationService authorization = null, ThemeDraftService themeDrafts = null)
     {
         authorization ??= new FakeAuthorizationService(true);
         var options = Options.Create(new GitContentOptions());
         var policy = GitHubConnections.CreatePolicy(options, new FakeSettingsManager(false), new FakeGitContentOwnership());
         var filePageDrafts = TestServices.FilePageDrafts(_live, options, GitHubConnections.CreateService(options.Value), policy, null, null, new FakeGitContentProvisioner());
-        var themeDrafts = new ThemeDraftService(_themes, _lock, _live, NullLogger<ThemeDraftService>.Instance);
+        themeDrafts ??= new ThemeDraftService(_themes, _lock, _live, NullLogger<ThemeDraftService>.Instance);
         var themePublisher = new ThemePublisher(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _live.StoreService, new SchemaCatalogService(_themes),
             _lock, _live, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
             TestServices.CustomSectionValidator());
