@@ -23,6 +23,9 @@ const keyOf = (translations: Translations, language: string) =>
 
 const languagePart = (language: string) => language.split("-")[0].toLowerCase();
 
+export const hasLanguage = (translations: Translations, language: string) =>
+  Object.keys(translations).some((key) => languagePart(key) === languagePart(language));
+
 /** Must pick the key the publication picks. */
 function fallbackKeyOf(translations: Translations, language: string, defaultLanguage: string): string {
   const part = languagePart(language);

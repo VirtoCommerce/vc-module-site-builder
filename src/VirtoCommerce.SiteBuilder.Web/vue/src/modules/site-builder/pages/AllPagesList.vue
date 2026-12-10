@@ -12,7 +12,9 @@
 import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { ExposedPagesList, PagesList } from "../components";
+import { useUrlParams } from "../composables";
 import { usePagesListToolbar } from "../composables/usePagesListToolbar";
+import { useMigrationBanner } from "../composables/useMigrationBanner";
 
 import { VcBlade } from "@vc-shell/framework/ui";
 
@@ -33,4 +35,5 @@ const pagesListRef = useTemplateRef<ExposedPagesList>("pagesListRef");
 const bladeTitle = computed(() => t("SITE_BUILDER.PAGES.LIST.TITLE"));
 
 const bladeToolbar = usePagesListToolbar(null, pagesListRef);
+useMigrationBanner(useUrlParams().storeId);
 </script>

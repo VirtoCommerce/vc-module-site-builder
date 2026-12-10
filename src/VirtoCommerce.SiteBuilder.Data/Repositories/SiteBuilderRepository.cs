@@ -7,7 +7,7 @@ using VirtoCommerce.Platform.Data.Infrastructure;
 
 namespace VirtoCommerce.SiteBuilder.Data.Repositories;
 
-public class SiteBuilderRepository : DbContextRepositoryBase<SiteBuilderDbContext>, ISiteBuilderRepository, ISiteBuilderContentIndexRepository
+public class SiteBuilderRepository : DbContextRepositoryBase<SiteBuilderDbContext>, ISiteBuilderRepository, ISiteBuilderContentIndexRepository, IPageSettingsMigrationRepository
 {
     private const int GroupQueryBatchSize = 500;
 
@@ -35,6 +35,10 @@ public class SiteBuilderRepository : DbContextRepositoryBase<SiteBuilderDbContex
     public IQueryable<SiteBuilderSharedComponentReferenceEntity> SiteBuilderSharedComponentReferences => DbContext.Set<SiteBuilderSharedComponentReferenceEntity>();
 
     public IQueryable<SiteBuilderSharedComponentAssetReferenceEntity> SiteBuilderSharedComponentAssetReferences => DbContext.Set<SiteBuilderSharedComponentAssetReferenceEntity>();
+
+    public IQueryable<PageSettingsMigrationRunEntity> PageSettingsMigrationRuns => DbContext.Set<PageSettingsMigrationRunEntity>();
+
+    public IQueryable<PageSettingsMigrationBackupEntity> PageSettingsMigrationBackups => DbContext.Set<PageSettingsMigrationBackupEntity>();
 
     public virtual Task RebuildPageContentIndexesAsync(string pageId, string content, string storeId, CancellationToken cancellationToken = default)
     {

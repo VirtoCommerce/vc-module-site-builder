@@ -26,7 +26,7 @@ namespace VirtoCommerce.SiteBuilder.Core.GitContent
     public static class PageJson
     {
         private const int IndentSize = 2;
-        private const char Bom = '\uFEFF';
+        public const char Bom = '\uFEFF';
 
         /// <summary>UTF-8 that does not emit a byte order mark.</summary>
         public static readonly Encoding Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);

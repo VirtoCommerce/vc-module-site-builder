@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h, nextTick, ref } from "vue";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { IBladeToolbar } from "@vc-shell/framework";
@@ -8,6 +8,7 @@ import { VcBlade } from "@vc-shell/framework/ui";
 import SiteBuilderDesigner from "../../src/modules/pages/SiteBuilderDesigner.vue";
 import AssetsLibraryContent from "../../src/modules/asset-library/components/AssetsLibraryContent.vue";
 import DiscardDialog from "../../src/modules/designer/components/DiscardDialog.vue";
+import SaveConflictDialog from "../../src/modules/designer/components/SaveConflictDialog.vue";
 import SectionTree from "../../src/modules/designer/components/SectionTree.vue";
 import VersionHistory from "../../src/modules/designer/components/VersionHistory.vue";
 import { pagesChanged, useUrlParams } from "../../src/modules/site-builder/composables";
@@ -16,6 +17,7 @@ import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, popup } from "./support/vcShell";
 import { fakePlatform, status, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
+import { i18n } from "./support/i18n";
 
 const STORE = "B2B-store";
 const GROUP = "/api/site-builder-pages/grouped/g1";
@@ -367,7 +369,7 @@ describe("a page the AI assistant saves", () => {
   const STATUS = "/api/site-builder-pages/grouped/publish-status/g1";
   const SAVE = "/api/site-builder/designer/save";
   const ASSISTANT_PAGE = { settings: { type: "settings" }, content: [{ id: "hero-1", type: "hero", title: "Spring sale" }] };
-  const NOTICE = "The AI assistant changed this page. Your unsaved edits are kept: copy what you need, then reopen the page to see its changes.";
+  const NOTICE = "The AI assistant changed this page. Your unsaved edits are kept: save to merge them with its changes.";
   let platform: FakePlatform;
   let served: { content: string; eTag: string };
   let agent: ReturnType<typeof fakeAgent>;
@@ -465,6 +467,72 @@ describe("a page the AI assistant saves", () => {
 
     expect(heroTitle(designer)).toBe("Spring sale");
     expect(platform.to(STATUS)).toHaveLength(2);
+  });
+});
+
+describe("a Save over a version someone else saved meanwhile", () => {
+  const SAVE = "/api/site-builder/designer/save";
+  let platform: FakePlatform;
+
+  async function saveMine(refusals: unknown[], onSave?: (wrapper: VueWrapper) => Promise<void>) {
+    let mounted: VueWrapper | undefined;
+    platform = fakePlatform()
+      .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
+      .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
+      .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
+      .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("POST", SAVE, async () => {
+        if (mounted) await onSave?.(mounted);
+        const conflict = refusals.shift();
+        return conflict ? status(412, conflict) : { eTag: '"v3"', merged: true };
+      })
+      .install();
+    blade.param.value = "g1";
+    const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [await routerAt("/")], stubs: { VcBlade: false } } });
+    mounted = wrapper;
+    await flushPromises();
+    const designer = (wrapper.vm as unknown as { designer: Designer }).designer;
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => (x.id === "hero-1" ? { ...x, title: "Mine" } : x)) };
+    await flushPromises();
+    await wrapper.find('[role="toolbar"] [data-test-id="save"]').trigger("click");
+    await flushPromises();
+    return wrapper;
+  }
+
+  const told = (changes: unknown[]) => ({ error: "Saved meanwhile", page: { id: "g1", eTag: '"v2"', content: JSON.stringify(PAGE), changes }, themeFiles: [] });
+  const saves = () => platform.to(SAVE, "POST").map((x) => x.body as { merge?: boolean; page: { eTag: string } });
+
+  it("merges at once when nothing was changed by both, at the version told, and says what the other side changed", async () => {
+    const wrapper = await saveMine([told([{ key: "setting:layout", kind: "setting", id: "layout", theirs: "changed", conflict: false }])]);
+
+    expect(saves().map((x) => [x.merge, x.page.eTag])).toEqual([
+      [undefined, '"v1"'],
+      [true, '"v2"'],
+    ]);
+    expect(notification.success).toHaveBeenCalledWith(
+      "Someone else saved this meanwhile. Your changes were merged with theirs and saved. They changed: Page setting: Layout",
+    );
+    expect(wrapper.findComponent(SaveConflictDialog).exists()).toBe(false);
+  });
+
+  it("keeps the designer out of reach of the keyboard while the merge is on its way", async () => {
+    const inert: (string | undefined)[] = [];
+    const wrapper = await saveMine([told([{ key: "setting:layout", kind: "setting", id: "layout", theirs: "changed", conflict: false }])], async (at) => {
+      await nextTick();
+      inert.push(at.find(".pd").attributes("inert"));
+    });
+
+    expect(inert.map((x) => x === "true")).toEqual([false, true]);
+    expect(wrapper.find(".pd").attributes("inert")).not.toBe("true");
+  });
+
+  it("asks when both changed the same section", async () => {
+    const wrapper = await saveMine([told([{ key: "section:hero-1", kind: "section", id: "hero-1", type: "hero", mine: "changed", theirs: "changed", conflict: true }])]);
+
+    expect(saves()).toHaveLength(1);
+    expect(wrapper.findComponent(SaveConflictDialog).exists()).toBe(true);
   });
 });
 
@@ -916,21 +984,36 @@ describe("the theme's custom section types", () => {
     expect(templateNote()).not.toBe(reported);
   });
 
-  it("upload the storefront's catalog with its kit but without the custom types, which the server reads from the theme", async () => {
+  it("upload the storefront's catalog as it sent it, its built-in texts per language and its kit included, but without the custom types, which the server reads from the theme", async () => {
     const page = await openPage([]);
     platform.on("GET", "/api/site-builder/catalog", status(404)).on("PUT", "/api/site-builder/catalog", "");
-    const sections = { "custom-hero": { name: { "en-US": "Hero", "de-DE": "Held" }, custom: true, settings: [] } };
+    const sections = {
+      banner: { name: { "en-US": "Banner", "de-DE": "Banner-Bereich" }, settings: [] },
+      "custom-hero": { name: { "en-US": "Hero", "de-DE": "Held" }, custom: true, settings: [] },
+    };
     const kit = { tags: { "vc-button": { attributes: { label: { type: "string" } } } }, behaviors: { inview: { options: {} } } };
 
     await page.load("c0ffee03", sections, { kit });
 
     const [upload] = platform.to("/api/site-builder/catalog", "PUT");
     expect(upload.body).toMatchObject({ hash: "c0ffee03", kit });
-    expect(upload.body.sections).not.toHaveProperty("custom-hero");
+    expect(upload.body.sections).toEqual({ banner: sections.banner });
+    expect(page.designer.schemas.value.sections.banner.name).toBe("Banner");
     expect(page.designer.schemas.value.sections["custom-hero"].name).toBe("Hero");
     const sha = createHash("sha256").update(JSON.stringify(upload.body), "utf8").digest("hex");
     expect(platform.to("/api/site-builder/catalog", "GET").at(-1)?.query.hash).toBe(sha);
     expect(page.designer.handshake.value?.hash).toBe(sha);
+  });
+
+  it("show the built-in names in the admin's language, and again when it changes", async () => {
+    const page = await openPage([]);
+    await page.load("c0ffee08", { banner: { name: { "en-US": "Banner", "de-DE": "Banner-Bereich" }, settings: [] } });
+    expect(page.designer.schemas.value.sections.banner.name).toBe("Banner");
+
+    i18n.global.locale.value = "de";
+    await flushPromises();
+
+    expect(page.designer.schemas.value.sections.banner.name).toBe("Banner-Bereich");
   });
 
   it("have no catalog hash until the catalog is checked, and keep the one loaded last when an earlier check answers last", async () => {

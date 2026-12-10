@@ -21,7 +21,7 @@ export function gitErrorMessage(error: unknown, forbidden: string): string {
   return reasonOf(error.response) ?? (error.status === 403 ? forbidden : `${error.status} ${error.message}`);
 }
 
-function reasonOf(body: string): string | undefined {
+export function reasonOf(body: string): string | undefined {
   try {
     return (JSON.parse(body) as { error?: string }).error;
   } catch {

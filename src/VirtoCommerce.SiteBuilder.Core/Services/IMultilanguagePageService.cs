@@ -18,6 +18,7 @@ public interface IMultilanguagePageService : ICrudService<MultilanguagePage>
     /// <summary>
     /// Saves an existing root in its own store. A new default language must be a store language with a version.
     /// </summary>
+    /// <exception cref="SiteBuilderPermalinkConflictException">A published version would replace other published pages: nothing is written.</exception>
     Task<MultilanguagePage> UpdateAsync(MultilanguagePage model, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -30,6 +31,7 @@ public interface IMultilanguagePageService : ICrudService<MultilanguagePage>
     /// The root changed, or a published version would change. Before the root is saved nothing is written; a version published between that and
     /// its own save is refused there, after the root and the versions before it are saved.
     /// </exception>
+    /// <exception cref="SiteBuilderPermalinkConflictException">A published version would replace other published pages: nothing is written.</exception>
     Task<MultilanguagePage> UpdateAsync(MultilanguagePage model, bool requireUnpublished, string expectedVersion, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -98,6 +100,7 @@ public interface IMultilanguagePageService : ICrudService<MultilanguagePage>
     /// Applies the root values of the given fields to every language version, dropping their overrides of those fields.
     /// </summary>
     /// <returns>Languages whose versions changed.</returns>
+    /// <exception cref="SiteBuilderPermalinkConflictException">A published version would replace other published pages: nothing is written.</exception>
     Task<IList<string>> ResetOverridesAsync(string multilanguagePageId, IList<string> fields, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -117,6 +120,7 @@ public interface IMultilanguagePageService : ICrudService<MultilanguagePage>
     /// Before the first save nothing is written; a version published or changed, or a root changed, after that is refused at the version's own save,
     /// after the versions before it are reset.
     /// </exception>
+    /// <exception cref="SiteBuilderPermalinkConflictException">A published version would replace other published pages: nothing is written.</exception>
     Task<IList<string>> ResetOverridesAsync(string multilanguagePageId, IList<string> fields, bool requireUnpublished, string expectedVersion,
         IDictionary<string, string> expectedPageVersions, CancellationToken cancellationToken = default);
 

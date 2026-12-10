@@ -151,6 +151,7 @@ public static class SectionKitGuide
         Fields = new[]
         {
             "A setting is { id, type, label, ... } as a section schema declares it; header and paragraph are labels and hold no value.",
+            "A setting's label, info, placeholder and tab and an option's label are a text, or a text per language as the name is.",
             "An id is letters, digits and '_', starting with a letter. No setting, a row's field included, has the id " +
                 $"{JoinOr(rules.ReservedSettingIds)}: a section holds these keys itself.",
             "string holds a text, with \"format\": \"url\" a link; text holds rich text (HTML); string and text take \"translatable\": true.",
