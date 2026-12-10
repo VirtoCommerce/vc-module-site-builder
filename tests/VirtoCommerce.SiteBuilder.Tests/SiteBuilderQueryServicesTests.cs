@@ -204,7 +204,13 @@ public class SiteBuilderQueryServicesTests
 
         var result = await Previews().GetGroupedPagePreviewAsync(new GroupedPageQueryRequest { GroupId = "g1" }, User, Ct);
 
-        Assert.Equal("https://shop.example/designer-preview?pageId=g1", result.Value.Url);
+        // a preview link, which shows the draft to whoever opens it; the group id alone shows only what is published
+        var url = new Uri(result.Value.Url);
+        Assert.Equal("https://shop.example/designer-preview", url.GetLeftPart(UriPartial.Path));
+        var pageId = Uri.UnescapeDataString(url.Query["?pageId=".Length..]);
+        Assert.StartsWith(ModuleConstants.Security.PreviewAuth.PageLinkPrefix, pageId);
+        Assert.Equal("g1", TestServices.PreviewAccess().ReadPageLink("s1", pageId));
+        Assert.Null(TestServices.PreviewAccess().ReadPageLink("s2", pageId));
     }
 
     [Fact]
@@ -474,7 +480,8 @@ public class SiteBuilderQueryServicesTests
 
     private SiteBuilderPreviewQueryService Previews(FakeAuthorizationService authorization = null) =>
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _stores, new FakeSettingsManager(), _pages,
-            ContentQueries(authorization), new FakeGitContentPolicy(enabled: false), null, null, Options.Create(new GitContentOptions()), TestServices.CustomSectionUrlPolicy());
+            ContentQueries(authorization), new FakeGitContentPolicy(enabled: false), null, null, Options.Create(new GitContentOptions()), TestServices.CustomSectionUrlPolicy(),
+            TestServices.PreviewAccess(authorization, storeRequestValidator: RequestValidators.Stores("s1", "s2")));
 
     private SiteBuilderPublishStatusQueryService PublishStatuses(FakeAuthorizationService authorization = null) =>
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _pages, _live, new FakeGitContentPolicy(enabled: false),

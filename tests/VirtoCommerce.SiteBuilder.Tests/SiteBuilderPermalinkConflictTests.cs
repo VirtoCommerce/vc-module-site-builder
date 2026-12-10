@@ -558,6 +558,287 @@ public class SiteBuilderPermalinkConflictTests
         Assert.True(usage.CanUnpublish);
     }
 
+    // the settings of a published page change where it is shown at once, as publishing it does.
+    [Fact]
+    public async Task UpdateGroup_PublishedPageMovedOntoAnotherPublishedPagesPermalink_ReturnsConflictAndChangesNothing()
+    {
+        var service = CreateService(
+            PublishedGroup(x =>
+            {
+                x.Id = "self";
+                x.Permalink = "/contacts";
+            }),
+            PublishedGroup(x => x.Id = "old"));
+
+        var result = await CreateController(service).UpdateGroup(Settings(await service.GetByIdAsync("self"), x => x.Permalink = "/about"),
+            TestContext.Current.CancellationToken);
+
+        var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
+        Assert.Contains("'Page'", Assert.IsType<string>(conflict.Value));
+        Assert.Equal("/contacts", (await service.GetByIdAsync("self")).Permalink);
+        Assert.Equal(Published, (await service.GetByIdAsync("old")).Status);
+    }
+
+    public static TheoryData<string, Action<GroupedSiteBuilderPage>> AudienceChangesOntoTheOtherPage => new()
+    {
+        { "visibility", x => x.Visibility = false },
+        { "user groups", x => x.UserGroups = null },
+        { "language", x => x.CultureName = "en-US" },
+        { "dates", x => x.EndDate = null },
+    };
+
+    [Theory]
+    [MemberData(nameof(AudienceChangesOntoTheOtherPage), DisableDiscoveryEnumeration = true)]
+    public async Task UpdateGroup_PublishedPageWhoseAudienceComesToCoverAnotherPublishedPage_ReturnsConflict(string change, Action<GroupedSiteBuilderPage> widen)
+    {
+        // "self" shares the permalink but is shown to other visitors, so no publish conflict was there
+        var service = CreateService(
+            PublishedGroup(x =>
+            {
+                x.Id = "self";
+                switch (change)
+                {
+                    case "visibility": x.Visibility = true; break;
+                    case "user groups": x.UserGroups = "VIP"; break;
+                    case "language": x.CultureName = "de-DE"; break;
+                    case "dates": x.EndDate = DateTime.UtcNow.AddDays(1); break;
+                }
+            }),
+            PublishedGroup(x => x.Id = "old"));
+
+        var result = await CreateController(service).UpdateGroup(Settings(await service.GetByIdAsync("self"), widen), TestContext.Current.CancellationToken);
+
+        Assert.IsType<ConflictObjectResult>(result.Result);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_DraftPageMovedOntoAPublishedPagesPermalink_SavesAndLeavesTheCheckToItsPublication()
+    {
+        var service = CreateService(
+            Group(x =>
+            {
+                x.Id = "self";
+                x.Permalink = "/contacts";
+            }),
+            PublishedGroup(x => x.Id = "old"));
+
+        var result = await CreateController(service).UpdateGroup(Settings(await service.GetByIdAsync("self"), x => x.Permalink = "/about"),
+            TestContext.Current.CancellationToken);
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.Equal("/about", (await service.GetByIdAsync("self")).Permalink);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_DraftPagePublishedWhileItsMoveWaits_ReturnsConflictAndChangesNothing()
+    {
+        var service = CreateService(
+            Group(x =>
+            {
+                x.Id = "self";
+                x.Permalink = "/contacts";
+            }),
+            PublishedGroup(x => x.Id = "old"));
+        var settings = Settings(await service.GetByIdAsync("self"), x => x.Permalink = "/about");
+        var ct = TestContext.Current.CancellationToken;
+
+        // the page's publication holds where it is
+        var publication = await PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/contacts", cancellationToken: ct);
+        var saving = CreateController(service).UpdateGroup(settings, ct);
+        service.ChangeGroup("self", x => x.Pages = [new SiteBuilderPage { Id = "self-published", StoreId = StoreId, GroupId = "self", Status = Published }]);
+        publication.Dispose();
+
+        Assert.IsType<ConflictObjectResult>((await saving).Result);
+        Assert.Equal("/contacts", (await service.GetByIdAsync("self")).Permalink);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_PageOfItsNewPermalinkPublishedWhileItsMoveWaits_ReturnsConflictAndChangesNothing()
+    {
+        var service = CreateService(
+            PublishedGroup(x =>
+            {
+                x.Id = "self";
+                x.Permalink = "/contacts";
+            }),
+            Group(x => x.Id = "old"));
+        var settings = Settings(await service.GetByIdAsync("self"), x => x.Permalink = "/about");
+        var ct = TestContext.Current.CancellationToken;
+
+        var publication = await PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/about", cancellationToken: ct);
+        var saving = CreateController(service).UpdateGroup(settings, ct);
+        service.ChangeGroup("old", x => x.Pages = [new SiteBuilderPage { Id = "old-published", StoreId = StoreId, GroupId = "old", Status = Published }]);
+        publication.Dispose();
+
+        Assert.IsType<ConflictObjectResult>((await saving).Result);
+        Assert.Equal("/contacts", (await service.GetByIdAsync("self")).Permalink);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_PageMovedWhileItsMoveWaits_IsRefusedAsChangedAndChangesNothing()
+    {
+        var service = CreateService(Group(x =>
+        {
+            x.Id = "self";
+            x.Permalink = "/contacts";
+        }));
+        var settings = Settings(await service.GetByIdAsync("self"), x => x.Permalink = "/about");
+        var ct = TestContext.Current.CancellationToken;
+
+        var publication = await PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/contacts", cancellationToken: ct);
+        var saving = CreateController(service).UpdateGroup(settings, ct);
+        service.ChangeGroup("self", x => x.Permalink = "/faq");
+        publication.Dispose();
+
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, Assert.IsType<ObjectResult>((await saving).Result).StatusCode);
+        Assert.Equal("/faq", (await service.GetByIdAsync("self")).Permalink);
+    }
+
+    [Fact]
+    public async Task PublishGroup_PageMovedWhileThePublishWaits_IsRefusedAsChangedAndPublishesNothing()
+    {
+        var service = CreateService(Group(x =>
+        {
+            x.Id = "self";
+            x.Permalink = "/contacts";
+        }));
+        var ct = TestContext.Current.CancellationToken;
+
+        var publication = await PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/contacts", cancellationToken: ct);
+        var publishing = CreateController(service).PublishGroup("self", publish: true, cancellationToken: ct);
+        service.ChangeGroup("self", x => x.Permalink = "/about");
+        publication.Dispose();
+
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, Assert.IsType<ObjectResult>(await publishing).StatusCode);
+        Assert.NotEqual(Published, (await service.GetByIdAsync("self")).Status);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_PublishedPageWithAnOldConflict_SavesSettingsThatDoNotMoveIt()
+    {
+        // two pages published at one permalink before the check: renaming one must not be blocked by it
+        var service = CreateService(PublishedGroup(x => x.Id = "self"), PublishedGroup(x => x.Id = "old"));
+
+        var result = await CreateController(service).UpdateGroup(Settings(await service.GetByIdAsync("self"), x => x.Name = "Renamed"),
+            TestContext.Current.CancellationToken);
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.Equal("Renamed", (await service.GetByIdAsync("self")).Name);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_PublishedPageMovedOntoAPageForMoreVisitors_SavesAsAPossibleConflict()
+    {
+        var service = CreateService(
+            PublishedGroup(x =>
+            {
+                x.Id = "self";
+                x.Permalink = "/contacts";
+            }),
+            PublishedGroup(x =>
+            {
+                x.Id = "old";
+                x.UserGroups = "VIP";
+            }),
+            PublishedGroup(x =>
+            {
+                x.Id = "published";
+                x.Permalink = "/about";
+                x.UserGroups = "VIP,Wholesale";
+            }));
+
+        var result = await CreateController(service).UpdateGroup(Settings(await service.GetByIdAsync("self"), x =>
+        {
+            x.Permalink = "/about";
+            x.UserGroups = "VIP";
+        }), TestContext.Current.CancellationToken);
+
+        // "old" is replaced only for VIP members already covered; "published" keeps its Wholesale members
+        Assert.IsType<ConflictObjectResult>(result.Result);
+
+        var possible = await CreateController(service).UpdateGroup(Settings(await service.GetByIdAsync("self"), x =>
+        {
+            x.Permalink = "/about";
+            x.UserGroups = "Retail";
+        }), TestContext.Current.CancellationToken);
+        Assert.IsType<OkObjectResult>(possible.Result);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_DryRunMovingAPublishedPageOntoAnother_IsRefusedAsTheSaveIs()
+    {
+        var service = CreateService(
+            PublishedGroup(x =>
+            {
+                x.Id = "self";
+                x.Permalink = "/contacts";
+            }),
+            PublishedGroup(x => x.Id = "old"));
+        var request = new GroupedPageSaveOperationRequest
+        {
+            Page = Settings(await service.GetByIdAsync("self"), x => x.Permalink = "/about"),
+            DryRun = true,
+        };
+
+        var result = await CreateOperations(service).UpdateAsync(request, User, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SiteBuilderOperationStatus.PermalinkConflict, result.Status);
+        Assert.Equal("/contacts", (await service.GetByIdAsync("self")).Permalink);
+    }
+
+    [Fact]
+    public void ChangesWhereShown_OnlyTheSettingsThatDecideWhereAndToWhom()
+    {
+        var page = PublishedGroup(x => x.UserGroups = "VIP, Wholesale");
+
+        Assert.False(SiteBuilderPermalinkConflicts.ChangesWhereShown(page, Settings(page, x =>
+        {
+            x.Name = "Renamed";
+            x.Permalink = "About";
+            x.UserGroups = "wholesale,vip";
+        })));
+        Assert.True(SiteBuilderPermalinkConflicts.ChangesWhereShown(page, Settings(page, x => x.OrganizationId = "org-1")));
+        Assert.True(SiteBuilderPermalinkConflicts.ChangesWhereShown(page, Settings(page, x => x.StartDate = Date(1))));
+    }
+
+    [Fact]
+    public async Task ExecuteExclusiveAsync_SeveralPages_LocksEachPermalinkOnceAndInOneOrder()
+    {
+        var locks = new InProcessDistributedLock();
+        var service = new SiteBuilderPublishConflictService(groupedPageService: null, groupedPageSearchService: null, storeService: null, locks);
+        var released = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holding = service.ExecuteExclusiveAsync(Group(x => x.Permalink = "/b"), () => released.Task, TestContext.Current.CancellationToken);
+
+        var saving = service.ExecuteExclusiveAsync([Group(x => x.Permalink = "/b"), Group(x => x.Permalink = "a"), Group(x => x.Permalink = "/A")],
+            () => Task.FromResult(true), TestContext.Current.CancellationToken);
+
+        // "/a" is taken before the save waits for "/b", which another publication holds
+        Assert.EndsWith(":/b", await locks.Blocked.Task.WaitAsync(TestContext.Current.CancellationToken));
+        Assert.Null(await locks.TryAcquireAsync($"sitebuilder:publish:{StoreId.ToLowerInvariant()}:/a", cancellationToken: TestContext.Current.CancellationToken));
+        released.SetResult(true);
+        Assert.True(await holding);
+        Assert.True(await saving);
+    }
+
+    private static GroupedSiteBuilderPage Settings(GroupedSiteBuilderPage stored, Action<GroupedSiteBuilderPage> change)
+    {
+        var model = new GroupedSiteBuilderPage
+        {
+            Id = stored.Id,
+            StoreId = stored.StoreId,
+            Name = stored.Name,
+            Permalink = stored.Permalink,
+            CultureName = stored.CultureName,
+            OrganizationId = stored.OrganizationId,
+            Visibility = stored.Visibility,
+            UserGroups = stored.UserGroups,
+            StartDate = stored.StartDate,
+            EndDate = stored.EndDate,
+        };
+        change(model);
+        return model;
+    }
+
     private static GroupedSiteBuilderPage Group(Action<GroupedSiteBuilderPage> change = null)
     {
         var group = new GroupedSiteBuilderPage

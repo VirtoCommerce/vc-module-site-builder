@@ -73,7 +73,10 @@ public class ThemeSnapshotService(
     protected virtual async Task<ThemeSnapshot> GetPublishedNoCacheAsync(string storeId, string language, string defaultLanguage, CancellationToken cancellationToken)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId);
-        var publication = await storage.GetCurrentPublicationAsync() ?? await PublishFirstAsync(storeId, cancellationToken);
+        if (await storage.GetCurrentPublicationAsync() is not { } publication)
+        {
+            return await GetUnpublishedAsync(storeId, language, defaultLanguage, cancellationToken);
+        }
 
         // A language added after the publication gets the default language snapshot.
         foreach (var servedLanguage in new[] { language, defaultLanguage }.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -95,26 +98,43 @@ public class ThemeSnapshotService(
             $"The theme publication {publication.ToString(CultureInfo.InvariantCulture)} of store '{storeId}' has no snapshot in {language}.");
     }
 
-    protected virtual async Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken)
+    /// <summary>Built from the live files and written nowhere: anyone may ask for the snapshot, and a read must not write.</summary>
+    protected virtual async Task<ThemeSnapshot> GetUnpublishedAsync(string storeId, string language, string defaultLanguage, CancellationToken cancellationToken)
     {
-        var cacheKey = CacheKey.With(GetType(), nameof(PublishFirstAsync), storeId);
-        if (platformMemoryCache.TryGetValue(cacheKey, out IReadOnlyList<string> errors))
+        var snapshots = await GetUnpublishedSnapshotsAsync(storeId, cancellationToken);
+        foreach (var servedLanguage in new[] { language, defaultLanguage }.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            throw new ThemeValidationException(errors);
+            // the builder names the files as store.Languages spells them, the theme default language perhaps otherwise
+            if (snapshots.Files.FirstOrDefault(x => string.Equals(x.Key, servedLanguage, StringComparison.OrdinalIgnoreCase)).Value is { } content)
+            {
+                return CreateSnapshot(storeId, servedLanguage, ThemeSnapshot.UnpublishedPublication, content);
+            }
         }
 
-        var cacheOptions = platformMemoryCache.GetDefaultCacheEntryOptions();
-        ConfigureCache(cacheOptions, storeId);
-        try
+        throw new InvalidOperationException($"The live theme of store '{storeId}' gave no snapshot in {language}.");
+    }
+
+    /// <summary>
+    /// One build of the live files answers every language until it expires as a snapshot does. A failure is kept as long, so reads do not
+    /// check the live files again on every request.
+    /// </summary>
+    private async Task<ThemeSnapshotSet> GetUnpublishedSnapshotsAsync(string storeId, CancellationToken cancellationToken)
+    {
+        var cacheKey = CacheKey.With(GetType(), nameof(GetUnpublishedSnapshotsAsync), storeId);
+        var (snapshots, errors) = await platformMemoryCache.GetOrCreateExclusiveAsync(cacheKey, async cacheOptions =>
         {
-            return await themePublisher.PublishFirstAsync(storeId, cancellationToken);
-        }
-        catch (ThemeValidationException exception)
-        {
-            // Cache the failure as a publication is cached, so reads do not retry under the theme lock.
-            platformMemoryCache.Set(cacheKey, exception.Errors, cacheOptions);
-            throw;
-        }
+            ConfigureCache(cacheOptions, storeId);
+            try
+            {
+                return (await themePublisher.BuildUnpublishedAsync(storeId, cancellationToken), (IReadOnlyList<string>)null);
+            }
+            catch (ThemeValidationException exception)
+            {
+                return (null, exception.Errors);
+            }
+        });
+
+        return errors == null ? snapshots : throw new ThemeValidationException(errors);
     }
 
     protected virtual void ConfigureCache(MemoryCacheEntryOptions cacheOptions, string storeId)
