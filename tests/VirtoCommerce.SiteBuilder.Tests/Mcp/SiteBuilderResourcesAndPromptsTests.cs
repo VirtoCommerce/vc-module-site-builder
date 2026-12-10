@@ -110,6 +110,19 @@ public sealed partial class SiteBuilderResourcesAndPromptsTests : IAsyncDisposab
     }
 
     [Fact]
+    public async Task TheSharedSettings_ASectionIncludes_AreListedAndRead()
+    {
+        await _context.SeedCatalogAsync(StoreA, ["hero-banner"],
+            shared: """{ "buttons": { "settings": [ { "id": "buttons", "type": "list", "element": [ { "id": "label", "type": "string" }, { "id": "link", "type": "string" } ] } ] } }""");
+
+        var schemas = await ReadAsync(Reader(), "site-builder://stores/store-a/schemas");
+        var schema = await ReadAsync(Reader(), "site-builder://stores/store-a/schemas/shared/buttons");
+
+        Assert.Equal(["buttons"], schemas.GetProperty("kinds").GetProperty("shared").EnumerateArray().Select(x => x.GetProperty("key").GetString()));
+        Assert.Equal(["label", "link"], schema.GetProperty("schema").GetProperty("settings")[0].GetProperty("element").EnumerateArray().Select(x => x.GetProperty("id").GetString()));
+    }
+
+    [Fact]
     public async Task TheSchemas_WithoutACatalog_AreNotAvailable_WithTheReason()
     {
         var schemas = await ReadAsync(Reader(), "site-builder://stores/store-b/schemas");
