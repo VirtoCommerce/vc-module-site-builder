@@ -746,6 +746,7 @@ public class DesignerSaveTests
 
         Assert.IsType<OkObjectResult>(result.Result);
         Assert.DoesNotContain(_live.Files.Keys, x => x.EndsWith("-draft"));
+        Assert.Equal("live header", _live.Files[Theme(Header)]);
         Assert.False(_live.Files.ContainsKey(Theme(Rules)));
         Assert.Equal([($"theme:{Header}", "live header")],
             Assert.Single(_history.Records).Record.Entries.Select(x => (x.Item.ToString(), x.Content)));
@@ -1199,6 +1200,18 @@ public class DesignerSaveTests
     }
 
     [Fact]
+    public async Task SaveTemplates_DeletionMarkerInAnAlternateTemplate_ReturnsBadRequestAndWritesNothing()
+    {
+        const string alternate = "default/templates/product.with-video.json";
+
+        var result = await Builder().SaveTemplates("s1", null, ThemeFiles((alternate, ThemeTemplateDeletion.Tombstone)), draft: true);
+
+        const string error = "templates/product.with-video.json: a save cannot delete the template; delete it with DELETE theme/template";
+        Assert.Equal($$"""{"error":"The theme is not valid: {{error}}","errors":["{{error}}"]}""", PlatformJson.SerializeBody(Assert.IsType<BadRequestObjectResult>(result)));
+        Assert.False(_live.Files.ContainsKey(Theme($"{alternate}-draft")));
+    }
+
+    [Fact]
     public async Task SaveTemplates_DraftKeepingTheMainSectionTheDraftHidesAlready_SavesIt()
     {
         _live.Files[Theme(Template)] = TemplateOf(("product-info", false));
@@ -1350,7 +1363,7 @@ public class DesignerSaveTests
     private ThemePublisher ThemePublisher() =>
         new(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _live.StoreService, new SchemaCatalogService(_themes),
             _lock, _live, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
 
     private SiteBuilderController Builder(IAuthorizationService authorization = null, IContentHistory history = null)
     {

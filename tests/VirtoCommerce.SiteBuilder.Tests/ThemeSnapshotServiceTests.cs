@@ -55,24 +55,91 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     public void Dispose() => _cache.Dispose();
 
     [Fact]
-    public async Task GetPublishedAsync_FirstRead_PublishesLiveThemeAndKeepsDrafts()
+    public async Task GetPublishedAsync_NothingPublished_AnswersFromLiveFilesAndWritesNothing()
     {
+        // anyone may ask for the snapshot, so a read publishes nothing: the first publication is an editor's
         _storage.Files[Theme(Product)] = Template("product-info");
         _storage.Files[Theme(Product + "-draft")] = Template("product-info", "draft-only");
+        var files = new Dictionary<string, string>(_storage.Files);
 
         var snapshot = await _snapshots.GetPublishedAsync(StoreId, null, Ct);
+        var german = await _snapshots.GetPublishedAsync(StoreId, "de", Ct);
 
-        Assert.Equal((1, "en-US"), (snapshot.Publication, snapshot.CultureName));
+        Assert.Equal((ThemeSnapshot.UnpublishedPublication, "en-US"), (snapshot.Publication, snapshot.CultureName));
         Assert.Equal(["product-info"], Sections(snapshot, "product"));
-        Assert.True(_storage.Files.ContainsKey(Theme(Product + "-draft")));
+        Assert.Equal((ThemeSnapshot.UnpublishedPublication, "de-DE"), (german.Publication, german.CultureName));
+        Assert.Empty(_storage.Written);
+        Assert.Equal(files, _storage.Files);
+        Assert.Null(await (await _storageFactory.OpenAsync(StoreId)).GetCurrentPublicationAsync());
+    }
+
+    [Fact]
+    public async Task GetPublishedAsync_NothingPublished_TakesNoThemeLock()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _lock.Hold();
+        try
+        {
+            Assert.Equal(["product-info"], Sections(await _snapshots.GetPublishedAsync(StoreId, null, Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct), "product"));
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    [Fact]
+    public async Task GetPublishedAsync_NothingPublished_ReadsTheLiveFilesOnceForEveryLanguage()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+
+        await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct);
+        await _snapshots.GetPublishedAsync(StoreId, "de-DE", Ct);
+
+        Assert.Single(_storage.Read, Theme(Product));
+    }
+
+    [Fact]
+    public async Task GetPublishedAsync_NothingPublished_AnswersTheLiveFilesUntilTheFirstPublication()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        Assert.Equal(ThemeSnapshot.UnpublishedPublication, (await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct)).Publication);
+
+        _storage.Files[Theme(Product + "-draft")] = Template("product-info", "related-products");
+        await _publisher.PublishAsync(StoreId, await SaveCatalogAsync("product-info", "related-products"), null, Ct);
+
+        var snapshot = await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct);
+        Assert.Equal(1, snapshot.Publication);
+        Assert.Equal(["product-info", "related-products"], Sections(snapshot, "product"));
+    }
+
+    [Fact]
+    public async Task GetPublishedAsync_FirstPublicationFailsAfterAReadOfItsLiveFiles_AnswersTheRestoredLiveFiles()
+    {
+        _storage.Files[Theme(Product)] = Template("product-info");
+        _storage.Files[Theme(Product + "-draft")] = Template("product-info", "related-products");
+        var catalog = await SaveCatalogAsync("product-info", "related-products");
+        _storage.BeforeWrite = x =>
+        {
+            if (string.Equals(x, Theme(Pointer), StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.Equal(["product-info", "related-products"], Sections(_snapshots.GetPublishedAsync(StoreId, "en-US", Ct).GetAwaiter().GetResult(), "product"));
+            }
+
+            ThrowOn(x, Pointer);
+        };
+
+        await Assert.ThrowsAsync<IOException>(() => _publisher.PublishAsync(StoreId, catalog, null, Ct));
+
+        Assert.Equal(["product-info"], Sections(await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct), "product"));
     }
 
     [Fact]
     public async Task PublishAsync_Drafts_WritesLanguagesLiveFilesRecordPointerThenRemovesDrafts()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
+        await PublishLiveAsync();
         _storage.Files[Theme(Product + "-draft")] = Template("product-info", "related-products");
-        await _snapshots.GetPublishedAsync(StoreId, null, Ct);
         var catalog = await SaveCatalogAsync("product-info", "related-products");
         _storage.Written.Clear();
         string pointerAtRemoval = null;
@@ -110,7 +177,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     {
         // GitHub may answer slowly, and the store's theme saves must not wait for it.
         _storage.Files[Theme(Product)] = Template("product-info");
-        await _snapshots.GetPublishedAsync(StoreId, null, Ct);
+        await PublishLiveAsync();
         _storage.Files[Theme(Product + "-draft")] = Template("product-info", "related-products");
         var catalog = await SaveCatalogAsync("product-info", "related-products");
         var history = new LockProbingHistory(_lock);
@@ -127,7 +194,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     public async Task PublishAsync_SeveralDrafts_RecordsThemAsOneVersion()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
-        await _snapshots.GetPublishedAsync(StoreId, null, Ct);
+        await PublishLiveAsync();
         var header = Template("product-info");
         _storage.Files[Theme(Product + "-draft")] = Template("product-info", "related-products");
         _storage.Files[Theme("default/sections/header-group.json-draft")] = header;
@@ -540,6 +607,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     public async Task GetPublishedAsync_AfterPublication_ReturnsNewPublication()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
+        await PublishLiveAsync();
         Assert.Equal(1, (await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct)).Publication);
 
         _storage.Files[Theme(Product + "-draft")] = Template("product-info", "related-products");
@@ -570,8 +638,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
         using var uncached = new TestPlatformMemoryCache(() => new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromTicks(1) });
         var snapshots = Snapshots(uncached);
         _storage.Files[Theme(Product)] = Template("product-info");
-        await snapshots.GetPublishedAsync(StoreId, "en-US", Ct);
-        // Read once more, because the first read published, which resets what it would have kept.
+        await PublishLiveAsync();
         var read = await snapshots.GetPublishedAsync(StoreId, "en-US", Ct);
 
         _storage.Files[Theme("default/snapshots/1/en-US.json")] = read.Content.Replace("product-info", "related-products");
@@ -592,14 +659,15 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
 
         _storage.Files[Theme(header)] = """{ "content": [ { "id": "h", "type": "banner" } ] }""";
         ThemeSnapshotCacheRegion.ExpireTokenForKey(StoreId);
-        Assert.Equal(1, (await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct)).Publication);
+        Assert.Equal(ThemeSnapshot.UnpublishedPublication, (await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct)).Publication);
+        Assert.Empty(_storage.Written);
     }
 
     [Fact]
     public async Task GetPublishedAsync_TruncatedPointer_ReturnsHighestCompletePublication()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
-        await _snapshots.GetPublishedAsync(StoreId, null, Ct);
+        await PublishLiveAsync();
         _storage.Files[Theme(Product + "-draft")] = Template("product-info", "related-products");
         await _publisher.PublishAsync(StoreId, await SaveCatalogAsync("product-info", "related-products"), null, Ct);
         _storage.Files[Theme(Pointer)] = "{ \"publicat";
@@ -614,7 +682,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     public async Task GetPublishedAsync_TruncatedPointerAndRecord_SkipsIncompletePublication()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
-        await _snapshots.GetPublishedAsync(StoreId, null, Ct);
+        await PublishLiveAsync();
         _storage.Files[Theme("default/snapshots/2/de-DE.json")] = "{}";
         _storage.Files[Theme("default/snapshots/2/en-US.json")] = "{}";
         _storage.Files[Theme(Record(2))] = "{\"defaultLangu";
@@ -630,7 +698,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     public async Task GetPublishedAsync_StoreDefaultWithoutFile_ReturnsPublicationDefault()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
-        await _snapshots.GetPublishedAsync(StoreId, null, Ct);
+        await PublishLiveAsync();
         _store.Languages = ["en-US", "de-DE", "fr-FR"];
         _store.DefaultLanguage = "fr-FR";
 
@@ -644,6 +712,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     {
         _store.DefaultLanguage = "en-us";
         _storage.Files[Theme(Product)] = Template("product-info");
+        await PublishLiveAsync();
 
         var snapshot = await _snapshots.GetPublishedAsync(StoreId, null, Ct);
 
@@ -652,10 +721,21 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetPublishedAsync_NothingPublishedAndDefaultLanguageCasedOtherwiseThanStoreLanguage_AnswersInTheStoreLanguage()
+    {
+        _store.DefaultLanguage = "en-us";
+        _storage.Files[Theme(Product)] = Template("product-info");
+
+        var snapshot = await _snapshots.GetPublishedAsync(StoreId, null, Ct);
+
+        Assert.Equal((ThemeSnapshot.UnpublishedPublication, "en-US"), (snapshot.Publication, snapshot.CultureName));
+    }
+
+    [Fact]
     public async Task GetPublishedAsync_TruncatedPointerAfterDefaultLanguageChanged_ReturnsCompletePublication()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
-        await _snapshots.GetPublishedAsync(StoreId, null, Ct);
+        await PublishLiveAsync();
         _store.Languages = ["en-US", "de-DE", "fr-FR"];
         _store.DefaultLanguage = "fr-FR";
         _storage.Files[Theme(Pointer)] = "{ \"publicat";
@@ -666,7 +746,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetPublishedAsync_TruncatedPointerWithoutCompletePublication_PublishesLiveThemeAgain()
+    public async Task GetPublishedAsync_TruncatedPointerWithoutCompletePublication_AnswersFromLiveFiles()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
         _storage.Files[Theme("default/snapshots/1/de-DE.json")] = "{}";
@@ -674,7 +754,8 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
 
         var snapshot = await _snapshots.GetPublishedAsync(StoreId, null, Ct);
 
-        Assert.Equal((2, "en-US"), (snapshot.Publication, snapshot.CultureName));
+        Assert.Equal((ThemeSnapshot.UnpublishedPublication, "en-US"), (snapshot.Publication, snapshot.CultureName));
+        Assert.Empty(_storage.Written);
         Assert.Equal(["product-info"], Sections(snapshot, "product"));
     }
 
@@ -696,6 +777,9 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     {
         Assert.Equal("de-AT", _snapshots.ResolveLanguagePublic(["de-DE", "de-AT"], "de-AT", "de"));
     }
+
+    /// <summary>Publication 1, of the live files, which hold only <c>product-info</c>.</summary>
+    private async Task PublishLiveAsync() => await _publisher.PublishAsync(StoreId, await SaveCatalogAsync("product-info"), null, Ct);
 
     private Task<string> SaveCatalogAsync(params string[] sections) =>
         _catalogs.SaveAsync(StoreId, new JObject
@@ -822,7 +906,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     {
         _storage.Files[Theme(Product)] = Template("product-info");
         _storage.Files[Theme(Header)] = Template("product-info");
-        await _snapshots.GetPublishedAsync(StoreId, null, Ct);
+        await PublishLiveAsync();
         _storage.Files[Theme(Product + "-draft")] = Template("product-info", "related-products");
         _storage.Files[Theme(Header + "-draft")] = Template("related-products");
         var catalog = await SaveCatalogAsync("product-info", "related-products");
@@ -849,7 +933,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     private ThemePublisher Publisher(IContentHistory history) =>
         new(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, _catalogs, _lock, _storage, history,
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
 
     private TestThemeSnapshotService Snapshots(TestPlatformMemoryCache cache) =>
         new(_stores, _storageFactory, _publisher, cache, Options.Create(new ThemeSnapshotOptions()));

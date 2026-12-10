@@ -1,21 +1,24 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, ref, toValue } from "vue";
-import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
+import { defineComponent, h, nextTick, ref, toValue } from "vue";
+import { flushPromises, mount, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { IBladeToolbar } from "@vc-shell/framework";
 import { VcBlade } from "@vc-shell/framework/ui";
 import SiteBuilderDesigner from "../../src/modules/pages/SiteBuilderDesigner.vue";
 import AssetsLibraryContent from "../../src/modules/asset-library/components/AssetsLibraryContent.vue";
 import DiscardDialog from "../../src/modules/designer/components/DiscardDialog.vue";
+import SaveConflictDialog from "../../src/modules/designer/components/SaveConflictDialog.vue";
 import SectionTree from "../../src/modules/designer/components/SectionTree.vue";
 import VersionHistory from "../../src/modules/designer/components/VersionHistory.vue";
 import { pagesChanged, useUrlParams } from "../../src/modules/site-builder/composables";
 import { PickAssetKey } from "../../src/modules/designer/types";
 import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
+import type { useTemplateRules } from "../../src/modules/designer/templateRules";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, popup } from "./support/vcShell";
-import { fakePlatform, status, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
+import { fakePlatform, status, themeETag, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
+import { i18n } from "./support/i18n";
 
 const STORE = "B2B-store";
 const GROUP = "/api/site-builder-pages/grouped/g1";
@@ -318,6 +321,48 @@ describe("Version history while the page has unsaved changes", () => {
     expect(restore.attributes("disabled")).toBe("true");
     expect(restore.attributes("title")).toBe("You have unsaved changes. Save or discard them to restore an earlier version.");
   });
+
+  it("drops only the unsaved changes when the panel's banner discards them, keeping the saved draft", async () => {
+    const reload = vi.fn(async () => undefined);
+    const Panel = defineComponent({
+      name: "VersionHistory",
+      props: { dirty: Boolean },
+      emits: ["discard-unsaved"],
+      setup: (_, { expose }) => {
+        expose({ reload });
+        return () => null;
+      },
+    });
+    const platform = fakePlatform()
+      .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
+      .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
+      .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
+      .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("GET", "/api/site-builder/history/status", { status: "enabled" })
+      .on("POST", "/api/site-builder/designer/discard", {})
+      .install();
+    blade.param.value = "g1";
+    const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [await routerAt("/")], stubs: { VcBlade: false, VersionHistory: Panel } } });
+    await flushPromises();
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    await wrapper.find('[role="toolbar"] [data-test-id="history"]').trigger("click");
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+    await flushPromises();
+    popup.showConfirmation.mockClear();
+
+    wrapper.findComponent(Panel).vm.$emit("discard-unsaved");
+    await flushPromises();
+
+    expect(popup.showConfirmation.mock.calls.map(([message]) => message)).toEqual([
+      "Discard your unsaved changes? The page goes back to how it was last saved.",
+    ]);
+    expect(wrapper.findComponent(DiscardDialog).exists()).toBe(false);
+    expect(platform.to("/api/site-builder/designer/discard", "POST")).toHaveLength(0);
+    expect(wrapper.findComponent(Panel).props("dirty")).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("a page the AI assistant saves", () => {
@@ -325,7 +370,7 @@ describe("a page the AI assistant saves", () => {
   const STATUS = "/api/site-builder-pages/grouped/publish-status/g1";
   const SAVE = "/api/site-builder/designer/save";
   const ASSISTANT_PAGE = { settings: { type: "settings" }, content: [{ id: "hero-1", type: "hero", title: "Spring sale" }] };
-  const NOTICE = "The AI assistant changed this page. Your unsaved edits are kept: copy what you need, then reopen the page to see its changes.";
+  const NOTICE = "The AI assistant changed this page. Your unsaved edits are kept: save to merge them with its changes.";
   let platform: FakePlatform;
   let served: { content: string; eTag: string };
   let agent: ReturnType<typeof fakeAgent>;
@@ -423,6 +468,72 @@ describe("a page the AI assistant saves", () => {
 
     expect(heroTitle(designer)).toBe("Spring sale");
     expect(platform.to(STATUS)).toHaveLength(2);
+  });
+});
+
+describe("a Save over a version someone else saved meanwhile", () => {
+  const SAVE = "/api/site-builder/designer/save";
+  let platform: FakePlatform;
+
+  async function saveMine(refusals: unknown[], onSave?: (wrapper: VueWrapper) => Promise<void>) {
+    let mounted: VueWrapper | undefined;
+    platform = fakePlatform()
+      .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
+      .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
+      .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
+      .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("POST", SAVE, async () => {
+        if (mounted) await onSave?.(mounted);
+        const conflict = refusals.shift();
+        return conflict ? status(412, conflict) : { eTag: '"v3"', merged: true };
+      })
+      .install();
+    blade.param.value = "g1";
+    const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [await routerAt("/")], stubs: { VcBlade: false } } });
+    mounted = wrapper;
+    await flushPromises();
+    const designer = (wrapper.vm as unknown as { designer: Designer }).designer;
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => (x.id === "hero-1" ? { ...x, title: "Mine" } : x)) };
+    await flushPromises();
+    await wrapper.find('[role="toolbar"] [data-test-id="save"]').trigger("click");
+    await flushPromises();
+    return wrapper;
+  }
+
+  const told = (changes: unknown[]) => ({ error: "Saved meanwhile", page: { id: "g1", eTag: '"v2"', content: JSON.stringify(PAGE), changes }, themeFiles: [] });
+  const saves = () => platform.to(SAVE, "POST").map((x) => x.body as { merge?: boolean; page: { eTag: string } });
+
+  it("merges at once when nothing was changed by both, at the version told, and says what the other side changed", async () => {
+    const wrapper = await saveMine([told([{ key: "setting:layout", kind: "setting", id: "layout", theirs: "changed", conflict: false }])]);
+
+    expect(saves().map((x) => [x.merge, x.page.eTag])).toEqual([
+      [undefined, '"v1"'],
+      [true, '"v2"'],
+    ]);
+    expect(notification.success).toHaveBeenCalledWith(
+      "Someone else saved this meanwhile. Your changes were merged with theirs and saved. They changed: Page setting: Layout",
+    );
+    expect(wrapper.findComponent(SaveConflictDialog).exists()).toBe(false);
+  });
+
+  it("keeps the designer out of reach of the keyboard while the merge is on its way", async () => {
+    const inert: (string | undefined)[] = [];
+    const wrapper = await saveMine([told([{ key: "setting:layout", kind: "setting", id: "layout", theirs: "changed", conflict: false }])], async (at) => {
+      await nextTick();
+      inert.push(at.find(".pd").attributes("inert"));
+    });
+
+    expect(inert.map((x) => x === "true")).toEqual([false, true]);
+    expect(wrapper.find(".pd").attributes("inert")).not.toBe("true");
+  });
+
+  it("asks when both changed the same section", async () => {
+    const wrapper = await saveMine([told([{ key: "section:hero-1", kind: "section", id: "hero-1", type: "hero", mine: "changed", theirs: "changed", conflict: true }])]);
+
+    expect(saves()).toHaveLength(1);
+    expect(wrapper.findComponent(SaveConflictDialog).exists()).toBe(true);
   });
 });
 
@@ -556,20 +667,27 @@ describe("pasting from the clipboard", () => {
 
 describe("the template switcher", () => {
   const SEARCH = `/api/content/themes/${STORE}/search`;
+  let platform: FakePlatform;
   // Renders the menu as well as the trigger, as an open VcDropdown does.
   const VcDropdown = defineComponent({
     name: "VcDropdown",
     setup: (_, { slots }) => () => h("div", [slots.trigger?.({ isActive: true, toggle: () => undefined }), slots["items-container"]?.({ close: () => undefined })]),
   });
 
-  async function openWithTemplates(answer: unknown, stubs: Record<string, boolean> = {}, templates: Record<string, unknown> = {}) {
-    fakePlatform()
+  async function openWithTemplates(
+    answer: unknown,
+    stubs: Record<string, boolean> = {},
+    templates: Record<string, unknown> = {},
+    themeStatus: unknown = { publication: 3, drafts: [] },
+    drafts: Record<string, unknown> = templates,
+  ) {
+    platform = fakePlatform()
       .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
       .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
       .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
       .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
-      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
-      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer(drafts))
+      .on("GET", "/api/site-builder/theme/status", themeStatus)
       .on("GET", SEARCH, answer)
       .on("GET", "/api/site-builder/template", (request: { query: Record<string, string> }) => templates[request.query.path] ?? status(404))
       .install();
@@ -598,6 +716,200 @@ describe("the template switcher", () => {
 
     expect(items(wrapper)).toContain("Принтеры и МФУ");
     expect(items(wrapper)).toContain("Big scanners");
+    expect(items(wrapper)).not.toContain("Printers");
+  });
+
+  it("names a template the draft deletes as its published file names it", async () => {
+    const path = "templates/product.printers.json";
+    const wrapper = await openWithTemplates(
+      [{ name: "product.printers.json" }],
+      {},
+      { [`default/${path}`]: { ...PAGE, settings: { type: "settings", name: "Принтеры и МФУ" } } },
+      { publication: 3, drafts: [path], deletedDrafts: [path] },
+      {},
+    );
+
+    expect(items(wrapper)).not.toContain("Принтеры и МФУ");
+    expect(wrapper.find(".pd-switch__item--deleted").text()).toContain("Принтеры и МФУ");
+    expect(wrapper.find(".pd-switch__row--deleted button").attributes("aria-label")).toContain("Принтеры и МФУ");
+  });
+
+  it("says the unsaved edits of the open template go with it when it is deleted", async () => {
+    popup.confirm = false;
+    const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { "default/templates/product.printers.json": PAGE });
+    const switcher = wrapper.findComponent({ name: "TemplateSwitcher" });
+    switcher.vm.$emit("open", "product.printers");
+    await flushPromises();
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+    await flushPromises();
+
+    switcher.vm.$emit("delete", "product.printers");
+    await flushPromises();
+
+    expect(popup.showConfirmation).toHaveBeenLastCalledWith(
+      "Delete the Printers template? The site keeps using it until you publish the theme, and you can bring it back until then. Your unsaved changes will be discarded too.",
+    );
+    expect(platform.to("/api/site-builder/theme/template", "DELETE")).toHaveLength(0);
+  });
+
+  describe("deleting a template", () => {
+    const PATH = "templates/product.printers.json";
+    const FILE = `default/${PATH}`;
+    const TEMPLATE = "/api/site-builder/theme/template";
+
+    const openPrinters = () => openWithTemplates([{ name: "product.printers.json" }], {}, { [FILE]: PAGE });
+    const switcher = (wrapper: VueWrapper) => wrapper.findComponent({ name: "TemplateSwitcher" });
+    const designerOf = (wrapper: VueWrapper) => (wrapper.vm as unknown as { designer: Designer }).designer;
+    async function emit(wrapper: VueWrapper, event: string, key: string) {
+      switcher(wrapper).vm.$emit(event, key);
+      await flushPromises();
+    }
+
+    it("deletes a published template with the version read before asking, and lists it as deleted until the theme is published", async () => {
+      const wrapper = await openPrinters();
+      let deleted = false;
+      platform
+        .on("DELETE", TEMPLATE, () => {
+          deleted = true;
+          return { key: "product.printers", path: FILE, published: true };
+        })
+        .on("GET", "/api/site-builder/theme/status", () => (deleted ? { publication: 3, drafts: [PATH], deletedDrafts: [PATH] } : { publication: 3, drafts: [] }));
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(platform.to(TEMPLATE, "DELETE").map((x) => x.query)).toEqual([{ storeId: STORE, key: "product.printers", eTag: themeETag(FILE) }]);
+      expect(notification.success).toHaveBeenCalledWith("The Printers template is deleted. It leaves the site when you publish the theme.");
+      expect(items(wrapper)).not.toContain("Printers");
+      expect(wrapper.find(".pd-switch__item--deleted").text()).toContain("Printers");
+    });
+
+    it("drops a template never published from the list at once", async () => {
+      const wrapper = await openPrinters();
+      platform.on("DELETE", TEMPLATE, { key: "product.printers", path: FILE, published: false });
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(notification.success).toHaveBeenCalledWith("The Printers template is deleted.");
+      expect(items(wrapper)).not.toContain("Printers");
+      expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(false);
+    });
+
+    it("deletes the open template with the version the editor shows, and opens the default one", async () => {
+      const wrapper = await openPrinters();
+      await emit(wrapper, "open", "product.printers");
+      // Saved elsewhere since it was opened.
+      platform
+        .on("GET", "/api/site-builder/designer/theme-file", (request: { query: Record<string, string> }) => ({
+          ...themeFileAnswer({ [FILE]: PAGE })(request as never),
+          eTag: '"theirs"',
+        }))
+        .on("DELETE", TEMPLATE, { key: "product.printers", path: FILE, published: true });
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(platform.to(TEMPLATE, "DELETE").map((x) => x.query.eTag)).toEqual([themeETag(FILE)]);
+      expect(designerOf(wrapper).templateKey.value).toBe("product");
+    });
+
+    it("lists the rules and pages that keep a template in use, and keeps it", async () => {
+      const wrapper = await openPrinters();
+      platform.on(
+        "DELETE",
+        TEMPLATE,
+        status(409, {
+          error: "The template is in use",
+          references: [
+            { kind: "page", id: "g2", name: "Spring sale", permalink: "/spring", cultureName: "en-US", published: true },
+            { kind: "rule", id: "r1", pageType: "product", position: 2 },
+          ],
+        }),
+      );
+
+      await emit(wrapper, "delete", "product.printers");
+
+      const [message, options] = notification.error.mock.lastCall!;
+      const shown = mount({ render: () => message });
+      expect(shown.find("p").text()).toBe("The Printers template can't be deleted while these use it:");
+      expect(shown.findAll("li").map((x) => x.text())).toEqual(["Template rule 2", "Page Spring sale (/spring, en-US)"]);
+      expect(options).toEqual({ timeout: false });
+      expect(items(wrapper)).toContain("Printers");
+    });
+
+    it("reads the open template again when it changed in the meantime, keeping the rule edits, and deletes the new version next", async () => {
+      const wrapper = await openPrinters();
+      await emit(wrapper, "open", "product.printers");
+      const designer = designerOf(wrapper);
+      const { rules } = wrapper.vm as unknown as { rules: ReturnType<typeof useTemplateRules> };
+      designer.doc.value = { ...designer.doc.value, content: designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+      rules.rules.value = { ...rules.rules.value, product: [{ id: "printers", template: "product.printers" }] };
+      await flushPromises();
+      platform
+        .on("GET", "/api/site-builder/designer/theme-file", (request: { query: Record<string, string> }) => ({
+          ...themeFileAnswer({ [FILE]: { ...PAGE, content: [{ id: "hero-1", type: "hero", title: "Theirs" }] } })(request as never),
+          ...(request.query.path === FILE && { eTag: '"theirs"' }),
+        }))
+        .on("DELETE", TEMPLATE, status(412));
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(notification.error).toHaveBeenCalledWith(
+        "The Printers template changed in the meantime, so it wasn't deleted, and your unsaved changes to it were discarded. Delete it again to delete the new version.",
+      );
+      expect(designer.templateKey.value).toBe("product.printers");
+      expect(designer.doc.value.content[0]).toMatchObject({ title: "Theirs" });
+      expect(rules.dirty.value).toBe(true);
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(platform.to(TEMPLATE, "DELETE").map((x) => x.query.eTag)).toEqual([themeETag(FILE), '"theirs"']);
+    });
+
+    it("says a template that is not open changed in the meantime, and keeps the open one", async () => {
+      const wrapper = await openPrinters();
+      platform.on("DELETE", TEMPLATE, status(412));
+
+      await emit(wrapper, "delete", "product.printers");
+
+      expect(notification.error).toHaveBeenCalledWith(
+        "The Printers template changed in the meantime, so it wasn't deleted. Delete it again to delete the new version.",
+      );
+      expect(designerOf(wrapper).templateKey.value).toBeUndefined();
+      expect(items(wrapper)).toContain("Printers");
+    });
+
+    it("brings a deleted template back by discarding its draft", async () => {
+      const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { [FILE]: PAGE }, { publication: 3, drafts: [PATH], deletedDrafts: [PATH] });
+      platform.on("POST", "/api/site-builder/designer/discard", "").on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] });
+
+      await emit(wrapper, "restore", "product.printers");
+
+      expect(platform.to("/api/site-builder/designer/discard", "POST").map((x) => x.body)).toEqual([{ themeFiles: [FILE] }]);
+      expect(notification.success).toHaveBeenCalledWith("The Printers template is back.");
+      expect(items(wrapper)).toContain("Printers");
+      expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(false);
+    });
+
+    it("opens the page, not a template the draft deletes, that the address names", async () => {
+      blade.query.value = { template: "product.printers" };
+
+      const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, { [FILE]: PAGE }, { publication: 3, drafts: [PATH], deletedDrafts: [PATH] });
+
+      expect(designerOf(wrapper).templateKey.value).toBeUndefined();
+    });
+  });
+
+  it("drops a template the theme's publication removes, published from here or elsewhere", async () => {
+    const path = "templates/product.printers.json";
+    const wrapper = await openWithTemplates([{ name: "product.printers.json" }], {}, {}, { publication: 3, drafts: [path], deletedDrafts: [path] });
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(true);
+    platform.on("GET", SEARCH, []).on("GET", "/api/site-builder/theme/status", { publication: 4, drafts: [] });
+
+    await designer.refreshThemeStatus();
+    await flushPromises();
+
+    expect(wrapper.find(".pd-switch__item--deleted").exists()).toBe(false);
     expect(items(wrapper)).not.toContain("Printers");
   });
 
@@ -885,21 +1197,36 @@ describe("the theme's custom section types", () => {
     expect(templateNote()).not.toBe(reported);
   });
 
-  it("upload the storefront's catalog with its kit but without the custom types, which the server reads from the theme", async () => {
+  it("upload the storefront's catalog as it sent it, its built-in texts per language and its kit included, but without the custom types, which the server reads from the theme", async () => {
     const page = await openPage([]);
     platform.on("GET", "/api/site-builder/catalog", status(404)).on("PUT", "/api/site-builder/catalog", "");
-    const sections = { "custom-hero": { name: { "en-US": "Hero", "de-DE": "Held" }, custom: true, settings: [] } };
+    const sections = {
+      banner: { name: { "en-US": "Banner", "de-DE": "Banner-Bereich" }, settings: [] },
+      "custom-hero": { name: { "en-US": "Hero", "de-DE": "Held" }, custom: true, settings: [] },
+    };
     const kit = { tags: { "vc-button": { attributes: { label: { type: "string" } } } }, behaviors: { inview: { options: {} } } };
 
     await page.load("c0ffee03", sections, { kit });
 
     const [upload] = platform.to("/api/site-builder/catalog", "PUT");
     expect(upload.body).toMatchObject({ hash: "c0ffee03", kit });
-    expect(upload.body.sections).not.toHaveProperty("custom-hero");
+    expect(upload.body.sections).toEqual({ banner: sections.banner });
+    expect(page.designer.schemas.value.sections.banner.name).toBe("Banner");
     expect(page.designer.schemas.value.sections["custom-hero"].name).toBe("Hero");
     const sha = createHash("sha256").update(JSON.stringify(upload.body), "utf8").digest("hex");
     expect(platform.to("/api/site-builder/catalog", "GET").at(-1)?.query.hash).toBe(sha);
     expect(page.designer.handshake.value?.hash).toBe(sha);
+  });
+
+  it("show the built-in names in the admin's language, and again when it changes", async () => {
+    const page = await openPage([]);
+    await page.load("c0ffee08", { banner: { name: { "en-US": "Banner", "de-DE": "Banner-Bereich" }, settings: [] } });
+    expect(page.designer.schemas.value.sections.banner.name).toBe("Banner");
+
+    i18n.global.locale.value = "de";
+    await flushPromises();
+
+    expect(page.designer.schemas.value.sections.banner.name).toBe("Banner-Bereich");
   });
 
   it("have no catalog hash until the catalog is checked, and take the one loaded last, sent once an earlier check answers", async () => {
@@ -1270,7 +1597,7 @@ describe("the theme's custom section types", () => {
     expect(page.lastDraft()?.theme).not.toHaveProperty("templates");
   });
 
-  it("list the templates again once Discard deletes a template never published, which stays open as a new one", async () => {
+  it("list the templates again once Discard deletes a template never published, which stays open as a new one, not published", async () => {
     const PATH = "default/templates/page.printers.json";
     const page = await openPage([]);
     platform
@@ -1292,28 +1619,26 @@ describe("the theme's custom section types", () => {
     expect(listings()).toBe(listed + 1);
     expect(page.designer.file.value?.path).toBe(PATH);
     expect(page.designer.templateIsNew.value).toBe(true);
+    expect(page.designer.status.value.published).toBe(false);
   });
 
-  it("count the theme's drafts again on the item the toolbar was first given once Discard deletes one", async () => {
-    const PATH = "default/templates/page.printers.json";
-    const page = await openPage([]);
-    platform
-      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: ["templates/page.printers.json"], newDrafts: ["templates/page.printers.json"] })
-      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({ ...FILES, [PATH]: PAGE }))
-      .on("POST", "/api/site-builder/designer/discard", {});
-    await page.designer.open({ storeId: STORE, theme: "default", type: "themes", path: PATH });
-    await flushPromises();
-    const first = toolbarItem(page.wrapper, "publish-theme");
-    const counted = toValue(first.title);
+  it("are not taken from the publication before when the theme's custom sections cannot be listed after another one", async () => {
+    let failing = false;
+    const page = await openPage(["custom-sections/custom-hero.json"], { listed: () => (failing ? status(500) : LISTED) });
+    await page.load("0badc0de");
+    expect(page.designer.customSectionTypes.value).toEqual(["custom-hero", "custom-promo"]);
+    expect(page.lastDraft()?.theme?.customSections).toBeDefined();
 
-    platform.on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: [] }).on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer(FILES));
-    await page.wrapper.find('[role="toolbar"] [data-test-id="discard"]').trigger("click");
+    failing = true;
+    const reloads = vi.spyOn(HTMLIFrameElement.prototype, "src", "set").mockImplementation(() => undefined);
+    page.designer.themeStatus.value = { publication: 4, drafts: ["custom-sections/custom-hero.json"], newDrafts: [] };
     await flushPromises();
-    page.wrapper.findComponent(DiscardDialog).vm.$emit("discard", { page: true, theme: [] });
-    await flushPromises();
+    page.frameLoaded();
+    await page.load("0badc0de");
+    reloads.mockRestore();
 
-    expect(toValue(first.title)).not.toBe(counted);
-    expect(toValue(first.title)).toBe(toValue(toolbarItem(page.wrapper, "publish-theme").title));
+    expect(page.designer.customSectionTypes.value).toBeUndefined();
+    expect(page.lastDraft()?.theme).not.toHaveProperty("customSections");
   });
 
   it("are left to the published snapshot while the theme has none", async () => {

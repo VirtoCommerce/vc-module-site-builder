@@ -54,12 +54,12 @@ public class SiteOverviewTools(
     [McpPermission(Read)]
     [Description("Start here. What a store's site holds and where it stands: pages by status and by language, the pages " +
         "waiting for publication and the latest changes with who made them and when, how complete the translations of " +
-        "Multilanguage Pages are (Missing and Outdated per language), the theme (templates and those with drafts, template " +
-        "rules, header, footer, brand and palette: draft, published or the storefront's default), whether the store keeps " +
-        "a version history, whether the storefront has sent its schema catalog, and whether pages stored as files go live " +
-        "through git. Without store_id it answers every store you read, a page of stores at a time, in a short form; pass " +
-        "store_id for the full form. Next: search_site_pages and search_templates for details, find_content_gaps for what " +
-        "is missing, get_publish_readiness before a publication.")]
+        "Multilanguage Pages are (Missing and Outdated per language), the theme (templates, those with drafts and those " +
+        "its draft deletes, template rules, header, footer, brand and palette: draft, published or the storefront's " +
+        "default), whether the store keeps a version history, whether the storefront has sent its schema catalog, and " +
+        "whether pages stored as files go live through git. Without store_id it answers every store you read, a page of " +
+        "stores at a time, in a short form; pass store_id for the full form. Next: search_site_pages and search_templates " +
+        "for details, find_content_gaps for what is missing, get_publish_readiness before a publication.")]
     public async Task<McpPage<StoreOverview>> GetSiteOverview(
         RequestContext<CallToolRequestParams> context,
         IMcpPageSizeResolver pageSizeResolver,
@@ -396,6 +396,8 @@ public sealed class ThemeOverview
     public IList<string> TemplatesWithDrafts { get; init; } = [];
 
     public IList<string> UnpublishedTemplates { get; init; } = [];
+
+    public IList<string> DeletedTemplates { get; init; } = [];
 
     public RulesOverview Rules { get; set; }
 

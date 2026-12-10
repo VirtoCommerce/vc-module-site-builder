@@ -19,11 +19,19 @@ public interface IDesignerContentService
     /// <exception cref="InvalidDataException">Something in the content can run script: nothing is written.</exception>
     Task<DesignerSaveResult> SaveAsync(DesignerSaveCommand command, ClaimsPrincipal user, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Compares the save with the versions stored now and, with <paramref name="merge"/>, merges each object whose eTag is the version stored now
+    /// with it, by the base content it sends. Writes nothing; <paramref name="changes"/> stays as sent.
+    /// </summary>
+    /// <param name="group">The database page of the save, its access checked; <c>null</c> for none.</param>
+    Task<DesignerSaveMerge> ReconcileAsync(string storeId, GroupedSiteBuilderPage group, DesignerSaveRequest changes, bool merge,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Sanitizes the content as <see cref="SaveAsync"/> does and answers what it would write over what the drafts hold now, writing nothing.</summary>
     /// <exception cref="InvalidDataException">Something in the content can run script.</exception>
     Task<SiteBuilderChangePreview> PreviewSaveAsync(DesignerSaveCommand command, ClaimsPrincipal user, CancellationToken cancellationToken = default);
 
-    /// <summary>A theme file never published goes with its draft.</summary>
+    /// <summary>A theme file never published is deleted with its draft.</summary>
     /// <exception cref="InvalidDataException">The page has never been published.</exception>
     Task<ContentSaveResult> DiscardAsync(DesignerDiscardCommand command, ClaimsPrincipal user, CancellationToken cancellationToken = default);
 

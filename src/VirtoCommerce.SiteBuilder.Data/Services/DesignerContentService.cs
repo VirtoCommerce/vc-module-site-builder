@@ -65,6 +65,7 @@ public class DesignerContentService(
             .SelectMany(x => contentGuard.GuardThemeFile(SiteBuilderContentPaths.GetPathInTheme(x.Key), x.Value, catalogs[SiteBuilderContentPaths.GetThemeName(x.Key)]).Errors)
             .Concat(customSectionResults.Values.SelectMany(ThemeCustomSections.GetErrors))
             .Concat(files.SelectMany(x => GetSectionGroupErrors(x.Key, x.Value, catalogs, customSections)))
+            .Concat(GetDeletionErrors(files))
             .ToList();
         if (errors.Count > 0)
         {
@@ -254,6 +255,22 @@ public class DesignerContentService(
         return errors;
     }
 
+    /// <summary>A template is deleted with its own request, which checks the rules and pages that name it.</summary>
+    protected virtual IList<string> GetDeletionErrors(IDictionary<string, JToken> files)
+    {
+        var errors = new List<string>();
+        foreach (var (path, content) in files)
+        {
+            var file = SiteBuilderContentPaths.GetPathInTheme(path);
+            if (ThemeTemplateDeletion.IsDeletion(file, content?.ToString(Formatting.None)))
+            {
+                errors.Add($"{file}: a save cannot delete the template; delete it with DELETE theme/template");
+            }
+        }
+
+        return errors;
+    }
+
     /// <summary><c>null</c> for no file, or one that is not a page document.</summary>
     protected virtual ThemeTemplateMainSectionState? GetMainSectionState(ThemeFileContent file, string mainSection) =>
         TryParse(file, out var document) ? ThemeTemplateMainSections.GetState(document, mainSection) : null;
@@ -352,6 +369,114 @@ public class DesignerContentService(
         return result;
     }
 
+    public virtual Task<DesignerSaveMerge> ReconcileAsync(string storeId, GroupedSiteBuilderPage group, DesignerSaveRequest changes, bool merge,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+
+        return ReconcileInternalAsync(storeId, group, changes, merge, cancellationToken);
+    }
+
+    private async Task<DesignerSaveMerge> ReconcileInternalAsync(string storeId, GroupedSiteBuilderPage group, DesignerSaveRequest changes, bool merge,
+        CancellationToken cancellationToken)
+    {
+        var result = AbstractTypeFactory<DesignerSaveMerge>.TryCreateInstance();
+        result.Changes = changes.CloneTyped();
+        var conflict = AbstractTypeFactory<DesignerSaveConflict>.TryCreateInstance();
+        conflict.Error = SiteBuilderContentConflictException.SavedMeanwhileMessage;
+
+        DesignerSaveConflictObject mergedPage = null;
+        if (group != null && result.Changes.Page != null)
+        {
+            (conflict.Page, mergedPage) = await ReconcilePageAsync(group, result.Changes.Page, merge, result, cancellationToken);
+        }
+
+        var mergedFiles = new List<DesignerSaveConflictObject>();
+        foreach (var file in result.Changes.ThemeFiles?.Where(x => x != null) ?? [])
+        {
+            var (stale, merged) = await ReconcileThemeFileAsync(storeId, file, merge, result, cancellationToken);
+            if (stale != null)
+            {
+                conflict.ThemeFiles.Add(stale);
+            }
+            else if (merged != null)
+            {
+                mergedFiles.Add(merged);
+            }
+        }
+
+        if (!HasStale(conflict))
+        {
+            return result;
+        }
+
+        // A merge is saved whole or not at all, so its refusal names what it merged too: the next merge is made at those versions again.
+        conflict.Page ??= mergedPage;
+        conflict.ThemeFiles.AddRange(mergedFiles);
+        result.Conflict = conflict;
+        return result;
+    }
+
+    private static bool HasStale(DesignerSaveConflict conflict) => conflict.Page != null || conflict.ThemeFiles.Count > 0;
+
+    /// <returns>The page as it is stored now, as <c>Stale</c> or, when it is merged into <paramref name="page"/>, as <c>Merged</c>.</returns>
+    private async Task<(DesignerSaveConflictObject Stale, DesignerSaveConflictObject Merged)> ReconcilePageAsync(GroupedSiteBuilderPage group,
+        DesignerSavePage page, bool merge, DesignerSaveMerge result, CancellationToken cancellationToken)
+    {
+        var current = await groupedPageContentService.LoadGroupContentAsync(group, draft: true, cancellationToken);
+        var upToDate = current.ETag == page.ETag?.Trim();
+        if (upToDate && !(merge && page.BaseContent != null))
+        {
+            return default;
+        }
+
+        var (content, told) = Reconcile(group.Id, page.Content, page.BaseContent, page.Resolutions, current.Content, current.ETag, merge && upToDate);
+        if (content == null)
+        {
+            return (told, null);
+        }
+
+        page.Content = content;
+        result.Merged = true;
+        return (null, told);
+    }
+
+    /// <returns>The file as it is stored now, as <c>Stale</c> or, when it is merged into <paramref name="file"/>, as <c>Merged</c>.</returns>
+    private async Task<(DesignerSaveConflictObject Stale, DesignerSaveConflictObject Merged)> ReconcileThemeFileAsync(string storeId,
+        DesignerSaveFile file, bool merge, DesignerSaveMerge result, CancellationToken cancellationToken)
+    {
+        var current = await themeDraftService.ReadAsync(storeId, file.Path, cancellationToken);
+        var upToDate = current.ETag == file.ETag;
+        if (upToDate && !(merge && file.BaseContent != null))
+        {
+            return default;
+        }
+
+        var (content, told) = Reconcile(file.Path, file.Content, file.BaseContent, file.Resolutions, current.Content, current.ETag, merge && upToDate);
+        if (content == null)
+        {
+            return (told, null);
+        }
+
+        file.Content = content;
+        result.Merged = true;
+        return (null, told);
+    }
+
+    /// <returns>The merged content, <c>null</c> when it stays stale; and the object as it is stored now, with what each side changed.</returns>
+    protected virtual (string Content, DesignerSaveConflictObject Told) Reconcile(string id, string content, string baseContent,
+        IDictionary<string, string> resolutions, string currentContent, string currentETag, bool merge)
+    {
+        var merged = baseContent == null ? null : ContentMerge.Merge(baseContent, content, currentContent, resolutions);
+
+        var told = AbstractTypeFactory<DesignerSaveConflictObject>.TryCreateInstance();
+        told.Id = id;
+        told.ETag = currentETag;
+        told.Content = currentContent;
+        told.Changes = merged?.Changes;
+        return (merge ? merged?.Content : null, told);
+    }
+
     public virtual Task<SiteBuilderChangePreview> PreviewSaveAsync(DesignerSaveCommand command, ClaimsPrincipal user, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -423,6 +548,10 @@ public class DesignerContentService(
             {
                 var eTag = SiteBuilderContentVersion.CreateForThemeFile(command.StoreId, path, draft.DraftContent);
                 preview.Objects.Add(CreateContentChange(ModuleConstants.ChangePreview.ThemeFile, path, eTag, draft.DraftContent, draft.PublishedContent));
+            }
+            else if (draft.Status == DraftDiscardStatus.OnlyCopy)
+            {
+                preview.Warnings.Add($"{path} has never been published: it keeps its draft.");
             }
         }
 

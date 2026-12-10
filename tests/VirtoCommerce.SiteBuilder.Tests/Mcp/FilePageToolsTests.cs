@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Moq;
@@ -110,6 +111,21 @@ public sealed class FilePageToolsTests : IAsyncDisposable
         Assert.False(edit.DryRun);
         Assert.Contains("\"faq\"", _context.ReadFilePage(StoreA, Path, draft: true), StringComparison.Ordinal);
         Assert.Contains(edit.Warnings, x => x.StartsWith($"The storefront of store '{StoreA}' has not sent its schema catalog yet", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("landing/spring.page", "Hallo")]
+    [InlineData("landing/spring.en-US.page", "Hello")]
+    public async Task ASectionAdded_StartsWithTheTextOfThePagesLanguage_ElseOfTheStores_AsInTheDesigner(string path, string expected)
+    {
+        await _context.SeedGreetingAsync(StoreA, "de-DE");
+        _context.SeedFilePage(StoreA, path, Published);
+
+        (await _context.CallAsync(Editor(), "edit_page_draft",
+            new { page_id = $"pages/{path}", store_id = StoreA, version_token = FilePages.VersionOf(Published), operations = new[] { new { op = "add_section", type = "greeting" } } }))
+            .EnsureSucceeded();
+
+        Assert.Equal(expected, JsonNode.Parse(_context.ReadFilePage(StoreA, path, draft: true))!["content"]![1]!["title"]!.GetValue<string>());
     }
 
     [Fact]

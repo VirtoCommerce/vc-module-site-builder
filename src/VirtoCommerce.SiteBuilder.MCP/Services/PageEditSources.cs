@@ -71,7 +71,7 @@ public sealed class PageEditSources(
         await authorizationService.EnsureStoreAllowedAsync(user, storeId);
         var catalog = (await ThemeFiles.GetCatalogWithCustomSectionsAsync(schemaCatalogService, customSectionService, storeId, types, cancellationToken))
             ?.ToString(Formatting.None);
-        _inputVersions[SchemasKey] = catalog == null ? null : SiteBuilderContentVersion.CreateForFileContent(catalog);
+        SetInputVersion(SchemasKey, catalog == null ? null : SiteBuilderContentVersion.CreateForFileContent(catalog));
 
         return catalog == null ? null : (JsonObject)JsonNode.Parse(catalog);
     }
@@ -81,9 +81,22 @@ public sealed class PageEditSources(
         await authorizationService.EnsureStoreAllowedAsync(user, storeId);
 
         var language = (await storeService.GetNoCloneAsync(storeId))?.DefaultLanguage;
-        _inputVersions[StoreLanguageKey] = language;
+        SetInputVersion(StoreLanguageKey, language);
 
         return language;
+    }
+
+    // A review echoes the versions back, and a client may drop a null from it.
+    private void SetInputVersion(string key, string version)
+    {
+        if (version == null)
+        {
+            _inputVersions.Remove(key);
+        }
+        else
+        {
+            _inputVersions[key] = version;
+        }
     }
 
     // The draft, or the published version when the page has no draft.

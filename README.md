@@ -57,6 +57,19 @@ Roles keep working: the permissions are the same `builder:*` ones.
 
 Settings forced in configuration under `VirtoCommerce:Settings:Override` are keyed by setting name, and Site Builder's settings have names of their own: `VirtoCommerce.PageBuilderModule.General.StoreUrl` is `SiteBuilder.General.StoreUrl`, and so on for the settings listed above. An override under a Page Builder name no longer applies, so rename it with the switch. A startup warning lists each one it finds, in either form (dots, or underscores as Virto Cloud writes them), with the key to rename it to.
 
+### Moving page settings to sections
+
+Pages keep their H1 and breadcrumbs in the page settings (`header`, `hideBreadcrumbs`): a page shows breadcrumbs unless its settings hide them, pages made in Site Builder included. A storefront with Site Builder draws the H1 and breadcrumbs only as sections, so these pages show neither until they are moved. A move turns the settings into a `page-heading` and a `breadcrumbs` section at the top of the page, so that the page looks as it did and the designer can edit them. It runs once per store, in a background job, and needs `builder:update` and `builder:publish`, and `builder:read` in the store. Open it with **Move page settings** above the store's page list.
+
+* **Before it.** The storefront needs the `page-heading` and `breadcrumbs` sections: update it, then open the designer once, which uploads the storefront's section catalog. Until then the move is refused. The check trusts the catalog the designer uploaded last, so update every storefront that shows the store first: one that is not updated shows no H1 or breadcrumbs after the move. Once the catalog has both sections, a new blank page is made as a move would leave it, with a `breadcrumbs` section and the breadcrumbs of its settings off, and the move leaves it alone. Move right after the update all the same: a page made before the designer uploads the catalog, or stored as a file, gets the breadcrumbs section too.
+* **Check.** A dry run that writes nothing and reports, page by page, what the move would change or skip and why.
+* **Move.** Changes the draft and the published version of every database page, each from its own content, and of every page and blog article stored as a file. The published versions change in place: nothing has to be published again. A page in the repository Site Builder created for the store is committed on the base branch and its live copy written. A page saved by someone in between is skipped; a second move picks it up and changes nothing else.
+* **Rollback.** Restores the pages of every move since the last completed rollback. A page edited after the move is left alone and reported. A rollback that failed or was interrupted can be run again.
+* **After it.** A version from before the move, restored from the history or imported, brings the old settings back, and the storefront shows that page without its H1 and breadcrumbs: run the move again.
+* **What it leaves alone.** Archived versions, unpublished drafts on editors' branches, pages in git with changes not live yet (such as a merge waiting for its publication, which the move would publish), file pages in a repository assigned by hand, all file pages while the store's repository cannot be used, and the theme's `content/templates/product.json`, which the storefront does not read. The report names them, except archived versions and pages that exist only on an editor's branch.
+
+The API is `api/site-builder/page-settings-migration`: `GET` for the state, `GET …/documents` for the report, `POST` to check (`dryRun=true`) or move, `POST …/rollback` to roll back.
+
 ## Getting started
 
 1. **Install** Site Builder in **Modules** of the back office, in place of Page Builder if it is installed. [Switching from Page Builder](#switching-from-page-builder) tells what carries over.
@@ -95,7 +108,7 @@ They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words
 - **Languages.** Turn a landing page into a Multilanguage Page, link and unlink language versions, create the missing ones and fill them with translations bound to the version of the source they were made from.
 - **Content gaps.** Missing and outdated translations and pages without an SEO title or description, as findings with evidence and a fix.
 - **Bulk changes.** One change of a section on every page that matches a filter, and translations of many pages, run as background jobs.
-- **Templates and theme.** Create and edit templates, reorder, enable and disable template rules, edit the header, footer and brand, and generate the light and dark palette from brand colors with a contrast check.
+- **Templates and theme.** Create, edit and delete templates, reorder, enable and disable template rules, edit the header, footer and brand, and generate the light and dark palette from brand colors with a contrast check.
 - **Before publishing.** What a publication would put live, who changed each part, what would refuse it, and who would see it, from the dry run of the publication itself.
 - **Safe changes.** Every change has a dry run. Publishing a page or the theme, and changing what a published page shows or who sees it, wait for a second person's approval. Restoring a version and discarding a draft ask the user to confirm.
 
@@ -128,7 +141,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | `builder:update` | Editing page drafts, page settings, language links, translations, bulk changes, restoring versions and discarding drafts |
 | `builder:create` | `create_page`; with `builder:update`, `convert_page_to_multilanguage` |
 | `builder:publish` | `publish_page`, `unpublish_page` and `publish_theme`, as requests for approval |
-| `builder:templates` | With `builder:update`: `edit_template` and `edit_template_rules` |
+| `builder:templates` | With `builder:update`: `edit_template`, `delete_template` and `edit_template_rules` |
 | `builder:theme` | With `builder:update`: `edit_theme_draft`, `create_section_type` and `change_section_type` |
 | `builder:shared-components:read`, `:create`, `:update` | `search_shared_components`; with it, `create_shared_component` and `change_shared_component` |
 | `platform:asset:read` | `search_assets` |
@@ -165,6 +178,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 | Bulk | `set_translations` | Translations of many pages, bound to the source version | `builder:update` | Background job, dry run |
 | Bulk | `update_sections_bulk` | One change of a section on every page of a filter; the pages are fixed when the job is queued | `builder:update` | Background job, dry run |
 | Design | `edit_template` | Create a template as a copy, edit its sections and layout; the main section stays, and only sections the designer offers for the template go in | `builder:update`, `builder:templates` | Dry run, version token |
+| Design | `delete_template` | Delete an alternate template in the theme draft; refused while a rule or a page names it, unless the storefront has it built in (`product.b2c`); the live site keeps it until `publish_theme`, and `discard_draft` brings it back | `builder:update`, `builder:templates` | Confirmation (refused by a client that cannot ask), dry run with the references, version token |
 | Design | `edit_template_rules` | Add, change, reorder, enable or disable rules; a rule points to an existing template only | `builder:update`, `builder:templates` | Dry run, version token |
 | Design | `edit_theme_draft` | Header, footer, brand, and a palette generated from brand colors with a contrast check | `builder:update`, `builder:theme` | Dry run, version token |
 | Design | `create_section_type` | A custom section type: an HTML template, its CSS and its settings, which pages then place like any section | `builder:update`, `builder:theme` | Dry run with the errors and warnings |

@@ -1,4 +1,4 @@
-import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "./types";
+import { SCHEMA_KINDS, type Field, type Item, type PageDocument, type Schemas, type SectionGroup, type Selection } from "./types";
 import type { SharedBoundary } from "./document";
 import { isRecord, isText, isTextList } from "./json";
 import { rulesOf, type TemplateRules } from "./rules";
@@ -125,8 +125,6 @@ export type PreviewEvent =
   | ({ type: "edit" } & TextEdit)
   | { type: "resolved"; resolved: Resolved }
   | { type: "authRenew"; userId: string };
-
-const SCHEMA_KINDS = ["sections", "blocks", "shared", "objects"] as const;
 
 const isSchemas = (data: unknown): data is Schemas & Record<string, unknown> =>
   isRecord(data) && SCHEMA_KINDS.every((kind) => isRecord(data[kind])) && (data.templates === undefined || isRecord(data.templates));

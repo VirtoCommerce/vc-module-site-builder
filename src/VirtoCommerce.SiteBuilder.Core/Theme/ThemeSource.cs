@@ -33,4 +33,7 @@ public class ThemeSource
     /// their <see cref="InvalidFiles"/> are set. Null keeps no item of a type the catalog lacks.
     /// </summary>
     public ThemeSource Live { get; set; }
+
+    /// <summary>The templates whose draft deletes them, by key: they are in <see cref="Drafts"/>, and not in <see cref="Templates"/>.</summary>
+    public ISet<string> DeletedTemplates { get; set; } = new HashSet<string>(StringComparer.Ordinal);
 }

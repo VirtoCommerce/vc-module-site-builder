@@ -25,8 +25,10 @@ import { moveItem } from "./rules";
 import type { Capability, Handshake } from "./previewMessages";
 import { hasThemeDraft, isNewThemeDraft, templateStatus, type ThemeStatus } from "./themePublication";
 import { CatalogPendingError, type DesignerDiscardPage, type DesignerSaveFile, type DesignerSavePage } from "./designerSave";
+import { resolutionsOf, type ConflictPicks } from "./saveConflict";
 import { customSectionGap, customSectionPath, draftedCustomSectionTypes, isCustomSectionPart, storefrontBlockGap, storefrontSectionGap, type SectionGap } from "./customSections";
 import type { DiscardPart, DiscardThemePart } from "./discard";
+import type { EditsSource } from "./useKeptEdits";
 
 const EMPTY_SCHEMAS: Schemas = { sections: {}, blocks: {}, shared: {}, objects: {} };
 export interface PageRow {
@@ -36,6 +38,10 @@ export interface PageRow {
   fields: Field[];
   position: "top" | "bottom";
 }
+
+/** How a Save answers a conflict the server told: `versions` are the ones it told, which a Save writes over unless it merges with the picks of the dialog. */
+type SaveVersions = { page?: string; themeFiles: Record<string, string> };
+export type SaveOptions = { merge?: undefined; versions?: SaveVersions } | { merge: ConflictPicks; versions: SaveVersions };
 
 /** Every edit replaces the parts it changes, so the undo history and the preview see it. */
 export function useDesigner() {
@@ -495,13 +501,17 @@ export function useDesigner() {
 
   async function loadGroups(store: string, themeName?: string) {
     unseeded.clear();
+    missingGroupFiles.clear();
     try {
       theme.value = themeName ?? (await api.storeTheme(store));
       const [header, footer] = await Promise.all(GROUPS.map((g) => api.loadSectionGroup(store, theme.value!, g)));
       groupsLoaded.value = true;
       for (const [g, groupFile] of [["header", header], ["footer", footer]] as const) {
         themeETags.value[groupPath(theme.value!, g)] = groupFile.eTag;
-        if (!groupFile.items) unseeded.add(g);
+        if (!groupFile.items) {
+          unseeded.add(g);
+          missingGroupFiles.add(g);
+        }
       }
       return { header: header.items ?? [], footer: footer.items ?? [] };
     } catch {
@@ -514,6 +524,8 @@ export function useDesigner() {
   // Seeded only once the preview's schemas have it (an older storefront has none) and only while nothing is unsaved.
   const DEFAULT_SECTION: Record<SectionGroup, string> = { header: "site-header", footer: "site-footer" };
   const unseeded = new Set<SectionGroup>();
+  /** Groups whose file the theme did not have when read: a merge has no base for them. */
+  const missingGroupFiles = new Set<SectionGroup>();
   function seedGroups() {
     if (schemas.value === storedSchemas.value) return;
     const seeds = [...unseeded].filter((g) => schemas.value.sections[DEFAULT_SECTION[g]] && !groupItems(doc.value, g).length);
@@ -666,6 +678,9 @@ export function useDesigner() {
     ];
   });
 
+  /** The version of a theme file as the editor read or last saved it. */
+  const themeFileVersion = (path: string): string | undefined => themeETags.value[path] || undefined;
+
   async function refreshThemeStatus() {
     if (!storeId.value) return;
     themeStatus.value = await api.themeStatus(storeId.value).catch(() => themeStatus.value);
@@ -681,8 +696,13 @@ export function useDesigner() {
       if (groupId.value) return api.publishStatus(groupId.value).catch(known);
       return themeFileOpen.value ? undefined : api.filePublishStatus(page!).catch(known);
     };
+    const ownTemplateStatus = () => {
+      const result = templateStatus(themeStatus.value, page!.theme, page!.path);
+      // A default template with no file shows the built-in layout; an alternate one with no file is on no page.
+      return templateIsNew.value && templateKey.value?.includes(".") ? { ...result, published: false } : result;
+    };
     const [, own] = await Promise.all([refreshThemeStatus(), ownStatus()]);
-    status.value = own ?? templateStatus(themeStatus.value, page!.theme, page!.path);
+    status.value = own ?? ownTemplateStatus();
   }
 
   /** Whether a discard was sent. */
@@ -711,21 +731,53 @@ export function useDesigner() {
     }
   }
 
+  /** The page as last read or saved, as it is sent: what a merge compares both sides with. */
+  const savedPage = (): PageDocument => JSON.parse(savedJson.value) as PageDocument;
+
   /** An open theme file goes with the theme files, so it is added to `files` and no page is returned. */
   function pageToSave(sent: PageDocument, files: DesignerSaveFile[]): DesignerSavePage | undefined {
     if (shared.value) return undefined;
-    if (groupId.value) return { groupId: groupId.value, eTag: eTag.value!, content: fromDocument(sent) };
+    if (groupId.value) return { groupId: groupId.value, eTag: eTag.value!, content: fromDocument(sent), base: fromDocument(savedPage()) };
     if (themeFileOpen.value) {
       const path = file.value!.path;
-      files.unshift({ path, eTag: themeETags.value[path] ?? "", content: api.filePageContent(sent) });
+      const base = templateIsNew.value ? undefined : api.filePageContent(savedPage());
+      files.unshift({ path, eTag: themeETags.value[path] ?? "", content: api.filePageContent(sent), ...(base === undefined ? {} : { base }) });
       return undefined;
     }
     return { path: file.value!.path, type: file.value!.type, content: api.filePageContent(sent) };
   }
 
-  async function saveFiles(page: DesignerSavePage | undefined, files: DesignerSaveFile[]): Promise<Record<string, string>> {
+  function groupFiles(groups: Partial<Record<SectionGroup, Item[]>>): DesignerSaveFile[] {
+    const at = theme.value;
+    if (!at) return [];
+    return (Object.entries(groups) as [SectionGroup, Item[]][]).map(([group, items]) => {
+      const [groupFile] = api.sectionGroupFiles(at, { [group]: items }, themeETags.value);
+      if (missingGroupFiles.has(group)) return groupFile;
+      const [base] = api.sectionGroupFiles(at, { [group]: JSON.parse(savedGroupsJson.value[group]) as Item[] }, {});
+      return { ...groupFile, base: base.content };
+    });
+  }
+
+  function applyVersions(page: DesignerSavePage | undefined, files: DesignerSaveFile[], versions: SaveVersions) {
+    if (page && "groupId" in page && versions.page) page.eTag = versions.page;
+    for (const x of files) x.eTag = versions.themeFiles[x.path] ?? x.eTag;
+  }
+
+  // An object the conflict did not name is saved as it is: the base the designer rebuilds would tell changes nobody made.
+  function applyMerge(page: DesignerSavePage | undefined, files: DesignerSaveFile[], merge: ConflictPicks, versions: SaveVersions) {
+    if (page) {
+      page.resolutions = resolutionsOf(merge, "page");
+      if (!versions.page) page.base = undefined;
+    }
+    for (const x of files) {
+      x.resolutions = resolutionsOf(merge, x.path);
+      if (!versions.themeFiles[x.path]) x.base = undefined;
+    }
+  }
+
+  async function saveFiles(page: DesignerSavePage | undefined, files: DesignerSaveFile[], merge: boolean): Promise<Record<string, string>> {
     const versions: Record<string, string> = {};
-    const saved = await api.saveDesigner(storeId.value!, { page, themeFiles: files }, handshake.value?.hash);
+    const saved = await api.saveDesigner(storeId.value!, { page, themeFiles: files, ...(merge ? { merge } : {}) }, handshake.value?.hash);
     if (groupId.value) eTag.value = saved.eTag ?? eTag.value;
     for (const x of saved.themeFiles ?? []) if (x.path && x.eTag) versions[x.path] = x.eTag;
     for (const path of Object.keys(themeETags.value)) if (versions[path]) themeETags.value[path] = versions[path];
@@ -735,23 +787,32 @@ export function useDesigner() {
   function markSaved(sent: PageDocument, groups: Partial<Record<SectionGroup, Item[]>>, pageChanged: boolean) {
     if (pageChanged && themeFileOpen.value) templateIsNew.value = false;
     savedJson.value = JSON.stringify(sent);
-    for (const [g, items] of Object.entries(groups)) savedGroupsJson.value[g as SectionGroup] = JSON.stringify(items);
+    for (const [g, items] of Object.entries(groups)) {
+      savedGroupsJson.value[g as SectionGroup] = JSON.stringify(items);
+      missingGroupFiles.delete(g as SectionGroup);
+    }
   }
 
-  async function save(themeFiles: DesignerSaveFile[] = []): Promise<Record<string, string> | false> {
+  /**
+   * A save refused because someone else saved meanwhile throws a SaveConflictError. A save with `merge` writes the merge of both sides,
+   * which is not what is open here: the caller opens the page again.
+   */
+  async function save(themeFiles: DesignerSaveFile[] = [], options: SaveOptions = {}): Promise<Record<string, string> | false> {
     if ((!groupId.value && !file.value && !shared.value) || busy.value || loadError.value) return false;
     const sent = pageOnly(doc.value);
     const pageChanged = JSON.stringify(sent) !== savedJson.value;
     const groups = changedGroups();
     if (pageChanged && groupId.value && !eTag.value) throw new api.ApiError(428, "");
-    const files = [...themeFiles, ...(theme.value ? api.sectionGroupFiles(theme.value, groups, themeETags.value) : [])];
+    const files = [...themeFiles.map((x) => ({ ...x })), ...groupFiles(groups)];
     const page = pageChanged ? pageToSave(sent, files) : undefined;
+    if (options.versions) applyVersions(page, files, options.versions);
+    if (options.merge) applyMerge(page, files, options.merge, options.versions);
     // Checked before a shared component's content goes, so that a Save sends all or nothing.
     if (files.length && !handshake.value?.hash) throw new CatalogPendingError();
     busy.value = "saving";
     try {
       if (pageChanged && shared.value) await api.saveSharedComponentContent(shared.value.id, sent);
-      const versions = page || files.length ? await saveFiles(page, files) : {};
+      const versions = page || files.length ? await saveFiles(page, files, !!options.merge) : {};
       markSaved(sent, groups, pageChanged);
       await Promise.all([refreshStatus(), loadComponents(true)]);
       return versions;
@@ -802,6 +863,42 @@ export function useDesigner() {
     }
   }
 
+  const editable = () => !!storeId.value && busy.value !== "loading" && !loadError.value;
+  // A file page and a shared component are saved with no version.
+  const pageVersion = () => {
+    if (groupId.value) return eTag.value;
+    return themeFileOpen.value ? themeETags.value[file.value!.path] : undefined;
+  };
+  const pageEdits: EditsSource<{ doc: PageDocument; eTag?: string }> = {
+    key: () => {
+      if (!editable()) return undefined;
+      if (groupId.value) return `${storeId.value}/page/${groupId.value}`;
+      if (shared.value) return `${storeId.value}/shared/${shared.value.id}`;
+      return file.value && `${storeId.value}/${file.value.type}/${file.value.path}`;
+    },
+    dirty: () => pageDirty.value,
+    take: () => ({ doc: pageOnly(doc.value), eTag: pageVersion() }),
+    give: (edits) => {
+      doc.value = groupsLoaded.value ? withGroups(edits.doc, currentGroups()) : edits.doc;
+      if (edits.eTag === undefined) return;
+      if (groupId.value) eTag.value = edits.eTag;
+      else if (themeFileOpen.value) themeETags.value[file.value!.path] = edits.eTag;
+    },
+  };
+  const groupsEdits: EditsSource<{ groups: Partial<Record<SectionGroup, Item[]>>; eTags: Record<string, string> }> = {
+    key: () => (editable() && groupsLoaded.value && theme.value ? `${storeId.value}/${theme.value}/groups` : undefined),
+    dirty: () => Object.keys(changedGroups()).length > 0,
+    take: () => {
+      const groups = changedGroups();
+      const paths = Object.keys(groups).map((g) => groupPath(theme.value!, g as SectionGroup));
+      return { groups, eTags: Object.fromEntries(paths.map((path) => [path, themeETags.value[path] ?? ""])) };
+    },
+    give: (edits) => {
+      doc.value = withGroups(pageOnly(doc.value), { ...currentGroups(), ...edits.groups });
+      Object.assign(themeETags.value, edits.eTags);
+    },
+  };
+
   const inFlight = (x?: { pending?: boolean; awaitingMerge?: boolean } | null) => !!x?.pending && !x.awaitingMerge;
   // A live page behind the production branch follows the branch: publish while it has the page, unpublish once it does not.
   const canPublish = computed(
@@ -824,6 +921,8 @@ export function useDesigner() {
   });
 
   return {
+    pageEdits,
+    groupsEdits,
     groupId,
     storeId,
     file,
@@ -888,6 +987,7 @@ export function useDesigner() {
     shared,
     themeFileOpen,
     themeStatus,
+    themeFileVersion,
     customSectionTypes,
     refreshThemeStatus,
     discardable,

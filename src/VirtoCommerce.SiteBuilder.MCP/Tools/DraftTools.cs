@@ -116,7 +116,6 @@ public class DraftTools(
         return change;
     }
 
-    // A draft with no live file is the file's only copy: the discard deletes the file.
     private async Task<SiteBuilderChange> DiscardThemeFileAsync(RequestContext<CallToolRequestParams> context, string storeId, string themeFile,
         IDictionary<string, string> expectedVersions, bool dryRun, CancellationToken cancellationToken)
     {
@@ -138,7 +137,12 @@ public class DraftTools(
         SiteBuilderChanges.EnsureSucceeded(status, $"The theme of store '{storeId}'", $"Your builder:read permission does not cover store '{storeId}'.");
 
         EnsureHasDraft(status.Value, path, pathInTheme);
-        var neverPublished = status.Value.NewDrafts.Contains(pathInTheme, StringComparer.OrdinalIgnoreCase);
+        if (check.Preview?.Objects.Any(x => x.ObjectType == ChangePreview.ThemeFile) != true)
+        {
+            throw new McpException($"'{path}' was never published, so its draft is all there is and is not discarded. Change it with the design tools instead.");
+        }
+
+        var neverPublished = IsOnlyCopy(check.Preview);
         var change = new SiteBuilderChange
         {
             Action = "discard_draft",
@@ -296,7 +300,7 @@ public class DraftTools(
         return change;
     }
 
-    // A draft branch of a page the base branch does not hold is all there is of the page.
+    // The discard leaves no content: the draft is all there is, of a page only a draft branch holds or of a theme file never published.
     private static bool IsOnlyCopy(SiteBuilderChangePreview preview) =>
         preview?.Objects.Any(x => x.Fields.Any(field => field.Name == ChangePreview.Content && field.To == null)) == true;
 

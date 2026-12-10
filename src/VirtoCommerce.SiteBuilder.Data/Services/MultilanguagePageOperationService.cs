@@ -113,6 +113,10 @@ public class MultilanguagePageOperationService(
         {
             return SiteBuilderOperationResult.Conflict(ex.Message).As<MultilanguagePage>();
         }
+        catch (SiteBuilderPermalinkConflictException ex)
+        {
+            return SiteBuilderOperationResult.PermalinkConflict(ex.Message).As<MultilanguagePage>();
+        }
     }
 
     public virtual Task<SiteBuilderOperationResult<GroupedSiteBuilderPage>> CreateLanguageAsync(MultilanguagePageLanguageOperationRequest request,
@@ -331,6 +335,10 @@ public class MultilanguagePageOperationService(
         catch (SiteBuilderContentConflictException ex)
         {
             return SiteBuilderOperationResult.Conflict(ex.Message).As<T>();
+        }
+        catch (SiteBuilderPermalinkConflictException ex)
+        {
+            return SiteBuilderOperationResult.PermalinkConflict(ex.Message).As<T>();
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
         {

@@ -107,6 +107,7 @@ import {
 import { pageLifecycle } from "../site-builder/pageLifecycle";
 import LanguagePills from "../site-builder/components/languagePills.vue";
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
+import { useMigrationBanner } from "../site-builder/composables/useMigrationBanner";
 
 const props = defineProps<{
   storeId: string;
@@ -201,6 +202,7 @@ useGitHubMissingBanner(
   () => props.storeId,
   (closed) => openBlade({ name: "SiteBuilderGit", param: props.storeId, onClose: closed }),
 );
+useMigrationBanner(() => props.storeId);
 
 watch(pagesChanged, reload);
 onMounted(reload);

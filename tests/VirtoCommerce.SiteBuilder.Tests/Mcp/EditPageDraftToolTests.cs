@@ -9,6 +9,7 @@ using Newtonsoft.Json.Linq;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using Xunit;
 using static VirtoCommerce.SiteBuilder.Tests.Mcp.McpTestContext;
@@ -101,6 +102,8 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("changed since you read it", result.Error);
         Assert.Contains("search_site_pages", result.Error);
+        Assert.Contains($"It is now at version_token '{await _context.DraftVersionAsync("a1")}'", result.Error);
+        Assert.Contains("read them again and check them", result.Error);
     }
 
     [Fact]
@@ -249,6 +252,20 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ATemplateTheThemeDraftDeletes_IsRefused()
+    {
+        _context.SeedThemeFile(StoreA, "templates/page.landing.json", ProductTemplate);
+        _context.SeedThemeFile(StoreA, "templates/page.landing.json", ThemeTemplateDeletion.Tombstone, draft: true);
+        var token = await _context.DraftVersionAsync("a1");
+
+        var result = await _context.CallAsync(Editor(), Tool, new { page_id = "a1", version_token = token, operations = new[] { SetTemplate("page.landing") } });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("no page template 'page.landing'", result.Error, StringComparison.Ordinal);
+        Assert.Equal(Content, await _context.DraftContentAsync("a1"));
+    }
+
+    [Fact]
     public async Task ATemplateOnlyInTheThemeDraft_IsSet_WithAWarning()
     {
         _context.SeedThemeFile(StoreA, "templates/page.new.json", ProductTemplate, draft: true);
@@ -382,6 +399,19 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
             "catalog), then repeat the call. Nothing was changed.", refused.Error);
         Assert.Equal(McpToolCallOutcome.Failed, refusedOnAnOldSection.Outcome);
         Assert.DoesNotContain("schema catalog", refusedOnAnOldSection.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ALanguageForANewSectionOfAPageWithoutOne_IsRefusedWithoutTheMissingSchemaCatalogAsItsCause()
+    {
+        _context.SeedDraft("n1", StoreA, Content, language: null);
+        object[] operations = [new { op = "add_section", type = "faq", language = "fr-FR", settings = new Dictionary<string, object> { ["title"] = "Questions" } }];
+
+        var refused = await _context.CallAsync(Editor(), Tool, new { page_id = "n1", version_token = await _context.DraftVersionAsync("n1"), operations, dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, refused.Outcome);
+        Assert.Contains("'title' holds one text for every language, so language does not apply", refused.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("schema catalog", refused.Error, StringComparison.Ordinal);
     }
 
     [Fact]

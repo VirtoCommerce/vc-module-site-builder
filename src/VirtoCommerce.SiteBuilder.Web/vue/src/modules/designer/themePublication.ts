@@ -2,16 +2,19 @@ export interface ThemeStatus {
   publication?: number;
   drafts: string[];
   newDrafts: string[];
+  /** Drafts that delete a template: the next publication removes it, and a Discard brings it back. */
+  deletedDrafts?: string[];
 }
 
 const paths = (value: unknown) => (Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : []);
 
 export function parseThemeStatus(body: unknown): ThemeStatus {
-  const value = (body ?? {}) as { publication?: unknown; drafts?: unknown; newDrafts?: unknown };
+  const value = (body ?? {}) as { publication?: unknown; drafts?: unknown; newDrafts?: unknown; deletedDrafts?: unknown };
   return {
     publication: typeof value.publication === "number" ? value.publication : undefined,
     drafts: paths(value.drafts),
     newDrafts: paths(value.newDrafts),
+    deletedDrafts: paths(value.deletedDrafts),
   };
 }
 
@@ -24,7 +27,8 @@ export const isNewThemeDraft = (status: ThemeStatus | undefined, theme: string, 
 
 export function templateStatus(status: ThemeStatus | undefined, theme: string, path: string): { published: boolean; hasChanges: boolean } {
   if (!status) return { published: true, hasChanges: false };
-  return { published: status.publication !== undefined && !isNewThemeDraft(status, theme, path), hasChanges: hasThemeDraft(status, theme, path) };
+  // before the theme's first publication the storefront shows its live files, so a file that has one is published
+  return { published: !isNewThemeDraft(status, theme, path), hasChanges: hasThemeDraft(status, theme, path) };
 }
 
 export function publishThemeUrl(storeId: string, catalogHash?: string) {

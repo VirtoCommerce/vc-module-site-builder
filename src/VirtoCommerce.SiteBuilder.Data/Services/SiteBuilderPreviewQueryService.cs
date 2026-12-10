@@ -31,7 +31,8 @@ public class SiteBuilderPreviewQueryService(
     IGitContentRepository gitContentRepository,
     IGitHubConnectionService gitHubConnectionService,
     IOptions<GitContentOptions> gitContentOptions,
-    CustomSectionUrlPolicy customSectionUrlPolicy) : ISiteBuilderPreviewQueryService
+    CustomSectionUrlPolicy customSectionUrlPolicy,
+    ISiteBuilderPreviewAccessService previewAccessService) : ISiteBuilderPreviewQueryService
 {
     private const string Themes = "themes";
     private const string PagesContentType = "pages";
@@ -125,11 +126,11 @@ public class SiteBuilderPreviewQueryService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return GetGroupedPagePreviewInternalAsync(request, user);
+        return GetGroupedPagePreviewInternalAsync(request, user, cancellationToken);
     }
 
     private async Task<SiteBuilderOperationResult<SiteBuilderPreviewLink>> GetGroupedPagePreviewInternalAsync(GroupedPageQueryRequest request,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var group = string.IsNullOrEmpty(request.GroupId) ? null : await groupedPageService.GetNoCloneAsync(request.GroupId);
         if (group == null)
@@ -148,9 +149,16 @@ public class SiteBuilderPreviewQueryService(
             return NoStorefrontUrl(group.StoreId).As<SiteBuilderPreviewLink>();
         }
 
-        // the storefront's preview page reads a page of the database by its group id, as the designer opens it
+        // the storefront's preview page reads a page of the database by its group id; the draft only for a preview link
+        var pageLink = await previewAccessService.CreatePageLinkAsync(new PreviewPageLinkOperationRequest { StoreId = group.StoreId, PageId = group.Id }, user,
+            cancellationToken);
+        if (!pageLink.Succeeded)
+        {
+            return pageLink.As<SiteBuilderPreviewLink>();
+        }
+
         var link = AbstractTypeFactory<SiteBuilderPreviewLink>.TryCreateInstance();
-        link.Url = $"{storeUrl.TrimEnd('/')}{await GetPreviewPathAsync()}?pageId={Uri.EscapeDataString(group.Id)}";
+        link.Url = $"{storeUrl.TrimEnd('/')}{await GetPreviewPathAsync()}?pageId={Uri.EscapeDataString(pageLink.Value.PageId)}";
 
         return SiteBuilderOperationResult.Success(link);
     }

@@ -312,7 +312,7 @@ public class SharedComponentWriteTools(
             new(ComponentKeyPrefix + component.Id, VersionOf(await sharedComponentContentService.TryLoadContentAsync(component, cancellationToken))),
         };
 
-        // The content to write was made from the schemas and the language a moment ago, and they matched the review then.
+        // The content was built from these in this call, after Pin compared them with the review.
         versions.AddRange(keys.Where(x => x is PageEditSources.SchemasKey or PageEditSources.StoreLanguageKey)
             .Select(x => new KeyValuePair<string, string>(x, ReviewedVersions.Of(change, x))));
 

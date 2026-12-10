@@ -19,6 +19,8 @@ using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.Platform.Core;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.DistributedLock;
+using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.Platform.Core.JsonConverters;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.SiteBuilder.Core.GitContent;
@@ -385,8 +387,10 @@ internal sealed class McpTestContext : IAsyncDisposable
             .AddSingleton<ICustomSectionValidator>(TestServices.CustomSectionValidator())
             .AddSingleton<ICustomSectionService>(CustomSections.Object)
             .AddSingleton(Previews.Object)
+            .AddSingleton<IThemeTemplateService>(new ThemeTemplateService(ThemeStorage, TemplatePageReferences.Object, Lock, Blobs))
             .AddSingleton<IThemeOperationService>(provider => new ThemeOperationService(provider.GetRequiredService<IAuthorizationService>(),
-                RequestValidators.Stores(StoreA, StoreB, StoreC), CreateThemePublisher(), SavedVersions))
+                RequestValidators.Stores(StoreA, StoreB, StoreC), CreateThemePublisher(), SavedVersions,
+                provider.GetRequiredService<IThemeTemplateService>()))
             .AddSingleton<ISiteBuilderContentQueryService>(provider => new SiteBuilderContentQueryService(provider.GetRequiredService<IAuthorizationService>(),
                 RequestValidators.Content(StoreA, StoreB, StoreC), Blobs, Blobs, Blobs, ThemeStorage, new FakeGitContentPolicy(enabled: GitFlow), null,
                 GitHubConnections.CreateService(new GitContentOptions()), Options.Create(new GitContentOptions()), GitHistory.Object));
@@ -443,7 +447,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     {
         if (_designer == default)
         {
-            var themes = new ThemeDraftService(ThemeStorage, Lock, Blobs, NullLogger<ThemeDraftService>.Instance);
+            var themes = CreateThemeDrafts?.Invoke(ThemeStorage, Lock, Blobs) ?? new ThemeDraftService(ThemeStorage, Lock, Blobs, NullLogger<ThemeDraftService>.Instance);
             var filePages = TestServices.FilePageDrafts(Options.Create(new GitContentOptions()), connection: null, policy: new FakeGitContentPolicy(enabled: false),
                 storeService: Stores, pathResolver: Blobs, blobs: Blobs, publishing: Blobs, events: Blobs);
             _designer = (TestServices.Designer(SavedVersions, filePageDrafts: filePages, themeDrafts: themes, pages: PageStore, themePublisher: CreateThemePublisher(),
@@ -455,6 +459,19 @@ internal sealed class McpTestContext : IAsyncDisposable
 
     private InProcessDistributedLock Lock { get; } = new();
 
+    /// <summary>The pages that name a template: none, unless a test sets some up.</summary>
+    public Mock<IThemeTemplatePageReferenceService> TemplatePageReferences { get; } = CreateTemplatePageReferences();
+
+    private static Mock<IThemeTemplatePageReferenceService> CreateTemplatePageReferences()
+    {
+        var mock = new Mock<IThemeTemplatePageReferenceService>();
+        mock.Setup(x => x.FindAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        return mock;
+    }
+
+    // A subclass stands for an extension of the stock service.
+    public Func<IThemeStorageFactory, IDistributedLock, IEventPublisher, ThemeDraftService> CreateThemeDrafts { get; init; }
+
     public ThemeStorageFactory ThemeStorage => _themeStorage ??= new ThemeStorageFactory(Stores, Blobs, Blobs, Blobs);
 
     // The theme's custom section types as the tools read them, so a test can count the reads.
@@ -463,7 +480,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     private ThemePublisher CreateThemePublisher() =>
         new(ThemeStorage, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), Stores, new SchemaCatalogService(ThemeStorage), Lock, Blobs, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, TestServices.ContentGuard, new ThemePaletteService(),
-            TestServices.CustomSectionValidator());
+            TestServices.CustomSectionValidator(), TemplatePageReferences.Object);
 
     public Task<string> SeedCatalogAsync(string storeId, string[] sections, string paletteTokens = null, string kit = null, string templates = null,
         string shared = null)

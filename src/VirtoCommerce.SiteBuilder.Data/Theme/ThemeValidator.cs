@@ -29,7 +29,7 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
             (ThemeStorage.FooterGroupFile, source.Footer, source.Live?.Footer),
         })
         {
-            // A first publication checks the shape only and leaves custom sections out, as it does shared components.
+            // The snapshot of the live files checks the shape only and leaves custom sections out, as it does shared components.
             if (catalog != null)
             {
                 errors.AddRange(ThemeCustomSections.GetSectionGroupErrors(file, sectionGroup, themeCatalog, source.CustomSections.Keys));
@@ -101,7 +101,7 @@ public class ThemeValidator : ThemeContentReader, IThemeValidator
 
             if (type == ModuleConstants.SharedComponents.ReferenceType)
             {
-                // A first publication checks the shape only and removes shared components without failing.
+                // The snapshot of the live files checks the shape only and removes shared components without failing.
                 if (catalog != null)
                 {
                     errors.Add($"{file}: '{id}' places a shared component, which only a page can hold");

@@ -369,7 +369,7 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
         [ProducesResponseType(typeof(DesignerSaveResult), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+        [ProducesResponseType(typeof(DesignerSaveConflict), StatusCodes.Status412PreconditionFailed)]
         [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
         public async Task<ActionResult<DesignerSaveResult>> SaveDesignerChanges([FromQuery] string storeId, [FromBody] DesignerSaveRequest value,
             [FromQuery] string catalogHash = null)

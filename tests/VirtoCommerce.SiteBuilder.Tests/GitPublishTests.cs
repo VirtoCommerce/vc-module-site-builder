@@ -346,6 +346,22 @@ namespace VirtoCommerce.SiteBuilder.Tests
             Assert.Equal(liveBehind, status.Value<bool>("liveBehind"));
         }
 
+        [Theory]
+        [InlineData("2026-01-01T00:00:00.000Z")]
+        [InlineData("2026-01-01T00:00:00Z")]
+        public async Task PublishStatus_DatedPage_IsNotBehindTheSameLiveCopy_WhicheverWayItsDateIsWritten(string liveDate)
+        {
+            const string dated = """{ "settings": { "type": "settings", "name": "About", "startDate": "2026-01-01T00:00:00.000Z" }, "content": [] }""";
+            var repository = Repository(withDraft: false);
+            repository.Files[(RepoPath, "master")] = dated;
+            var live = new FakeBlobStorage();
+            live.Files[LivePage] = dated.Replace("2026-01-01T00:00:00.000Z", liveDate);
+
+            var result = await Controller(repository, Publisher(GitPublishState.AlreadyPublished), live: live).GitPublishStatus("s1", Page, "pages");
+
+            Assert.False(PlatformJson.ParseBody(result).Value<bool>("liveBehind"));
+        }
+
         [Fact]
         public async Task Publish_OfAPageTheBranchDoesNotHave_NeverRemovesItsLiveCopy()
         {

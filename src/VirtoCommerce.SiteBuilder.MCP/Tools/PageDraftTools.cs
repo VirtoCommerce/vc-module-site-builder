@@ -8,10 +8,12 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using VirtoCommerce.ContentModule.Data.Extensions;
 using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.MCP.Services;
@@ -79,7 +81,7 @@ public class PageDraftTools(
         var current = await PageEditSources.LoadDraftAsync(pageContentService, group, cancellationToken);
         if (!IsVersion(version_token, current.ETag))
         {
-            throw StaleVersion(page_id);
+            throw StaleVersion(page_id, current: (current.ETag, PageDocumentEditor.Read(current.Content)?.Sections));
         }
 
         var editor = PageDocumentEditor.Read(current.Content)
@@ -145,11 +147,12 @@ public class PageDraftTools(
         var version = FilePages.VersionOf(current);
         if (!IsVersion(versionToken, version))
         {
-            throw StaleVersion(page.PageId, page.StoreId);
+            throw StaleVersion(page.PageId, page.StoreId, (version, PageDocumentEditor.Read(current, PageDocumentKind.FilePage)?.Sections));
         }
 
         var editor = PageDocumentEditor.Read(current, PageDocumentKind.FilePage)
             ?? throw new McpException($"The content of page '{page.PageId}' is not a page document, so it cannot be edited here. Open it in the designer.");
+        editor.PageLanguage = page.Path.GetLanguage();
         var before = PageDocumentEditor.Read(current, PageDocumentKind.FilePage);
         var templateWarnings = await CheckTemplatesAsync(operations, context.User, page.StoreId, cancellationToken);
 
@@ -261,9 +264,9 @@ public class PageDraftTools(
         }
 
         var templates = (await ThemeTemplates.ListAsync(contentQueryService, user, storeId, cancellationToken))
-            .Where(x => TemplateRulesDocument.PageTypeOf(x.Key) == "page")
+            .Where(x => TemplateRulesDocument.PageTypeOf(x.Key) == "page" && !x.Deleted)
             .ToList();
-        var known = templates.Select(x => x.Key).Concat(ThemeTemplates.BuiltIn.Where(x => TemplateRulesDocument.PageTypeOf(x) == "page"))
+        var known = templates.Select(x => x.Key).Concat(ThemeStorage.BuiltInTemplates.Where(x => TemplateRulesDocument.PageTypeOf(x) == "page"))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -363,9 +366,10 @@ public class PageDraftTools(
         }
     }
 
-    private static McpException StaleVersion(string pageId, string storeId = null) =>
+    private static McpException StaleVersion(string pageId, string storeId = null, (string Token, JsonArray Sections)? current = null) =>
         new($"Page '{pageId}' changed since you read it, or version_token is not its version. Read it again with " +
-            $"search_site_pages (page_id{(storeId == null ? string.Empty : $" and store_id '{storeId}'")}) and make the edit on that content with its version_token.");
+            $"search_site_pages (page_id{(storeId == null ? string.Empty : $" and store_id '{storeId}'")}) and make the edit on that content with its version_token." +
+            (current == null ? string.Empty : StaleVersions.Describe(current.Value.Token, current.Value.Sections)));
 }
 
 public sealed class PageDraftEdit : McpChangePreview

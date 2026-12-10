@@ -17,6 +17,7 @@ internal sealed class FakeAuthorizationService(bool allowed) : IAuthorizationSer
 
     private readonly string _storeId;
     private readonly string[] _permissions = [];
+    private readonly bool _readScoped;
 
     public FakeAuthorizationService(string storeId, params string[] permissions)
         : this(allowed: false)
@@ -25,8 +26,20 @@ internal sealed class FakeAuthorizationService(bool allowed) : IAuthorizationSer
         _permissions = permissions;
     }
 
+    private FakeAuthorizationService(string storeId, string[] permissions, bool readScoped)
+        : this(storeId, permissions)
+    {
+        _readScoped = readScoped;
+    }
+
+    /// <summary>
+    /// A role that scopes builder:read to the store and holds the other permissions globally: the real handler grants a global permission for
+    /// every store, so only builder:read keeps the user out of the others.
+    /// </summary>
+    public static FakeAuthorizationService ReadScopedTo(string storeId, params string[] permissions) => new(storeId, permissions, readScoped: true);
+
     public Task<AuthorizationResult> AuthorizeAsync(ClaimsPrincipal user, object resource, IEnumerable<IAuthorizationRequirement> requirements) =>
-        CreateResult(_storeId == null ? allowed : IsInStore(resource) && requirements.All(IsGranted));
+        CreateResult(_storeId == null ? allowed : (IsInStore(resource) && requirements.All(IsGranted)) || (_readScoped && requirements.All(IsGlobal)));
 
     public Task<AuthorizationResult> AuthorizeAsync(ClaimsPrincipal user, object resource, string policyName) =>
         CreateResult(_storeId == null ? allowed : _permissions.Contains(policyName) && !StoreScopedPermissions.Contains(policyName));
@@ -42,6 +55,11 @@ internal sealed class FakeAuthorizationService(bool allowed) : IAuthorizationSer
     private bool IsGranted(IAuthorizationRequirement requirement) =>
         requirement is not SiteBuilderAuthorizationRequirement storeRequirement ||
         storeRequirement.Permission == Permissions.Read ||
+        _permissions.Contains(storeRequirement.Permission);
+
+    private bool IsGlobal(IAuthorizationRequirement requirement) =>
+        requirement is SiteBuilderAuthorizationRequirement storeRequirement &&
+        !StoreScopedPermissions.Contains(storeRequirement.Permission) &&
         _permissions.Contains(storeRequirement.Permission);
 
     private static Task<AuthorizationResult> CreateResult(bool succeeded) =>
