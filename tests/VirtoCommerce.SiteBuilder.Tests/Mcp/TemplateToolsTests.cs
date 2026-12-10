@@ -116,6 +116,65 @@ public sealed class TemplateToolsTests : IAsyncDisposable
         Assert.Contains(change.Warnings, x => x.Contains("edit_template_rules", StringComparison.Ordinal));
     }
 
+    private const string BuiltInTemplates = """
+        {
+          "page": { "type": "pages" },
+          "product-page": {
+            "type": "themes",
+            "previewMessage": { "templateKey": "product" },
+            "default": {
+              "version": 3,
+              "settings": { "name": "Built in" },
+              "content": [
+                { "id": "info", "type": "product-info", "variationsLayout": "b2b", "blocks": [ { "id": "props", "type": "product-properties" }, { "id": "vars", "type": "product-variations" } ] },
+                { "id": "reviews", "type": "product-reviews" }
+              ]
+            }
+          }
+        }
+        """;
+
+    private async Task SeedBuiltInTemplatesAsync()
+    {
+        _context.UsePageStore();
+        await _context.SeedCatalogAsync(StoreA, [.. ThemeSections, "product-properties", "product-variations"], templates: BuiltInTemplates);
+    }
+
+    [Theory]
+    [InlineData("product", null)]
+    [InlineData("product", "product")]
+    [InlineData("product.gloves", "product")]
+    public async Task ATemplateTheThemeLacks_StartsFromTheStorefrontsBuiltInOne(string key, string copyOf)
+    {
+        await SeedBuiltInTemplatesAsync();
+
+        (await _context.CallAsync(Designer(), "edit_template", new
+        {
+            store_id = StoreA,
+            template_key = key,
+            copy_of = copyOf,
+            operations = new[] { new { op = "add_section", type = "text", settings = new { title = "Sizes" } } },
+        })).EnsureSucceeded();
+
+        var saved = JsonNode.Parse(_context.ReadThemeFile(StoreA, $"templates/{key}.json", draft: true)!)!;
+        Assert.Null(saved["version"]);
+        Assert.Null(saved["settings"]!["name"]);
+        Assert.Equal(["product-info", "product-reviews", "text"], saved["content"]!.AsArray().Select(x => x!["type"]!.GetValue<string>()));
+        Assert.Equal(["product-properties", "product-variations"], saved["content"]![0]!["blocks"]!.AsArray().Select(x => x!["type"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task ACopyOfATemplateWithoutABuiltInOne_IsRefused()
+    {
+        await SeedBuiltInTemplatesAsync();
+
+        var result = await _context.CallAsync(Designer(), "edit_template", new { store_id = StoreA, template_key = "category.sale", copy_of = "category" });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("has no template 'category' to copy", result.Error, StringComparison.Ordinal);
+        Assert.Null(_context.ReadThemeFile(StoreA, "templates/category.sale.json", draft: true));
+    }
+
     [Fact]
     public async Task AKeyTheThemeDoesNotHave_WithoutCopyOf_IsRefused_AndCreatesNothing()
     {

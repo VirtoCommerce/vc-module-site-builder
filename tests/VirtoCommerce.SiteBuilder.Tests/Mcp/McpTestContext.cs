@@ -470,7 +470,8 @@ internal sealed class McpTestContext : IAsyncDisposable
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, TestServices.ContentGuard, new ThemePaletteService(),
             TestServices.CustomSectionValidator());
 
-    public Task<string> SeedCatalogAsync(string storeId, string[] sections, string paletteTokens = null, string kit = null)
+    public Task<string> SeedCatalogAsync(string storeId, string[] sections, string paletteTokens = null, string kit = null, string templates = null,
+        string shared = null)
     {
         var catalog = new Newtonsoft.Json.Linq.JObject
         {
@@ -485,6 +486,16 @@ internal sealed class McpTestContext : IAsyncDisposable
         if (kit != null)
         {
             catalog["kit"] = Newtonsoft.Json.Linq.JObject.Parse(kit);
+        }
+
+        if (templates != null)
+        {
+            catalog["templates"] = Newtonsoft.Json.Linq.JObject.Parse(templates);
+        }
+
+        if (shared != null)
+        {
+            catalog["shared"] = Newtonsoft.Json.Linq.JObject.Parse(shared);
         }
 
         return SaveCatalogAsync(storeId, catalog.ToString());
