@@ -287,6 +287,22 @@ public sealed class SiteBuilderSectionScannerTests
         Assert.Equal(("page", true, "h2"), (page.Key, page.IsDraft, Assert.Single(page.Sections).SectionId));
     }
 
+    [Fact]
+    public async Task Templates_DeletedInTheDraft_AreScannedOnlyInThePublishedVersion()
+    {
+        var storage = await new ThemeStorageFactory(_blobs.StoreService, _blobs, _blobs, _blobs, TestServices.ThemeMigration()).OpenAsync("s1", TestContext.Current.CancellationToken);
+        await storage.WriteAsync("templates/product.with-video.json", """{ "settings": {}, "content": [ { "id": "h1", "type": "hero-banner" } ] }""");
+        await storage.WriteAsync(storage.GetDraftPath("templates/product.with-video.json"), ThemeTemplateDeletion.Tombstone);
+
+        var published = await Scanner.ScanTemplatesAsync(new SiteBuilderTemplateSectionScanCriteria { StoreId = "s1", Published = true, SectionType = Hero },
+            TestContext.Current.CancellationToken);
+        var draft = await Scanner.ScanTemplatesAsync(new SiteBuilderTemplateSectionScanCriteria { StoreId = "s1", SectionType = Hero },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("product.with-video", Assert.Single(published.Templates).Key);
+        Assert.Equal((0, 0, 0), (draft.TemplateCount, draft.Templates.Count, draft.UnreadTemplateKeys.Count));
+    }
+
     private Task<SiteBuilderSectionScanResult> ScanAsync(Action<SiteBuilderSectionScanCriteria> configure = null)
     {
         var criteria = new SiteBuilderSectionScanCriteria { MaxPages = 50, SectionType = Hero };

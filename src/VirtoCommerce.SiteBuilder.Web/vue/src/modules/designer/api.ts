@@ -23,6 +23,7 @@ import { parseThemeStatus, publishThemeUrl, type ThemeStatus } from "./themePubl
 import { checkBody, checkPaletteUrl, generateBody, generatePaletteUrl, parseCheck, parseGenerated, type GeneratedPalettes, type PaletteCheck } from "./paletteContrast";
 import type { PaletteTokens } from "./previewMessages";
 import type { ThemeLook } from "./themeLook";
+import { deleteTemplateUrl, parseDeletion, parseReferences, type TemplateDeletion, type TemplateReference } from "./templateDelete";
 
 // The generated client types the content endpoints as void, so these calls are written by hand.
 
@@ -257,6 +258,23 @@ export async function loadThemeFile(storeId: string, path: string): Promise<Them
 async function findLiveThemeFile(storeId: string, path: string): Promise<unknown> {
   const res = await find(`/api/site-builder/template?${new URLSearchParams({ storeId, type: "themes", path })}`);
   return res && jsonOf(res);
+}
+
+export class TemplateInUseError extends Error {
+  constructor(readonly references: TemplateReference[]) {
+    super("The template is in use");
+  }
+}
+
+export async function deleteTemplate(storeId: string, key: string, eTag: string): Promise<TemplateDeletion> {
+  const res = await fetch(deleteTemplateUrl(storeId, key, eTag), { method: "DELETE" });
+  if (res.status === 409) {
+    const body = await res.json().catch(() => undefined);
+    const references = parseReferences(body);
+    if (references.length) throw new TemplateInUseError(references);
+  }
+  if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ""));
+  return parseDeletion(await res.json().catch(() => undefined), key);
 }
 
 export async function themeStatus(storeId: string): Promise<ThemeStatus> {

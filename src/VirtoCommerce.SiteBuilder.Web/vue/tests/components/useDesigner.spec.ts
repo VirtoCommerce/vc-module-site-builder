@@ -111,7 +111,7 @@ describe("useDesigner: opening", () => {
     ]);
     expect(designer.dirty.value).toBe(false);
     expect(designer.status.value).toEqual({ published: true, hasChanges: false });
-    expect(designer.themeStatus.value).toEqual({ publication: 3, drafts: [], newDrafts: [] });
+    expect(designer.themeStatus.value).toEqual({ publication: 3, drafts: [], newDrafts: [], deletedDrafts: [] });
     const read = platform.to("/api/site-builder-pages/grouped/g1/content")[0];
     expect(read.query).toEqual({ includeVersion: "true" });
   });

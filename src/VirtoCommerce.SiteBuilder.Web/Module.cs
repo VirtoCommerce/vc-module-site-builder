@@ -184,6 +184,8 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<ISchemaCatalogService, SchemaCatalogService>();
             serviceCollection.AddTransient<IThemePublisher, ThemePublisher>();
             serviceCollection.AddTransient<IThemeDraftService, ThemeDraftService>();
+            serviceCollection.AddTransient<IThemeTemplateService, ThemeTemplateService>();
+            serviceCollection.AddTransient<IThemeTemplatePageReferenceService, ThemeTemplatePageReferenceService>();
             serviceCollection.AddTransient<IFilePageDraftService, FilePageDraftService>();
             serviceCollection.AddTransient<IDesignerContentService, DesignerContentService>();
             serviceCollection.AddTransient<IDesignerOperationService, DesignerOperationService>();

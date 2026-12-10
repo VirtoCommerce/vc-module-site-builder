@@ -193,8 +193,17 @@ public class ThemeDraftService(
         return new ThemeDraft(storage, file, await storage.ReadAsync(file));
     }
 
-    protected virtual async Task<string> ReadEditedAsync(ThemeDraft draft) =>
-        draft.Content ?? await draft.Storage.ReadAsync(draft.Storage.GetLivePath(draft.File));
+    /// <summary>A template whose draft deletes it reads as no file: a save over it writes the template again.</summary>
+    protected virtual async Task<string> ReadEditedAsync(ThemeDraft draft)
+    {
+        var file = draft.Storage.GetLivePath(draft.File);
+        if (ThemeTemplateDeletion.IsDeletion(file, draft.Content))
+        {
+            return null;
+        }
+
+        return draft.Content ?? await draft.Storage.ReadAsync(file);
+    }
 
     /// <summary>The content sent being there already is a retried save, and passes.</summary>
     protected virtual async Task CheckVersionAsync(string storeId, string path, ThemeDraft draft, string content, string eTag)

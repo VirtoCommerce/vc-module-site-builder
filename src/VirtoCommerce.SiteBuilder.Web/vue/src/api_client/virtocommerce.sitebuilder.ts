@@ -4724,6 +4724,87 @@ export class ThemeClient extends AuthApiBase {
 
     /**
      * @param storeId (optional) 
+     * @param key (optional) 
+     * @param eTag (optional) 
+     * @return OK
+     */
+    deleteTemplate(storeId?: string | undefined, key?: string | undefined, eTag?: string | undefined): Promise<ThemeTemplateDeleteResult> {
+        let url_ = this.baseUrl + "/api/site-builder/theme/template?";
+        if (storeId === null)
+            throw new globalThis.Error("The parameter 'storeId' cannot be null.");
+        else if (storeId !== undefined)
+            url_ += "storeId=" + encodeURIComponent("" + storeId) + "&";
+        if (key === null)
+            throw new globalThis.Error("The parameter 'key' cannot be null.");
+        else if (key !== undefined)
+            url_ += "key=" + encodeURIComponent("" + key) + "&";
+        if (eTag === null)
+            throw new globalThis.Error("The parameter 'eTag' cannot be null.");
+        else if (eTag !== undefined)
+            url_ += "eTag=" + encodeURIComponent("" + eTag) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "DELETE",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.transformOptions(options_).then(transformedOptions_ => {
+            return this.http.fetch(url_, transformedOptions_);
+        }).then((_response: Response) => {
+            return this.processDeleteTemplate(_response);
+        });
+    }
+
+    protected processDeleteTemplate(response: Response): Promise<ThemeTemplateDeleteResult> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ThemeTemplateDeleteResult;
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            return throwException("Bad Request", status, _responseText, _headers);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            return throwException("Not Found", status, _responseText, _headers);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            return throwException("Conflict", status, _responseText, _headers);
+            });
+        } else if (status === 412) {
+            return response.text().then((_responseText) => {
+            return throwException("Precondition Failed", status, _responseText, _headers);
+            });
+        } else if (status === 428) {
+            return response.text().then((_responseText) => {
+            return throwException("Precondition Required", status, _responseText, _headers);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ThemeTemplateDeleteResult>(null as any);
+    }
+
+    /**
+     * @param storeId (optional) 
      * @return OK
      */
     getStatus(storeId?: string | undefined): Promise<ThemeStatus> {
@@ -5685,12 +5766,14 @@ export interface ThemeFileContent {
     content?: string | undefined;
     path?: string | undefined;
     eTag?: string | undefined;
+    deleted?: boolean;
     warnings?: string[] | undefined;
 }
 
 export interface ThemeFileVersion {
     path?: string | undefined;
     eTag?: string | undefined;
+    deleted?: boolean;
     warnings?: string[] | undefined;
 }
 
@@ -5734,6 +5817,25 @@ export interface ThemeStatus {
     publication?: number | undefined;
     drafts?: string[] | undefined;
     newDrafts?: string[] | undefined;
+    deletedDrafts?: string[] | undefined;
+}
+
+export interface ThemeTemplateDeleteResult {
+    key?: string | undefined;
+    path?: string | undefined;
+    published?: boolean;
+    references?: ThemeTemplateReference[] | undefined;
+}
+
+export interface ThemeTemplateReference {
+    kind?: string | undefined;
+    id?: string | undefined;
+    pageType?: string | undefined;
+    name?: string | undefined;
+    position?: number | undefined;
+    permalink?: string | undefined;
+    cultureName?: string | undefined;
+    published?: boolean;
 }
 
 export interface UpdatePageContentRequest {

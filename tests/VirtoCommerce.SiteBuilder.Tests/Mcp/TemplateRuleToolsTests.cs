@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using VirtoCommerce.MCP.Testing;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using Xunit;
@@ -109,6 +110,24 @@ public sealed class TemplateRuleToolsTests : IAsyncDisposable
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("no template 'product.missing'", result.Error, StringComparison.Ordinal);
         Assert.Null(_context.ReadThemeFile(StoreA, "config/template_rules.json", draft: true));
+    }
+
+    [Fact]
+    public async Task ARule_CannotPickATemplateTheDraftDeletes()
+    {
+        await SeedAsync();
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ProductTemplate);
+        _context.SeedThemeFile(StoreA, "templates/product.video.json", ThemeTemplateDeletion.Tombstone, draft: true);
+
+        var result = await _context.CallAsync(Designer(), Tool, new
+        {
+            store_id = StoreA,
+            version_token = await VersionAsync(),
+            operations = new object[] { new { op = "add", template = "product.video" } },
+        });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("no template 'product.video'", result.Error, StringComparison.Ordinal);
     }
 
     [Theory]

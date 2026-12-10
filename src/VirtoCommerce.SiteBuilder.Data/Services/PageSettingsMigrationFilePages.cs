@@ -640,7 +640,8 @@ public class PageSettingsMigrationFilePages(
         var storageProvider = blobContentStorageProviderFactory.CreateProvider(contentPathResolver.GetContentBasePath(Themes, storeId, themeName));
         var file = $"{themeName}/{path}";
 
-        return await storageProvider.GetBlobInfoAsync(file) != null || await storageProvider.GetBlobInfoAsync(publishingService.GetRelativeDraftUrl(file, true)) != null;
+        return await storageProvider.GetBlobInfoAsync(file) != null ||
+            await storageProvider.GetBlobInfoAsync(publishingService.GetRelativeDraftUrl(file, true)) != null;
     }
 
     /// <summary>The folder of the blogs inside the pages, which are listed as blogs; <c>null</c> for none.</summary>

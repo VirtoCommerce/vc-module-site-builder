@@ -281,6 +281,8 @@ public class SiteBuilderContentQueryService(
             else
             {
                 template.HasDraft = true;
+                var file = ThemeStorage.GetTemplateFile(key);
+                template.Deleted = ThemeTemplateDeletion.IsDeletion(file, await storage.ReadAsync(storage.GetDraftPath(file)));
             }
         }
 

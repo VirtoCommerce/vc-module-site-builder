@@ -46,8 +46,21 @@ public class SiteBuilderQueryServicesTests
         var result = await ContentQueries().ListTemplatesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
 
         Assert.Equal(
-            """[{"key":"category","type":"category","isDefault":true,"published":true,"hasDraft":false},{"key":"product","type":"product","isDefault":true,"published":true,"hasDraft":true},{"key":"product.with-video","type":"product","isDefault":false,"published":false,"hasDraft":true}]""",
+            """[{"key":"category","type":"category","isDefault":true,"published":true,"hasDraft":false,"deleted":false},{"key":"product","type":"product","isDefault":true,"published":true,"hasDraft":true,"deleted":false},{"key":"product.with-video","type":"product","isDefault":false,"published":false,"hasDraft":true,"deleted":false}]""",
             PlatformJson.Serialize(result.Value));
+    }
+
+    [Fact]
+    public async Task ListTemplatesAsync_TemplateWhoseDraftDeletesIt_IsMarkedDeleted()
+    {
+        _live.Files["sitebuilder/s1/default/templates/product.with-video.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.with-video.json-draft"] = ThemeTemplateDeletion.Tombstone;
+        _live.Files["sitebuilder/s1/default/templates/product.other.json-draft"] = "{}";
+
+        var result = await ContentQueries().ListTemplatesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
+
+        Assert.Equal([("product.other", false, true, false), ("product.with-video", true, true, true)],
+            result.Value.Select(x => (x.Key, x.Published, x.HasDraft, x.Deleted)));
     }
 
     [Fact]

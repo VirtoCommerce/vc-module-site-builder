@@ -250,7 +250,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         Assert.Contains(finding.Title, publication.Warnings);
         var part = Assert.Single(readiness.Parts);
         Assert.Equal("default/custom-sections/custom-stats.json", part.ObjectId);
-        Assert.Equal([("status", "published", "removed")], part.Changes.Select(x => (x.Field, x.From, x.To)));
+        Assert.Equal([("status", "Published", "Removed")], part.Changes.Select(x => (x.Field, x.From, x.To)));
         Assert.DoesNotContain(readiness.Findings, x => x.Id == "nothing-to-publish");
         Assert.True(readiness.Ready);
     }
