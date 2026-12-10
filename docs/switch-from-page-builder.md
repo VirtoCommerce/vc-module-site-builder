@@ -19,7 +19,7 @@ The two modules cannot be installed together: the platform refuses to load Site 
 
 ## Before you start
 
-* **Platform** 3.1096.0 or later.
+* **Platform** 3.1112.0 or later.
 * **A backup** of the platform database and of the content storage. The platform's **Export/Import** covers database pages, multilanguage pages and shared components, but not pages stored as files or the theme, so back up the storage as well.
 * **Permissions**: installing modules needs a platform administrator. Moving page headings needs `builder:update` and `builder:publish`, and `builder:read` in the store.
 * **A quiet moment.** Moving page headings changes published pages in place, so customers see the change at once. Ask editors not to edit pages while it runs.
