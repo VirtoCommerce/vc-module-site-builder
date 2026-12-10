@@ -746,6 +746,7 @@ public class DesignerSaveTests
 
         Assert.IsType<OkObjectResult>(result.Result);
         Assert.DoesNotContain(_live.Files.Keys, x => x.EndsWith("-draft"));
+        Assert.Equal("live header", _live.Files[Theme(Header)]);
         Assert.False(_live.Files.ContainsKey(Theme(Rules)));
         Assert.Equal([($"theme:{Header}", "live header")],
             Assert.Single(_history.Records).Record.Entries.Select(x => (x.Item.ToString(), x.Content)));

@@ -19,6 +19,8 @@ using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.MCP.Testing;
 using VirtoCommerce.Platform.Core;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.DistributedLock;
+using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.Platform.Core.JsonConverters;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.SiteBuilder.Core.GitContent;
@@ -443,7 +445,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     {
         if (_designer == default)
         {
-            var themes = new ThemeDraftService(ThemeStorage, Lock, Blobs, NullLogger<ThemeDraftService>.Instance);
+            var themes = CreateThemeDrafts?.Invoke(ThemeStorage, Lock, Blobs) ?? new ThemeDraftService(ThemeStorage, Lock, Blobs, NullLogger<ThemeDraftService>.Instance);
             var filePages = TestServices.FilePageDrafts(Options.Create(new GitContentOptions()), connection: null, policy: new FakeGitContentPolicy(enabled: false),
                 storeService: Stores, pathResolver: Blobs, blobs: Blobs, publishing: Blobs, events: Blobs);
             _designer = (TestServices.Designer(SavedVersions, filePageDrafts: filePages, themeDrafts: themes, pages: PageStore, themePublisher: CreateThemePublisher(),
@@ -454,6 +456,9 @@ internal sealed class McpTestContext : IAsyncDisposable
     }
 
     private InProcessDistributedLock Lock { get; } = new();
+
+    // A subclass stands for an extension of the stock service.
+    public Func<IThemeStorageFactory, IDistributedLock, IEventPublisher, ThemeDraftService> CreateThemeDrafts { get; init; }
 
     public ThemeStorageFactory ThemeStorage => _themeStorage ??= new ThemeStorageFactory(Stores, Blobs, Blobs, Blobs, TestServices.ThemeMigration());
 

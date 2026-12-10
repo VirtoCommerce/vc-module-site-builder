@@ -88,7 +88,7 @@ The product list of a category, or of a keyword, with the storefront's filters, 
 
 ![Category](media/blocks/category.png)
 
-## FavoriteProducts
+## Favorite products
 
 Products that match a keyword and a filter, in a grid or a list, with a title and a subtitle in their own colors and a background color or image.
 

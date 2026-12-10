@@ -240,6 +240,14 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ADryRunThatAddsASection_OnAStoreWithNoSchemaCatalog_PinsNoSchemas()
+    {
+        var versions = (IDictionary<string, string>)(await ReviewAsync(Revise(new { op = "add_section", type = "faq" })))["expected_versions"];
+
+        Assert.Equal(["shared_component:sc-a"], versions.Keys);
+    }
+
+    [Fact]
     public async Task AnApprovedAdd_AfterTheSchemasChanged_IsRefused_AndSavesNothing()
     {
         await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
@@ -253,6 +261,35 @@ public sealed class SharedComponentWriteToolsTests : IAsyncDisposable
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("changed since the dry run", result.Error, StringComparison.Ordinal);
         Assert.Equal(Content, _contents["sc-a"]);
+    }
+
+    [Fact]
+    public async Task AnApprovedAdd_AfterTheStoresDefaultLanguageChanged_IsRefused_AndSavesNothing()
+    {
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
+        var call = await ReviewAsync(Revise(new { op = "add_section", type = "greeting" }));
+        (await _context.Stores.GetAsync([StoreA])).Single().DefaultLanguage = "en-US";
+
+        var result = await _context.CallAsync(Reviser(), "change_shared_component", call, Approved);
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("changed since the dry run", result.Error, StringComparison.Ordinal);
+        Assert.Equal(Content, _contents["sc-a"]);
+    }
+
+    [Fact]
+    public async Task AnAddWithNoTextPerLanguage_PinsNoLanguage_SoItsApprovalOutlivesALanguageChange()
+    {
+        await _context.SeedGreetingAsync(StoreA, storeLanguage: "de-DE");
+        await _context.SaveCatalogAsync(StoreA, """{ "sections": { "plain": { "settings": [ { "id": "title", "type": "string", "default": "Hi" } ] } } }""");
+        var call = await ReviewAsync(Revise(new { op = "add_section", type = "plain" }));
+        (await _context.Stores.GetAsync([StoreA])).Single().DefaultLanguage = "en-US";
+
+        var result = await _context.CallAsync(Reviser(), "change_shared_component", call, Approved);
+
+        Assert.DoesNotContain("store_language", ((IDictionary<string, string>)call["expected_versions"]).Keys);
+        result.EnsureSucceeded();
+        Assert.Equal("Hi", JsonNode.Parse(_contents["sc-a"])["content"][1]["title"].GetValue<string>());
     }
 
     [Fact]

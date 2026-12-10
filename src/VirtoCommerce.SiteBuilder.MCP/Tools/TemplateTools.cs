@@ -247,14 +247,15 @@ public class TemplateTools(
             throw new McpException($"Template '{key}' exists already; copy_of creates a template. Edit it without copy_of, or pass a new key.");
         }
 
+        var editor = PageDocumentEditor.Read(current.Content, PageDocumentKind.Template);
         if (string.IsNullOrWhiteSpace(versionToken) || versionToken.Trim() != current.ETag)
         {
             throw new McpException($"Template '{key}' changed since you read it, or version_token is not its version. Read it again with " +
-                $"search_templates (template_key '{key}') and make the edit on that content with its version_token.");
+                $"search_templates (template_key '{key}') and make the edit on that content with its version_token." +
+                (editor == null ? string.Empty : StaleVersions.Describe(current.ETag, editor.Sections)));
         }
 
-        return PageDocumentEditor.Read(current.Content, PageDocumentKind.Template)
-            ?? throw new McpException($"Template '{key}' is not a template document, so it cannot be edited here. Open it in the designer.");
+        return editor ?? throw new McpException($"Template '{key}' is not a template document, so it cannot be edited here. Open it in the designer.");
     }
 
     // As the designer does, a template the theme lacks starts from the storefront's built-in one; a copy drops its source's version, and its

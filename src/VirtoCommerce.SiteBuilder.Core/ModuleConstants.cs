@@ -60,8 +60,15 @@ namespace VirtoCommerce.SiteBuilder.Core
             public const string PublishedSummary = "Published";
             public const string DiscardedSummary = "Discarded unpublished changes";
             public const string RestoredSummary = "Restored";
+            public const string PageSettingsMovedSummary = "Moved page settings to sections";
+            public const string PageSettingsRolledBackSummary = "Rolled back the move of page settings to sections";
 
             public const int RestoredVersionLength = 7;
+        }
+
+        public static class PageSettingsMigration
+        {
+            public const int DefaultPageSize = 20;
         }
 
         public static class Headers
@@ -194,6 +201,17 @@ namespace VirtoCommerce.SiteBuilder.Core
 
                 /// <summary>The sign-in log type of a preview token, at most 32 characters.</summary>
                 public const string SignInType = "SiteBuilderPreview";
+
+                public const string PageLinkPurpose = "VirtoCommerce.SiteBuilder.PreviewPageLink.v1";
+
+                /// <summary>
+                /// Starts the page id of a preview link. A page group or page id and a content document id (base64 with '-' for '=') never
+                /// hold a dot.
+                /// </summary>
+                public const string PageLinkPrefix = "preview.";
+
+                /// <summary>How long a preview link opened from the designer shows the draft: reloads of the tab work meanwhile.</summary>
+                public static readonly TimeSpan PageLinkLifetime = TimeSpan.FromHours(1);
             }
         }
 

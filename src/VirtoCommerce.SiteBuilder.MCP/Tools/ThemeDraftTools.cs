@@ -130,7 +130,7 @@ public class ThemeDraftTools(
             return null;
         }
 
-        CheckGroupEdit(request.Operations, group, versionToken, current);
+        CheckGroupEdit(request.Operations, group, versionToken, current, editor.Sections);
 
         await editor.ApplyAsync(request.Operations, editSourcesFactory.Create(request.User, request.StoreId), request.CancellationToken);
         change.Sections = SectionRow.From(editor.Sections);
@@ -138,7 +138,7 @@ public class ThemeDraftTools(
         return [new ThemeFileEdit(path, current, editor.Write())];
     }
 
-    private static void CheckGroupEdit(PageEditOperation[] operations, string group, string versionToken, ThemeFileContent current)
+    private static void CheckGroupEdit(PageEditOperation[] operations, string group, string versionToken, ThemeFileContent current, JsonArray sections)
     {
         if (operations.Length > MaxOperations)
         {
@@ -148,7 +148,7 @@ public class ThemeDraftTools(
         if (string.IsNullOrWhiteSpace(versionToken) || versionToken.Trim() != current.ETag)
         {
             throw new McpException($"The {group} changed since you read it, or version_token is not its version. Call edit_theme_draft with part " +
-                $"'{group}', dryRun and nothing else to read it, and make the edit with its version token.");
+                $"'{group}', dryRun and nothing else to read it, and make the edit with its version token.{StaleVersions.Describe(current.ETag, sections)}");
         }
     }
 
@@ -334,7 +334,8 @@ public class ThemeDraftTools(
     {
         if (!string.IsNullOrWhiteSpace(versionToken) && versionToken.Trim() != current.ETag)
         {
-            throw new McpException($"The {part} changed since you read it. Call edit_theme_draft with part '{part}', dryRun and nothing else to read it, then repeat the edit.");
+            throw new McpException($"The {part} changed since you read it. Call edit_theme_draft with part '{part}', dryRun and nothing else to read it, " +
+                $"then repeat the edit.{StaleVersions.Describe(current.ETag)}");
         }
     }
 

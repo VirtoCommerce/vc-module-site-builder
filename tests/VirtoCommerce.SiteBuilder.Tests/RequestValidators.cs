@@ -19,6 +19,9 @@ internal static class RequestValidators
     public static IValidator<ContentHistoryRequest> History(params string[] storeIds) =>
         new ContentHistoryRequestValidator(Stores(storeIds));
 
+    public static IValidator<PageSettingsMigrationDocumentSearchRequest> MigrationDocuments(params string[] storeIds) =>
+        new PageSettingsMigrationDocumentSearchRequestValidator(Stores(storeIds));
+
     public static IValidator<ContentHistoryRestoreRequest> Restore(params string[] storeIds) =>
         new ContentHistoryRestoreRequestValidator(History(storeIds), Themes(storeIds));
 

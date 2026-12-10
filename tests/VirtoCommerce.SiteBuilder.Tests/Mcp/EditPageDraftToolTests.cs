@@ -101,6 +101,8 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("changed since you read it", result.Error);
         Assert.Contains("search_site_pages", result.Error);
+        Assert.Contains($"It is now at version_token '{await _context.DraftVersionAsync("a1")}'", result.Error);
+        Assert.Contains("read them again and check them", result.Error);
     }
 
     [Fact]
@@ -382,6 +384,19 @@ public sealed class EditPageDraftToolTests : IAsyncDisposable
             "catalog), then repeat the call. Nothing was changed.", refused.Error);
         Assert.Equal(McpToolCallOutcome.Failed, refusedOnAnOldSection.Outcome);
         Assert.DoesNotContain("schema catalog", refusedOnAnOldSection.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ALanguageForANewSectionOfAPageWithoutOne_IsRefusedWithoutTheMissingSchemaCatalogAsItsCause()
+    {
+        _context.SeedDraft("n1", StoreA, Content, language: null);
+        object[] operations = [new { op = "add_section", type = "faq", language = "fr-FR", settings = new Dictionary<string, object> { ["title"] = "Questions" } }];
+
+        var refused = await _context.CallAsync(Editor(), Tool, new { page_id = "n1", version_token = await _context.DraftVersionAsync("n1"), operations, dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, refused.Outcome);
+        Assert.Contains("'title' holds one text for every language, so language does not apply", refused.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("schema catalog", refused.Error, StringComparison.Ordinal);
     }
 
     [Fact]
