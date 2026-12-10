@@ -6,102 +6,45 @@ Site Builder replaces Page Builder ([vc-module-pagebuilder](https://github.com/V
 
 From the Site Builder release, Page Builder gets fixes only; every new feature goes into Site Builder. What Site Builder does: [README](../README.md#what-it-does).
 
-## What carries over, and what you do by hand
+## What carries over
 
 | | |
 |---|---|
 | **Pages** | Stay. Site Builder uses Page Builder's database tables as they are, so every page, draft and published version is there after the switch. |
 | **Roles** | Keep working: the permissions are the same `builder:*` ones. |
-| **Settings** | Copied once, on the first start of Site Builder (see [Step 3](#step-3-replace-the-module)). |
-| **Configuration** | Old `PageBuilder:*` names keep working but are deprecated: rename them ([Step 2](#step-2-update-the-platform-configuration)). |
-| **Page headings and breadcrumbs** | Moved to sections by a tool in the back office ([Step 5](#step-5-move-page-headings-and-breadcrumbs-to-sections)). |
-| **Storefront** | Needs an update before the switch ([Step 1](#step-1-update-the-storefront)). A fork of vc-frontend needs an upstream merge ([Forks](#if-your-storefront-is-a-fork-of-vc-frontend)). |
+| **Settings** saved in the back office | Copied once, on the first start of Site Builder. |
+| **Page headings and breadcrumbs** | Moved to sections by a tool in the back office ([Step 4](#step-4-move-page-headings-and-breadcrumbs-to-sections)). |
 
 The two modules cannot be installed together: the platform refuses to load Site Builder next to Page Builder.
 
 ## Before you start
 
 * **Platform** 3.1096.0 or later.
-* **Storefront**: vc-frontend 2.64.0 or later, or a fork merged with it.
 * **A backup** of the platform database and of the content storage. The platform's **Export/Import** covers database pages, multilanguage pages and shared components, but not pages stored as files or the theme, so back up the storage as well.
 * **Permissions**: installing modules needs a platform administrator. Moving page headings needs `builder:update` and `builder:publish`, and `builder:read` in the store.
 * **A quiet moment.** Moving page headings changes published pages in place, so customers see the change at once. Ask editors not to edit pages while it runs.
+* **A look at [Only if it applies to you](#only-if-it-applies-to-you).** Most platforms need none of it, but a platform that needs one of those changes needs it at the step named there.
 
 ## Step 1. Update the storefront
 
-Site Builder talks to the storefront in a newer way than Page Builder: it reads the published theme as a snapshot and shows the storefront in its designer through preview protocol 2. vc-frontend 2.64.0 has both, and the two sections the page move needs, **Breadcrumbs** and **Page heading**.
+Update every storefront that shows the store to vc-frontend 2.64.0 or later. A fork of vc-frontend merges it: see [If your storefront is a fork](#if-your-storefront-is-a-fork-of-vc-frontend).
 
-1. Update every storefront that shows the store to vc-frontend 2.64.0 or later. If several storefronts show one store (for example, separate deployments per region), update all of them: one that is not updated shows pages without headings or breadcrumbs after [Step 5](#step-5-move-page-headings-and-breadcrumbs-to-sections).
-2. Check `client-app/config/settings_data.json`. It must have:
+vc-frontend 2.64.0 has what Site Builder needs: it reads the published theme from the platform, answers the designer's preview, and has the **Breadcrumbs** and **Page heading** sections that Step 4 needs. If several storefronts show one store (for example, one deployment per region), update all of them: one that is not updated shows pages without headings or breadcrumbs after Step 4.
 
-   ```json
-   "site_builder_enabled": true
-   ```
+The updated storefront can go live before the platform changes: until the store has a Site Builder theme, it looks and works as before.
 
-   It is `true` by default from 2.64.0. If you set it to `false` earlier, turn it on.
-3. Check that the storefront can be shown in a frame on the platform's site. The designer shows the storefront in a frame, as Page Builder's designer did, so a storefront that worked with Page Builder needs nothing here. Otherwise, open the storefront and look at its response headers (the browser's developer tools, **Network**, the first request):
-   * **Neither `Content-Security-Policy` with `frame-ancestors` nor `X-Frame-Options`**: nothing to do, framing is allowed.
-   * **`Content-Security-Policy` with `frame-ancestors`**: add the platform's address to it, for example `frame-ancestors 'self' https://admin.example.com`.
-   * **`X-Frame-Options: DENY` or `SAMEORIGIN`**: remove it and send `frame-ancestors` as above instead. `X-Frame-Options` cannot name another site.
-
-   These headers are set where the storefront is served, not in vc-frontend: the web server (nginx, IIS), the hosting (Azure App Service, Kubernetes ingress) or the CDN in front of it.
-
-The storefront can go live before the platform changes: until the store has a Site Builder theme, it looks and works as before.
-
-## Step 2. Update the platform configuration
-
-Most platforms need nothing here. This step is for a platform whose configuration names Page Builder: its `appsettings.json`, its environment variables, or the secret store they come from (Azure App Service configuration, Kubernetes secrets, Azure Key Vault). Site Builder cannot rewrite that configuration, so a rename is done by whoever deploys the platform.
-
-**How to find out.** After [Step 3](#step-3-replace-the-module), look for this warning in the platform log at startup: *"Site Builder read Page Builder's configuration, whose names are deprecated: …"*. It lists every old name Site Builder still uses. No warning, nothing to rename here. Also search the configuration for `VirtoCommerce.PageBuilderModule.`, which the warning does not cover (see below).
-
-**Names that still work** but are deprecated. Site Builder reads its own name first and falls back to Page Builder's, so nothing breaks if you leave them for now. Rename them before a future version drops the fallback:
-
-| Old name | New name | Who has it |
-|---|---|---|
-| `PageBuilder:GitContent` (environment variables `PageBuilder__GitContent__…`) | `SiteBuilder:GitContent` (`SiteBuilder__GitContent__…`) | Stores whose pages are kept on GitHub: the GitHub App id and key, the organization, the repositories |
-| `PageBuilder:ThemeSnapshot` (`PageBuilder__ThemeSnapshot__…`) | `SiteBuilder:ThemeSnapshot` (`SiteBuilder__ThemeSnapshot__…`) | Platforms that changed the theme cache time or size limits |
-| Connection string `VirtoCommerce.PageBuilderModule` (`ConnectionStrings__VirtoCommerce.PageBuilderModule`) | `VirtoCommerce.SiteBuilder` | Platforms that keep Page Builder's tables in a database of their own |
-
-**Names that stop working at once.** Settings forced in configuration under `VirtoCommerce:Settings:Override` are keyed by the setting's name, and Site Builder's settings have new names, so an override under the old name no longer applies after the switch:
-
-| Old setting name | New setting name |
-|---|---|
-| `VirtoCommerce.PageBuilderModule.General.StoreUrl` | `SiteBuilder.General.StoreUrl` |
-| `VirtoCommerce.PageBuilderModule.General.StorePreviewPath` | `SiteBuilder.General.StorePreviewPath` |
-| `VirtoCommerce.PageBuilderModule.General.OzAgentUrl` | `SiteBuilder.General.OzAgentUrl` |
-| `VirtoCommerce.PageBuilderModule.Store.PreviewUserIds` | `SiteBuilder.Store.PreviewUserIds` |
-| `VirtoCommerce.PageBuilderModule.Store.GitContentEnabled` | `SiteBuilder.Store.GitContentEnabled` |
-| `VirtoCommerce.PageBuilderModule.Store.GitContentRepository` | `SiteBuilder.Store.GitContentRepository` |
-
-For example, `VirtoCommerce:Settings:Override:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.StoreUrl` becomes `VirtoCommerce:Settings:Override:CurrentValue:Global:SiteBuilder.General.StoreUrl`. Rename them together with the module switch. Values saved in the back office are not overrides: they are copied for you in Step 3.
-
-Two more platform settings matter for Site Builder:
-
-* **File extensions whitelist** (**Settings › Platform › Security**). Site Builder saves theme drafts as `.json-draft` files. If the whitelist lists any extension, add `.json-draft`, or every theme draft save fails.
-* **Pages stored as files.** Site Builder looks for them in `Pages/{storeId}/` of the content storage. If your pages live in the theme's `content/pages` folder, map the Content module's `pages` path there, as described in the [README](../README.md#requirements).
-
-## Step 3. Replace the module
+## Step 2. Replace the module
 
 1. In the back office, open **Modules**, uninstall **Page Builder**, and install **Site Builder**.
 2. Restart the platform.
 
-On its first start, Site Builder copies Page Builder's settings to its own names in a background job:
+On its first start, Site Builder copies Page Builder's settings to its own names in a background job: the global settings `StoreUrl`, `StorePreviewPath` and `OzAgentUrl`; each store's `PreviewUserIds`, `GitContentEnabled` and `GitContentRepository`; and the saved GitHub App connection. A setting that already has a Site Builder value keeps it. The copy runs once.
 
-* the global settings `StoreUrl`, `StorePreviewPath` and `OzAgentUrl`;
-* each store's `PreviewUserIds`, `GitContentEnabled` and `GitContentRepository`;
-* the saved GitHub App connection, encrypted again for Site Builder.
+## Step 3. Open the designer once in each store
 
-A setting that already has a Site Builder value keeps it. The copy runs once.
+Open the store in the Admin Shell: **Sites**, the store, the **Pages** tab, and open any page. The designer loads the storefront in its preview and saves the list of sections the storefront offers. Step 4 relies on that list, so do this after the storefront update.
 
-Then check the platform log. If the server could not decrypt the GitHub App connection (its data protection keys were not kept between deployments), the log has a warning that names the setting: connect the GitHub App again in the store's settings.
-
-## Step 4. Open the designer once in each store
-
-Open the store in the Admin Shell: **Sites**, the store, the **Pages** tab, and open any page. The designer loads the storefront in its preview and saves the list of sections the storefront offers. The page move in the next step relies on that list, so do this after the storefront update and before the move.
-
-If the designer says *"This storefront does not support the new Site Builder designer"*, the storefront that the preview opens is not updated, or `site_builder_enabled` is off there. The preview address is the global setting `SiteBuilder.General.StoreUrl`, or else the store's secure URL, or else its URL.
-
-## Step 5. Move page headings and breadcrumbs to sections
+## Step 4. Move page headings and breadcrumbs to sections
 
 Page Builder keeps a page's heading (H1) and its breadcrumbs in the page settings: **Page Header / H1** and **Hide Breadcrumbs**. Site Builder makes them sections, **Page heading** and **Breadcrumbs**, that an editor places and edits like any other section. Once the store has a Site Builder theme, the storefront draws breadcrumbs only from a section, so a page that is not moved loses them.
 
@@ -142,11 +85,65 @@ Archived versions are not moved. The theme file `content/templates/product.json`
 
 About speed: on a test platform with PostgreSQL, a move of 3,000 pages took 2.5 minutes, and its rollback under 3 minutes.
 
-## Step 6. Check the storefront
+## Step 5. Check the storefront
 
 * Open a few moved pages on every storefront that shows the store: each has its heading and breadcrumbs as before.
 * In the designer, edit a page, **Save** it and check the draft in the preview, then **Publish** it.
-* If editors use **Preview as**, check that each store's preview users are still set: they were copied in Step 3.
+
+## Only if it applies to you
+
+Each of these concerns some platforms only. If the first line of a part does not describe yours, skip it.
+
+### The storefront has `site_builder_enabled` set to `false`
+
+`client-app/config/settings_data.json` of the storefront has `"site_builder_enabled": true` by default from vc-frontend 2.64.0. If you set it to `false` earlier, set it back to `true` in Step 1. With it off, the designer says *"This storefront does not support the new Site Builder designer"*.
+
+### The storefront forbids being shown in a frame
+
+The designer shows the storefront in a frame, as Page Builder's designer did, so a storefront that worked with Page Builder needs nothing here. To check, open the storefront and look at the response headers of its first request (the browser's developer tools, **Network**):
+
+* **Neither `Content-Security-Policy` with `frame-ancestors` nor `X-Frame-Options`**: nothing to do, framing is allowed.
+* **`Content-Security-Policy` with `frame-ancestors`**: add the platform's address to it, for example `frame-ancestors 'self' https://admin.example.com`.
+* **`X-Frame-Options: DENY` or `SAMEORIGIN`**: remove it and send `frame-ancestors` as above instead. `X-Frame-Options` cannot name another site.
+
+These headers are set where the storefront is served, not in vc-frontend: the web server (nginx, IIS), the hosting (Azure App Service, Kubernetes ingress) or the CDN in front of it.
+
+### The platform's configuration forces Page Builder settings
+
+Search the platform's configuration for `VirtoCommerce.PageBuilderModule.`: its `appsettings.json`, its environment variables, and the secret store they come from (Azure App Service configuration, Kubernetes secrets, Azure Key Vault). A match under `VirtoCommerce:Settings:Override` is a setting forced by configuration. Site Builder's settings have new names, so rename these keys in Step 2, or the forced value no longer applies:
+
+| Old setting name | New setting name |
+|---|---|
+| `VirtoCommerce.PageBuilderModule.General.StoreUrl` | `SiteBuilder.General.StoreUrl` |
+| `VirtoCommerce.PageBuilderModule.General.StorePreviewPath` | `SiteBuilder.General.StorePreviewPath` |
+| `VirtoCommerce.PageBuilderModule.General.OzAgentUrl` | `SiteBuilder.General.OzAgentUrl` |
+| `VirtoCommerce.PageBuilderModule.Store.PreviewUserIds` | `SiteBuilder.Store.PreviewUserIds` |
+| `VirtoCommerce.PageBuilderModule.Store.GitContentEnabled` | `SiteBuilder.Store.GitContentEnabled` |
+| `VirtoCommerce.PageBuilderModule.Store.GitContentRepository` | `SiteBuilder.Store.GitContentRepository` |
+
+For example, `VirtoCommerce:Settings:Override:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.StoreUrl` becomes `VirtoCommerce:Settings:Override:CurrentValue:Global:SiteBuilder.General.StoreUrl`. Site Builder cannot rename them itself: whoever deploys the platform does.
+
+### The log warns about Page Builder's configuration names
+
+After Step 2, the platform log may say *"Site Builder read Page Builder's configuration, whose names are deprecated: …"*. Nothing is broken: Site Builder still reads these names. Rename them when convenient, before a future version stops reading them:
+
+| Old name | New name | Who has it |
+|---|---|---|
+| `PageBuilder:GitContent` (environment variables `PageBuilder__GitContent__…`) | `SiteBuilder:GitContent` (`SiteBuilder__GitContent__…`) | Stores whose pages are kept on GitHub: the GitHub App id and key, the organization, the repositories |
+| `PageBuilder:ThemeSnapshot` (`PageBuilder__ThemeSnapshot__…`) | `SiteBuilder:ThemeSnapshot` (`SiteBuilder__ThemeSnapshot__…`) | Platforms that changed the theme cache time or size limits |
+| Connection string `VirtoCommerce.PageBuilderModule` (`ConnectionStrings__VirtoCommerce.PageBuilderModule`) | `VirtoCommerce.SiteBuilder` | Platforms that keep Page Builder's tables in a database of their own |
+
+### The file extensions whitelist lists extensions
+
+If **Settings › Platform › Security › File extensions whitelist** lists any extension, add `.json-draft`: Site Builder saves theme drafts in such files, and every theme draft save fails without it. An empty whitelist needs nothing.
+
+### Pages stored as files live in the theme folder
+
+Site Builder looks for pages stored as files in `Pages/{storeId}/` of the content storage. If yours live in the theme's `content/pages` folder, map the Content module's `pages` path there, as the [README](../README.md#requirements) shows.
+
+### The log says the GitHub App connection could not be copied
+
+This happens when the server's data protection keys were not kept between deployments. Connect the GitHub App again in the store's settings.
 
 ## What changes for editors
 
@@ -182,10 +179,10 @@ Site Builder keeps its own settings: if you switch to it again later, it uses th
 
 | What you see | Why, and what to do |
 |---|---|
-| The designer says *"This storefront does not support the new Site Builder designer"*. | The storefront in the preview is older than 2.64.0, or `site_builder_enabled` is off there. Update it ([Step 1](#step-1-update-the-storefront)). |
-| The preview stays blank, and the browser console says the page refused to be framed. | The storefront's `Content-Security-Policy` or `X-Frame-Options` forbids the platform's site: allow it ([Step 1](#step-1-update-the-storefront)). |
-| **Check** says the storefront does not have the sections yet. | Update every storefront that shows the store, open the designer once ([Step 4](#step-4-open-the-designer-once-in-each-store)), then check again. |
-| Every theme draft save fails. | Add `.json-draft` to the file extensions whitelist ([Step 2](#step-2-update-the-platform-configuration)). |
+| The designer says *"This storefront does not support the new Site Builder designer"*. | The storefront in the preview is older than 2.64.0, or `site_builder_enabled` is off there ([Step 1](#step-1-update-the-storefront)). The preview address is the global setting `SiteBuilder.General.StoreUrl`, or else the store's secure URL, or else its URL. |
+| The preview stays blank, and the browser console says the page refused to be framed. | The storefront's `Content-Security-Policy` or `X-Frame-Options` forbids the platform's site: allow it ([The storefront forbids being shown in a frame](#the-storefront-forbids-being-shown-in-a-frame)). |
+| **Check** says the storefront does not have the sections yet. | Update every storefront that shows the store, open the designer once ([Step 3](#step-3-open-the-designer-once-in-each-store)), then check again. |
+| Every theme draft save fails. | Add `.json-draft` to the file extensions whitelist ([whitelist](#the-file-extensions-whitelist-lists-extensions)). |
 | Version history or publishing through GitHub stopped working. | The GitHub App connection could not be copied: the platform log names the setting. Connect the GitHub App again. |
-| A setting forced in configuration no longer applies. | Rename its key under `VirtoCommerce:Settings:Override` from `VirtoCommerce.PageBuilderModule.…` to `SiteBuilder.…` ([Step 2](#step-2-update-the-platform-configuration)). |
+| A setting forced in configuration no longer applies. | Rename its key under `VirtoCommerce:Settings:Override` from `VirtoCommerce.PageBuilderModule.…` to `SiteBuilder.…` ([forced settings](#the-platforms-configuration-forces-page-builder-settings)). |
 | A page shows no heading or breadcrumbs. | It was restored, copied or imported from before the move, or skipped by it: run **Check** and **Move pages** again. |
