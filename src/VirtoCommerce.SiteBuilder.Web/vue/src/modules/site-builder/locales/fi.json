@@ -336,6 +336,12 @@
       "OPEN_PREVIEW_FAILED": "Esikatselua ei voitu avata.",
       "CONFLICT": "Tätä sivua muutettiin, kun muokkasit sitä. Avaa se uudelleen saadaksesi uusimman version; muutoksiasi ei tallennettu.",
       "NO_VERSION": "Tätä sivua ei voi tallentaa: sen versio on tuntematon. Avaa se uudelleen ja yritä uudelleen.",
+      "KEPT_EDITS": {
+        "TITLE": "Palautetaanko tallentamattomat muutokset?",
+        "MESSAGE": "Sinulla on tallentamattomia muutoksia ajalta {time}; tämä selaimen välilehti säilytti ne. Palauta ne tai hylkää ne pysyvästi. Sulje tämä viesti, jos haluat päättää myöhemmin: muutokset säilyvät tässä välilehdessä, ja sinulta kysytään uudelleen, kun avaat sivun seuraavan kerran.",
+        "RESTORE": "Palauta",
+        "DISCARD": "Hylkää"
+      },
       "SAVE_CONFLICT": {
         "TITLE": "Joku muu tallensi muutoksia",
         "INTRO": "Joku muu tallensi tämän muokatessasi. Muutoksiasi ei ole vielä tallennettu, eikä mitään menetetä: valitse, miten jatketaan.",

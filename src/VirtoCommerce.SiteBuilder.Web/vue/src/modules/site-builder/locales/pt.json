@@ -336,6 +336,12 @@
       "OPEN_PREVIEW_FAILED": "Não foi possível abrir a visualização.",
       "CONFLICT": "Esta página foi alterada enquanto você a editava. Reabra-a para obter a versão mais recente; suas alterações não foram salvas.",
       "NO_VERSION": "Não é possível salvar esta página: a versão dela é desconhecida. Reabra-a e tente novamente.",
+      "KEPT_EDITS": {
+        "TITLE": "Restaurar alterações não salvas?",
+        "MESSAGE": "Você tem alterações de {time} que não foram salvas; esta aba do navegador as guardou. Restaure-as ou descarte-as de vez. Feche esta mensagem para decidir depois: elas continuam nesta aba, e você será perguntado de novo na próxima vez que abrir a página.",
+        "RESTORE": "Restaurar",
+        "DISCARD": "Descartar"
+      },
       "SAVE_CONFLICT": {
         "TITLE": "Outra pessoa salvou alterações",
         "INTRO": "Outra pessoa salvou isto enquanto você editava. Suas alterações ainda não foram salvas e nada se perde: escolha como continuar.",

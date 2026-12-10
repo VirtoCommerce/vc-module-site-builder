@@ -336,6 +336,12 @@
       "OPEN_PREVIEW_FAILED": "The preview could not be opened.",
       "CONFLICT": "This page changed while you were editing it. Reopen it to get the latest version; your changes weren't saved.",
       "NO_VERSION": "This page can't be saved: its version is unknown. Reopen it and try again.",
+      "KEPT_EDITS": {
+        "TITLE": "Restore unsaved changes?",
+        "MESSAGE": "You have changes from {time} that weren't saved; this browser tab kept them. Restore them, or discard them for good. Close this to decide later: they stay in this tab, and you're asked again the next time you open the page.",
+        "RESTORE": "Restore",
+        "DISCARD": "Discard"
+      },
       "SAVE_CONFLICT": {
         "TITLE": "Someone else saved changes",
         "INTRO": "Someone else saved this while you were editing it. Your changes are not saved yet and nothing is lost: choose how to go on.",

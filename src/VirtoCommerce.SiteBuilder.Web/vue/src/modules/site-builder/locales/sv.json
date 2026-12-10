@@ -336,6 +336,12 @@
       "OPEN_PREVIEW_FAILED": "Förhandsgranskningen kunde inte öppnas.",
       "CONFLICT": "Sidan ändrades medan du redigerade den. Öppna den igen för att få den senaste versionen; dina ändringar sparades inte.",
       "NO_VERSION": "Sidan kan inte sparas: dess version är okänd. Öppna den igen och försök på nytt.",
+      "KEPT_EDITS": {
+        "TITLE": "Återställa ändringar som inte sparats?",
+        "MESSAGE": "Du har ändringar från {time} som inte sparades; den här webbläsarfliken behöll dem. Återställ dem eller ta bort dem för gott. Stäng det här meddelandet om du vill bestämma senare: ändringarna finns kvar i den här fliken, och du får frågan igen nästa gång du öppnar sidan.",
+        "RESTORE": "Återställ",
+        "DISCARD": "Ta bort"
+      },
       "SAVE_CONFLICT": {
         "TITLE": "Någon annan har sparat ändringar",
         "INTRO": "Någon annan sparade detta medan du redigerade. Dina ändringar är inte sparade än och inget går förlorat: välj hur du vill fortsätta.",

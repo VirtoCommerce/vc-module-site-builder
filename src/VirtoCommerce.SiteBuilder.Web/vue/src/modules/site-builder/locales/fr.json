@@ -336,6 +336,12 @@
       "OPEN_PREVIEW_FAILED": "Impossible d'ouvrir l'aperçu.",
       "CONFLICT": "Cette page a été modifiée pendant que vous la modifiiez. Rouvrez-la pour obtenir la dernière version ; vos modifications n'ont pas été enregistrées.",
       "NO_VERSION": "Cette page ne peut pas être enregistrée : sa version est inconnue. Rouvrez-la et réessayez.",
+      "KEPT_EDITS": {
+        "TITLE": "Restaurer les modifications non enregistrées ?",
+        "MESSAGE": "Vous avez des modifications du {time} qui n'ont pas été enregistrées ; cet onglet du navigateur les a conservées. Restaurez-les ou abandonnez-les définitivement. Fermez ce message pour décider plus tard : elles restent dans cet onglet, et la question vous sera de nouveau posée à la prochaine ouverture de la page.",
+        "RESTORE": "Restaurer",
+        "DISCARD": "Abandonner"
+      },
       "SAVE_CONFLICT": {
         "TITLE": "Quelqu'un d'autre a enregistré des modifications",
         "INTRO": "Quelqu'un d'autre a enregistré ceci pendant que vous le modifiiez. Vos modifications ne sont pas encore enregistrées et rien n'est perdu : choisissez comment continuer.",

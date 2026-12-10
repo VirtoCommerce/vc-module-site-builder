@@ -336,6 +336,12 @@
       "OPEN_PREVIEW_FAILED": "Forhåndsvisningen kunne ikke åpnes.",
       "CONFLICT": "Denne siden ble endret mens du redigerte den. Åpne den på nytt for å få siste versjon; endringene dine ble ikke lagret.",
       "NO_VERSION": "Denne siden kan ikke lagres: versjonen er ukjent. Åpne den på nytt og prøv igjen.",
+      "KEPT_EDITS": {
+        "TITLE": "Gjenopprette endringer som ikke er lagret?",
+        "MESSAGE": "Du har endringer fra {time} som ikke ble lagret; denne nettleserfanen tok vare på dem. Gjenopprett dem eller forkast dem for godt. Lukk denne meldingen for å bestemme deg senere: endringene blir værende i denne fanen, og du blir spurt igjen neste gang du åpner siden.",
+        "RESTORE": "Gjenopprett",
+        "DISCARD": "Forkast"
+      },
       "SAVE_CONFLICT": {
         "TITLE": "Noen andre har lagret endringer",
         "INTRO": "Noen andre lagret dette mens du redigerte. Endringene dine er ikke lagret ennå, og ingenting går tapt: velg hvordan du vil fortsette.",

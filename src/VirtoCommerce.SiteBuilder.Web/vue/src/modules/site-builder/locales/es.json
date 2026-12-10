@@ -336,6 +336,12 @@
       "OPEN_PREVIEW_FAILED": "No se pudo abrir la vista previa.",
       "CONFLICT": "Esta página cambió mientras la editaba. Vuelva a abrirla para obtener la última versión; sus cambios no se guardaron.",
       "NO_VERSION": "No se puede guardar esta página: se desconoce su versión. Vuelva a abrirla e inténtelo de nuevo.",
+      "KEPT_EDITS": {
+        "TITLE": "¿Restaurar los cambios no guardados?",
+        "MESSAGE": "Tiene cambios del {time} que no se guardaron; esta pestaña del navegador los conservó. Restáurelos o descártelos definitivamente. Cierre este mensaje para decidir más tarde: se quedan en esta pestaña y se le volverá a preguntar la próxima vez que abra la página.",
+        "RESTORE": "Restaurar",
+        "DISCARD": "Descartar"
+      },
       "SAVE_CONFLICT": {
         "TITLE": "Otra persona guardó cambios",
         "INTRO": "Otra persona guardó esto mientras lo editabas. Tus cambios aún no están guardados y no se pierde nada: elige cómo continuar.",

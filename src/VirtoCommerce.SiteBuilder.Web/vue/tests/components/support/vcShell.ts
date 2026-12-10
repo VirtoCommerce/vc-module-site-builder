@@ -140,6 +140,8 @@ export function useBlade() {
 export const useBladeStack = () => ({ blades: ref([]), closeChildren: vi.fn() });
 export const useBeforeUnload = vi.fn();
 export const useResponsive = () => ({ isMobile: ref(false) });
+export const signedIn = ref<{ id: string; userName: string } | undefined>({ id: "user-1", userName: "admin" });
+export const useUser = () => ({ user: computed(() => signedIn.value) });
 
 const MODIFIERS = ["mod", "ctrl", "meta", "alt", "shift"];
 const hotkeyOf = (modifiers: Record<string, boolean>): unknown =>
@@ -174,4 +176,5 @@ export function resetVcShell() {
   blade.addBanner.mockClear();
   blade.removeBanner.mockClear();
   useBeforeUnload.mockReset();
+  signedIn.value = { id: "user-1", userName: "admin" };
 }

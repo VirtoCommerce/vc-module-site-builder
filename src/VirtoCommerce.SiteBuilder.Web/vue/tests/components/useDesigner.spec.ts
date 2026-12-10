@@ -6,6 +6,7 @@ import { ApiError, type FilePage } from "../../src/modules/designer/api";
 import { CatalogPendingError } from "../../src/modules/designer/designerSave";
 import { SaveConflictError, conflictVersions } from "../../src/modules/designer/saveConflict";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
+import { useTemplateRules } from "../../src/modules/designer/templateRules";
 import { themePublishButton } from "../../src/modules/designer/themePublication";
 import type { Handshake } from "../../src/modules/designer/previewMessages";
 import type { Item, Schemas } from "../../src/modules/designer/types";
@@ -968,6 +969,79 @@ describe("api: a file page's preview link", () => {
     expect(id("о-нас.page")).toBe(server(`${STORE}::pages::о-нас.page`));
     expect(id("über-uns.page", true)).toBe(server(`${STORE}::pages::über-uns.page-draft`));
     expect(id("/blog\\post.page")).toBe(server(`${STORE}::pages::blog/post.page`));
+  });
+});
+
+describe("edits kept through a lost session, put back", () => {
+  const header = "default/sections/header-group.json";
+  const later = async () => {
+    scope.stop();
+    scope = effectScope();
+    designer = scope.run(() => useDesigner())!;
+    await openDatabasePage();
+  };
+
+  it("put the header and footer edits on the page as it opens now, and save them against the versions they were made against", async () => {
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Free returns");
+    const kept = JSON.parse(JSON.stringify(designer.groupsEdits.take())) as ReturnType<Designer["groupsEdits"]["take"]>;
+    kept.eTags[header] = '"h0"';
+
+    await later();
+    designer.groupsEdits.give(kept);
+
+    expect(designer.doc.value.content.map((x) => [x.type, x.__group])).toEqual([
+      ["site-header", "header"],
+      ["hero", undefined],
+      ["site-footer", "footer"],
+    ]);
+    expect(section("header-1").announcement).toBe("Free returns");
+    expect(designer.groupsEdits.dirty()).toBe(true);
+    await designer.save();
+    expect((saves()[0].body as { themeFiles: { path: string; eTag: string }[] }).themeFiles.map((x) => [x.path, x.eTag])).toEqual([[header, '"h0"']]);
+  });
+
+  it("put back the theme look with the versions it was made against, and nothing to undo", async () => {
+    const palette = "default/config/palette.json";
+    const dark = "default/config/palette.dark.json";
+    const look = scope.run(() => useThemeLook())!;
+    await look.load(STORE, "default");
+    look.setColor("light", "primary", "#112233");
+    look.setColor("dark", "primary", "#445566");
+    const kept = look.unsavedEdits.take();
+
+    // both palettes changed since
+    platform.on("GET", "/api/site-builder/designer/theme-file", (request: Request) => ({ path: request.query.path, content: "{}", eTag: '"changed"' }));
+    const now = scope.run(() => useThemeLook())!;
+    await now.load(STORE, "default");
+    now.unsavedEdits.give(kept);
+
+    expect(now.look.value.light).toEqual({ primary: "#112233" });
+    expect(now.look.value.dark).toEqual({ primary: "#445566" });
+    expect(now.canUndoColors.value).toBe(false);
+    expect(now.pending().map((x) => [x.file.path, x.file.eTag])).toEqual([
+      [palette, kept.eTags[palette]],
+      [dark, kept.eTags[dark]],
+    ]);
+    expect(Object.values(kept.eTags)).not.toContain('"changed"');
+  });
+
+  it("put back the template rules with the version they were made against", async () => {
+    const rule = { id: "faq", template: "page.faq", when: { property: { name: "Kind", equals: "faq" } } };
+    const rules = useTemplateRules();
+    await rules.load(STORE, "default");
+    rules.rules.value = { ...rules.rules.value, page: [rule] };
+    const kept = rules.unsavedEdits.take();
+
+    const now = useTemplateRules();
+    await now.load(STORE, "default");
+    now.unsavedEdits.give({ ...kept, eTag: '"r0"' });
+
+    expect(now.dirty.value).toBe(true);
+    const pending = now.pending()!;
+    expect(pending.file.eTag).toBe('"r0"');
+    expect((pending.file.content as { page: unknown[] }).page).toEqual([rule]);
   });
 });
 
