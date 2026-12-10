@@ -1,10 +1,8 @@
-# Site Builder (Beta)
-
-> **Beta.** Site Builder is ready to try and its storage stays compatible with Page Builder, but its APIs and theme formats may still change before the first stable release.
+# Site Builder
 
 Site Builder lets a merchandiser build the storefront's pages, catalog templates and theme in a visual designer, next to a live preview of the real storefront.
 
-It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)). The two cannot be installed together, and Site Builder uses Page Builder's database as it is, so existing pages stay after the switch.
+It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)). The two cannot be installed together, and Site Builder uses Page Builder's database as it is, so existing pages stay after the switch. Page Builder now gets fixes only: see [Moving from Page Builder to Site Builder](docs/switch-from-page-builder.md), or [Staying on Page Builder for now](docs/stay-on-page-builder.md).
 
 ![A landing page in the Site Builder designer](docs/media/site-builder-designer.png)
 
@@ -43,6 +41,8 @@ It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommer
 
 ## Switching from Page Builder
 
+The step-by-step guide, from the storefront update to moving page headings and breadcrumbs to sections, is [Moving from Page Builder to Site Builder](docs/switch-from-page-builder.md). This section is a summary of what carries over.
+
 On its first start, Site Builder copies Page Builder's settings to its own names in a background job:
 
 * the global settings `StoreUrl`, `StorePreviewPath` and `OzAgentUrl`;
@@ -55,7 +55,7 @@ The `PageBuilder:GitContent` and `PageBuilder:ThemeSnapshot` configuration secti
 
 Roles keep working: the permissions are the same `builder:*` ones.
 
-Settings forced in configuration under `VirtoCommerce:Settings:Override` need a manual step: they are keyed by setting name, so rename `VirtoCommerce.PageBuilderModule.*` to `VirtoCommerce.SiteBuilder.*`.
+Settings forced in configuration under `VirtoCommerce:Settings:Override` are keyed by setting name, and Site Builder's settings have names of their own: `VirtoCommerce.PageBuilderModule.General.StoreUrl` is `SiteBuilder.General.StoreUrl`, and so on for the settings listed above. An override under a Page Builder name no longer applies, so rename it with the switch. A startup warning lists each one it finds, in either form (dots, or underscores as Virto Cloud writes them), with the key to rename it to.
 
 ### Moving page settings to sections
 
@@ -205,7 +205,7 @@ MCP clients show the prompts as slash commands, for example `/mcp__virto__weekly
 
 | Resource | What it holds | Permission |
 | --- | --- | --- |
-| `site-builder://stores/{store_id}/schemas` | Section, block, object and template types the storefront sent, and the theme's custom section types; not available until the storefront has sent its catalog | `builder:read` |
+| `site-builder://stores/{store_id}/schemas` | Section, block, object, shared settings and template types the storefront sent, and the theme's custom section types; not available until the storefront has sent its catalog | `builder:read` |
 | `site-builder://stores/{store_id}/schemas/{kind}/{key}` | One schema with its settings | `builder:read` |
 | `site-builder://stores/{store_id}/section-kit` | What a custom section type may hold: elements, bindings, setting types, CSS rules, palette tokens, the storefront's kit tags and behaviors, its guide and design tokens, the design rules, and an example | `builder:read` |
 | `site-builder://stores/{store_id}/section-kit/icons` | The storefront's icon names, which a kit attribute with `optionsFrom: "icons"` takes | `builder:read` |
@@ -282,6 +282,7 @@ The [preview protocol](docs/contracts/preview-protocol.md) and the [theme snapsh
 
 ## Documentation
 
+* [Moving from Page Builder to Site Builder](docs/switch-from-page-builder.md) and [Staying on Page Builder for now](docs/stay-on-page-builder.md)
 * [Multilanguage Pages](docs/multilanguage-pages.md)
 * [Version history](docs/version-history.md) and [Sites on GitHub](docs/sites-on-github.md)
 * [AI Assistant for Site Builder (Virto OZ)](docs/ai-assistant.md)
