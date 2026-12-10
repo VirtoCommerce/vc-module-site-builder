@@ -180,8 +180,9 @@ internal static class TestServices
             catalogs ?? new NoSchemaCatalogs());
 
     public static ThemeOperationService ThemeOperations(IAuthorizationService authorizationService, IThemePublisher themePublisher,
-        IContentHistory contentHistory = null, string storeId = "s1") =>
-        new(authorizationService, RequestValidators.Stores(storeId), themePublisher, contentHistory ?? new NoContentHistory());
+        IContentHistory contentHistory = null, string storeId = "s1", IThemeTemplateService themeTemplateService = null) =>
+        new(authorizationService, RequestValidators.Stores(storeId), themePublisher, contentHistory ?? new NoContentHistory(),
+            themeTemplateService ?? new Moq.Mock<IThemeTemplateService>(Moq.MockBehavior.Strict).Object);
 
     public static ContentHistoryOperationService ContentHistoryOperations(IAuthorizationService authorizationService, IContentHistory contentHistory,
         IGroupedPageService groupedPageService, IDesignerContentService designerContentService, string storeId = "s1") =>
@@ -275,6 +276,12 @@ internal static class TestServices
         public Task<string> GetAsync(string storeId, string hash, CancellationToken cancellationToken = default) => Task.FromResult<string>(null);
 
         public Task<string> GetCurrentHashAsync(string storeId, CancellationToken cancellationToken = default) => Task.FromResult<string>(null);
+    }
+
+    internal sealed class NoTemplatePageReferences : IThemeTemplatePageReferenceService
+    {
+        public Task<IList<ThemeTemplateReference>> FindAsync(string storeId, string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IList<ThemeTemplateReference>>([]);
     }
 
     private sealed class AssetUrls(string publicUrl) : IBlobUrlResolver

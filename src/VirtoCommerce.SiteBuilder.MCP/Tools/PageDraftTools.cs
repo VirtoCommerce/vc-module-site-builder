@@ -13,6 +13,7 @@ using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Services;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.MCP.Services;
@@ -263,9 +264,9 @@ public class PageDraftTools(
         }
 
         var templates = (await ThemeTemplates.ListAsync(contentQueryService, user, storeId, cancellationToken))
-            .Where(x => TemplateRulesDocument.PageTypeOf(x.Key) == "page")
+            .Where(x => TemplateRulesDocument.PageTypeOf(x.Key) == "page" && !x.Deleted)
             .ToList();
-        var known = templates.Select(x => x.Key).Concat(ThemeTemplates.BuiltIn.Where(x => TemplateRulesDocument.PageTypeOf(x) == "page"))
+        var known = templates.Select(x => x.Key).Concat(ThemeStorage.BuiltInTemplates.Where(x => TemplateRulesDocument.PageTypeOf(x) == "page"))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();

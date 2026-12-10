@@ -91,6 +91,9 @@ namespace VirtoCommerce.SiteBuilder.Core
             public const string MultilanguagePageId = "multilanguagePageId";
             public const string OverriddenFields = "overriddenFields";
             public const string SourceRevisionDate = "sourceRevisionDate";
+
+            /// <summary>The status of what a publication takes off the live site; the other statuses are <see cref="PageStatuses"/>.</summary>
+            public const string Removed = "Removed";
         }
 
         public static class PageStatuses

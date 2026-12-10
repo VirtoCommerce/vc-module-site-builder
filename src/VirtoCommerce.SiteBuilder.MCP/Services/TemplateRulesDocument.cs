@@ -116,7 +116,7 @@ public sealed class TemplateRulesDocument
         return file.ToJsonString(new JsonSerializerOptions(PageDocumentEditor.WriteOptions) { WriteIndented = true });
     }
 
-    public static string GetTemplate(JsonObject rule) => GetString(rule["template"])?.Trim();
+    public static string GetTemplate(JsonObject rule) => GetString(rule["template"]);
 
     public static bool IsDisabled(JsonObject rule) => rule["disabled"] is JsonValue value && value.TryGetValue<bool>(out var disabled) && disabled;
 

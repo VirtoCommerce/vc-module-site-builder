@@ -868,7 +868,7 @@ public class DesignerOperationServiceTests
         themeDrafts ??= new ThemeDraftService(_themes, _lock, _live, NullLogger<ThemeDraftService>.Instance);
         var themePublisher = new ThemePublisher(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _live.StoreService, new SchemaCatalogService(_themes),
             _lock, _live, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
 
         return TestServices.DesignerOperations(
             authorizationService: authorization,

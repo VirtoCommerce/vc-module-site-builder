@@ -9,4 +9,10 @@ public class ThemeStatus
 
     /// <summary>Those of <see cref="Drafts"/> with no live file: the draft is the file's only copy, so a Discard deletes the file.</summary>
     public IList<string> NewDrafts { get; set; } = [];
+
+    /// <summary>
+    /// Those of <see cref="Drafts"/> that delete a template: the theme's next publication removes the template, and a Discard of the draft brings
+    /// it back.
+    /// </summary>
+    public IList<string> DeletedDrafts { get; set; } = [];
 }

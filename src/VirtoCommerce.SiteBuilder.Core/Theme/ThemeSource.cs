@@ -27,4 +27,7 @@ public class ThemeSource
     public IDictionary<string, string> Drafts { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     public IList<string> InvalidFiles { get; set; } = new List<string>();
+
+    /// <summary>The templates whose draft deletes them, by key: they are in <see cref="Drafts"/>, and not in <see cref="Templates"/>.</summary>
+    public ISet<string> DeletedTemplates { get; set; } = new HashSet<string>(StringComparer.Ordinal);
 }
