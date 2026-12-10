@@ -123,15 +123,20 @@ public static class ContentMerge
     /// </summary>
     private static JsonObject MergeProperties(JsonNode baseNode, JsonNode mine, JsonNode theirs, MergeContext context)
     {
-        var sides = new[] { PropertiesOf(baseNode), PropertiesOf(mine), PropertiesOf(theirs) };
+        var baseProperties = PropertiesOf(baseNode);
+        var mineProperties = PropertiesOf(mine);
+        var theirProperties = PropertiesOf(theirs);
+        var sides = new[] { baseProperties, mineProperties, theirProperties };
         var maps = sides.SelectMany(x => x.Keys)
             .Where(key => sides.All(side => !side.TryGetValue(key, out var value) || IsPlainMap(value)))
             .ToHashSet(StringComparer.Ordinal);
         var owners = new Dictionary<string, (string Map, string Key)>(StringComparer.Ordinal);
-        var flat = sides.Select(side => Flatten(side, maps, owners)).ToArray();
+        var flatBase = Flatten(baseProperties, maps, owners);
+        var flatMine = Flatten(mineProperties, maps, owners);
+        var flatTheirs = Flatten(theirProperties, maps, owners);
 
         var result = new JsonObject();
-        foreach (var (key, value) in MergeMap(ContentMergeKinds.Property, flat[0], flat[1], flat[2], context))
+        foreach (var (key, value) in MergeMap(ContentMergeKinds.Property, flatBase, flatMine, flatTheirs, context))
         {
             if (owners.TryGetValue(key, out var owner))
             {
@@ -149,7 +154,7 @@ public static class ContentMerge
         }
 
         // emptied by the merge, a map both sides still have stays
-        foreach (var map in maps.Where(x => !result.ContainsKey(x) && sides[1].ContainsKey(x) && sides[2].ContainsKey(x)))
+        foreach (var map in maps.Where(x => !result.ContainsKey(x) && mineProperties.ContainsKey(x) && theirProperties.ContainsKey(x)))
         {
             result[map] = new JsonObject();
         }
