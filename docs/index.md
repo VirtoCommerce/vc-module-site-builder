@@ -33,6 +33,10 @@ Site Builder offers the following benefits:
 - [AI Assistant](ai-assistant.md) and AI agents through the MCP module.
 - Fine-grained permissions, limited to selected stores where needed.
 
+## Coming from Page Builder
+
+Site Builder replaces Page Builder, which now gets fixes only. [Moving from Page Builder to Site Builder](switch-from-page-builder.md) walks a store through the switch; [Staying on Page Builder for now](stay-on-page-builder.md) is for teams that are not ready yet.
+
 ## Architecture
 
 Site Builder has three parts:
