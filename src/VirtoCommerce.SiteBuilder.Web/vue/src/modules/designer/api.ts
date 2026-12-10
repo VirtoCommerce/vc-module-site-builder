@@ -26,7 +26,7 @@ import type { ThemeLook } from "./themeLook";
 
 // The generated client types the content endpoints as void, so these calls are written by hand.
 
-async function call(url: string, init: RequestInit = {}) {
+export async function call(url: string, init: RequestInit = {}) {
   const res = await fetch(url, init);
   if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ""));
   return res;

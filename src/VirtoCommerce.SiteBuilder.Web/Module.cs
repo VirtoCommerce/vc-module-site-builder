@@ -83,6 +83,9 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IGroupedPageContentService>(provider =>
                 provider.GetRequiredService<IGroupedPageService>() as IGroupedPageContentService
                 ?? ActivatorUtilities.CreateInstance<GroupedPageService>(provider));
+            serviceCollection.AddTransient<IGroupedPageContentReplacementService>(provider =>
+                provider.GetRequiredService<IGroupedPageService>() as IGroupedPageContentReplacementService
+                ?? ActivatorUtilities.CreateInstance<GroupedPageService>(provider));
             serviceCollection.AddTransient<IGroupedPageSearchService, GroupedPageSearchService>();
             serviceCollection.AddTransient<IMultilanguagePageService, MultilanguagePageService>();
             serviceCollection.AddTransient<ISiteBuilderPublishConflictService, SiteBuilderPublishConflictService>();
@@ -130,6 +133,12 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IPageBuilderSettingsMigrationService, PageBuilderSettingsMigrationService>();
             serviceCollection.AddTransient<PageBuilderSettingsMigrationService>();
             serviceCollection.AddBackgroundJob<PageBuilderSettingsCopyJob, PageBuilderSettingsCopyJobPayload>(triggerable: false);
+            serviceCollection.AddTransient<PageSettingsMigrationRunService>();
+            serviceCollection.AddTransient<PageSettingsMigrationDatabasePages>();
+            serviceCollection.AddTransient<PageSettingsMigrationFilePages>();
+            serviceCollection.AddTransient<PageSettingsMigrationRunner>();
+            serviceCollection.AddTransient<IPageSettingsMigrationOperationService, PageSettingsMigrationOperationService>();
+            serviceCollection.AddBackgroundJob<PageSettingsMigrationJob, PageSettingsMigrationJobPayload>(triggerable: false);
             serviceCollection.AddTransient<SiteBuilderSharedComponentExportImport>();
             serviceCollection.AddTransient<MultilanguagePageExportImport>();
             serviceCollection.AddTransient<SiteBuilderExportImport>();
@@ -192,6 +201,7 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddGrantTypeHandler<SiteBuilderPreviewGrantTypeHandler>(ModuleConstants.Security.GrantTypes.SiteBuilderPreview);
             serviceCollection.AddTransient<IValidator<SiteBuilderStoreRequest>, SiteBuilderStoreRequestValidator>();
             serviceCollection.AddTransient<IValidator<ContentHistoryRequest>, ContentHistoryRequestValidator>();
+            serviceCollection.AddTransient<IValidator<PageSettingsMigrationDocumentSearchRequest>, PageSettingsMigrationDocumentSearchRequestValidator>();
             serviceCollection.AddTransient<IValidator<ContentHistoryRestoreRequest>, ContentHistoryRestoreRequestValidator>();
             serviceCollection.AddTransient<IValidator<GitHubAppSetupRequest>, GitHubAppSetupRequestValidator>();
             serviceCollection.AddTransient<IValidator<ThemePaletteTokens>, ThemePaletteTokensValidator>();

@@ -51,6 +51,12 @@ internal static class SiteBuilderRepositoryRegistration
             return () => new SiteBuilderRepository(dbContextFactory.CreateDbContext());
         });
 
+        serviceCollection.AddSingleton<Func<IPageSettingsMigrationRepository>>(provider =>
+        {
+            var dbContextFactory = provider.GetRequiredService<IDbContextFactory<SiteBuilderDbContext>>();
+            return () => new SiteBuilderRepository(dbContextFactory.CreateDbContext());
+        });
+
         serviceCollection.AddSingleton<Func<IContentStreamRepository>>(provider =>
         {
             var dbContextFactory = provider.GetRequiredService<IDbContextFactory<SiteBuilderDbContext>>();
