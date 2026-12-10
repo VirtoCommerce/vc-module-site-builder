@@ -90,9 +90,13 @@
           v-else
           type="button"
           class="pd-tree__eye"
-          :disabled="designer.isMainShown(section.id)"
+          :disabled="designer.isMainShown(section.id) || designer.isKeptAsLive(section)"
           :aria-label="$t(section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
-          :title="$t(designer.isMainShown(section.id) ? 'SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED' : section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
+          :title="
+            designer.isKeptAsLive(section)
+              ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED')
+              : $t(designer.isMainShown(section.id) ? 'SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED' : section.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')
+          "
           @click.stop="designer.toggleHidden({ kind: 'section', id: section.id })"
         >
           <VcIcon
@@ -142,7 +146,9 @@
             <button
               type="button"
               class="pd-tree__eye"
+              :disabled="designer.isKeptAsLive(section, block)"
               :aria-label="$t(block.hidden ? 'SITE_BUILDER.DESIGNER.SHOW' : 'SITE_BUILDER.DESIGNER.HIDE')"
+              :title="designer.isKeptAsLive(section, block) ? $t('SITE_BUILDER.DESIGNER.NOT_IN_STOREFRONT_LOCKED') : undefined"
               @click.stop="designer.toggleHidden({ kind: 'block', sectionId: section.id, id: block.id })"
             >
               <VcIcon
@@ -188,7 +194,7 @@ import type { Item, Selection } from "../types";
 import type { Designer } from "../useDesigner";
 import { iconOf, itemTitle } from "../schema";
 import { isComponentRef } from "../document";
-import type { CustomSectionGap } from "../customSections";
+import type { SectionGap } from "../customSections";
 import AddBlock from "./AddBlock.vue";
 
 const props = defineProps<{
@@ -205,14 +211,15 @@ const sectionName = (section: Item) =>
   isComponentRef(section)
     ? (props.designer.components.get(section.componentRef)?.name ?? t("SITE_BUILDER.DESIGNER.SHARED_COMPONENT"))
     : itemTitle(section, props.designer.sectionSchema(section.type), props.designer.languages.value.default);
-const GAP_BADGES: Record<CustomSectionGap, { icon: string; label: string }> = {
-  missing: { icon: "lucide-circle-x", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING" },
-  unpublished: { icon: "lucide-clock", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED" },
+const GAP_BADGES: Record<SectionGap, { icon: string; label: string; hint: string }> = {
+  missing: { icon: "lucide-circle-x", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING", hint: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING_HINT" },
+  unpublished: { icon: "lucide-clock", label: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED", hint: "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED_HINT" },
+  notInStorefront: { icon: "lucide-unplug", label: "SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT", hint: "SITE_BUILDER.DESIGNER.SECTION_NOT_IN_STOREFRONT_HINT" },
 };
 // The storefront shows nothing for such a section, while the preview shows a draft's type.
 const gapOf = (section: Item) => (isComponentRef(section) ? undefined : props.designer.sectionGap(section.type));
 const gapHint = (section: Item) =>
-  t(gapOf(section) === "missing" ? "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_MISSING_HINT" : "SITE_BUILDER.DESIGNER.CUSTOM_SECTION_UNPUBLISHED_HINT", {
+  t(GAP_BADGES[gapOf(section)!].hint, {
     name: props.designer.sectionSchema(section.type)?.name ?? section.type,
   });
 const isSelected = (id: string) => {

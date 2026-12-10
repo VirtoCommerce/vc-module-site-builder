@@ -549,14 +549,23 @@ The catalog is the storefront's section, block, template and palette schemas, th
 lowercase hex, whatever the catalog's own `hash` says. The same text always has the same name, and no other text can
 take it.
 
-- The designer uploads the catalog of the storefront it previews when the server does not have that hash. Uploading
-  takes `builder:update`, the designer's own permission, so an editor of templates or a publisher is not blocked by a
-  new storefront. The server keeps every catalog by its hash and never changes one; the latest upload is the
-  store's current catalog, which agents read.
+- The designer uploads the catalog of the storefront it previews when the server does not have that hash, and when
+  that hash is not the one of the store's current catalog, even if the server has it, so that the current catalog is
+  the one previewed last. The designer reads the current catalog's hash on open; when its preview loads before that
+  read answers, it checks again once the read answers. Uploading takes `builder:update`, the designer's own
+  permission, so an editor of templates or a publisher is not blocked by a new storefront. The server keeps every
+  catalog by its hash and never changes one; the latest upload is the store's current catalog, which agents read, and
+  which the designer uses until its preview sends `loaded`.
 - A save and a publication name the hash of the catalog the designer previewed. The server validates the theme files
-  against that catalog with the same rules (every section and block type is one the storefront has, a theme file
-  places no shared component, and every value of a field with a closed set of values is one of them) and answers 400
-  `{ error, errors }` when one does not fit or the hash is unknown; each error names the file, the item and the field.
+  against that catalog with the same rules and answers 400 `{ error, errors }` when one does not fit or the hash is
+  unknown; each error names the file, the item and the field. The rules:
+  - Every section and block is of a type the storefront has.
+  - In a template, the header or the footer, a section or block of another type is kept only when the live version of
+    the same file holds the same item: same kind, same id, the same content apart from its blocks (a number by its value,
+    so `3` equals `3.0`), and one placement per live item. So the sections of a storefront plugin that is off or removed stay as they are live. A custom section
+    type is checked as the theme holds it.
+  - A theme file places no shared component.
+  - Every value of a field with a closed set of values is one of them.
   A publication records the hash in the snapshot; one that names none is refused. A designer Save with theme files
   that names none is refused (400 `{ error }`); `api/site-builder/save` that names none is not checked against a
   catalog: it checks only what can run script, the [custom section types](custom-sections.md#validation) it writes,

@@ -36,15 +36,16 @@ Designer to preview: `{ source: "builder", type, ...payload }`. Preview to desig
 1. The designer loads the iframe.
 2. On every iframe `load` the designer sends `connect`.
 3. The storefront answers `loaded` once its schemas are ready. It also sends `loaded` unasked when it starts, in case
-   `connect` came before its listener, and again whenever what the catalog carries of the custom section types or the
-   kit changes: a type added or removed by a `draft`, a type's name, settings, target templates, limit or icon, or a
-   kit tag or a behavior registered late.
-4. On every `loaded` the designer uploads the catalog when the server does not have it, then sends `auth`,
-   `inspector`, `colorScheme`, `draft` and `render`, in that order: after a reload the frame has lost them all. The
-   server names a catalog by the SHA-256 of the JSON text uploaded, which the designer computes too and names in its
-   saves and publications; the catalog's own `hash` only tells the designer that it changed. The designer uploads it
-   without the sections marked `custom`, which the server reads from the theme, so a storefront uploads one text
-   whatever its draft holds.
+   `connect` came before its listener, and again whenever what the catalog carries of the custom section types, the
+   plugins' section types or the kit changes: a type added or removed by a `draft`, a type's name, settings, target
+   templates, limit or icon, a plugin's section types declared or withdrawn, or a kit tag or a behavior registered late.
+4. On every `loaded` the designer uploads the catalog when the server does not have it or when it is not the store's
+   [current catalog](theme-snapshot.md#section-schema-catalog), then sends `auth`, `inspector`, `colorScheme`, `draft`
+   and `render`, in that order: after a reload the frame has lost them all. The server names a catalog by the SHA-256
+   of the JSON text uploaded, which the designer computes too and names in its saves and publications; the catalog's
+   own `hash` only tells the designer that it changed. The designer uploads it without the sections marked `custom`,
+   which the server reads from the theme, so a storefront uploads one text whatever its draft holds. The designer
+   uploads one catalog at a time, in the order the `loaded` messages came, so the current catalog is the last one's.
 5. The storefront shows the page after the first `render`; until then the frame stays blank. Until told otherwise
    it is anonymous, light, with the inspector off: no outlines, clicks blocked.
 
@@ -250,7 +251,7 @@ in the store gets drafts without a link.
 
 | Type | Data | When |
 |---|---|---|
-| `loaded` | see [Handshake](#handshake) | in answer to `connect`, once unasked, and when the catalog's custom section types or kit change |
+| `loaded` | see [Handshake](#handshake) | in answer to `connect`, once unasked, and when the catalog's custom section types, plugin section types or kit change |
 | `select` | `{ sectionId: string, blockId?: string }` | the visitor clicked a section or a block while the inspector is on |
 | `hover` | `{ sectionId: string \| null }` | the pointer entered or left a section |
 | `edit` | `{ itemId: string, path: (string \| number)[], value: string, cultureName?: string }` | a text edited in place changed |

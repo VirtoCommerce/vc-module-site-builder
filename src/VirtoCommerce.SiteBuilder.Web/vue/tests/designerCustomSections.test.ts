@@ -11,7 +11,7 @@ import {
 import type { ThemeFileSource } from "../src/modules/designer/templateDrafts";
 import type { ThemeStatus } from "../src/modules/designer/themePublication";
 import type { ItemSchema } from "../src/modules/designer/types";
-import { customSectionGap } from "../src/modules/designer/customSections";
+import { storefrontBlockGap, storefrontSectionGap, customSectionGap } from "../src/modules/designer/customSections";
 
 const type = (name: string): CustomSectionType => ({ format: 1, name, schema: { settings: [] }, template: "<section></section>", css: "" });
 const status = (drafts: string[], publication?: number): ThemeStatus => ({ publication, drafts, newDrafts: [] });
@@ -167,6 +167,27 @@ test("a section of a custom type the theme does not hold, or holds only as a dra
   // Before the preview names its catalog nothing is known to be missing.
   assert.equal(customSectionGap("custom-gone", { status: drafted }), undefined);
   assert.equal(customSectionGap("custom-numbers", { status: drafted }), "unpublished");
+});
+
+test("a section of another type the catalog lacks, as when its plugin is off, is not in the storefront, once a catalog is known", () => {
+  const sections: Record<string, ItemSchema> = { hero: { name: "Hero" } };
+
+  assert.equal(storefrontSectionGap("sample-plugin-promo", sections), "notInStorefront");
+  assert.equal(storefrontSectionGap("hero", sections), undefined);
+  // A custom type is judged by the theme, which customSectionGap reads.
+  assert.equal(storefrontSectionGap("custom-gone", sections), undefined);
+  assert.equal(storefrontSectionGap("custom-Agent-Test", sections), undefined);
+  assert.equal(storefrontSectionGap("sample-plugin-promo", undefined), undefined);
+});
+
+test("a block's type is looked up among the blocks, then among the sections, as the server does", () => {
+  const catalog = { sections: { hero: { name: "Hero" } }, blocks: { link: { name: "Link" } } };
+
+  assert.equal(storefrontBlockGap("link", catalog), undefined);
+  assert.equal(storefrontBlockGap("hero", catalog), undefined);
+  assert.equal(storefrontBlockGap("sample-plugin-badge", catalog), "notInStorefront");
+  assert.equal(storefrontBlockGap("custom-gone", catalog), undefined);
+  assert.equal(storefrontBlockGap("sample-plugin-badge", undefined), undefined);
 });
 
 test("a section of a type named custom- that breaks the naming rule is missing at once: no type can have its name", () => {
