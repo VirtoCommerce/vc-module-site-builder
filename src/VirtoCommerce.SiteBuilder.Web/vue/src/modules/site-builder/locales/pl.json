@@ -333,6 +333,7 @@
       "PUBLISH": "Opublikuj",
       "UNPUBLISH": "Cofnij publikację",
       "OPEN_PREVIEW": "Podgląd",
+      "OPEN_PREVIEW_FAILED": "Nie udało się otworzyć podglądu.",
       "CONFLICT": "Ta strona została zmieniona podczas jej edycji. Otwórz ją ponownie, aby pobrać najnowszą wersję; Twoje zmiany nie zostały zapisane.",
       "NO_VERSION": "Nie można zapisać tej strony: jej wersja jest nieznana. Otwórz ją ponownie i spróbuj jeszcze raz.",
       "ASSISTANT_CHANGED": "Asystent AI zmienił tę stronę. Twoje niezapisane zmiany zostały zachowane: skopiuj to, czego potrzebujesz, a następnie otwórz stronę ponownie, aby zobaczyć zmiany asystenta.",

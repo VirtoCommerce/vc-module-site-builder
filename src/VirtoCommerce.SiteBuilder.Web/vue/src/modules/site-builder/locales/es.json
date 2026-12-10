@@ -333,6 +333,7 @@
       "PUBLISH": "Publicar",
       "UNPUBLISH": "Despublicar",
       "OPEN_PREVIEW": "Vista previa",
+      "OPEN_PREVIEW_FAILED": "No se pudo abrir la vista previa.",
       "CONFLICT": "Esta página cambió mientras la editaba. Vuelva a abrirla para obtener la última versión; sus cambios no se guardaron.",
       "NO_VERSION": "No se puede guardar esta página: se desconoce su versión. Vuelva a abrirla e inténtelo de nuevo.",
       "ASSISTANT_CHANGED": "El asistente de IA cambió esta página. Sus cambios sin guardar se conservan: copie lo que necesite y vuelva a abrir la página para ver los cambios del asistente.",

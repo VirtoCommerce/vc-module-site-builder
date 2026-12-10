@@ -69,7 +69,7 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
         snapshot.CatalogHash = catalogHash;
         snapshot.Rules = GetTemplateRules(source.Rules);
         snapshot.Templates = GetTemplates(source.Templates);
-        // The storefront renders only a group's own sections in it; a first publication leaves a custom type out of the live files' groups.
+        // The storefront renders only a group's own sections in it; the snapshot of the live files leaves a custom type out of the live files' groups.
         snapshot.Header = GetSectionGroup(ThemeCustomSections.WithoutPlacements(source.Header, catalog, source.CustomSections.Keys));
         snapshot.Footer = GetSectionGroup(ThemeCustomSections.WithoutPlacements(source.Footer, catalog, source.CustomSections.Keys));
         snapshot.Brand = GetBrand(source.Brand, source.SettingsData);

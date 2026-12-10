@@ -437,6 +437,20 @@ export function filePreviewUrl(page: FilePage, git: boolean, storefront?: { url?
   return url.toString();
 }
 
+export const previewPageLinkUrl = "/api/site-builder/preview-auth/page-link";
+
+/** The storefront's preview page shows a draft only for a page id the server signed, so the page's own id is swapped for one. */
+export async function signPreviewUrl(storeId: string, href: string): Promise<string> {
+  const url = new URL(href);
+  const pageId = url.searchParams.get("pageId");
+  if (!pageId) return href;
+  const res = await call(previewPageLinkUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, pageId }) });
+  const body = (await jsonOf(res)) as { pageId?: string };
+  if (!body?.pageId) throw new ApiError(res.status, "The server gave no preview link.");
+  url.searchParams.set("pageId", body.pageId);
+  return url.toString();
+}
+
 export interface CatalogContext {
   storeId: string;
   cultureName: string;

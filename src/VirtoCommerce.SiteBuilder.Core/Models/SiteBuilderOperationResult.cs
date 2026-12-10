@@ -59,6 +59,9 @@ public class SiteBuilderOperationResult
     public static SiteBuilderOperationResult<SiteBuilderPermalinkConflictResult> PermalinkConflict(SiteBuilderPermalinkConflictResult conflict) =>
         new() { Status = SiteBuilderOperationStatus.PermalinkConflict, Value = conflict, Error = conflict?.Error };
 
+    /// <summary>A write refused for the published pages it would replace, named in <see cref="Error"/>.</summary>
+    public static SiteBuilderOperationResult PermalinkConflict(string error) => new() { Status = SiteBuilderOperationStatus.PermalinkConflict, Error = error };
+
     /// <summary>The same outcome, for an operation that answers a <typeparamref name="T"/>.</summary>
     public SiteBuilderOperationResult<T> As<T>() => new() { Status = Status, Error = Error, Errors = Errors, Preview = Preview, AffectsPublished = AffectsPublished };
 }
