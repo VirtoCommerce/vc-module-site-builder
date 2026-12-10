@@ -1,6 +1,5 @@
 import type { Field, ItemSchema } from "./types";
 import { byCodeUnit, isRecord } from "./json";
-import { isTranslations, resolveTranslations } from "./translatable";
 import { savedThemeFilesReader } from "./templateDrafts";
 import type { ThemeStatus } from "./themePublication";
 
@@ -53,7 +52,7 @@ export const draftedCustomSectionTypes = (status: ThemeStatus | undefined): Cust
 /**
  * The storefront takes the draft's types in place of all the published ones. They go while the theme has any, drafted or
  * not: the snapshot holds them in one language, and the designer takes a type's defaults from what the preview holds.
- * A type that cannot be read costs only itself, as the first publication leaves out a type that is not JSON.
+ * A type that cannot be read costs only itself, as the snapshot of the live files leaves out a type that is not JSON.
  */
 export const savedCustomSectionsReader = () =>
   savedThemeFilesReader<CustomSectionType>(draftedCustomSectionTypes, (type) => type, { withoutDraft: true, skipUnreadable: true });
@@ -80,17 +79,6 @@ export function keptCustomSections(sections: Record<string, ItemSchema>): Record
       if (!schema.custom) return [type, schema];
       const kept = Object.fromEntries(SCHEMA_KEYS.filter((key) => key in schema).map((key) => [key, schema[key]])) as ItemSchema;
       return [type, { ...kept, settings: keptFields(schema.settings) }];
-    }),
-  );
-}
-
-/** A custom type's name may be a dictionary by language; the designer shows the one for its own language. */
-export function namedSections(sections: Record<string, ItemSchema>, language: string, defaultLanguage: string): Record<string, ItemSchema> {
-  return Object.fromEntries(
-    Object.entries(sections).map(([type, schema]) => {
-      const name: unknown = schema.name;
-      if (name === undefined || typeof name === "string") return [type, schema];
-      return [type, { ...schema, name: isTranslations(name) ? resolveTranslations(name, language, defaultLanguage) : undefined }];
     }),
   );
 }

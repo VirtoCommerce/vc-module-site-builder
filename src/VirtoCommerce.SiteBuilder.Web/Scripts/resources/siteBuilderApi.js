@@ -38,6 +38,11 @@ angular.module('virtoCommerce.contentModule')
                 params: { draft: true },
                 transformResponse: function (rawData) { return { data: rawData }; }
             },
+            // The page id of a preview link: the storefront's preview page shows a draft only for one.
+            previewPageLink: {
+                method: 'POST',
+                url: 'api/site-builder/preview-auth/page-link'
+            },
             // published/hasChanges/pending plus the flow in effect ("git" or "blob"). Both flows answer
             // in this shape, so the blade asks once and does not have to guess how the store is set up.
             publishStatus: {

@@ -685,6 +685,28 @@ public class MultilanguagePageServiceTests
     }
 
     [Fact]
+    public async Task PublishAllAsync_VersionMovedWhileWaitingForItsPublishLock_IsSkippedAsChanged()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var root = await fixture.CreateRootAsync();
+        var en = await fixture.CreateLanguageAsync(root, "en-US", draftContent: Content("en"));
+
+        // another publication holds where the version was
+        var publication = await fixture.PublishLock.AcquireAsync($"sitebuilder:publish:{StoreId}:/about-us", cancellationToken: TestContext.Current.CancellationToken);
+        var waiting = fixture.Roots.PublishAllAsync(root.Id, TestContext.Current.CancellationToken);
+        await Task.WhenAny(fixture.PublishLock.Blocked.Task, waiting);
+        var moved = await fixture.Groups.GetByIdAsync(en.Id);
+        moved.Permalink = "/faq";
+        await fixture.Groups.SaveChangesAsync([moved]);
+        publication.Dispose();
+        var result = await waiting;
+
+        Assert.Empty(result.ProcessedCultureNames);
+        Assert.Equal(MultilanguagePageBatchResult.ChangedReason, Assert.Single(result.Skipped).Reason);
+        Assert.NotEqual("Published", (await fixture.Groups.GetByIdAsync(en.Id)).Status);
+    }
+
+    [Fact]
     public async Task ArchiveAllAsync_ArchivesEveryVersion()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -1188,7 +1210,7 @@ public class MultilanguagePageServiceTests
                 storeService,
                 new SiteBuilderPageService(repositoryFactory, _cache, events),
                 Lock,
-                new SiteBuilderPublishConflictService(Groups, groupSearch, storeService, new InProcessDistributedLock()),
+                new SiteBuilderPublishConflictService(Groups, groupSearch, storeService, PublishLock),
                 Catalogs = catalog == null ? new TestServices.NoSchemaCatalogs() : new TestServices.CurrentSchemaCatalog(catalog),
                 NullLogger<MultilanguagePageService>.Instance);
             RootSearch = new MultilanguagePageSearchService(repositoryFactory, _cache, Roots, Options.Create(new CrudOptions()));
@@ -1207,11 +1229,13 @@ public class MultilanguagePageServiceTests
 
             return new MultilanguagePageService(repositoryFactory, _cache, events, Groups, groupedPageContentService, GroupSearch, StoreService,
                 new SiteBuilderPageService(repositoryFactory, _cache, events), Lock,
-                new SiteBuilderPublishConflictService(Groups, GroupSearch, StoreService, new InProcessDistributedLock()), Catalogs,
+                new SiteBuilderPublishConflictService(Groups, GroupSearch, StoreService, PublishLock), Catalogs,
                 NullLogger<MultilanguagePageService>.Instance);
         }
 
         public InProcessDistributedLock Lock { get; } = new();
+
+        public InProcessDistributedLock PublishLock { get; } = new();
 
         public GroupedPageService Groups { get; }
 

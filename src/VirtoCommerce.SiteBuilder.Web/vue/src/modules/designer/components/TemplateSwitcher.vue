@@ -106,7 +106,7 @@
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcDropdown, VcIcon } from "@vc-shell/framework/ui";
-import { PAGE_TYPES, alternateName, pageTypeOf, type PageType } from "../templates";
+import { PAGE_TYPES, TYPE_LABELS, alternateName, pageTypeOf, type PageType } from "../templates";
 
 const props = defineProps<{
   current: string | null;
@@ -122,11 +122,6 @@ const emit = defineEmits<{ open: [key: string | null]; create: [type: PageType] 
 const { t } = useI18n({ useScope: "global" });
 const open = ref(false);
 
-const TYPE_LABELS: Record<PageType, string> = {
-  product: "SITE_BUILDER.DESIGNER.TEMPLATES.PRODUCT",
-  category: "SITE_BUILDER.DESIGNER.TEMPLATES.CATEGORY",
-  page: "SITE_BUILDER.DESIGNER.TEMPLATES.PAGE",
-};
 const TYPE_ICONS: Record<PageType, string> = { product: "lucide-package", category: "lucide-layout-grid", page: "lucide-layout-template" };
 
 /** The default is listed even without a file, because the site has a built-in one. */

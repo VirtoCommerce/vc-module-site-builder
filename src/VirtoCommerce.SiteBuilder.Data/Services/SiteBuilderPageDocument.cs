@@ -28,6 +28,11 @@ public sealed class SiteBuilderPageDocument
             return null;
         }
 
+        return Read(root);
+    }
+
+    public static SiteBuilderPageDocument Read(JsonNode root)
+    {
         var result = FromPage(root) ?? FromLegacy(root);
         if (result != null)
         {

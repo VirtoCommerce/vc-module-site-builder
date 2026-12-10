@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -74,6 +75,17 @@ public class DesignerControllerResponseTests
         var result = Assert.IsType<ObjectResult>((await Controller().SaveDesignerChanges("s1", new DesignerSaveRequest())).Result);
 
         Assert.Equal((StatusCodes.Status412PreconditionFailed, (object)"Saved by someone else."), (result.StatusCode, result.Value));
+    }
+
+    [Fact]
+    public void SaveDesignerChanges_Conflict_IsDescribedWithItsBodyForGeneratedClients()
+    {
+        var response = typeof(SiteBuilderController).GetMethod(nameof(SiteBuilderController.SaveDesignerChanges))!
+            .GetCustomAttributes(typeof(ProducesResponseTypeAttribute), inherit: true)
+            .Cast<ProducesResponseTypeAttribute>()
+            .Single(x => x.StatusCode == StatusCodes.Status412PreconditionFailed);
+
+        Assert.Equal(typeof(DesignerSaveConflict), response.Type);
     }
 
     [Fact]

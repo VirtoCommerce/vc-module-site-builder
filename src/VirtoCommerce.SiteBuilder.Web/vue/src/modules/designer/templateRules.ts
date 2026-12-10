@@ -37,7 +37,7 @@ export function useTemplateRules() {
     const sent = formatRules(rules.value);
     return {
       part: "rules",
-      file: { path: rulesPath(at.theme), eTag, content: JSON.parse(sent) },
+      file: { path: rulesPath(at.theme), eTag, content: JSON.parse(sent), base: JSON.parse(savedJson.value) },
       saved: (next?: string) => {
         savedJson.value = sent;
         unreadable.value = 0;

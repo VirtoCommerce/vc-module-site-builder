@@ -4,6 +4,7 @@ import { useDesigner, type Designer } from "../../src/modules/designer/useDesign
 import * as api from "../../src/modules/designer/api";
 import { ApiError, type FilePage } from "../../src/modules/designer/api";
 import { CatalogPendingError } from "../../src/modules/designer/designerSave";
+import { SaveConflictError, conflictVersions } from "../../src/modules/designer/saveConflict";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
 import { themePublishButton } from "../../src/modules/designer/themePublication";
 import type { Handshake } from "../../src/modules/designer/previewMessages";
@@ -245,6 +246,100 @@ describe("useDesigner: editing and saving", () => {
     platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v9"' });
     expect(await designer.save()).toEqual({});
     expect((saves()[1].body as { page: { eTag: string } }).page.eTag).toBe('"v1"');
+  });
+
+  it("sends the page and the header with the content they were read at, which a merge compares both sides with", async () => {
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+
+    await designer.save();
+
+    const body = saves()[0].body as { page: { baseContent: string }; themeFiles: { path: string; baseContent: string }[]; merge?: boolean };
+    expect(JSON.parse(body.page.baseContent)).toEqual(PAGE);
+    expect(JSON.parse(body.themeFiles[0].baseContent)).toEqual(HEADER);
+    expect(body.merge).toBeUndefined();
+
+    // the next Save starts from what this one saved
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Again");
+    await designer.save();
+    expect(JSON.parse((saves()[1].body as { page: { baseContent: string } }).page.baseContent).content[0].title).toBe("Mine");
+  });
+
+  it("names header sections stored without an id by their place, as the server's merge does", async () => {
+    themeFiles["default/sections/header-group.json"] = { ...HEADER, content: [{ type: "site-header", announcement: "Free shipping" }] };
+    await openDatabasePage();
+    designer.selection.value = { kind: "section", id: "siteheader1" };
+    designer.setField("announcement", "Mine");
+
+    await designer.save();
+
+    const body = saves()[0].body as { themeFiles: { content: string; baseContent: string }[] };
+    expect(JSON.parse(body.themeFiles[0].baseContent).content[0].id).toBe("siteheader1");
+    expect(JSON.parse(body.themeFiles[0].content).content[0]).toMatchObject({ id: "siteheader1", announcement: "Mine" });
+  });
+
+  it("answers a 412 that tells what was saved meanwhile with a SaveConflictError; a merge sends the picks at the versions told, a Save over it those versions", async () => {
+    await openDatabasePage();
+    const conflict = {
+      error: "Someone else saved the page",
+      page: { id: "g1", eTag: '"v5"', content: "{}", changes: [{ key: "section:hero-1", kind: "section", id: "hero-1", type: "hero", mine: "changed", theirs: "changed", conflict: true }] },
+      themeFiles: [{ id: "default/sections/header-group.json", eTag: '"h5"', content: "{}", changes: [] }],
+    };
+    platform.on("POST", "/api/site-builder/designer/save", status(412, JSON.stringify(conflict)));
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+
+    const failed = await designer.save().catch((e: unknown) => e);
+
+    expect(failed).toBeInstanceOf(SaveConflictError);
+    const told = (failed as SaveConflictError).conflict;
+    expect(told.page).toMatchObject({ id: "g1", eTag: '"v5"' });
+    expect(designer.dirty.value).toBe(true);
+
+    platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v6"', merged: true });
+    await designer.save([], { merge: { "page\nsection:hero-1": "theirs" }, versions: conflictVersions(told) });
+    const merge = saves()[1].body as {
+      merge: boolean;
+      page: { eTag: string; baseContent: string; resolutions: Record<string, string> };
+      themeFiles: { eTag: string; resolutions?: unknown }[];
+    };
+    expect(merge.merge).toBe(true);
+    expect(merge.page).toMatchObject({ eTag: '"v5"', resolutions: { "section:hero-1": "theirs" } });
+    expect(JSON.parse(merge.page.baseContent)).toEqual(PAGE);
+    expect(merge.themeFiles[0]).toMatchObject({ eTag: '"h5"' });
+    expect(merge.themeFiles[0].resolutions).toBeUndefined();
+
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Over it");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Over it too");
+    await designer.save([], { versions: conflictVersions(told) });
+    const overwrite = saves()[2].body as { merge?: boolean; page: { eTag: string }; themeFiles: { eTag: string }[] };
+    expect(overwrite.merge).toBeUndefined();
+    expect([overwrite.page.eTag, overwrite.themeFiles[0].eTag]).toEqual(['"v5"', '"h5"']);
+  });
+
+  it("in a merge, sends a base only for what the conflict named", async () => {
+    await openDatabasePage();
+    const told = { error: "Someone else saved the page", page: { id: "g1", eTag: '"v5"', content: "{}", changes: [] }, themeFiles: [] };
+    platform.on("POST", "/api/site-builder/designer/save", { eTag: '"v6"', merged: true });
+    designer.selection.value = { kind: "section", id: "hero-1" };
+    designer.setField("title", "Mine");
+    designer.selection.value = { kind: "section", id: "header-1" };
+    designer.setField("announcement", "Mine too");
+
+    await designer.save([], { merge: {}, versions: conflictVersions(told) });
+
+    const body = saves()[0].body as { page: { eTag: string; baseContent?: string }; themeFiles: { baseContent?: string }[] };
+    expect(body.page.eTag).toBe('"v5"');
+    expect(body.page.baseContent).toBeDefined();
+    expect(body.themeFiles[0].baseContent).toBeUndefined();
   });
 
   it("sends each theme file with the version it was read at, and the next Save with the version returned", async () => {
@@ -873,5 +968,22 @@ describe("api: a file page's preview link", () => {
     expect(id("о-нас.page")).toBe(server(`${STORE}::pages::о-нас.page`));
     expect(id("über-uns.page", true)).toBe(server(`${STORE}::pages::über-uns.page-draft`));
     expect(id("/blog\\post.page")).toBe(server(`${STORE}::pages::blog/post.page`));
+  });
+});
+
+describe("api: a storefront preview link", () => {
+  it("swaps the page id for the preview link's the server makes for the store, keeping the rest of the url", async () => {
+    platform.on("POST", "/api/site-builder/preview-auth/page-link", { pageId: "preview.signed", expiresInSeconds: 3600 });
+
+    const signed = await api.signPreviewUrl(STORE, "https://shop.test/designer-preview?pageId=g1&cultureName=de-DE");
+
+    expect(signed).toBe("https://shop.test/designer-preview?pageId=preview.signed&cultureName=de-DE");
+    expect(platform.to("/api/site-builder/preview-auth/page-link", "POST").map((x) => x.body)).toEqual([{ storeId: STORE, pageId: "g1" }]);
+  });
+
+  it("fails rather than open the page by its own id, which shows only what is published", async () => {
+    platform.on("POST", "/api/site-builder/preview-auth/page-link", status(403, "Forbidden"));
+
+    await expect(api.signPreviewUrl(STORE, "https://shop.test/designer-preview?pageId=g1")).rejects.toBeInstanceOf(ApiError);
   });
 });

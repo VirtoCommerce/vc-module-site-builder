@@ -197,6 +197,7 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IThemeSnapshotService, ThemeSnapshotService>();
             serviceCollection.AddTransient<IThemePaletteService, ThemePaletteService>();
             serviceCollection.AddTransient<IPreviewAuthCodeService, PreviewAuthCodeService>();
+            serviceCollection.AddTransient<ISiteBuilderPreviewAccessService, SiteBuilderPreviewAccessService>();
             serviceCollection.AddGrantTypeHandler<SiteBuilderPreviewGrantTypeHandler>(ModuleConstants.Security.GrantTypes.SiteBuilderPreview);
             serviceCollection.AddTransient<IValidator<SiteBuilderStoreRequest>, SiteBuilderStoreRequestValidator>();
             serviceCollection.AddTransient<IValidator<ContentHistoryRequest>, ContentHistoryRequestValidator>();

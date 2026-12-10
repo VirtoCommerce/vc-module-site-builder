@@ -160,7 +160,7 @@ public class MultilanguagePageService(
     {
         ArgumentNullException.ThrowIfNull(model);
 
-        return UpdateCheckedAsync(model);
+        return UpdateCheckedAsync(model, cancellationToken);
     }
 
     public virtual Task<MultilanguagePage> UpdateAsync(MultilanguagePage model, bool requireUnpublished, string expectedVersion,
@@ -171,19 +171,23 @@ public class MultilanguagePageService(
         return UpdateUnderConditionAsync(model, requireUnpublished, expectedVersion, cancellationToken);
     }
 
-    private async Task<MultilanguagePage> UpdateCheckedAsync(MultilanguagePage model)
+    private async Task<MultilanguagePage> UpdateCheckedAsync(MultilanguagePage model, CancellationToken cancellationToken)
     {
         await PrepareUpdateAsync(model);
-        await SaveChangesAsync([model]);
 
-        return model;
+        return await SaveMovingPublishedVersionsAsync(model.Id, x => MultilanguagePageInheritance.Apply(model, x),
+            async _ =>
+            {
+                await SaveChangesAsync([model]);
+                return model;
+            }, cancellationToken);
     }
 
     private async Task<MultilanguagePage> UpdateUnderConditionAsync(MultilanguagePage model, bool requireUnpublished, string expectedVersion,
         CancellationToken cancellationToken)
     {
         // a published version changes only by the settings passed on to it, as the dry run tells it
-        if (requireUnpublished && (await PreviewUpdateAsync(model, cancellationToken)).AffectsPublished)
+        if (requireUnpublished && (await PreviewUpdateCheckedAsync(model)).Preview.AffectsPublished)
         {
             throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.PublishedPageMessage);
         }
@@ -194,17 +198,88 @@ public class MultilanguagePageService(
             await CheckRootVersionAsync(model.Id, expectedVersion.Trim(), cancellationToken);
         }
 
-        LanguageVersionSaveCondition.Value = requireUnpublished ? new GroupedPageSaveCondition { RequireUnpublished = true } : null;
-        try
+        return await SaveMovingPublishedVersionsAsync(model.Id, x => MultilanguagePageInheritance.Apply(model, x),
+            async _ =>
+            {
+                LanguageVersionSaveCondition.Value = requireUnpublished ? new GroupedPageSaveCondition { RequireUnpublished = true } : null;
+                try
+                {
+                    await SaveChangesAsync([model]);
+                }
+                finally
+                {
+                    LanguageVersionSaveCondition.Value = null;
+                }
+
+                return model;
+            }, cancellationToken);
+    }
+
+    /// <summary>
+    /// A published language version takes the root's settings at once, unless it overrides them, so a change that moves it to another permalink,
+    /// language, audience or dates gets the check its publication got. Where each moved version is and goes is locked, as a publication locks
+    /// where its page is, and the versions are read again under the locks: a version published meanwhile is checked too, and a change that now
+    /// moves a version from or to where no lock is held is refused.
+    /// </summary>
+    /// <param name="change">Changes a copy of a version as the save will; <c>false</c> when it leaves the version as it is.</param>
+    /// <param name="save">Saves the change, given the versions as read under the locks.</param>
+    /// <exception cref="SiteBuilderPermalinkConflictException">A moved version would replace other published pages; nothing is saved.</exception>
+    /// <exception cref="SiteBuilderContentConflictException">A version changed meanwhile so that the change moves it from or to where no lock is held.</exception>
+    private async Task<T> SaveMovingPublishedVersionsAsync<T>(string multilanguagePageId, Func<GroupedSiteBuilderPage, bool> change,
+        Func<IList<GroupedSiteBuilderPage>, Task<T>> save, CancellationToken cancellationToken)
+    {
+        var locked = GetMovedPlaces(await GetLanguageVersionsAsync(multilanguagePageId), change).ToList();
+        var lockedPlaces = locked.Select(SiteBuilderPermalinkConflicts.GetPlace).ToHashSet(StringComparer.Ordinal);
+
+        return await publishConflictService.ExecuteExclusiveAsync(locked, async () =>
         {
-            await SaveChangesAsync([model]);
+            var versions = await GetLanguageVersionsAsync(multilanguagePageId);
+            if (!GetMovedPlaces(versions, change).All(x => lockedPlaces.Contains(SiteBuilderPermalinkConflicts.GetPlace(x))))
+            {
+                throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.SettingsChangedMessage);
+            }
+
+            await CheckPublishedVersionsConflictsAsync(GetMovedPublishedVersions(versions, change));
+            return await save(versions);
+        }, cancellationToken);
+    }
+
+    /// <returns>The versions <paramref name="change"/> moves, as they are and as it leaves them.</returns>
+    private static IEnumerable<GroupedSiteBuilderPage> GetMovedPlaces(IEnumerable<GroupedSiteBuilderPage> versions, Func<GroupedSiteBuilderPage, bool> change) =>
+        GetMovedVersions(versions, change).SelectMany(x => new[] { x.Version, x.Moved });
+
+    /// <returns>Copies of the published versions that <paramref name="change"/> moves, as it leaves them.</returns>
+    private static List<GroupedSiteBuilderPage> GetMovedPublishedVersions(IEnumerable<GroupedSiteBuilderPage> versions,
+        Func<GroupedSiteBuilderPage, bool> change) =>
+        GetMovedVersions(versions.Where(x => x.Status == ModuleConstants.PageStatuses.Published), change).Select(x => x.Moved).ToList();
+
+    private static IEnumerable<(GroupedSiteBuilderPage Version, GroupedSiteBuilderPage Moved)> GetMovedVersions(IEnumerable<GroupedSiteBuilderPage> versions,
+        Func<GroupedSiteBuilderPage, bool> change)
+    {
+        foreach (var version in versions)
+        {
+            var changed = version.CloneTyped();
+            if (change(changed) && SiteBuilderPermalinkConflicts.ChangesWhereShown(version, changed))
+            {
+                yield return (version, changed);
+            }
         }
-        finally
+    }
+
+    /// <param name="moved">Published language versions as a change of their root leaves them.</param>
+    /// <exception cref="SiteBuilderPermalinkConflictException">One of them would replace other published pages.</exception>
+    protected virtual async Task CheckPublishedVersionsConflictsAsync(IList<GroupedSiteBuilderPage> moved)
+    {
+        var conflicts = new List<SiteBuilderPermalinkUsage>();
+        foreach (var version in moved)
         {
-            LanguageVersionSaveCondition.Value = null;
+            conflicts.AddRange((await publishConflictService.FindBlockingConflictsAsync(version)).Conflicts);
         }
 
-        return model;
+        if (conflicts.Count > 0)
+        {
+            throw new SiteBuilderPermalinkConflictException(conflicts.DistinctBy(x => x.GroupId, StringComparer.OrdinalIgnoreCase).ToList());
+        }
     }
 
     /// <summary>The root has no lock of its own: it is read right before the save, as close to it as the storage allows.</summary>
@@ -230,10 +305,18 @@ public class MultilanguagePageService(
     {
         ArgumentNullException.ThrowIfNull(model);
 
-        return PreviewUpdateCheckedAsync(model);
+        return PreviewUpdateWithConflictsAsync(model);
     }
 
-    private async Task<SiteBuilderChangePreview> PreviewUpdateCheckedAsync(MultilanguagePage model)
+    private async Task<SiteBuilderChangePreview> PreviewUpdateWithConflictsAsync(MultilanguagePage model)
+    {
+        var (preview, moved) = await PreviewUpdateCheckedAsync(model);
+        await CheckPublishedVersionsConflictsAsync(moved);
+
+        return preview;
+    }
+
+    private async Task<(SiteBuilderChangePreview Preview, IList<GroupedSiteBuilderPage> Moved)> PreviewUpdateCheckedAsync(MultilanguagePage model)
     {
         var root = model.CloneTyped();
         var existing = await PrepareUpdateAsync(root);
@@ -243,7 +326,8 @@ public class MultilanguagePageService(
         // the version a caller sends back to update only the root it reviewed
         preview.AddMultilanguagePage(existing, root).ETag = SiteBuilderContentVersion.CreateForMultilanguagePage(existing);
         // the save passes the shared name and the inherited settings on, as AfterSaveChangesAsync does
-        foreach (var group in await GetLanguageVersionsAsync(existing.Id))
+        var versions = await GetLanguageVersionsAsync(existing.Id);
+        foreach (var group in versions)
         {
             var updated = group.CloneTyped();
             if (MultilanguagePageInheritance.Apply(root, updated) && preview.AddPage(group, updated) is { } change)
@@ -252,7 +336,7 @@ public class MultilanguagePageService(
             }
         }
 
-        return preview;
+        return (preview, GetMovedPublishedVersions(versions, x => MultilanguagePageInheritance.Apply(root, x)));
     }
 
     /// <returns>The root as it is stored.</returns>
@@ -393,7 +477,7 @@ public class MultilanguagePageService(
         string expectedVersion, IDictionary<string, string> expectedPageVersions, CancellationToken cancellationToken = default)
     {
         // refused before the first save as the dry run tells it, then by each save under its lock
-        if (requireUnpublished && (await PreviewResetOverridesAsync(multilanguagePageId, fields, cancellationToken)).AffectsPublished)
+        if (requireUnpublished && (await PreviewResetOverridesCheckedAsync(multilanguagePageId, fields)).Preview.AffectsPublished)
         {
             throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.PublishedPageMessage);
         }
@@ -415,29 +499,33 @@ public class MultilanguagePageService(
             await CheckRootVersionAsync(root.Id, expectedVersion, cancellationToken);
         }
 
-        var resets = await ResetLanguageVersionsAsync(root, fields);
-
-        if (expectedPageVersions != null)
+        return await SaveMovingPublishedVersionsAsync(root.Id, x => MultilanguagePageInheritance.Reset(root, x, fields ?? []), async versions =>
         {
-            CheckResetVersions(resets, expectedPageVersions);
-        }
+            var resets = ResetLanguageVersions(root, versions, fields);
 
-        var changedCultureNames = new List<string>();
-        foreach (var (group, version) in resets)
-        {
-            var expectedPageVersion = expectedPageVersions == null ? null : version;
-            await SaveResetGroupAsync(group, requireUnpublished, expectedPageVersion, expectedVersion, cancellationToken);
-            changedCultureNames.Add(group.CultureName);
-        }
+            if (expectedPageVersions != null)
+            {
+                CheckResetVersions(resets, expectedPageVersions);
+            }
 
-        return changedCultureNames;
+            var changedCultureNames = new List<string>();
+            foreach (var (group, version) in resets)
+            {
+                var expectedPageVersion = expectedPageVersions == null ? null : version;
+                await SaveResetGroupAsync(group, requireUnpublished, expectedPageVersion, expectedVersion, cancellationToken);
+                changedCultureNames.Add(group.CultureName);
+            }
+
+            return changedCultureNames;
+        }, cancellationToken);
     }
 
-    private async Task<List<(GroupedSiteBuilderPage Group, string Version)>> ResetLanguageVersionsAsync(MultilanguagePage root, IList<string> fields)
+    private static List<(GroupedSiteBuilderPage Group, string Version)> ResetLanguageVersions(MultilanguagePage root, IList<GroupedSiteBuilderPage> versions,
+        IList<string> fields)
     {
         var resets = new List<(GroupedSiteBuilderPage Group, string Version)>();
 #pragma warning disable S3267 // Reset changes the group; a Where predicate should not have side effects
-        foreach (var group in await GetLanguageVersionsAsync(root.Id))
+        foreach (var group in versions)
         {
             var version = SiteBuilderContentVersion.CreateForGroupSettings(group);
             // The save derives the mask again, so the reset fields become inherited.
@@ -474,10 +562,20 @@ public class MultilanguagePageService(
     public virtual async Task<SiteBuilderChangePreview> PreviewResetOverridesAsync(string multilanguagePageId, IList<string> fields,
         CancellationToken cancellationToken = default)
     {
+        var (preview, moved) = await PreviewResetOverridesCheckedAsync(multilanguagePageId, fields);
+        await CheckPublishedVersionsConflictsAsync(moved);
+
+        return preview;
+    }
+
+    private async Task<(SiteBuilderChangePreview Preview, IList<GroupedSiteBuilderPage> Moved)> PreviewResetOverridesCheckedAsync(
+        string multilanguagePageId, IList<string> fields)
+    {
         var root = await GetRequiredAsync(multilanguagePageId);
         var preview = CreatePreview();
 
-        foreach (var group in await GetLanguageVersionsAsync(root.Id))
+        var versions = await GetLanguageVersionsAsync(root.Id);
+        foreach (var group in versions)
         {
             var reset = group.CloneTyped();
             if (MultilanguagePageInheritance.Reset(root, reset, fields ?? []))
@@ -496,7 +594,7 @@ public class MultilanguagePageService(
             preview.AddObject(ModuleConstants.ChangePreview.MultilanguagePage, root.Id, SiteBuilderContentVersion.CreateForMultilanguagePage(root));
         }
 
-        return preview;
+        return (preview, GetMovedPublishedVersions(versions, x => MultilanguagePageInheritance.Reset(root, x, fields ?? [])));
     }
 
     public virtual async Task<GroupedSiteBuilderPage> MarkUpToDateAsync(string groupId, CancellationToken cancellationToken = default)
@@ -926,7 +1024,7 @@ public class MultilanguagePageService(
         foreach (var group in groups)
         {
             var skipReason = await publishConflictService.ExecuteExclusiveAsync(group,
-                () => PublishVersionAsync(root, group.Id, expectedDraftVersions, expectedSettingsVersions, cancellationToken), cancellationToken);
+                () => PublishVersionAsync(root, group, expectedDraftVersions, expectedSettingsVersions, cancellationToken), cancellationToken);
             if (skipReason == null)
             {
                 result.ProcessedCultureNames.Add(group.CultureName);
@@ -979,22 +1077,23 @@ public class MultilanguagePageService(
         string.Equals(version?.Trim(), SiteBuilderContentVersion.CreateForGroupSettings(group), StringComparison.Ordinal);
 
     /// <summary>
-    /// Runs under the lock on the permalink of the version, so the version is reloaded: a single-page publish may have changed it meanwhile.
-    /// A version that would replace another published page is skipped: unpublishing that page is a choice the author makes when publishing
-    /// the version alone.
+    /// Runs under the lock on the permalink of <paramref name="locked"/>, so the version is reloaded: a single-page publish may have changed it
+    /// meanwhile, or a settings save moved it to where no lock is held. A version that would replace another published page is skipped:
+    /// unpublishing that page is a choice the author makes when publishing the version alone.
     /// </summary>
     /// <returns>Why the version is skipped; <c>null</c> when it is published.</returns>
-    private async Task<string> PublishVersionAsync(MultilanguagePage root, string groupId, IDictionary<string, string> expectedDraftVersions,
+    private async Task<string> PublishVersionAsync(MultilanguagePage root, GroupedSiteBuilderPage locked, IDictionary<string, string> expectedDraftVersions,
         IDictionary<string, string> expectedSettingsVersions, CancellationToken cancellationToken)
     {
-        var group = await groupedPageService.GetByIdAsync(groupId);
+        var group = await groupedPageService.GetByIdAsync(locked.Id);
         if (group == null || GroupedPagePublishing.GetDraft(group) == null)
         {
             return MultilanguagePageBatchResult.NoDraftReason;
         }
 
         // changed after the check, or its draft appeared after it
-        if (expectedSettingsVersions != null && !IsAtSettingsVersion(group, expectedSettingsVersions))
+        if (SiteBuilderPermalinkConflicts.GetPlace(group) != SiteBuilderPermalinkConflicts.GetPlace(locked) ||
+            (expectedSettingsVersions != null && !IsAtSettingsVersion(group, expectedSettingsVersions)))
         {
             return MultilanguagePageBatchResult.ChangedReason;
         }

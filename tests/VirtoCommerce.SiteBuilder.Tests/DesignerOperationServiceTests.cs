@@ -274,9 +274,255 @@ public class DesignerOperationServiceTests
         var result = await Operations().SaveAsync(request, _user, Ct);
 
         Assert.Equal((SiteBuilderOperationStatus.Conflict, SiteBuilderContentConflictException.DraftChangedMessage), (result.Status, result.Error));
+        var conflict = Assert.IsType<DesignerSaveConflict>(result.Details);
+        Assert.Equal((SiteBuilderContentConflictException.DraftChangedMessage, null), (conflict.Error, conflict.Page));
+        Assert.Empty(conflict.ThemeFiles);
         Assert.Equal(saved, _live.Files[Page("about.page-draft")]);
         Assert.Empty(_history.Records);
     }
+
+    private const string MergeBase = """{"settings":{},"content":[{"id":"a","type":"text","body":"A"},{"id":"b","type":"text","body":"B"}]}""";
+
+    [Fact]
+    public async Task SaveAsync_PageSavedMeanwhile_AnswersItsVersionAndWhatEachSideChanged()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        _pages.SeedContent("p1", MergeBase.Replace("\"B\"", "\"B theirs\""));
+        page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+
+        var result = await Operations().SaveAsync(SaveRequest(Save(page), catalog), _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Conflict, result.Status);
+        var conflict = Assert.IsType<DesignerSaveConflict>(result.Details);
+        Assert.Equal(SiteBuilderContentConflictException.SavedMeanwhileMessage, result.Error);
+        Assert.Equal(("g1", CurrentContent(), CurrentETag()), (conflict.Page.Id, conflict.Page.Content, conflict.Page.ETag));
+        Assert.Equal([("section:a", "changed", (string)null, false), ("section:b", null, "changed", false)],
+            conflict.Page.Changes.Select(x => (x.Key, x.Mine, x.Theirs, x.Conflict)));
+        Assert.Empty(conflict.ThemeFiles);
+        Assert.Equal(MergeBase.Replace("\"B\"", "\"B theirs\""), CurrentContent());
+    }
+
+    [Fact]
+    public async Task SaveAsync_PageSavedMeanwhileWithoutItsBase_AnswersItsVersionWithoutChanges()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        page.BaseContent = null;
+        _pages.SeedContent("p1", MergeBase.Replace("\"B\"", "\"B theirs\""));
+
+        var result = await Operations().SaveAsync(SaveRequest(Save(page), catalog), _user, Ct);
+
+        var conflict = Assert.IsType<DesignerSaveConflict>(result.Details);
+        Assert.Equal(CurrentETag(), conflict.Page.ETag);
+        Assert.Null(conflict.Page.Changes);
+    }
+
+    [Fact]
+    public async Task SaveAsync_MergeOfDifferentSections_SavesBothSidesChanges()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        _pages.SeedContent("p1", MergeBase.Replace("\"B\"", "\"B theirs\""));
+        page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+        page.ETag = CurrentETag();
+        var (sentContent, sentETag) = (page.Content, page.ETag);
+        var changes = Save(page);
+        changes.Merge = true;
+
+        var result = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.True(result.Value.Merged);
+        Assert.Equal(CurrentETag(), result.Value.ETag);
+        Assert.Contains("A mine", CurrentContent());
+        Assert.Contains("B theirs", CurrentContent());
+        Assert.Equal((sentContent, sentETag), (page.Content, page.ETag));
+    }
+
+    [Fact]
+    public async Task SaveAsync_MergeOfTheSameSection_IsRefusedUntilASideIsPicked()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        var theirs = MergeBase.Replace("\"A\"", "\"A theirs\"");
+        _pages.SeedContent("p1", theirs);
+        page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+        page.ETag = CurrentETag();
+        var changes = Save(page);
+        changes.Merge = true;
+
+        var refused = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+        page.Resolutions = new Dictionary<string, string> { ["section:a"] = "mine" };
+        var saved = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Conflict, refused.Status);
+        var change = Assert.Single(Assert.IsType<DesignerSaveConflict>(refused.Details).Page.Changes);
+        Assert.Equal(("section:a", true, (string)null), (change.Key, change.Conflict, change.Resolution));
+        Assert.True(saved.Succeeded, saved.Error);
+        Assert.Contains("A mine", CurrentContent());
+    }
+
+    [Fact]
+    public async Task SaveAsync_OverwriteWithTheCurrentVersion_SavesOverTheirs()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        _pages.SeedContent("p1", MergeBase.Replace("\"B\"", "\"B theirs\""));
+        page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+        var conflict = Assert.IsType<DesignerSaveConflict>((await Operations().SaveAsync(SaveRequest(Save(page), catalog), _user, Ct)).Details);
+        page.ETag = conflict.Page.ETag;
+
+        var result = await Operations().SaveAsync(SaveRequest(Save(page), catalog), _user, Ct);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.False(result.Value.Merged);
+        Assert.Equal(page.Content, CurrentContent());
+    }
+
+    [Fact]
+    public async Task SaveAsync_ThemeFileSavedMeanwhile_IsAnsweredAndMergedLikeThePage()
+    {
+        var catalog = await SaveCatalogAsync();
+        const string header = """{"content":[{"id":"h","type":"site-header","logo":"a.png"},{"id":"t","type":"text","body":"Hi"}]}""";
+        _live.Files[Theme($"{Header}-draft")] = header;
+        var eTag = ETagOf(Header);
+        var theirs = header.Replace("\"Hi\"", "\"Sale\"");
+        _live.Files[Theme($"{Header}-draft")] = theirs;
+        var file = new DesignerSaveFile { Path = Header, ETag = eTag, BaseContent = header, Content = header.Replace("a.png", "b.png") };
+        var changes = new DesignerSaveRequest { ThemeFiles = [file] };
+
+        var refused = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+        var stale = Assert.Single(Assert.IsType<DesignerSaveConflict>(refused.Details).ThemeFiles);
+        (changes.Merge, file.ETag) = (true, stale.ETag);
+        var merged = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+
+        Assert.Equal((Header, theirs), (stale.Id, stale.Content));
+        Assert.Equal(["section:h", "section:t"], stale.Changes.Select(x => x.Key));
+        Assert.True(merged.Succeeded, merged.Error);
+        Assert.True(merged.Value.Merged);
+        Assert.Contains("b.png", _live.Files[Theme($"{Header}-draft")]);
+        Assert.Contains("Sale", _live.Files[Theme($"{Header}-draft")]);
+    }
+
+    [Fact]
+    public async Task SaveAsync_MergeAfterAnotherSave_IsRefusedWithWhatEachSideChangedSinceTheBase()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        _pages.SeedContent("p1", MergeBase.Replace("\"A\"", "\"A theirs\""));
+        page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+        var told = Assert.IsType<DesignerSaveConflict>((await Operations().SaveAsync(SaveRequest(Save(page), catalog), _user, Ct)).Details);
+        var savedAgain = MergeBase.Replace("\"A\"", "\"A theirs again\"").Replace("\"B\"", "\"B theirs\"");
+        _pages.SeedContent("p1", savedAgain);
+        page.ETag = told.Page.ETag;
+        page.Resolutions = new Dictionary<string, string> { ["section:a"] = "mine" };
+        var changes = Save(page);
+        changes.Merge = true;
+
+        var result = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+
+        var conflict = Assert.IsType<DesignerSaveConflict>(result.Details);
+        Assert.Equal((CurrentETag(), savedAgain), (conflict.Page.ETag, CurrentContent()));
+        Assert.Equal([("section:a", true), ("section:b", false)], conflict.Page.Changes.Select(x => (x.Key, x.Conflict)));
+    }
+
+    [Fact]
+    public async Task SaveAsync_MergeRefusedForAFileSavedAgain_AlsoNamesThePageItMerged()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        var theirsPage = MergeBase.Replace("\"B\"", "\"B theirs\"");
+        _pages.SeedContent("p1", theirsPage);
+        page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+        page.ETag = CurrentETag();
+        const string header = """{"content":[{"id":"h","type":"site-header","logo":"a.png"},{"id":"t","type":"text","body":"Hi"}]}""";
+        _live.Files[Theme($"{Header}-draft")] = header;
+        var file = new DesignerSaveFile { Path = Header, ETag = ETagOf(Header), BaseContent = header, Content = header.Replace("a.png", "b.png") };
+        var savedAgain = header.Replace("\"Hi\"", "\"Sale\"");
+        _live.Files[Theme($"{Header}-draft")] = savedAgain;
+        var changes = new DesignerSaveRequest { Page = page, ThemeFiles = [file], Merge = true };
+
+        var result = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+
+        var conflict = Assert.IsType<DesignerSaveConflict>(result.Details);
+        Assert.Equal((CurrentETag(), theirsPage), (conflict.Page.ETag, conflict.Page.Content));
+        Assert.Equal(["section:a", "section:b"], conflict.Page.Changes.Select(x => x.Key));
+        var stale = Assert.Single(conflict.ThemeFiles);
+        Assert.Equal(ETagOf(Header), stale.ETag);
+        Assert.Equal(["section:h", "section:t"], stale.Changes.Select(x => x.Key));
+        Assert.Equal((theirsPage, savedAgain), (CurrentContent(), _live.Files[Theme($"{Header}-draft")]));
+    }
+
+    [Fact]
+    public async Task SaveAsync_MergeThatTakesTheirInvalidSection_IsCheckedAgainAndRefused()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        var theirs = MergeBase.Replace("""{"id":"b","type":"text","body":"B"}""", """{"id":"b","body":"B theirs"}""");
+        _pages.SeedContent("p1", theirs);
+        page.Content = MergeBase.Replace("\"A\"", "\"A mine\"");
+        page.ETag = CurrentETag();
+        var changes = Save(page);
+        changes.Merge = true;
+
+        var result = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+        Assert.Equal(theirs, CurrentContent());
+    }
+
+    [Fact]
+    public async Task SaveAsync_MergeOfAFileOutsideTheStoresTheme_IsRefusedWithoutReadingIt()
+    {
+        var catalog = await SaveCatalogAsync();
+        const string path = "other/sections/header-group.json";
+        _live.Files[Theme(path)] = HeaderFile.Replace("site-header", "theirs-header");
+        var file = new DesignerSaveFile { Path = path, ETag = ETagOf(Header), BaseContent = HeaderFile, Content = HeaderFile.Replace("site-header", "mine-header") };
+
+        var result = await Operations().SaveAsync(SaveRequest(new DesignerSaveRequest { ThemeFiles = [file], Merge = true }, catalog), _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+        Assert.Null(result.Details);
+    }
+
+    [Fact]
+    public async Task SaveAsync_MergeWithoutAPageVersion_AsksForIt()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        page.ETag = null;
+        var changes = Save(page);
+        changes.Merge = true;
+
+        var result = await Operations().SaveAsync(SaveRequest(changes, catalog), _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.VersionRequired, result.Status);
+    }
+
+    [Fact]
+    public async Task SaveAsync_ResolutionThatIsNotASide_IsInvalid()
+    {
+        var catalog = await SaveCatalogAsync();
+        var page = SeedPage(MergeBase);
+        page.Resolutions = new Dictionary<string, string> { ["section:a"] = "MINE" };
+
+        var result = await Operations().SaveAsync(SaveRequest(Save(page), catalog), _user, Ct);
+
+        Assert.Equal(SiteBuilderOperationStatus.Invalid, result.Status);
+    }
+
+    private DesignerSavePage SeedPage(string content)
+    {
+        _pages.SeedContent("p1", content);
+        return new DesignerSavePage { GroupId = "g1", ETag = CurrentETag(), BaseContent = content, Content = content };
+    }
+
+    private string CurrentContent() =>
+        _pages.LoadGroupContentAsync(_pages.GetByIdAsync("g1").GetAwaiter().GetResult(), cancellationToken: Ct).GetAwaiter().GetResult().Content;
+
+    private string CurrentETag() =>
+        _pages.LoadGroupContentAsync(_pages.GetByIdAsync("g1").GetAwaiter().GetResult(), cancellationToken: Ct).GetAwaiter().GetResult().ETag;
 
     [Fact]
     public async Task SaveAsync_DryRunOfContentThatCanRunScript_IsInvalidAsTheSaveIs()
