@@ -142,7 +142,7 @@ namespace VirtoCommerce.SiteBuilder.Web
                     $"ConnectionStrings:{ModuleInfo.Id}"));
             }
 
-            AddPageBuilderSettingsOverrides(serviceCollection);
+            serviceCollection.AddSingleton<ISettingsOverrideProvider, PageBuilderSettingsOverrideProvider>();
             _pageBuilderConfigurationKeys.AddRange(GetPageBuilderSettingsOverrideKeys(Configuration));
 
             serviceCollection.AddTransient<IGitHubConnectionService, GitHubConnectionService>();
@@ -244,32 +244,6 @@ namespace VirtoCommerce.SiteBuilder.Web
 
                 return section;
             }
-        }
-
-        /// <summary>
-        /// Wraps the platform's settings override provider, so a setting forced in configuration under its Page Builder
-        /// name still applies. The registration it wraps is kept as it is: another module's provider included.
-        /// </summary>
-        internal static void AddPageBuilderSettingsOverrides(IServiceCollection serviceCollection)
-        {
-            var registration = serviceCollection.LastOrDefault(x => x.ServiceType == typeof(ISettingsOverrideProvider) && !x.IsKeyedService);
-            if (registration == null)
-            {
-                return;
-            }
-
-            serviceCollection.Remove(registration);
-            serviceCollection.Add(new ServiceDescriptor(
-                typeof(ISettingsOverrideProvider),
-                provider => new PageBuilderSettingsOverrideProvider(CreateSettingsOverrideProvider(provider, registration)),
-                registration.Lifetime));
-        }
-
-        private static ISettingsOverrideProvider CreateSettingsOverrideProvider(IServiceProvider provider, ServiceDescriptor registration)
-        {
-            return (ISettingsOverrideProvider)(registration.ImplementationInstance
-                ?? registration.ImplementationFactory?.Invoke(provider)
-                ?? ActivatorUtilities.CreateInstance(provider, registration.ImplementationType));
         }
 
         /// <summary>

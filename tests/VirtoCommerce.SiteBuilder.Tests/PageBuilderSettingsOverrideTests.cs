@@ -1,9 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using VirtoCommerce.Platform.Core.Settings;
-using VirtoCommerce.Platform.Data.Settings;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Web;
 using Xunit;
@@ -79,27 +77,6 @@ public class PageBuilderSettingsOverrideTests
     }
 
     [Fact]
-    public void AddPageBuilderSettingsOverrides_WrapsThePlatformProvider()
-    {
-        var configuration = Build(new()
-        {
-            [$"{Root}:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.OzAgentUrl"] = "https://oz.example.com",
-        });
-        var services = new ServiceCollection();
-        services.AddSingleton<IConfiguration>(configuration);
-        services.AddSingleton<ISettingsOverrideProvider, ConfigurationSettingsOverrideProvider>();
-
-        Module.AddPageBuilderSettingsOverrides(services);
-        Module.AddPageBuilderSettingsOverrides(new ServiceCollection());
-
-        var provider = services.BuildServiceProvider().GetRequiredService<ISettingsOverrideProvider>();
-        Assert.IsType<PageBuilderSettingsOverrideProvider>(provider);
-        Assert.True(provider.TryGetCurrentValue(General.OzAgentUrl, null, null, out var value));
-        Assert.Equal("https://oz.example.com", value);
-        Assert.Single(services, x => x.ServiceType == typeof(ISettingsOverrideProvider));
-    }
-
-    [Fact]
     public void GetPageBuilderSettingsOverrideKeys_ListsOnlyTheOnesInUse()
     {
         var configuration = Build(new()
@@ -125,7 +102,7 @@ public class PageBuilderSettingsOverrideTests
 
     private static PageBuilderSettingsOverrideProvider CreateProvider(Dictionary<string, string> values)
     {
-        return new PageBuilderSettingsOverrideProvider(new ConfigurationSettingsOverrideProvider(Build(values)));
+        return new PageBuilderSettingsOverrideProvider(Build(values));
     }
 
     private static IConfigurationRoot Build(Dictionary<string, string> values)
