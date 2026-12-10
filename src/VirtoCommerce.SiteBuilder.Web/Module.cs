@@ -142,6 +142,9 @@ namespace VirtoCommerce.SiteBuilder.Web
                     $"ConnectionStrings:{ModuleInfo.Id}"));
             }
 
+            AddPageBuilderSettingsOverrides(serviceCollection);
+            _pageBuilderConfigurationKeys.AddRange(GetPageBuilderSettingsOverrideKeys(Configuration));
+
             serviceCollection.AddTransient<IGitHubConnectionService, GitHubConnectionService>();
             serviceCollection.AddTransient<IGitHubApiClient, GitHubApiClient>();
             serviceCollection.AddTransient<GitHubAuthHandler>();
@@ -240,6 +243,64 @@ namespace VirtoCommerce.SiteBuilder.Web
                 }
 
                 return section;
+            }
+        }
+
+        /// <summary>
+        /// Wraps the platform's settings override provider, so a setting forced in configuration under its Page Builder
+        /// name still applies. The registration it wraps is kept as it is: another module's provider included.
+        /// </summary>
+        internal static void AddPageBuilderSettingsOverrides(IServiceCollection serviceCollection)
+        {
+            var registration = serviceCollection.LastOrDefault(x => x.ServiceType == typeof(ISettingsOverrideProvider) && !x.IsKeyedService);
+            if (registration == null)
+            {
+                return;
+            }
+
+            serviceCollection.Remove(registration);
+            serviceCollection.Add(new ServiceDescriptor(
+                typeof(ISettingsOverrideProvider),
+                provider => new PageBuilderSettingsOverrideProvider(CreateSettingsOverrideProvider(provider, registration)),
+                registration.Lifetime));
+        }
+
+        private static ISettingsOverrideProvider CreateSettingsOverrideProvider(IServiceProvider provider, ServiceDescriptor registration)
+        {
+            return (ISettingsOverrideProvider)(registration.ImplementationInstance
+                ?? registration.ImplementationFactory?.Invoke(provider)
+                ?? ActivatorUtilities.CreateInstance(provider, registration.ImplementationType));
+        }
+
+        /// <summary>
+        /// The overrides under a Page Builder setting name that apply because the Site Builder name has none, for the
+        /// startup warning. Virto Cloud writes a setting name with underscores in place of dots; both forms are found.
+        /// </summary>
+        internal static IEnumerable<RenamedConfigurationKey> GetPageBuilderSettingsOverrideKeys(IConfiguration configuration)
+        {
+            const string root = "VirtoCommerce:Settings:Override";
+
+            var siteBuilderNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (siteBuilderName, pageBuilderName) in PageBuilderSettingsOverrideProvider.PageBuilderNames)
+            {
+                siteBuilderNames[pageBuilderName] = siteBuilderName;
+                siteBuilderNames[pageBuilderName.Replace('.', '_')] = siteBuilderName.Replace('.', '_');
+            }
+
+            return configuration.GetSection(root).AsEnumerable()
+                .Select(x => x.Key.Split(ConfigurationPath.KeyDelimiter))
+                .Select(segments => Array.FindIndex(segments, x => siteBuilderNames.ContainsKey(x)) is var index and >= 0
+                    ? new RenamedConfigurationKey(
+                        ConfigurationPath.Combine(segments[..(index + 1)]),
+                        ConfigurationPath.Combine([.. segments[..index], siteBuilderNames[segments[index]]]))
+                    : null)
+                .Where(x => x != null && !HasContent(configuration.GetSection(x.SiteBuilderKey)))
+                .Distinct()
+                .ToList();
+
+            static bool HasContent(IConfigurationSection section)
+            {
+                return !string.IsNullOrEmpty(section.Value) || section.GetChildren().Any();
             }
         }
 
