@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { computed, getCurrentInstance, readonly, ref, type Ref } from "vue";
+import { computed, getCurrentInstance, nextTick, reactive, readonly, ref, toValue, type MaybeRefOrGetter, type Ref } from "vue";
 
 export const notification = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), remove: vi.fn(), update: vi.fn(), clearAll: vi.fn() };
 
@@ -80,6 +80,30 @@ export function useAsync<Payload = void, Result = void>(
 }
 export const useLoading = (...flags: { readonly value: boolean }[]) => computed(() => flags.some((x) => x.value));
 
+export function useDataTablePagination(options: { pageSize: number; totalCount: MaybeRefOrGetter<number>; onPageChange?: (state: { page: number; skip: number }) => void }) {
+  const currentPage = ref(1);
+  const skip = computed(() => (currentPage.value - 1) * options.pageSize);
+  return reactive({
+    currentPage,
+    skip,
+    pageSize: options.pageSize,
+    pages: computed(() => Math.ceil(toValue(options.totalCount) / options.pageSize)),
+    totalCount: computed(() => toValue(options.totalCount)),
+    goToPage: (page: number) => {
+      currentPage.value = page;
+      options.onPageChange?.({ page, skip: skip.value });
+    },
+    setPage: (page: number) => (currentPage.value = page),
+    reset: () => (currentPage.value = 1),
+  });
+}
+
+// As the framework's: focus is moved only when nothing holds it once the DOM is patched.
+export const focusIfLoose = (target: () => HTMLElement | null | undefined) =>
+  void nextTick(() => {
+    if (document.activeElement === document.body) target()?.focus();
+  });
+
 export const popup = { confirm: true, showConfirmation: vi.fn(async (_message: string | Ref<string>, _options?: { html?: boolean }) => popup.confirm) };
 export const usePopup = () => ({ showConfirmation: popup.showConfirmation });
 
@@ -140,6 +164,8 @@ export function useBlade() {
 export const useBladeStack = () => ({ blades: ref([]), closeChildren: vi.fn() });
 export const useBeforeUnload = vi.fn();
 export const useResponsive = () => ({ isMobile: ref(false) });
+export const signedIn = ref<{ id: string; userName: string } | undefined>({ id: "user-1", userName: "admin" });
+export const useUser = () => ({ user: computed(() => signedIn.value) });
 
 const MODIFIERS = ["mod", "ctrl", "meta", "alt", "shift"];
 const hotkeyOf = (modifiers: Record<string, boolean>): unknown =>
@@ -174,4 +200,5 @@ export function resetVcShell() {
   blade.addBanner.mockClear();
   blade.removeBanner.mockClear();
   useBeforeUnload.mockReset();
+  signedIn.value = { id: "user-1", userName: "admin" };
 }

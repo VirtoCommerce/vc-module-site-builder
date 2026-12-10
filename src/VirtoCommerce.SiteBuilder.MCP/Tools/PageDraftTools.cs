@@ -80,7 +80,7 @@ public class PageDraftTools(
         var current = await PageEditSources.LoadDraftAsync(pageContentService, group, cancellationToken);
         if (!IsVersion(version_token, current.ETag))
         {
-            throw StaleVersion(page_id);
+            throw StaleVersion(page_id, current: (current.ETag, PageDocumentEditor.Read(current.Content)?.Sections));
         }
 
         var editor = PageDocumentEditor.Read(current.Content)
@@ -146,7 +146,7 @@ public class PageDraftTools(
         var version = FilePages.VersionOf(current);
         if (!IsVersion(versionToken, version))
         {
-            throw StaleVersion(page.PageId, page.StoreId);
+            throw StaleVersion(page.PageId, page.StoreId, (version, PageDocumentEditor.Read(current, PageDocumentKind.FilePage)?.Sections));
         }
 
         var editor = PageDocumentEditor.Read(current, PageDocumentKind.FilePage)
@@ -364,9 +364,10 @@ public class PageDraftTools(
         }
     }
 
-    private static McpException StaleVersion(string pageId, string storeId = null) =>
+    private static McpException StaleVersion(string pageId, string storeId = null, (string Token, JsonArray Sections)? current = null) =>
         new($"Page '{pageId}' changed since you read it, or version_token is not its version. Read it again with " +
-            $"search_site_pages (page_id{(storeId == null ? string.Empty : $" and store_id '{storeId}'")}) and make the edit on that content with its version_token.");
+            $"search_site_pages (page_id{(storeId == null ? string.Empty : $" and store_id '{storeId}'")}) and make the edit on that content with its version_token." +
+            (current == null ? string.Empty : StaleVersions.Describe(current.Value.Token, current.Value.Sections)));
 }
 
 public sealed class PageDraftEdit : McpChangePreview

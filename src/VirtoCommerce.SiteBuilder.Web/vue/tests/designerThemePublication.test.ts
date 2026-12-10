@@ -41,12 +41,13 @@ test("hasThemeDraft matches a file as saves name it to the status's path in the 
   assert.equal(hasThemeDraft(undefined, "default", "default/sections/header-group.json"), false);
 });
 
-test("templateStatus: changed while the template has a draft, unpublished before the theme's first publication", () => {
+test("templateStatus: changed while the template has a draft, published while it has a live file, the theme published or not", () => {
   const path = "default/templates/product.json";
 
   assert.deepEqual(templateStatus(status(["templates/product.json"], 4), "default", path), { published: true, hasChanges: true });
   assert.deepEqual(templateStatus(status(["sections/header-group.json"], 4), "default", path), { published: true, hasChanges: false });
-  assert.deepEqual(templateStatus(status(["templates/product.json"]), "default", path), { published: false, hasChanges: true });
+  assert.deepEqual(templateStatus(status(["templates/product.json"]), "default", path), { published: true, hasChanges: true });
+  assert.deepEqual(templateStatus({ drafts: ["templates/product.json"], newDrafts: ["templates/product.json"] }, "default", path), { published: false, hasChanges: true });
   assert.deepEqual(templateStatus(undefined, "default", path), { published: true, hasChanges: false });
 });
 

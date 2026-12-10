@@ -5,8 +5,9 @@ template rules, every template, the header and footer groups, the brand, the pal
 and the address of the store's asset library, with texts in one language.
 The storefront does not read theme files from `/cms-content`.
 
-The first read of a store publishes a first snapshot from the theme's live files; when they fail the shape check, there
-is none, and the read fails with the validation errors until a publication succeeds.
+Until the store's theme is first published, a read answers from the theme's live files without publishing them: the
+request may be anonymous, so it writes nothing. The answer carries publication `0`; when the live files fail the shape check,
+the read fails with the validation errors, kept as long as a snapshot is cached or until a publication succeeds.
 
 ## Theme files
 
@@ -87,8 +88,8 @@ A draft and its live file hold the same content from step 4 on, so the version t
 draft, else the live file) does not change across a publication.
 
 A pointer that exists but is not valid JSON (a write cut off on a file system) is read as the highest complete
-publication: the highest one whose record is whole. When none is, the server publishes the live files again, as on
-the first request.
+publication: the highest one whose record is whole. When none is, the read answers from the live files, as before the
+first publication.
 
 To go back to an earlier theme, the editor restores its version from the history and publishes it. The header, the
 footer and the rules are published this way only, not through the Content module's publishing endpoint. Publishing a
@@ -258,7 +259,7 @@ interface ThemeSnapshot {
   theme: string;
   /** the language of the texts */
   cultureName: string;
-  /** the hash of the section schema catalog the publication was validated against; null for the first publication, which names no catalog */
+  /** the hash of the section schema catalog the publication was validated against; null for the snapshot of the live files (publication 0), which names no catalog */
   catalogHash: string | null;
   rules: TemplateRules;
   /** every template of the theme, by key */
@@ -306,7 +307,7 @@ interface SectionGroup {
 The storefront renders only section types it registered, and the custom section types of the snapshot, and passes a
 section only the settings its schema declares.
 A snapshot never holds a shared component (`componentRef`): shared components are page content. A publication refuses a
-theme file that places one; the first publication, from the live files, leaves it out. The header group holds
+theme file that places one; the snapshot of the live files leaves it out. The header group holds
 `site-header` and the announcement bar, the footer group holds `site-footer`; neither has a logo setting of its own:
 they show the brand's logos.
 
@@ -554,8 +555,8 @@ take it.
   A publication records the hash in the snapshot; one that names none is refused. A designer Save with theme files
   that names none is refused (400 `{ error }`); `api/site-builder/save` that names none is not checked against a
   catalog: it checks only what can run script, the [custom section types](custom-sections.md#validation) it writes,
-  which may then use no kit tag or behavior, and that a header or footer group places none. The first publication, from
-  the live files, names none and checks the shape only, but for the custom section types: it checks them against the
+  which may then use no kit tag or behavior, and that a header or footer group places none. The snapshot of the live files, answered
+  before the first publication, names none and checks the shape only, but for the custom section types: it checks them against the
   store's current catalog and leaves out those that fail. It finds the menus through the store's current catalog, when
   there is one.
 - The fields with a closed set of values, checked in sections and blocks and in the rows of their `list` and `object`

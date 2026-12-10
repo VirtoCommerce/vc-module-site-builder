@@ -57,8 +57,14 @@ public class EndpointPermissionsTests
         [(typeof(MultilanguagePageController), nameof(MultilanguagePageController.Clone))] = Permissions.Create,
         [(typeof(MultilanguagePageController), nameof(MultilanguagePageController.PublishAll))] = Permissions.Publish,
         [(typeof(MultilanguagePageController), nameof(MultilanguagePageController.ArchiveAll))] = Permissions.Delete,
+        // the read permission of these two, like all the others, is checked with the store in the operation
+        [(typeof(PageSettingsMigrationController), nameof(PageSettingsMigrationController.GetStatus))] = NoPolicy,
+        [(typeof(PageSettingsMigrationController), nameof(PageSettingsMigrationController.SearchDocuments))] = NoPolicy,
+        [(typeof(PageSettingsMigrationController), nameof(PageSettingsMigrationController.Start))] = $"{Permissions.Update} + {Permissions.Publish}",
+        [(typeof(PageSettingsMigrationController), nameof(PageSettingsMigrationController.Rollback))] = $"{Permissions.Update} + {Permissions.Publish}",
         // builder:preview-as can be scoped to the store, so the action checks it; the store's preview users are checked there too.
         [(typeof(PreviewAuthController), nameof(PreviewAuthController.CreateCode))] = NoPolicy,
+        [(typeof(PreviewAuthController), nameof(PreviewAuthController.CreatePageLink))] = NoPolicy,
         [(typeof(SiteBuilderAssetsController), nameof(SiteBuilderAssetsController.Search))] = PlatformPermissions.AssetRead,
         [(typeof(SiteBuilderAssetsController), nameof(SiteBuilderAssetsController.SearchReferences))] = NoPolicy,
         [(typeof(SiteBuilderPageController), nameof(SiteBuilderPageController.SearchGroups))] = NoPolicy,

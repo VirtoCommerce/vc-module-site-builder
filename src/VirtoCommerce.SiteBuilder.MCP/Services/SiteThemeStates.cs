@@ -58,7 +58,7 @@ public class SiteThemeStates(
 
         if (status.Value.Publication == null)
         {
-            overview.Notes.Add("The theme was never published: the storefront shows its own defaults until publish_theme runs.");
+            overview.Notes.Add("The theme was never published: the storefront shows its live files, without drafts, until publish_theme runs.");
         }
 
         if (full)

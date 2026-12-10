@@ -24,5 +24,12 @@ public class DesignerSaveRequestValidator : AbstractValidator<DesignerSaveReques
         RuleFor(x => x.Page.Content)
             .PageEnvelope()
             .When(x => !string.IsNullOrEmpty(x.Page?.GroupId));
+
+        RuleFor(x => x)
+            .Must(x => AreSides(x.Page?.Resolutions) && x.ThemeFiles?.All(file => AreSides(file?.Resolutions)) != false)
+            .WithMessage($"A resolution is \"{ContentMergeSides.Mine}\" or \"{ContentMergeSides.Theirs}\".");
     }
+
+    private static bool AreSides(IDictionary<string, string> resolutions) =>
+        resolutions?.Values.All(x => x is ContentMergeSides.Mine or ContentMergeSides.Theirs) != false;
 }

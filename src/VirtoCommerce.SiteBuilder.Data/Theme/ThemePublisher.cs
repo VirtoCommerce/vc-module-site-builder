@@ -101,26 +101,20 @@ public class ThemePublisher(
         return result;
     }
 
-    public virtual Task<int> PublishFirstAsync(string storeId, CancellationToken cancellationToken = default)
+    public virtual async Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        return distributedLock.ExecuteAsync(
-            ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
-            {
-                var storage = await themeStorageFactory.OpenAsync(storeId);
-                if (await storage.GetCurrentPublicationAsync() is { } publication)
-                {
-                    return publication;
-                }
+        var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
+        var storage = await themeStorageFactory.OpenAsync(storeId);
 
-                // Live files may predate the storefront schemas, so only their shape is validated.
-                var currentCatalog = await schemaCatalogService.GetAsync(storeId, hash: null, lockToken);
-                var catalog = currentCatalog == null ? null : ThemeJson.ParseObject(currentCatalog);
-                var result = await PublishUnderLockAsync(storeId, catalog, catalogHash: null, includeDrafts: false, expectedVersions: null, lockToken, cancellationToken);
+        // read without the theme lock: nothing is written, and a publication meanwhile resets the cache the snapshot is kept in
+        var catalog = await GetCurrentCatalogAsync(storeId, cancellationToken);
+        var source = await GetThemeSourceAsync(storage, includeDrafts: false);
+        // Live files may predate the storefront schemas, so only their shape is validated.
+        CheckThemeSource(storeId, source, catalog, catalogHash: null, includeDrafts: false);
 
-                return result.Publication;
-            },
-            cancellationToken: cancellationToken);
+        var languages = store.Languages?.ToList() ?? [];
+        return themeSnapshotBuilder.Build(source, catalog, catalogHash: null, languages, store.GetThemeDefaultLanguage(), ThemeSnapshot.UnpublishedPublication,
+            DateTime.UtcNow);
     }
 
     public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
@@ -178,23 +172,7 @@ public class ThemePublisher(
         var source = await GetThemeSourceAsync(storage, includeDrafts);
         // before the drafts are sanitized: a version is of the draft as it is stored
         CheckDraftVersions(expectedVersions, GetDraftVersions(storeId, storage, source));
-        var validationCatalog = catalogHash == null ? null : catalog;
-        if (catalogHash == null)
-        {
-            LeaveOutFailingCustomSections(storeId, source, catalog);
-        }
-
-        // a first publication has left out what fails, so a second pass, whose verdict could differ, would only fail it
-        IList<string> customSectionErrors = catalogHash == null ? [] : ValidateCustomSections(source, catalog);
-
-        var errors = ValidateThemeSource(source, validationCatalog, includeDrafts)
-            .Concat(customSectionErrors)
-            .Concat(await ValidateDeletedTemplatesAsync(storeId, source, cancellationToken))
-            .ToList();
-        if (errors.Count > 0)
-        {
-            throw new ThemeValidationException([.. errors]);
-        }
+        CheckThemeSource(storeId, source, catalog, catalogHash, includeDrafts, await ValidateDeletedTemplatesAsync(storeId, source, cancellationToken));
 
         var languages = store.Languages?.ToList() ?? [];
         var defaultLanguage = store.GetThemeDefaultLanguage();
@@ -230,6 +208,8 @@ public class ThemePublisher(
                 await RemovePublicationAsync(storeId, storage, publication);
             }
 
+            // a store with no publication yet is answered from its live files, which a read may have caught half written
+            ThemeSnapshotCacheRegion.ExpireTokenForKey(storeId, propagate: true);
             throw;
         }
 
@@ -243,6 +223,30 @@ public class ThemePublisher(
         return result;
     }
 
+    /// <summary>Without a catalog hash, as for the live files, the custom sections that fail are left out of <paramref name="source"/>.</summary>
+    /// <exception cref="ThemeValidationException">The source fails the checks.</exception>
+    private void CheckThemeSource(string storeId, ThemeSource source, JObject catalog, string catalogHash, bool includeDrafts,
+        IList<string> deletedTemplateErrors = null)
+    {
+        var validationCatalog = catalogHash == null ? null : catalog;
+        if (catalogHash == null)
+        {
+            LeaveOutFailingCustomSections(storeId, source, catalog);
+        }
+
+        // the live files have left out what fails, so a second pass, whose verdict could differ, would only fail it
+        IList<string> customSectionErrors = catalogHash == null ? [] : ValidateCustomSections(source, catalog);
+
+        var errors = ValidateThemeSource(source, validationCatalog, includeDrafts)
+            .Concat(customSectionErrors)
+            .Concat(deletedTemplateErrors ?? [])
+            .ToList();
+        if (errors.Count > 0)
+        {
+            throw new ThemeValidationException([.. errors]);
+        }
+    }
+
     /// <summary>Also sanitizes the HTML of the files, see <see cref="GuardThemeSource"/>.</summary>
     protected virtual IList<string> ValidateThemeSource(ThemeSource source, JObject catalog, bool includeDrafts)
     {
@@ -250,8 +254,8 @@ public class ThemePublisher(
         var errors = GuardThemeSource(source, themeCatalog)
             .Concat(themeValidator.Validate(source, catalog));
 
-        // A palette is refused when it is published: a live palette that fails stays live whatever else is published, and a first
-        // publication puts the live files out as they are.
+        // A palette is refused when it is published: a live palette that fails stays live whatever else is published, as it is in the
+        // snapshot of the live files.
         return (includeDrafts && HasPaletteDraft(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
             .Concat(includeDrafts ? ValidateSectionColors(source) : [])
             .ToList();
@@ -285,9 +289,9 @@ public class ThemePublisher(
         ThemeCustomSections.GetErrors(customSectionValidator.ValidateTypes(source.CustomSections, source.CustomSections.Keys, catalog)).ToList();
 
     /// <summary>
-    /// A first publication puts the live files out as they are, and a failure keeps the store's storefront from any theme: a custom section
-    /// type that is not JSON, fails against the current catalog or the content guard, or uses the kit when there is none, is left out, as a
-    /// shared component is, and so are the largest types until the rest fit the size and the count the snapshot carries.
+    /// The snapshot of the live files answers the storefront before a first publication, and a failure keeps the storefront from any theme:
+    /// a custom section type that is not JSON, fails against the current catalog or the content guard, or uses the kit when there is none, is
+    /// left out, as a shared component is, and so are the largest types until the rest fit the size and the count the snapshot carries.
     /// </summary>
     protected virtual void LeaveOutFailingCustomSections(string storeId, ThemeSource source, JObject catalog)
     {
@@ -533,6 +537,13 @@ public class ThemePublisher(
         }
 
         return errors;
+    }
+
+    private async Task<JObject> GetCurrentCatalogAsync(string storeId, CancellationToken cancellationToken)
+    {
+        var catalog = await schemaCatalogService.GetAsync(storeId, hash: null, cancellationToken);
+
+        return catalog == null ? null : ThemeJson.ParseObject(catalog);
     }
 
     protected virtual async Task<JObject> GetCatalogAsync(string storeId, string catalogHash, CancellationToken cancellationToken)

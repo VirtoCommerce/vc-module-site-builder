@@ -4,6 +4,8 @@ public sealed class SiteBuilderContentConflictException(string message) : Except
 {
     public const string ThemeFileMessage = "A theme file was saved by someone else since it was read.";
 
+    public const string SavedMeanwhileMessage = "Someone else saved the page or a theme file since it was read: merge the changes, save over theirs or load their version.";
+
     public const string ThemeDraftsMessage = "The theme's drafts changed since they were reviewed: review them again before publishing.";
 
     public const string PageChangedMessage = "The page changed since it was reviewed: review it again.";
