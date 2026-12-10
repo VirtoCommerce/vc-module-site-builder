@@ -110,7 +110,7 @@ These headers are set where the storefront is served, not in vc-frontend: the we
 
 ### The log says the configuration forces Page Builder settings
 
-After Step 2, the platform log may say *"The configuration forces Page Builder settings, which do not apply to Site Builder: …"*, followed by each key and the key to rename it to. These are settings forced in configuration under `VirtoCommerce:Settings:Override`. The platform finds them by the setting's name, and Site Builder's settings have new names, so these values are not applied until you rename the keys:
+After Step 2, the platform log may say *"The configuration forces Page Builder settings, which do not apply to Site Builder: …"*, followed by each key and the key to rename it to. These are settings forced in configuration under `VirtoCommerce:Settings:Override`, which the back office shows as read-only; values saved in the back office are copied for you in Step 2 and are not concerned. The platform finds them by the setting's name, and Site Builder's settings have new names, so these values are not applied until you rename the keys:
 
 | Old setting name | New setting name |
 |---|---|
