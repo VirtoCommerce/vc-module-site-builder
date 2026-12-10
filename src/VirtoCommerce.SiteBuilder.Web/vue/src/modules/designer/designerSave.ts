@@ -1,9 +1,17 @@
 import type { DesignerDiscardRequest, DesignerSaveRequest } from "../../api_client/virtocommerce.sitebuilder";
 import type { ThemePart } from "./history";
 
-export type DesignerSavePage = { groupId: string; eTag: string; content: unknown } | { path: string; type: string; content: unknown };
+/** `base` is the content the edit started from: with it, a save refused for a version saved meanwhile tells what each side changed, and a merge is possible. */
+export interface MergeArgs {
+  base?: unknown;
+  resolutions?: Record<string, MergeSide>;
+}
 
-export interface DesignerSaveFile {
+export type MergeSide = "mine" | "theirs";
+
+export type DesignerSavePage = ({ groupId: string; eTag: string; content: unknown } | { path: string; type: string; content: unknown }) & MergeArgs;
+
+export interface DesignerSaveFile extends MergeArgs {
   path: string;
   eTag: string;
   content: unknown;
@@ -31,10 +39,20 @@ export function designerSaveUrl(storeId: string, catalogHash?: string) {
 // Sent as text because the server saves the bytes as they are and the history identifies the published version by them.
 const text = (content: unknown) => JSON.stringify(content, null, 2);
 
-export function designerSaveBody(save: { page?: DesignerSavePage; themeFiles: DesignerSaveFile[] }): DesignerSaveRequest {
+const mergeArgs = ({ base, resolutions }: MergeArgs) => ({
+  ...(base !== undefined ? { baseContent: text(base) } : {}),
+  ...(resolutions && Object.keys(resolutions).length ? { resolutions } : {}),
+});
+
+function pageBody({ base, resolutions, ...page }: DesignerSavePage) {
+  return { ...page, content: text(page.content), ...mergeArgs({ base, resolutions }) };
+}
+
+export function designerSaveBody(save: { page?: DesignerSavePage; themeFiles: DesignerSaveFile[]; merge?: boolean }): DesignerSaveRequest {
   return {
-    page: save.page && { ...save.page, content: text(save.page.content) },
-    themeFiles: save.themeFiles.map((x) => ({ path: x.path, eTag: x.eTag, content: text(x.content) })),
+    page: save.page && pageBody(save.page),
+    themeFiles: save.themeFiles.map((x) => ({ path: x.path, eTag: x.eTag, content: text(x.content), ...mergeArgs(x) })),
+    ...(save.merge ? { merge: true } : {}),
   };
 }
 

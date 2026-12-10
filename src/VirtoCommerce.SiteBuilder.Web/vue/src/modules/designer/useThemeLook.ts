@@ -4,7 +4,7 @@ import type { PendingThemeFile } from "./designerSave";
 import { THEME_FILES } from "./history";
 import { clone, isRecord } from "./json";
 import type { ColorScheme } from "./previewMessages";
-import { LOOK_FILES, brandFile, lookDraft, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
+import { LOOK_FILES, brandFile, lookDraft, lookFileContent, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
 import { undoStep, withGenerated, withStep, type GeneratedPalettes, type PaletteStep } from "./paletteContrast";
 
 const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {} });
@@ -88,7 +88,7 @@ export function useThemeLook() {
     const sent = clone(look.value);
     return lookFiles(at.theme, sent, saved.value).map(({ part, file }) => ({
       part: LOOK_FILES[part],
-      file: { ...file, eTag: eTags[file.path] ?? "" },
+      file: { ...file, eTag: eTags[file.path] ?? "", base: lookFileContent(saved.value, part) },
       // What was sent, part by part, so that an edit made while it was on its way stays unsaved.
       saved: (eTag?: string) => {
         saved.value = { ...saved.value, [part]: sent[part] };
