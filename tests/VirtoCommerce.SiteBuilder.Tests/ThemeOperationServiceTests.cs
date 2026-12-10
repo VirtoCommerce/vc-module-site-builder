@@ -261,26 +261,25 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
-    public async Task PublishFirstAsync_LiveStylesThatFail_GoOutAsTheyAre()
+    public async Task BuildUnpublishedAsync_LiveStylesThatFail_GoOutAsTheyAre()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
         _storage.Files[Theme("default/config/styles.json")] = FailingStyles;
 
-        await Publisher().PublishFirstAsync(StoreId, Ct);
+        var snapshot = await Publisher().BuildUnpublishedAsync(StoreId, Ct);
 
-        Assert.Contains("old.example", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+        Assert.Contains("old.example", snapshot.Files["en-US"]);
     }
 
     [Fact]
-    public async Task PublishFirstAsync_StylesThatAreNotJson_AreLeftOut_AndTheThemeIsPublished()
+    public async Task BuildUnpublishedAsync_StylesThatAreNotJson_AreLeftOut()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
         _storage.Files[Theme("default/config/styles.json")] = "{ \"fonts\": [";
 
-        await Publisher().PublishFirstAsync(StoreId, Ct);
+        var snapshot = await Publisher().BuildUnpublishedAsync(StoreId, Ct);
 
-        Assert.True(_storage.Files.ContainsKey(Theme(Pointer)));
-        Assert.DoesNotContain("\"styles\"", _storage.Files[Theme("default/snapshots/1/en-US.json")]);
+        Assert.DoesNotContain("\"styles\"", snapshot.Files["en-US"]);
     }
 
     // the address of an asset library the store had before
