@@ -343,6 +343,12 @@ Schemas are data, never code.
   (`previewMessage.templateKey` names the template). The designer opens such a template from it, and a template
   created as a copy of the default one starts from it.
 - A field may be `"translatable": true` ([theme snapshot](theme-snapshot.md#translatable-fields)).
+- A schema's `name`, a field's `label`, `info`, `placeholder`, `title` and `tab`, and an option's `label`, an `element`
+  field's included, may be a text per language, keyed by culture names as a
+  [translatable field](theme-snapshot.md#translatable-fields) is. The designer shows the one of its own language (any
+  culture of it, such as `de-DE` for `de`), else of English, else of the store's default language, else the first, and
+  leaves out a `name` of any other shape. `default`, `preview`, `request`, `requests` and `value` hold values, which it
+  never resolves.
 - A `string` field holding a link is `"format": "url"`.
 - A section may have a `limit`: the designer adds, duplicates or pastes no more sections of its type than that on a
   page, its header and footer counted in. `site-header`, `announcement-bar` and `site-footer` have `"limit": 1`, since

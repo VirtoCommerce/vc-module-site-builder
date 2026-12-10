@@ -62,16 +62,16 @@ none. No setting, a row's field included, is named `id`, `type`, `hidden`, `bloc
 setting's value next to these keys of the section itself. A setting takes `id`, `type`, `label`, `default`,
 `translatable`, `tab`, `info`, `placeholder`, `required`, `multiline`, `format`, `options`, `element`, `min`, `max` and
 `step`. `visibility` and `request` are refused, since the designer runs the one and sends the other, and so are
-`"multiple": true` and any other key. A setting's `label`, `info` and `placeholder` are texts, as the designer shows
-them, and so is the `label` of a `select`'s option. A `default` is one the setting takes, or empty: a `string`'s, a
-`text`'s and a `calendar`'s are texts, and a translatable setting's may be a text per language; a link's follows the
-link rule, an `images` one is a URL of the store's asset library, a `calendar`'s is an ISO 8601 date or a date and a
-time with its offset, a `select`'s is one of its options, a `number`'s or a `slider`'s is a number within its `min` and
-`max`, a `checkbox`'s is `true` or `false`, and a `color-token`'s is one of the catalog's palette tokens as the catalog
-lists them, with `color_`, when it lists any; a `header` and a `paragraph` hold no value and take none. A `list`'s
-default is a list of rows and an `object`'s one row, each field of which holds a default that field takes. A default
-applies wherever a placed section has no value of its own, a setting added to the type after the section was placed
-included.
+`"multiple": true` and any other key. A setting's `label`, `info`, `placeholder` and `tab` are texts, or texts per language as
+the type's name is, and so is the `label` of a `select`'s option. A `default` is one the setting takes, or empty: a
+`string`'s, a `text`'s and a `calendar`'s are texts, and a translatable setting's may be a text per language; a link's
+follows the link rule, an `images` one is a URL of the store's asset library, a `calendar`'s is an ISO 8601 date or a
+date and a time with its offset, a `select`'s is one of its options, a `number`'s or a `slider`'s is a number within its
+`min` and `max`, a `checkbox`'s is `true` or `false`, and a `color-token`'s is one of the catalog's palette tokens as
+the catalog lists them, with `color_`, when it lists any; a `header` and a `paragraph` hold no value and take none. A
+`list`'s default is a list of rows and an `object`'s one row, each field of which holds a default that field takes. A
+default applies wherever a placed section has no value of its own, a setting added to the type after the section was
+placed included.
 
 ## Template
 
