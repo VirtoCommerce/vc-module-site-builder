@@ -119,8 +119,16 @@ export function settingChange(label: string, mine: unknown, theirs: unknown, wor
   return same(mine, theirs) ? [] : [{ label, mine: shownValue(mine, undefined, words), theirs: shownValue(theirs, undefined, words) }];
 }
 
-/** How a property of a theme file without sections is shown: a palette color, a brand image or a page type's template rules. */
-export type PropertyKind = "color" | "image" | "rules";
+/** How a property of a theme file without sections is shown: a palette color, a brand image, a page type's template rules or a style. */
+export type PropertyKind = "color" | "image" | "rules" | "style";
+
+/** A property of such a file by the id the merge gives it: a key of an object of plain values is the object's name, '/' and the key. */
+export function propertyValue(file: Record<string, unknown> | undefined, id: string): unknown {
+  const slash = id.indexOf("/");
+  if (slash < 0) return file?.[id];
+  const map = file?.[id.slice(0, slash)];
+  return isRecord(map) ? map[id.slice(slash + 1)] : undefined;
+}
 
 const COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([^)]*\))$/i;
 const colorOf = (value: unknown) => (typeof value === "string" && COLOR.test(value.trim()) ? value.trim() : undefined);
@@ -143,6 +151,8 @@ export function propertyChange(label: string, kind: PropertyKind, mine: unknown,
       const templates = templatesOf(value, templateName);
       return Array.isArray(templates) && !templates.length ? words.empty : shownValue(templates, undefined, words);
     }
+    // the fonts by their families
+    if (kind === "style" && Array.isArray(value)) return shownValue(value.map((x) => (isRecord(x) && typeof x.family === "string" ? x.family : x)), undefined, words);
     return shownValue(value, undefined, words);
   };
   const change: ValueChange = { label, mine: shown(mine), theirs: shown(theirs) };

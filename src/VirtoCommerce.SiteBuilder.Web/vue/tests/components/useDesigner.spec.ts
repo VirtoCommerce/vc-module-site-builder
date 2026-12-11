@@ -6,6 +6,7 @@ import { ApiError, type FilePage } from "../../src/modules/designer/api";
 import { CatalogPendingError } from "../../src/modules/designer/designerSave";
 import { SaveConflictError, conflictVersions } from "../../src/modules/designer/saveConflict";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
+import type { ThemeLook } from "../../src/modules/designer/themeLook";
 import { useTemplateRules } from "../../src/modules/designer/templateRules";
 import { themePublishButton } from "../../src/modules/designer/themePublication";
 import type { Handshake } from "../../src/modules/designer/previewMessages";
@@ -15,7 +16,7 @@ import { fakePlatform, status, themeETag, themeFileAnswer, type FakePlatform, ty
 const STORE = "B2B-store";
 const LOCKED = "SITE_BUILDER.DESIGNER.MAIN_SECTION.LOCKED";
 
-const HANDSHAKE: Handshake = { hash: "catalog-hash-1", capabilities: ["groups"], conditions: [], builtInTemplates: [], paletteTokens: { light: [], dark: [] } };
+const HANDSHAKE: Handshake = { hash: "catalog-hash-1", capabilities: ["groups"], conditions: [], builtInTemplates: [], paletteTokens: { light: [], dark: [] }, styleTokens: {} };
 
 const title = { id: "title", type: "string", label: "Title", translatable: true };
 const SCHEMAS: Schemas = {
@@ -486,6 +487,14 @@ describe("useDesigner: editing and saving", () => {
     await designer.discardDrafts({ page: false, theme: ["brand", "settingsData"] });
 
     expect(platform.to("/api/site-builder/designer/discard")[0].body).toEqual({ themeFiles: ["default/config/brand.json", "default/config/settings_data.json"] });
+  });
+
+  it("offers the styles' draft like the other theme parts, one never published too", async () => {
+    themeStatus = { publication: 3, drafts: ["config/styles.json"], newDrafts: ["config/styles.json"] };
+    await openDatabasePage();
+
+    expect(designer.discardable.value).toEqual({ page: false, theme: ["styles"] });
+    expect(designer.neverPublished.value).toEqual(["styles"]);
   });
 
   it("offers each custom section type with a draft, one never published too, and discards it as its theme file", async () => {
@@ -1015,6 +1024,23 @@ describe("api: theme files and what may not exist", () => {
     expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/brand.json"]);
   });
 
+  it("shows the styles of the theme's file in the preview and never saves them; null when the theme has none", async () => {
+    const styles = { tokens: { vc_radius: "4px" } };
+    themeFiles["default/config/styles.json"] = styles;
+    const look = scope.run(() => useThemeLook())!;
+
+    await look.load(STORE, "default");
+    look.setColor("light", "color_primary_500", "#000000");
+
+    expect(look.draft.value?.styles).toEqual(styles);
+    expect(look.pending().map((x) => x.file.path)).toEqual(["default/config/palette.json"]);
+
+    delete themeFiles["default/config/styles.json"];
+    await look.load(STORE, "default");
+
+    expect(look.draft.value?.styles).toBeNull();
+  });
+
   it("reads no settings file for a theme with a brand file; a refusal is the server's, not a theme without a brand", async () => {
     themeFiles["default/config/brand.json"] = { logoUrl: "/b.svg" };
     themeFiles["default/config/settings_data.json"] = { current: { logo_image: "/l.svg" } };
@@ -1097,6 +1123,24 @@ describe("edits kept through a lost session, put back", () => {
       [dark, kept.eTags[dark]],
     ]);
     expect(Object.values(kept.eTags)).not.toContain('"changed"');
+  });
+
+  it("keeps the styles as loaded when the kept look has none, as one kept by a build without them", async () => {
+    const styles = "default/config/styles.json";
+    const look = scope.run(() => useThemeLook())!;
+    await look.load(STORE, "default");
+    look.setColor("light", "primary", "#112233");
+    const { brand, light, dark } = look.unsavedEdits.take().look;
+
+    platform.on("GET", "/api/site-builder/designer/theme-file", (request: Request) =>
+      request.query.path === styles ? { path: styles, content: JSON.stringify({ shadow: "strong" }), eTag: '"s1"' } : { path: request.query.path, content: "{}", eTag: '"changed"' },
+    );
+    const now = scope.run(() => useThemeLook())!;
+    await now.load(STORE, "default");
+    now.unsavedEdits.give({ look: { brand, light, dark } as ThemeLook, eTags: {} });
+
+    expect(now.look.value.styles).toEqual({ shadow: "strong" });
+    expect(now.pending().map((x) => x.file.path)).toEqual(["default/config/palette.json"]);
   });
 
   it("put back the template rules with the version they were made against", async () => {

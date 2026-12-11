@@ -2,12 +2,14 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
 /// <summary>
-/// Three-way merge of a designer document: sections by id, settings and other properties by key, and the section order; anything else whole.
+/// Three-way merge of a designer document: sections by id, settings and other properties by key, the styles' tokens by token, and the section order;
+/// anything else whole.
 /// </summary>
 public static class ContentMerge
 {
@@ -32,8 +34,7 @@ public static class ContentMerge
         }
         else if (IsObjectMerge(parsed))
         {
-            var properties = MergeMap(ContentMergeKinds.Property, PropertiesOf(parsed.Base.Node), PropertiesOf(parsed.Mine.Node), PropertiesOf(parsed.Theirs.Node), context);
-            merged = Write(ToObject(properties));
+            merged = Write(MergeProperties(parsed.Base.Node, parsed.Mine.Node, parsed.Theirs.Node, context));
         }
         else
         {
@@ -116,6 +117,75 @@ public static class ContentMerge
 
         root[ContentKey] = content;
         return Write(root);
+    }
+
+    /// <summary>
+    /// The styles' tokens, an object of plain values on every side that has it, are merged by their keys, so that two people who change
+    /// different tokens both keep theirs; their changes are keyed as "property:tokens/vc_radius". Any other property is merged whole.
+    /// </summary>
+    private static JsonObject MergeProperties(JsonNode baseNode, JsonNode mine, JsonNode theirs, MergeContext context)
+    {
+        var baseProperties = PropertiesOf(baseNode);
+        var mineProperties = PropertiesOf(mine);
+        var theirProperties = PropertiesOf(theirs);
+        var sides = new[] { baseProperties, mineProperties, theirProperties };
+        var maps = sides.SelectMany(x => x.Keys)
+            .Where(key => key == ThemeStyles.Tokens && sides.All(side => !side.TryGetValue(key, out var value) || IsPlainMap(value)))
+            .ToHashSet(StringComparer.Ordinal);
+        var owners = new Dictionary<string, (string Map, string Key)>(StringComparer.Ordinal);
+        var flatBase = Flatten(baseProperties, maps, owners);
+        var flatMine = Flatten(mineProperties, maps, owners);
+        var flatTheirs = Flatten(theirProperties, maps, owners);
+
+        var result = new JsonObject();
+        foreach (var (key, value) in MergeMap(ContentMergeKinds.Property, flatBase, flatMine, flatTheirs, context))
+        {
+            if (owners.TryGetValue(key, out var owner))
+            {
+                if (result[owner.Map] is not JsonObject map)
+                {
+                    result[owner.Map] = map = new JsonObject();
+                }
+
+                map[owner.Key] = value?.DeepClone();
+            }
+            else
+            {
+                result[key] = value?.DeepClone();
+            }
+        }
+
+        // emptied by the merge, a map both sides still have stays
+        foreach (var map in maps.Where(x => !result.ContainsKey(x) && mineProperties.ContainsKey(x) && theirProperties.ContainsKey(x)))
+        {
+            result[map] = new JsonObject();
+        }
+
+        return result;
+    }
+
+    private static bool IsPlainMap(JsonNode node) => node is JsonObject map && map.All(x => x.Value is null or JsonValue);
+
+    private static Dictionary<string, JsonNode> Flatten(Dictionary<string, JsonNode> properties, HashSet<string> maps, Dictionary<string, (string Map, string Key)> owners)
+    {
+        var result = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
+        foreach (var (key, value) in properties)
+        {
+            if (!maps.Contains(key))
+            {
+                result[key] = value;
+                continue;
+            }
+
+            foreach (var (name, item) in value.AsObject())
+            {
+                var flatKey = $"{key}/{name}";
+                owners[flatKey] = (key, name);
+                result[flatKey] = item;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Keys keep the order of the saved side, then the other, so that the editor's own order wins.</summary>

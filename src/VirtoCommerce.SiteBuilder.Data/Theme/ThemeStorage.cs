@@ -23,6 +23,7 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     public const string SettingsDataFile = "config/settings_data.json";
     public const string PaletteFile = "config/palette.json";
     public const string DarkPaletteFile = "config/palette.dark.json";
+    public const string StylesFile = "config/styles.json";
     public const string CustomSectionsFolder = "custom-sections";
     public const string SnapshotsFolder = "snapshots";
     public const string CurrentPublicationFile = SnapshotsFolder + "/current.json";
@@ -52,7 +53,7 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     /// so <see cref="IsThemeFile"/> is the whole set the builder saves: a publisher that reads another file names it here.
     /// </summary>
     public static IReadOnlyList<string> PartFiles { get; } =
-        [TemplateRulesFile, HeaderGroupFile, FooterGroupFile, BrandFile, SettingsDataFile, PaletteFile, DarkPaletteFile];
+        [TemplateRulesFile, HeaderGroupFile, FooterGroupFile, BrandFile, SettingsDataFile, PaletteFile, DarkPaletteFile, StylesFile];
 
     /// <summary>
     /// The folders the builder keeps under its own root. Of the templates folder, which the theme ships its own templates in, only the JSON files

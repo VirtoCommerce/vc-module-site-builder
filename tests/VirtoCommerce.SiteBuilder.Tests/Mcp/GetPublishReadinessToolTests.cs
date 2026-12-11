@@ -263,7 +263,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         Assert.Contains("a custom section type the theme does not hold, holds only as a draft or holds with unpublished changes", tool.Description,
             StringComparison.Ordinal);
         Assert.Contains("a section type that starts with custom- but is not a valid name", tool.Description, StringComparison.Ordinal);
-        Assert.Contains("palette and custom section types",
+        Assert.Contains("palette, styles and custom section types",
             tool.InputSchema.GetProperty("properties").GetProperty("theme").GetProperty("description").GetString(), StringComparison.Ordinal);
     }
 

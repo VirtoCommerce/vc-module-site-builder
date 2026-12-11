@@ -84,6 +84,7 @@
           :look="look"
           :store-id="designer.storeId.value"
           :palette-tokens="designer.handshake.value?.paletteTokens"
+          :style-tokens="designer.handshake.value?.styleTokens"
           :overridden="whiteLabeled"
         />
         <SharedPanel
@@ -718,7 +719,7 @@ import {
   type SharedComponent,
 } from "../designer/api";
 import { fieldsOf, humanize, itemTitle, newItem } from "../designer/schema";
-import { propertyChange, sectionChanges, settingChange, type PropertyKind, type ValueChange, type ValueWords } from "../designer/conflictValues";
+import { propertyChange, propertyValue, sectionChanges, settingChange, type PropertyKind, type ValueChange, type ValueWords } from "../designer/conflictValues";
 import {
   PAGE_CONTENT,
   PAGE_TYPES,
@@ -768,6 +769,7 @@ import { useThemeLook } from "../designer/useThemeLook";
 import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, brandFile, tokenLabel, type BrandField } from "../designer/themeLook";
+import { styleTokenLabel, stylesFile } from "../designer/themeStyles";
 import { PERMISSIONS, refusedParts } from "../designer/permissions";
 import { discardOptions, removedParts, type DiscardOption, type DiscardThemePart } from "../designer/discard";
 import DiscardDialog from "../designer/components/DiscardDialog.vue";
@@ -780,7 +782,7 @@ defineBlade({
   url: "/site-builder-designer",
 });
 
-const { t, locale } = useI18n({ useScope: "global" });
+const { t, te, locale } = useI18n({ useScope: "global" });
 const { id: bladeId, param, query, onBeforeClose, openBlade } = useBlade();
 const { showConfirmation } = usePopup();
 const designer = useDesigner();
@@ -999,6 +1001,7 @@ const bridge = usePreviewBridge({
       conditions: loaded.conditions,
       builtInTemplates: loaded.builtInTemplates,
       paletteTokens: loaded.paletteTokens,
+      styleTokens: loaded.styleTokens,
     };
     showCatalog(loaded.catalog);
   },
@@ -1224,6 +1227,12 @@ provide(PickAssetKey, (acceptedTypes) => {
 });
 
 const save = async (options: SaveOptions = {}) => {
+  // Ctrl+S saves while a styles field still shows text its token did not take.
+  const outOfRange = look.styles.outOfRange.value;
+  if (outOfRange) {
+    notification.error(t("SITE_BUILDER.DESIGNER.THEME.STYLE_RANGE_SAVE", { style: outOfRange }));
+    return;
+  }
   try {
     await saveChanges(options);
   } finally {
@@ -1370,7 +1379,7 @@ function theirFile(conflict: SaveConflict, object: string): Record<string, unkno
   }
 }
 
-const PROPERTY_KINDS: Partial<Record<ThemePart, PropertyKind>> = { palette: "color", darkPalette: "color", brand: "image", rules: "rules" };
+const PROPERTY_KINDS: Partial<Record<ThemePart, PropertyKind>> = { palette: "color", darkPalette: "color", brand: "image", rules: "rules", styles: "style" };
 
 // My version of such a file: what the designer holds now, saved or not.
 function myFile(part: ThemePart): Record<string, unknown> | undefined {
@@ -1378,6 +1387,7 @@ function myFile(part: ThemePart): Record<string, unknown> | undefined {
   if (part === "darkPalette") return look.look.value.dark;
   if (part === "brand") return { ...brandFile(look.look.value.brand) };
   if (part === "rules") return rules.rules.value;
+  if (part === "styles") return { ...stylesFile(look.look.value.styles) };
   return undefined;
 }
 
@@ -1389,7 +1399,7 @@ function conflictChanges(conflict: SaveConflict, row: ConflictRow): ValueChange[
     const propertyKind = part && PROPERTY_KINDS[part];
     if (!part || !propertyKind || !id) return [];
     const label = propertyLabel(row.object, id);
-    return propertyChange(label, propertyKind, myFile(part)?.[id], theirFile(conflict, row.object)?.[id], valueWords(), templateName);
+    return propertyChange(label, propertyKind, propertyValue(myFile(part), id), propertyValue(theirFile(conflict, row.object), id), valueWords(), templateName);
   }
   const theirs = theirDocument(conflict, row.object);
   if (!theirs || !id) return [];
@@ -1423,7 +1433,15 @@ function propertyLabel(path: string, id: string): string {
   if (part === "palette" || part === "darkPalette") return tokenLabel(id);
   if (part === "brand" && BRAND_FIELDS.includes(id as BrandField)) return t(BRAND_LABELS[id as BrandField].label);
   if (part === "rules" && PAGE_TYPES.includes(id as PageType)) return t(TYPE_LABELS[id as PageType]);
+  if (part === "styles") return styleLabel(id);
   return humanize(id);
+}
+
+function styleLabel(id: string): string {
+  if (id === "fonts") return t("SITE_BUILDER.DESIGNER.THEME.FONTS");
+  if (id === "shadow") return t("SITE_BUILDER.DESIGNER.THEME.SHADOW");
+  const token = id.startsWith("tokens/") ? id.slice("tokens/".length) : undefined;
+  return token ? styleTokenLabel(token, (key) => (te(key) || te(key, "en") ? t(key) : undefined)) : humanize(id);
 }
 
 function conflictObjectLabel(object: string): string {

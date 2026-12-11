@@ -99,6 +99,14 @@ public class ThemePublisher(
             }
         }
 
+        if (!source.Drafts.ContainsKey(ThemeStorage.StylesFile))
+        {
+            foreach (var error in ValidateStyles(source, catalog))
+            {
+                result.Warnings.Add($"The live styles fail their checks and stay as they are: {error}");
+            }
+        }
+
         return result;
     }
 
@@ -238,6 +246,7 @@ public class ThemePublisher(
         var validationCatalog = catalogHash == null ? null : catalog;
         if (catalogHash == null)
         {
+            LeaveOutInvalidStyles(storeId, source);
             LeaveOutFailingCustomSections(storeId, source, catalog);
         }
 
@@ -262,9 +271,10 @@ public class ThemePublisher(
         var errors = GuardThemeSource(source, themeCatalog)
             .Concat(themeValidator.Validate(source, catalog));
 
-        // A palette is refused when it is published: a live palette that fails stays live whatever else is published, as it is in the
-        // snapshot of the live files.
+        // A palette and styles are refused when they are published: live ones that fail stay live whatever else is published, as they are
+        // in the snapshot of the live files.
         return (includeDrafts && HasPaletteDraft(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
+            .Concat(includeDrafts && source.Drafts.ContainsKey(ThemeStorage.StylesFile) ? ValidateStyles(source, catalog) : [])
             .Concat(includeDrafts ? ValidateSectionColors(source) : [])
             .ToList();
     }
@@ -295,6 +305,18 @@ public class ThemePublisher(
     /// <summary>Each type's own rules, and their size together.</summary>
     protected virtual IList<string> ValidateCustomSections(ThemeSource source, JObject catalog) =>
         ThemeCustomSections.GetErrors(customSectionValidator.ValidateTypes(source.CustomSections, source.CustomSections.Keys, catalog)).ToList();
+
+    /// <summary>
+    /// The snapshot of the live files answers the storefront before a first publication, and a failure keeps the storefront from any theme:
+    /// styles that are not JSON are left out, and the storefront keeps its own.
+    /// </summary>
+    protected virtual void LeaveOutInvalidStyles(string storeId, ThemeSource source)
+    {
+        if (source.InvalidFiles.Remove(ThemeStorage.StylesFile))
+        {
+            logger.LogWarning("The first theme publication of store {StoreId} leaves out {File}: not valid JSON", storeId, ThemeStorage.StylesFile);
+        }
+    }
 
     /// <summary>
     /// The snapshot of the live files answers the storefront before a first publication, and a failure keeps the storefront from any theme:
@@ -343,6 +365,13 @@ public class ThemePublisher(
             logger.LogWarning("The first theme publication of store {StoreId} leaves out the custom section type {Type}: {Reason}", storeId, type, reason);
         }
     }
+
+    /// <summary>
+    /// Checked again on publication: the designer edits only part of the styles, and the asset library may have moved since the draft
+    /// was saved.
+    /// </summary>
+    protected virtual IList<string> ValidateStyles(ThemeSource source, JObject catalog) =>
+        contentGuard.GuardThemeFile(ThemeStorage.StylesFile, source.Styles, catalog).Errors;
 
     /// <summary>
     /// The colors a section sets for itself must meet WCAG 2.2 AA in both palettes, as a token may be light in one and dark in the other.
@@ -641,6 +670,7 @@ public class ThemePublisher(
         ThemeStorage.SettingsDataFile => (source, content) => source.SettingsData = content,
         ThemeStorage.PaletteFile => (source, content) => source.Palette = content,
         ThemeStorage.DarkPaletteFile => (source, content) => source.PaletteDark = content,
+        ThemeStorage.StylesFile => (source, content) => source.Styles = content,
         _ => throw new InvalidOperationException($"The theme part '{file}' has no place in the theme source."),
     };
 

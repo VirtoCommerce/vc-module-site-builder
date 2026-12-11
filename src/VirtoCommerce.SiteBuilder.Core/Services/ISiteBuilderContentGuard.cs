@@ -4,8 +4,8 @@ using VirtoCommerce.SiteBuilder.Core.Models;
 namespace VirtoCommerce.SiteBuilder.Core.Services;
 
 /// <summary>
-/// Keeps content that can run script in a storefront out of storage: refuses script URLs and palette values that are not colors,
-/// and sanitizes the HTML the content stores, in place.
+/// Keeps content that can run script in a storefront out of storage: refuses script URLs, palette values that are not colors and
+/// styles that break their rules, and sanitizes the HTML the content stores, in place.
 /// </summary>
 public interface ISiteBuilderContentGuard
 {

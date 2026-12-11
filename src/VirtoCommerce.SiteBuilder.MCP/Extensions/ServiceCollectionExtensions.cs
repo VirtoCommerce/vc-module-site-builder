@@ -22,6 +22,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ThemeDryRuns>();
         services.AddTransient<PublicationDryRuns>();
         services.AddTransient<FilePageShipping>();
+        services.AddTransient<AssetUploads>();
         services.AddBackgroundJob<UpdateSectionsBulkJob, UpdateSectionsBulkJobPayload>(triggerable: false);
         services.AddBackgroundJob<SetTranslationsJob, SetTranslationsJobPayload>(triggerable: false);
 

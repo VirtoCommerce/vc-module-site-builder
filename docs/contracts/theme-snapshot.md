@@ -1,8 +1,8 @@
 # Theme snapshot
 
 The storefront gets the published theme of a store in one anonymous GraphQL request: the snapshot. It holds the
-template rules, every template, the header and footer groups, the brand, the palette, the theme's custom section types
-and the address of the store's asset library, with texts in one language.
+template rules, every template, the header and footer groups, the brand, the palette, the styles, the theme's custom
+section types and the address of the store's asset library, with texts in one language.
 The storefront does not read theme files from `/cms-content`.
 
 Until the store's theme is first published, a read answers from the theme's live files without publishing them: the
@@ -27,6 +27,7 @@ publication.
 | `custom-sections/{type}.json` | a [custom section](custom-sections.md) type, one per type |
 | `config/brand.json` | the logos and the favicon |
 | `config/palette.json`, `config/palette.dark.json` | the light and the dark palette |
+| `config/styles.json` | the fonts, the style tokens and the shadow; see [Styles](#styles) |
 | `config/settings_data.json` | the theme settings; see [Theme settings](#theme-settings) |
 | `snapshots/{publication}/{cultureName}.json` | a published snapshot in one language, never changed after it is written |
 | `snapshots/{publication}/publication.json` | the publication's record, `{ "defaultLanguage": "en-US" }`: the store default language it was written with |
@@ -273,6 +274,8 @@ interface ThemeSnapshot {
   footer?: SectionGroup;
   brand: Brand;
   palette?: Palette;
+  /** left out when the theme sets none */
+  styles?: ThemeStyles;
   /** the theme's custom section types, by type, their name and defaults in the snapshot's language; see [Custom sections](custom-sections.md) */
   customSections?: Record<string, CustomSectionType>;
   /**
@@ -496,6 +499,66 @@ the storefront's preset works as now.
 Section settings of the type `color-token` hold a palette token name, not a color, so that a section such as the
 announcement bar follows the light and dark theme.
 
+### Styles
+
+```ts
+interface ThemeStyles {
+  /** at most 4 */
+  fonts?: (GoogleFont | FileFont)[];
+  /** a style token's name and its value */
+  tokens?: Record<string, string>;
+  /** without it, the storefront's own shadows show */
+  shadow?: "none" | "strong";
+}
+
+interface GoogleFont {
+  source: "google";
+  family: string;
+  /** 100 to 900, by 100, each once; the regular weight when left out */
+  weights?: number[];
+  italic?: boolean;
+}
+
+interface FileFont {
+  source: "file";
+  family: string;
+  /** 1 to 8 */
+  files: { url: string; weight?: number; style?: "normal" | "italic" }[];
+}
+```
+
+The storefront lists the tokens it takes in the handshake (`styleTokens`), each with the `type` of its value and a
+`level`: `basic` for what a person would set by hand, `advanced` for a single component or a step of a scale, mostly for
+agents. The level changes nothing in the checks. A token that the storefront's own components set is not listed.
+
+| Type | Value |
+|---|---|
+| `font` | a family of `fonts` |
+| `weight` | 100 to 900, by 100 |
+| `font-style` | `normal` or `italic` |
+| `text-transform` | `none`, `uppercase`, `lowercase` or `capitalize` |
+| `letter-spacing` | `0`, or -0.2em to 0.2em |
+| `length` | `0`, or up to `64px` or `4rem` |
+| `size` | `8px` to `160px`, or `0.5rem` to `10rem` |
+| `width` | `640px` to `2560px`, or `40rem` to `160rem` |
+| `color` | a token of the palette, such as `color_body_bg`; the storefront sets its variable, so the dark theme keeps its own color |
+
+A save and a publication refuse a token the storefront does not list and a value that is not of its type; without the
+list, only the shape of both is checked, as for a palette. MCP's `edit_theme_draft` saves no styles without the list,
+not even fonts or the shadow alone. A family is up to 64 letters, digits and spaces, and starts and ends with a letter
+or digit. A font file is a `.woff2`, `.woff`, `.ttf` or `.otf` of the asset library. A theme names no stylesheet: the storefront
+builds the address of a Google font from its family and weights, and loads a file only from under `assetsBaseUrl`. The
+server asks Google for nothing, so it accepts a family that Google does not have, and the fallback font shows.
+
+The storefront sets the tokens as CSS custom properties (`vc_radius` is `--vc-radius`) in `<style id="vc-theme-styles">`,
+over a design's value of the same token; a component radius that a design sets itself stays. `shadow` also covers a
+design's own widget shadow. A publication refuses drafted styles that fail and keeps live ones, as it does a palette: the
+snapshot carries the fonts with a family of the right shape and a `google` or `file` source, their weights and files as they are, the tokens
+whose name and value have the right shape, and a `shadow` of `none` or `strong`, and leaves out any other part. Before
+the first publication, the snapshot of the live files leaves out styles that are not JSON; a publication refuses them until
+they are fixed or a styles draft replaces them, as it does a palette. White-labeling does not replace them. The designer's Theme tab has the fonts,
+the `basic` tokens and the shadow; agents set every token, and the designer keeps what it has no field for.
+
 ### Contrast pairs
 
 The server checks a palette against the pairs of colors the storefront puts on one another, by WCAG 2.2 relative
@@ -571,7 +634,7 @@ take it.
   catalog: it checks only what can run script, the [custom section types](custom-sections.md#validation) it writes,
   which may then use no kit tag or behavior, and that a header or footer group places none. The snapshot of the live files, answered
   before the first publication, names none and checks the shape only, but for the custom section types: it checks them against the
-  store's current catalog and leaves out those that fail. It finds the menus through the store's current catalog, when
+  store's current catalog and leaves out those that fail, as it leaves out styles that are not JSON. It finds the menus through the store's current catalog, when
   there is one.
 - The fields with a closed set of values, checked in sections and blocks and in the rows of their `list` and `object`
   fields: a `color-token` holds a token of the catalog's `paletteTokens` (light or dark; not checked when the catalog

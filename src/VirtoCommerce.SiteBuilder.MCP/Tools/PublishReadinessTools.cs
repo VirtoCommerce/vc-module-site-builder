@@ -61,7 +61,7 @@ public class PublishReadinessTools(
         [Description("Id of a Landing Page or of a language version (search_site_pages), or the path of a page stored as a file " +
             "('pages/about.page') with store_id.")] string page_id = null,
         [Description("Id of a Multilanguage Page: every language version with a draft.")] string multilanguage_page_id = null,
-        [Description("true for the store's theme: every draft of its templates, rules, header, footer, brand, palette and custom section types. " +
+        [Description("true for the store's theme: every draft of its templates, rules, header, footer, brand, palette, styles and custom section types. " +
             "Needs store_id.")] bool theme = false,
         [Description("Store id: needed with theme and with a page stored as a file.")] string store_id = null,
         [Description("true to check unpublishing page_id instead of publishing it.")] bool unpublish = false,

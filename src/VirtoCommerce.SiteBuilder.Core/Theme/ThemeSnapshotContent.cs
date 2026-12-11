@@ -33,6 +33,10 @@ public class ThemeSnapshotContent : ICloneable
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public ThemePalette Palette { get; set; }
 
+    /// <summary>The fonts, the style tokens of a text value and a text shadow of the theme's file; left out when it sets none.</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public JObject Styles { get; set; }
+
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public IDictionary<string, JObject> CustomSections { get; set; }
 
@@ -52,6 +56,7 @@ public class ThemeSnapshotContent : ICloneable
         result.Footer = (JObject)Footer?.DeepClone();
         result.Brand = Brand?.CloneTyped();
         result.Palette = Palette?.CloneTyped();
+        result.Styles = (JObject)Styles?.DeepClone();
         result.CustomSections = CloneObjects(CustomSections);
         result.Menus = Menus?.ToList();
 
