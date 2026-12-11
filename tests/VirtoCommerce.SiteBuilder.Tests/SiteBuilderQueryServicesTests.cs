@@ -117,6 +117,42 @@ public class SiteBuilderQueryServicesTests
         Assert.Equal(["default/content/pages/product.json"], result.Value.Select(x => x.Path));
     }
 
+    [Fact]
+    public async Task SearchFilesAsync_FolderTheBuilderKeeps_IsSearchedInTheBuildersRootThatADeployDoesNotRevert()
+    {
+        _live.Files["themes/s1/default/templates/product.json"] = """{ "settings": { "name": "Before", "permalink": "/product" } }""";
+        var request = new SiteBuilderFileSearchRequest { StoreId = "s1", ContentType = "themes", Folder = "default/templates" };
+
+        Assert.Equal([("default/templates/product.json", "Before")], (await ContentQueries().SearchFilesAsync(request, User, Ct)).Value.Select(x => (x.Path, x.Name)));
+
+        _live.Files["themes/s1/default/templates/product.json"] = """{ "settings": { "name": "Deployed since", "permalink": "/product" } }""";
+
+        Assert.Equal([("default/templates/product.json", "Before")], (await ContentQueries().SearchFilesAsync(request, User, Ct)).Value.Select(x => (x.Path, x.Name)));
+    }
+
+    [Fact]
+    public async Task GetTemplates_TemplatesOfTheThemeFolder_AnswersThemFromTheBuildersRoot()
+    {
+        _live.Files["themes/s1/default/templates/product.with-video.json"] = "{}";
+
+        var result = await Controller().GetTemplates("s1", null);
+
+        Assert.Equal("""[{"key":"product.with-video","type":"product","isDefault":false,"published":true,"hasDraft":false,"deleted":false}]""",
+            PlatformJson.Serialize(Assert.IsType<OkObjectResult>(result.Result).Value));
+        Assert.Contains("sitebuilder/s1/default/templates/product.with-video.json", _live.Files.Keys);
+    }
+
+    [Fact]
+    public async Task GetCustomSectionTypes_TypesOfTheThemeFolder_AnswersThemFromTheBuildersRoot()
+    {
+        _live.Files["themes/s1/default/custom-sections/custom-promo.json"] = "{}";
+
+        var result = await Controller().GetCustomSectionTypes("s1", null);
+
+        Assert.Equal("""["custom-promo"]""", PlatformJson.Serialize(Assert.IsType<OkObjectResult>(result.Result).Value));
+        Assert.Contains("sitebuilder/s1/default/custom-sections/custom-promo.json", _live.Files.Keys);
+    }
+
     private async Task<string> ReadAsync(SiteBuilderFileReadRequest request)
     {
         var result = await ContentQueries().ReadFileAsync(request, User, Ct);

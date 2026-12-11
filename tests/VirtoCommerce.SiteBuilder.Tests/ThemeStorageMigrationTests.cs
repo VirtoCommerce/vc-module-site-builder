@@ -353,14 +353,15 @@ public class ThemeStorageMigrationTests
 
     [Theory]
     [InlineData(null, "SiteBuilder/s1/")]
-    [InlineData("Content:PathMappings:sitebuilder:0", "Builder/s1/")]
+    [InlineData("Content:PathMappings:sitebuilder", "Builder/s1/")]
+    [InlineData("Content:PathMappings:SiteBuilder", "Builder/s1/")]
     public void ContentPathMappings_SiteBuilderContentType_HasTheModulesDefaultUnlessTheOperatorMapsIt(string operatorKey, string expected)
     {
         var settings = new Dictionary<string, string>();
         if (operatorKey != null)
         {
-            settings[operatorKey] = "Builder";
-            settings["Content:PathMappings:sitebuilder:1"] = "_storeId";
+            settings[operatorKey + ":0"] = "Builder";
+            settings[operatorKey + ":1"] = "_storeId";
         }
 
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();

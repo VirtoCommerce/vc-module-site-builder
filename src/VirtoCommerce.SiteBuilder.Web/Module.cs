@@ -247,11 +247,16 @@ namespace VirtoCommerce.SiteBuilder.Web
 
             serviceCollection.Configure<ThemeSnapshotOptions>(GetSection(ThemeSnapshotOptions.SectionName));
 
-            // the operator's own Content:PathMappings entry wins
+            // the operator's own Content:PathMappings entry wins, in any case: configuration keys ignore it, the content module's lookup does not
             serviceCollection.PostConfigure<ContentOptions>(options =>
             {
                 options.PathMappings ??= new Dictionary<string, string[]>();
-                options.PathMappings.TryAdd(ModuleConstants.Theme.ContentType, [.. ModuleConstants.Theme.DefaultContentPath]);
+                if (!options.PathMappings.ContainsKey(ModuleConstants.Theme.ContentType))
+                {
+                    options.PathMappings[ModuleConstants.Theme.ContentType] = options.PathMappings
+                        .FirstOrDefault(x => string.Equals(x.Key, ModuleConstants.Theme.ContentType, StringComparison.OrdinalIgnoreCase)).Value ??
+                        [.. ModuleConstants.Theme.DefaultContentPath];
+                }
             });
 
             return pageBuilderKeys;
