@@ -34,7 +34,7 @@ public class ThemeTemplateService(
 
     private async Task<ThemeTemplateDeleteResult> DeleteInternalAsync(string storeId, string key, string eTag, CancellationToken cancellationToken)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         // the theme's other writers and its publication take the same lock: the template checked here is the one deleted
         var result = await distributedLock.ExecuteAsync(
@@ -60,7 +60,7 @@ public class ThemeTemplateService(
 
     private async Task<IList<ThemeTemplateReference>> FindReferencesInternalAsync(string storeId, string key, CancellationToken cancellationToken)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         return await FindReferencesAsync(storeId, storage, key, cancellationToken);
     }

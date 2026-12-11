@@ -251,7 +251,7 @@
     "DESIGNER": {
       "SECTIONS": "Abschnitte",
       "CUSTOM_SECTIONS": "Benutzerdefinierte Abschnitte",
-      "CUSTOM_SECTIONS_LIST_FORBIDDEN": "Benutzerdefinierte Abschnitte werden so angezeigt, wie sie veröffentlicht sind: Um die benutzerdefinierten Abschnitte des Themes aufzulisten, ist die Berechtigung zum Lesen der Website-Inhalte erforderlich.",
+      "CUSTOM_SECTIONS_LIST_FAILED": "Benutzerdefinierte Abschnitte werden so angezeigt, wie sie veröffentlicht sind: Die benutzerdefinierten Abschnitte des Themes konnten nicht aufgelistet werden.",
       "GROUPS": {
         "HEADER": "Kopfzeile",
         "TEMPLATE": "Vorlage",
@@ -591,7 +591,6 @@
         "CREATE_BUTTON": "Erstellen",
         "CREATE_FAILED": "Die Vorlage konnte nicht erstellt werden.",
         "OPEN_FAILED": "Die Vorlage konnte nicht geöffnet werden; die Seite ist wieder geöffnet.",
-        "LIST_FORBIDDEN": "Es werden nur die Standardvorlagen angezeigt: Um die Vorlagen des Themes aufzulisten, ist die Berechtigung zum Lesen der Website-Inhalte erforderlich.",
         "LIST_FAILED": "Die Vorlagen des Themes konnten nicht aufgelistet werden.",
         "CONFIRM_SWITCH": "Sie haben ungespeicherte Änderungen. Trotzdem wechseln? Sie gehen verloren.",
         "PRODUCT_TITLE": "Produktvorlage: {name}",

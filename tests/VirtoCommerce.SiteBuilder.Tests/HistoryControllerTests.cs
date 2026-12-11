@@ -129,7 +129,7 @@ public class HistoryControllerTests
     [Fact]
     public async Task GetHistory_CursorTheHistoryDidNotWrite_ReturnsBadRequestNamingIt()
     {
-        var history = SiteHistories.Create(new GitHubScript(), new ThemeStorageFactory(_live.StoreService, _live, _live, _live), _pages);
+        var history = SiteHistories.Create(new GitHubScript(), new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration()), _pages);
 
         var result = await Controller(history: history).GetHistory("s1", ["page:g1"], "bm90IGEgY3Vyc29y", cancellationToken: Ct);
 
@@ -141,7 +141,7 @@ public class HistoryControllerTests
     public async Task GetHistory_GitHubFails_ThrowsGitContentException()
     {
         var github = new GitHubScript(("POST", "graphql", (_, _) => GitHubScript.Status(HttpStatusCode.BadGateway)));
-        var history = SiteHistories.Create(github, new ThemeStorageFactory(_live.StoreService, _live, _live, _live), _pages);
+        var history = SiteHistories.Create(github, new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration()), _pages);
 
         await Assert.ThrowsAsync<GitContentException>(() => Controller(history: history).GetHistory("s1", ["page:g1"], cancellationToken: Ct));
     }
@@ -166,7 +166,7 @@ public class HistoryControllerTests
     [Fact]
     public async Task Restore_PageAndThemeFiles_WritesTheirDraftsAndRecordsOneVersion()
     {
-        _live.Files[$"themes/s1/{Header}-draft"] = "current";
+        _live.Files[$"sitebuilder/s1/{Header}-draft"] = "current";
         _history.Versions[(VersionId, "page:g1")] = OldPage;
         _history.Versions[(VersionId, $"theme:{Header}")] = "{ \"content\": [] }";
         _history.Versions[(VersionId, $"theme:{Rules}")] = "{ \"version\": 2 }";
@@ -176,8 +176,8 @@ public class HistoryControllerTests
         var result = await controller.Restore(VersionId, "s1", ["page:g1", $"theme:{Header}", $"theme:{Rules}"], Ct);
 
         Assert.Equal("""{"saveId":"restore-0001"}""", PlatformJson.SerializeBody(result.Result));
-        Assert.Equal("{ \"content\": [] }", _live.Files[$"themes/s1/{Header}-draft"]);
-        Assert.Equal("{ \"version\": 2 }", _live.Files[$"themes/s1/{Rules}-draft"]);
+        Assert.Equal("{ \"content\": [] }", _live.Files[$"sitebuilder/s1/{Header}-draft"]);
+        Assert.Equal("{ \"version\": 2 }", _live.Files[$"sitebuilder/s1/{Rules}-draft"]);
         Assert.Equal(OldPage, await DraftOfAsync("g1"));
         var (storeId, record) = Assert.Single(_history.Records);
         Assert.Equal("s1", storeId);
@@ -224,7 +224,7 @@ public class HistoryControllerTests
     [Fact]
     public async Task Restore_PageFailsAfterTheThemeFiles_PutsTheirDraftsBack()
     {
-        _live.Files[$"themes/s1/{Header}-draft"] = "current";
+        _live.Files[$"sitebuilder/s1/{Header}-draft"] = "current";
         _history.Versions[(VersionId, "page:g1")] = OldPage;
         _history.Versions[(VersionId, $"theme:{Header}")] = "{}";
         _history.Versions[(VersionId, $"theme:{Rules}")] = "{}";
@@ -233,8 +233,8 @@ public class HistoryControllerTests
         var result = await Controller().Restore(VersionId, "s1", [$"theme:{Header}", $"theme:{Rules}", "page:g1"], Ct);
 
         Assert.IsType<NotFoundResult>(result.Result);
-        Assert.Equal("current", _live.Files[$"themes/s1/{Header}-draft"]);
-        Assert.False(_live.Files.ContainsKey($"themes/s1/{Rules}-draft"));
+        Assert.Equal("current", _live.Files[$"sitebuilder/s1/{Header}-draft"]);
+        Assert.False(_live.Files.ContainsKey($"sitebuilder/s1/{Rules}-draft"));
         Assert.Empty(_history.Records);
     }
 
@@ -376,7 +376,7 @@ public class HistoryControllerTests
     [Fact]
     public async Task RestoreOperation_DryRun_AnswersWhatItWouldOverwrite_AndWritesNothing()
     {
-        _live.Files[$"themes/s1/{Header}-draft"] = "current";
+        _live.Files[$"sitebuilder/s1/{Header}-draft"] = "current";
         _history.Versions[(VersionId, "page:g1")] = OldPage;
         _history.Versions[(VersionId, $"theme:{Header}")] = "{ \"content\": [] }";
         var request = RestoreRequest(VersionId, "page:g1", $"theme:{Header}");
@@ -394,7 +394,7 @@ public class HistoryControllerTests
         var theme = Assert.Single(result.Preview.Objects, x => x.ObjectType == ModuleConstants.ChangePreview.ThemeFile);
         Assert.Equal(Header, theme.ObjectId);
         Assert.Equal(("current", "{ \"content\": [] }"), (Assert.Single(theme.Fields).From, theme.Fields[0].To));
-        Assert.Equal("current", _live.Files[$"themes/s1/{Header}-draft"]);
+        Assert.Equal("current", _live.Files[$"sitebuilder/s1/{Header}-draft"]);
         Assert.Equal(Page, await DraftOfAsync("g1"));
         Assert.Empty(_history.Records);
     }
@@ -402,21 +402,21 @@ public class HistoryControllerTests
     [Fact]
     public async Task RestoreOperation_DraftChangedSinceTheExpectedVersion_IsAConflict_AndWritesNothing()
     {
-        _live.Files[$"themes/s1/{Header}-draft"] = "current";
+        _live.Files[$"sitebuilder/s1/{Header}-draft"] = "current";
         _history.Versions[(VersionId, "page:g1")] = OldPage;
         _history.Versions[(VersionId, $"theme:{Header}")] = "{ \"content\": [] }";
         var dryRun = RestoreRequest(VersionId, "page:g1", $"theme:{Header}");
         dryRun.DryRun = true;
         var versions = (await Operations().RestoreAsync(dryRun, User, Ct)).Preview.Objects
             .ToDictionary(x => x.ObjectType == ModuleConstants.ChangePreview.Page ? $"page:{x.ObjectId}" : $"theme:{x.ObjectId}", x => x.ETag);
-        _live.Files[$"themes/s1/{Header}-draft"] = "changed meanwhile";
+        _live.Files[$"sitebuilder/s1/{Header}-draft"] = "changed meanwhile";
 
         var request = RestoreRequest(VersionId, "page:g1", $"theme:{Header}");
         request.ExpectedVersions = versions;
         var result = await Operations().RestoreAsync(request, User, Ct);
 
         Assert.Equal(SiteBuilderOperationStatus.Conflict, result.Status);
-        Assert.Equal("changed meanwhile", _live.Files[$"themes/s1/{Header}-draft"]);
+        Assert.Equal("changed meanwhile", _live.Files[$"sitebuilder/s1/{Header}-draft"]);
         Assert.Equal(Page, await DraftOfAsync("g1"));
         Assert.Empty(_history.Records);
     }
@@ -424,7 +424,7 @@ public class HistoryControllerTests
     [Fact]
     public async Task RestoreOperation_PageChangedSinceTheExpectedVersion_IsAConflict_AndPutsTheThemeDraftsBack()
     {
-        _live.Files[$"themes/s1/{Header}-draft"] = "current";
+        _live.Files[$"sitebuilder/s1/{Header}-draft"] = "current";
         _history.Versions[(VersionId, "page:g1")] = OldPage;
         _history.Versions[(VersionId, $"theme:{Header}")] = "{ \"content\": [] }";
         var request = RestoreRequest(VersionId, $"theme:{Header}", "page:g1");
@@ -433,7 +433,7 @@ public class HistoryControllerTests
         var result = await Operations().RestoreAsync(request, User, Ct);
 
         Assert.Equal(SiteBuilderOperationStatus.Conflict, result.Status);
-        Assert.Equal("current", _live.Files[$"themes/s1/{Header}-draft"]);
+        Assert.Equal("current", _live.Files[$"sitebuilder/s1/{Header}-draft"]);
         Assert.Equal(Page, await DraftOfAsync("g1"));
         Assert.Empty(_history.Records);
     }
@@ -441,7 +441,7 @@ public class HistoryControllerTests
     [Fact]
     public async Task RestoreOperation_DraftsAtTheExpectedVersions_RestoresThem()
     {
-        _live.Files[$"themes/s1/{Header}-draft"] = "current";
+        _live.Files[$"sitebuilder/s1/{Header}-draft"] = "current";
         _history.Versions[(VersionId, "page:g1")] = OldPage;
         _history.Versions[(VersionId, $"theme:{Header}")] = "{ \"content\": [] }";
         var dryRun = RestoreRequest(VersionId, "page:g1", $"theme:{Header}");
@@ -454,7 +454,7 @@ public class HistoryControllerTests
         var result = await Operations().RestoreAsync(request, User, Ct);
 
         Assert.True(result.Succeeded);
-        Assert.Equal("{ \"content\": [] }", _live.Files[$"themes/s1/{Header}-draft"]);
+        Assert.Equal("{ \"content\": [] }", _live.Files[$"sitebuilder/s1/{Header}-draft"]);
         Assert.Equal(OldPage, await DraftOfAsync("g1"));
         Assert.Single(_history.Records);
     }
@@ -494,7 +494,7 @@ public class HistoryControllerTests
     {
         authorization ??= new FakeAuthorizationService(true);
         history ??= _history;
-        var themes = new ThemeStorageFactory(_live.StoreService, _live, _live, _live);
+        var themes = new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration());
         var drafts = new ThemeDraftService(themes, new InProcessDistributedLock(), _live, NullLogger<ThemeDraftService>.Instance);
         return TestServices.ContentHistoryOperations(authorization, history, _pages,
             TestServices.Designer(history, themeDrafts: drafts, pages: _pages, events: _live, themes: themes));

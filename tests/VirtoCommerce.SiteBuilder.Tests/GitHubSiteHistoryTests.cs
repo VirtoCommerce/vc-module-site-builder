@@ -34,7 +34,7 @@ public class GitHubSiteHistoryTests
     {
         _pages.SeedGroup(new GroupedSiteBuilderPage { Id = "g1", StoreId = "s1", Pages = [new SiteBuilderPage { Id = "p1", Status = Published }] });
         _pages.SeedContent("p1", LivePage);
-        _live.Files[$"themes/s1/{Header}"] = LiveHeader;
+        _live.Files[$"sitebuilder/s1/{Header}"] = LiveHeader;
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -464,7 +464,7 @@ public class GitHubSiteHistoryTests
 
     private GitHubSiteHistory History(GitHubScript github, FakeSettingsManager settings = null,
         Microsoft.Extensions.Options.IOptions<GitContentOptions> options = null, IGitContentProvisioner provisioner = null, IGitHubConnectionService connection = null) =>
-        SiteHistories.Create(github, new ThemeStorageFactory(_live.StoreService, _live, _live, _live), _pages, settings, options: options, provisioner: provisioner,
+        SiteHistories.Create(github, new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration()), _pages, settings, options: options, provisioner: provisioner,
             connection: connection);
 
     private static string Sha(char digit) => new(digit, 40);

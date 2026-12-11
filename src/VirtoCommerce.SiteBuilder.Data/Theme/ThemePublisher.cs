@@ -61,6 +61,7 @@ public class ThemePublisher(
         CancellationToken cancellationToken = default)
     {
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
+        await themeStorageFactory.OpenAsync(storeId, cancellationToken);
         var result = await distributedLock.ExecuteAsync(
             ThemeStorage.GetLockResource(storeId),
             lockToken => PublishUnderLockAsync(storeId, catalog, catalogHash, includeDrafts: true, expectedVersions, lockToken, cancellationToken),
@@ -75,7 +76,7 @@ public class ThemePublisher(
     {
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
         _ = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         // read without the theme lock: nothing is written, and the publication checks the versions again under it
         var source = await GetThemeSourceAsync(storage, includeDrafts: true);
@@ -112,7 +113,7 @@ public class ThemePublisher(
     public virtual async Task<ThemeSnapshotSet> BuildUnpublishedAsync(string storeId, CancellationToken cancellationToken = default)
     {
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
 
         // read without the theme lock: nothing is written, and a publication meanwhile resets the cache the snapshot is kept in
         var catalog = await GetCurrentCatalogAsync(storeId, cancellationToken);
@@ -127,7 +128,7 @@ public class ThemePublisher(
 
     public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         var result = AbstractTypeFactory<ThemeStatus>.TryCreateInstance();
         result.Publication = await storage.GetCurrentPublicationAsync();
@@ -142,7 +143,7 @@ public class ThemePublisher(
     {
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
 
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
         var source = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         source.Live = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
         foreach (var (file, content) in files)
@@ -181,7 +182,7 @@ public class ThemePublisher(
         IDictionary<string, string> expectedVersions, CancellationToken cancellationToken, CancellationToken requestToken)
     {
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         var source = await GetThemeSourceAsync(storage, includeDrafts);
         // before the drafts are sanitized: a version is of the draft as it is stored

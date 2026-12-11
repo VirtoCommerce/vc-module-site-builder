@@ -36,12 +36,12 @@ public class SiteBuilderQueryServicesTests
     [Fact]
     public async Task ListTemplatesAsync_DefaultAndAlternateTemplates_TellsWhichArePublishedAndWhichHaveDrafts()
     {
-        _live.Files["themes/s1/default/templates/product.json"] = "{}";
-        _live.Files["themes/s1/default/templates/product.json-draft"] = "{}";
-        _live.Files["themes/s1/default/templates/product.with-video.json-draft"] = "{}";
-        _live.Files["themes/s1/default/templates/category.json"] = "{}";
-        _live.Files["themes/s1/default/templates/notes.txt"] = "";
-        _live.Files["themes/s1/default/templates/old/page.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.with-video.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/category.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/notes.txt"] = "";
+        _live.Files["sitebuilder/s1/default/templates/old/page.json"] = "{}";
 
         var result = await ContentQueries().ListTemplatesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
 
@@ -53,14 +53,112 @@ public class SiteBuilderQueryServicesTests
     [Fact]
     public async Task ListTemplatesAsync_TemplateWhoseDraftDeletesIt_IsMarkedDeleted()
     {
-        _live.Files["themes/s1/default/templates/product.with-video.json"] = "{}";
-        _live.Files["themes/s1/default/templates/product.with-video.json-draft"] = ThemeTemplateDeletion.Tombstone;
-        _live.Files["themes/s1/default/templates/product.other.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.with-video.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/templates/product.with-video.json-draft"] = ThemeTemplateDeletion.Tombstone;
+        _live.Files["sitebuilder/s1/default/templates/product.other.json-draft"] = "{}";
 
         var result = await ContentQueries().ListTemplatesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
 
         Assert.Equal([("product.other", false, true, false), ("product.with-video", true, true, true)],
             result.Value.Select(x => (x.Key, x.Published, x.HasDraft, x.Deleted)));
+    }
+
+    [Fact]
+    public async Task ListCustomSectionTypesAsync_PublishedAndDraftOnlyTypes_ListsEachTypeOnce()
+    {
+        _live.Files["sitebuilder/s1/default/custom-sections/custom-promo.json"] = "{}";
+        _live.Files["sitebuilder/s1/default/custom-sections/custom-promo.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/custom-sections/custom-hero.json-draft"] = "{}";
+        _live.Files["sitebuilder/s1/default/custom-sections/notes.txt"] = "";
+
+        var result = await ContentQueries().ListCustomSectionTypesAsync(new SiteBuilderThemeQueryRequest { StoreId = "s1" }, User, Ct);
+
+        Assert.Equal(["custom-hero", "custom-promo"], result.Value.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task ReadFileAsync_SettingsInTheThemeFolder_AreCopiedOnceAndADeployDoesNotRevertThem()
+    {
+        _live.Files["themes/s1/default/config/settings_data.json"] = "published before the upgrade";
+        var request = new SiteBuilderFileReadRequest { StoreId = "s1", ContentType = "themes", Path = "default/config/settings_data.json", Draft = true };
+
+        Assert.Equal("published before the upgrade", await ReadAsync(request));
+
+        _live.Files["themes/s1/default/config/settings_data.json"] = "deployed since";
+        Assert.Equal("published before the upgrade", await ReadAsync(request));
+
+        _live.Files["sitebuilder/s1/default/config/settings_data.json-draft"] = "draft";
+        Assert.Equal("draft", await ReadAsync(request));
+    }
+
+    [Fact]
+    public async Task ReadFileAsync_LiquidTemplateOfThePackage_IsReadFromTheThemeFolderAsADeployLeavesIt()
+    {
+        _live.Files["themes/s1/default/templates/index.liquid"] = "first";
+        var request = new SiteBuilderFileReadRequest { StoreId = "s1", ContentType = "themes", Path = "default/templates/index.liquid" };
+        Assert.Equal("first", await ReadAsync(request));
+
+        _live.Files["themes/s1/default/templates/index.liquid"] = "deployed since";
+
+        Assert.Equal("deployed since", await ReadAsync(request));
+        Assert.DoesNotContain(_live.Files.Keys, x => x.StartsWith("sitebuilder/s1/default/templates/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SearchFilesAsync_KeywordOverTheThemeFolder_LeavesOutTheCopiesOfTheBuildersFiles()
+    {
+        const string page = """{ "settings": { "name": "Product", "permalink": "/product" } }""";
+        _live.Files["themes/s1/default/templates/product.json"] = page;
+        _live.Files["themes/s1/default/content/pages/product.json"] = page;
+
+        var result = await ContentQueries().SearchFilesAsync(
+            new SiteBuilderFileSearchRequest { StoreId = "s1", ContentType = "themes", Folder = "default", Keyword = "product" }, User, Ct);
+
+        Assert.Equal(["default/content/pages/product.json"], result.Value.Select(x => x.Path));
+    }
+
+    [Fact]
+    public async Task SearchFilesAsync_FolderTheBuilderKeeps_IsSearchedInTheBuildersRootThatADeployDoesNotRevert()
+    {
+        _live.Files["themes/s1/default/templates/product.json"] = """{ "settings": { "name": "Before", "permalink": "/product" } }""";
+        var request = new SiteBuilderFileSearchRequest { StoreId = "s1", ContentType = "themes", Folder = "default/templates" };
+
+        Assert.Equal([("default/templates/product.json", "Before")], (await ContentQueries().SearchFilesAsync(request, User, Ct)).Value.Select(x => (x.Path, x.Name)));
+
+        _live.Files["themes/s1/default/templates/product.json"] = """{ "settings": { "name": "Deployed since", "permalink": "/product" } }""";
+
+        Assert.Equal([("default/templates/product.json", "Before")], (await ContentQueries().SearchFilesAsync(request, User, Ct)).Value.Select(x => (x.Path, x.Name)));
+    }
+
+    [Fact]
+    public async Task GetTemplates_TemplatesOfTheThemeFolder_AnswersThemFromTheBuildersRoot()
+    {
+        _live.Files["themes/s1/default/templates/product.with-video.json"] = "{}";
+
+        var result = await Controller().GetTemplates("s1", null);
+
+        Assert.Equal("""[{"key":"product.with-video","type":"product","isDefault":false,"published":true,"hasDraft":false,"deleted":false}]""",
+            PlatformJson.Serialize(Assert.IsType<OkObjectResult>(result.Result).Value));
+        Assert.Contains("sitebuilder/s1/default/templates/product.with-video.json", _live.Files.Keys);
+    }
+
+    [Fact]
+    public async Task GetCustomSectionTypes_TypesOfTheThemeFolder_AnswersThemFromTheBuildersRoot()
+    {
+        _live.Files["themes/s1/default/custom-sections/custom-promo.json"] = "{}";
+
+        var result = await Controller().GetCustomSectionTypes("s1", null);
+
+        Assert.Equal("""["custom-promo"]""", PlatformJson.Serialize(Assert.IsType<OkObjectResult>(result.Result).Value));
+        Assert.Contains("sitebuilder/s1/default/custom-sections/custom-promo.json", _live.Files.Keys);
+    }
+
+    private async Task<string> ReadAsync(SiteBuilderFileReadRequest request)
+    {
+        var result = await ContentQueries().ReadFileAsync(request, User, Ct);
+        using var reader = new StreamReader(result.Value.Stream);
+
+        return await reader.ReadToEndAsync(Ct);
     }
 
     [Fact]
@@ -500,7 +598,7 @@ public class SiteBuilderQueryServicesTests
         new(authorization ?? new FakeAuthorizationService(true), RequestValidators.Content("s1", "s2"), _pages, _live, new FakeGitContentPolicy(enabled: false),
             null, null, null, null, Options.Create(new GitContentOptions()));
 
-    private ThemeStorageFactory Themes() => new(_stores, _live, _live, _live);
+    private ThemeStorageFactory Themes() => new(_stores, _live, _live, _live, TestServices.ThemeMigration());
 
     private SiteBuilderController Controller(bool git = false, IGitContentHistory history = null)
     {

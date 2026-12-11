@@ -44,6 +44,8 @@ public class ThemeDraftService(
             return await saveOthersAsync(cancellationToken);
         }
 
+        await OpenThemesAsync(storeId, files.Keys, cancellationToken);
+
         // a theme publication and the builder's other theme writes take the same lock: a version checked here stays current until written
         var result = await distributedLock.ExecuteAsync(
             ThemeStorage.GetLockResource(storeId),
@@ -73,6 +75,8 @@ public class ThemeDraftService(
             return [];
         }
 
+        await OpenThemesAsync(storeId, paths, cancellationToken);
+
         var result = await distributedLock.ExecuteAsync(
             ThemeStorage.GetLockResource(storeId),
             lockToken => DiscardUnderLockAsync(storeId, paths, eTags, discardOthersAsync, lockToken, cancellationToken),
@@ -82,6 +86,10 @@ public class ThemeDraftService(
 
         return result;
     }
+
+    protected virtual Task OpenThemesAsync(string storeId, IEnumerable<string> paths, CancellationToken cancellationToken) =>
+        Task.WhenAll(paths.Select(SiteBuilderContentPaths.GetThemeName).Distinct(StringComparer.Ordinal)
+            .Select(themeName => themeStorageFactory.OpenAsync(storeId, themeName, cancellationToken)));
 
     public virtual async Task<DraftDiscardPreview> PreviewDiscardAsync(string storeId, string path, CancellationToken cancellationToken = default)
     {
@@ -179,7 +187,7 @@ public class ThemeDraftService(
 
     protected virtual async Task<ThemeDraft> ReadDraftAsync(string storeId, string path)
     {
-        var storage = themeStorageFactory.Open(storeId, SiteBuilderContentPaths.GetThemeName(path));
+        var storage = await themeStorageFactory.OpenAsync(storeId, SiteBuilderContentPaths.GetThemeName(path));
         var file = storage.GetDraftPath(SiteBuilderContentPaths.GetPathInTheme(path));
 
         return new ThemeDraft(storage, file, await storage.ReadAsync(file));

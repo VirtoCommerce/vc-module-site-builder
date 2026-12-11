@@ -62,7 +62,7 @@ public class RepositoryOwnershipConflictAttributeTests
         var live = new FakeBlobStorage();
         var pages = new PublishedRenameContentPreservationTests.FakeGroupedPageService();
         pages.SeedGroup(new GroupedSiteBuilderPage { Id = "g1", StoreId = "s1", Name = "Home", Permalink = "/home" });
-        var history = SiteHistories.Create(new GitHubScript(), new ThemeStorageFactory(live.StoreService, live, live, live), pages,
+        var history = SiteHistories.Create(new GitHubScript(), new ThemeStorageFactory(live.StoreService, live, live, live, TestServices.ThemeMigration()), pages,
             ownership: new FakeGitContentOwnership("another-store"));
         var authorization = new FakeAuthorizationService(true);
         var controller = new HistoryController(TestServices.ContentHistoryOperations(authorization, history, pages, null))

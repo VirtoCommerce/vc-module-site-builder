@@ -239,9 +239,7 @@ public class PageSettingsMigrationRunner(
     {
         try
         {
-            var theme = await themeStorageFactory.OpenAsync(storeId);
-
-            return await theme.ExistsAsync(ProductTemplateFile) || await theme.ExistsAsync(theme.GetDraftPath(ProductTemplateFile));
+            return await filePages.HasThemeFileAsync(storeId, await themeStorageFactory.GetThemeNameAsync(storeId), ProductTemplateFile);
         }
         // only a hint of the report
         catch (Exception ex)

@@ -19,6 +19,8 @@ namespace VirtoCommerce.SiteBuilder.Tests
         {
             { nameof(SiteBuilderController.GetTemplate), [] },
             { nameof(SiteBuilderController.GetSettings), [] },
+            { nameof(SiteBuilderController.GetTemplates), [] },
+            { nameof(SiteBuilderController.GetCustomSectionTypes), [] },
             { nameof(SiteBuilderController.GetObjects), [] },
             { nameof(SiteBuilderController.GetSchemasCatalog), [] },
             { nameof(SiteBuilderController.GetSchemaByKey), [] },
