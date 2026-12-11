@@ -490,6 +490,7 @@
         "FONT_LIMIT": "Et tema kan ha høyst {max} skrifter.",
         "FONT_FILE_LIMIT": "En skrift kan ha høyst {max} filer. En fil med en vekt og stil den allerede har, erstatter den forrige.",
         "STYLE_DEFAULT": "Som i butikken",
+        "STYLE_LETTER_SPACING": "0, eller fra -{max}em til {max}em.",
         "STYLE_RANGE": "Fra {min}px til {max}px, eller tilsvarende i rem.",
         "STYLE_RANGE_SAVE": "Ingenting ble lagret: {style} er utenfor tillatt område. Rett eller tøm verdien, og lagre deretter.",
         "STYLE_UNKNOWN": "finnes ikke blant butikkens stiler",

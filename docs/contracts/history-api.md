@@ -195,8 +195,7 @@ interface Merge {
 
   The merge is three-way, from `baseContent`: a document of sections (`{ settings, content }`, the legacy array, a header
   or footer group) section by section matched by id, each page setting on its own, and the order of the sections (a
-  section one side added goes after the one it follows there); another JSON object property by property, and a property
-  that is an object of plain values on every side, such as the `tokens` of the styles, key by key
+  section one side added goes after the one it follows there); another JSON object property by property, and the `tokens` of the styles token by token
   (`property:tokens/<token>`); anything else as a whole. A part only one side changed takes that side; a part both changed alike is kept. A section or block stored
   without an id is named by its place, `<type><n>` and `<section id>-<type><n>`, as the designer names it when it opens the page.
   A Save with `merge: true` and the `eTag`s of the 412 merges each object that sends `baseContent` with the version at

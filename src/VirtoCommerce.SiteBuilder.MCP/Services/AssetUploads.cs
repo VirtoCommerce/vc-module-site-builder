@@ -14,9 +14,10 @@ using VirtoCommerce.SiteBuilder.MCP.Tools;
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
 /// <summary>
-/// Puts a file into a store's asset library without changing what customers see: never over a file, nor under a name a page or a
-/// Shared Component of the store names. The theme, file pages and other stores' pages are not indexed, so a missing file they name
-/// shows at once.
+/// Puts a file into a store's asset library without changing what customers see: never over a file it finds, nor under a name a page or
+/// a Shared Component of the store names. The theme, file pages and other stores' pages are not indexed, so a missing file they name
+/// shows at once. Blob storage holds no lock over a file, and the back office and the Assets API do not take this one: a file one of them
+/// writes at the moment of an upload is not covered.
 /// </summary>
 public class AssetUploads(
     IBlobStorageProvider blobStorageProvider,
@@ -84,6 +85,7 @@ public class AssetUploads(
     public virtual async Task<AssetUpload> UploadAsync(string storeId, string folder, string fileName, byte[] file, bool dryRun,
         CancellationToken cancellationToken = default)
     {
+        CheckNotEmpty(file);
         var folderUrl = GetFolderUrl(storeId, folder);
         var name = GetFileName(fileName);
         var kind = GetCheckedKind(file, name);
@@ -209,12 +211,7 @@ public class AssetUploads(
     // The type by the file's first bytes, which its name's extension must match. SVG is never taken: it can carry scripts.
     protected virtual FileKind GetCheckedKind(byte[] file, string name)
     {
-        if (file == null || file.Length == 0)
-        {
-            throw new McpException("file is empty: send the file's bytes in base64 as file, or its local path as file_path with the client's hook " +
-                $"(Site Builder's README, AI agents). {DescribeLimit()}");
-        }
-
+        CheckNotEmpty(file);
         if (file.Length > MaxFileBytes)
         {
             throw new McpException(string.Create(CultureInfo.InvariantCulture,
@@ -237,6 +234,15 @@ public class AssetUploads(
         }
 
         return kind;
+    }
+
+    private void CheckNotEmpty(byte[] file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            throw new McpException("file is empty: send the file's bytes in base64 as file, or its local path as file_path with the client's hook " +
+                $"(Site Builder's README, AI agents). {DescribeLimit()}");
+        }
     }
 
     private static string GetLockResource(string storeId) => $"SiteBuilder:Assets:{storeId}";
@@ -275,7 +281,7 @@ public class AssetUploads(
         var (hashedPath, outcome) = await GetHashedTargetAsync(storeId, folderUrl, name, file, cancellationToken);
         var hashedName = Path.GetFileName(hashedPath);
         var note = stored == false
-            ? $"A file named '{name}' in this folder holds other content, so this one is kept as '{hashedName}': an upload never writes over a file."
+            ? $"A file named '{name}' in this folder holds other content, so this one is kept as '{hashedName}': an upload writes over no file it finds."
             : $"A page or a Shared Component of the store names '{name}' of this folder, which holds no such file, so this one is kept as " +
               $"'{hashedName}': an upload changes nothing a customer sees.";
 

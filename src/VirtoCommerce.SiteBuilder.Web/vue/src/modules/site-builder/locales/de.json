@@ -490,6 +490,7 @@
         "FONT_LIMIT": "Ein Theme hat höchstens {max} Schriften.",
         "FONT_FILE_LIMIT": "Eine Schrift hat höchstens {max} Dateien. Eine Datei mit einer Stärke und einem Stil, die sie schon hat, ersetzt die bisherige.",
         "STYLE_DEFAULT": "Wie in der Storefront",
+        "STYLE_LETTER_SPACING": "0 oder von -{max}em bis {max}em.",
         "STYLE_RANGE": "Von {min}px bis {max}px oder entsprechend in rem.",
         "STYLE_RANGE_SAVE": "Es wurde nichts gespeichert: {style} liegt außerhalb des zulässigen Bereichs. Korrigieren oder leeren Sie den Wert und speichern Sie dann.",
         "STYLE_UNKNOWN": "kein Stil der Storefront",

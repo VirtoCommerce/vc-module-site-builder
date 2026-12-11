@@ -2,10 +2,10 @@
 // A Claude Code PreToolUse hook for Site Builder's upload_asset: it sends a file of the user's computer, named by file_path,
 // that a model cannot type. Its bytes go into file (base64), and its name into file_name when the call gives none. Any other
 // call goes on unchanged. Setup: README.md next to this file.
-import { realpathSync } from 'node:fs';
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { constants, realpathSync } from 'node:fs';
+import { lstat, open, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, extname, join, resolve } from 'node:path';
+import { basename, extname, join, parse, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // The largest file upload_asset takes.
@@ -21,11 +21,12 @@ const TYPES = { jpg: 'JPEG', jpeg: 'JPEG', png: 'PNG', gif: 'GIF', webp: 'WebP',
 export const MAX_REQUEST_BYTES = getMaxRequestBytes(process.env.MCP_MAX_REQUEST_BYTES);
 
 export function getMaxRequestBytes(value) {
-  if (value?.trim() === '0') {
+  const number = Number(value);
+  if (value?.trim() && number === 0) {
     return null;
   }
 
-  return Number(value) > 0 ? Number(value) : 1_048_576;
+  return number > 0 ? number : 1_048_576;
 }
 
 // What the call adds to the file's base64: the JSON-RPC envelope and the other arguments.
@@ -47,6 +48,11 @@ export async function rewrite(event, maxRequestBytes = MAX_REQUEST_BYTES) {
     throw new Error('Send file_path or file, not both.');
   }
 
+  if (event.permission_mode === 'bypassPermissions') {
+    throw new Error('The hook sends a file of this computer only after the user agrees, and bypassPermissions mode may skip ' +
+      'that question: switch to another permission mode to send a file by file_path.');
+  }
+
   const { bytes, name, source } = await readLocal(path, event.cwd);
   const fileName = rest.file_name ?? name;
   const type = getType(String(fileName), `file_name ${fileName}`);
@@ -61,9 +67,10 @@ export async function rewrite(event, maxRequestBytes = MAX_REQUEST_BYTES) {
   const folder = shown(rest.folder ?? '');
   const library = `the asset library of store ${shown(rest.store_id ?? '')}`;
   const where = folder ? `folder ${folder} of ${library}` : library;
+  const destination = rest.dryRun === true ? `to ${where} for a check that keeps nothing` : `to ${where}, where it gets a public link`;
   return {
     input: { ...rest, file_name: fileName, file },
-    question: `Send ${shown(source)} (${type}, ${formatSize(bytes.length)}) as ${shown(fileName)} to ${where}, where it gets a public link?`,
+    question: `Send ${shown(source)} (${type}, ${formatSize(bytes.length)}) as ${shown(fileName)} ${destination}?`,
   };
 }
 
@@ -83,25 +90,83 @@ async function readLocal(file, cwd) {
   }
 
   getType(path, `file_path ${path}`);
+  await checkNoLinks(path);
 
   let real;
-  let info;
   try {
     real = await realpath(path);
-    info = await stat(real);
   } catch {
     throw new Error(`file_path ${path} was not found.`);
   }
 
   // A link is read as the file it points to, so that file's extension must pass too.
   getType(real, `file_path ${path}, a link to ${real},`);
-  if (!info.isFile()) {
-    throw new Error(`file_path ${path} is not a file.`);
+
+  // One handle for the checks and the read: a file put in this one's place in between is not read. A named pipe opens
+  // without waiting for a writer, and is refused as not a file.
+  let handle;
+  try {
+    handle = await open(real, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  } catch {
+    throw new Error(`file_path ${path} was not found.`);
   }
 
-  checkSize(info.size, `file_path ${path}`);
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) {
+      throw new Error(`file_path ${path} is not a file.`);
+    }
 
-  return { bytes: await readFile(real), name: basename(path), source: real === path ? path : `${path} (${real})` };
+    checkSize(info.size, `file_path ${path}`);
+    const bytes = await readChecked(handle, info.size, `file_path ${path}`);
+    return { bytes, name: basename(path), source: real === path ? path : `${path} (${real})` };
+  } finally {
+    await handle.close();
+  }
+}
+
+async function readChecked(handle, size, what) {
+  const bytes = Buffer.alloc(size + 1);
+  let length = 0;
+  while (length < bytes.length) {
+    const { bytesRead } = await handle.read(bytes, length, bytes.length - length, length);
+    if (bytesRead === 0) {
+      break;
+    }
+
+    length += bytesRead;
+  }
+
+  if (length !== size) {
+    throw new Error(`${what} changed while the hook read it: try again.`);
+  }
+
+  return bytes.subarray(0, size);
+}
+
+// Windows follows a link to \\host\share while it resolves a path, as realpath does, and connects with the user's sign-in
+// before the user is asked. On Windows a path through a link or a junction is refused, each part looked at without following it.
+export async function checkNoLinks(path, platform = process.platform) {
+  if (platform !== 'win32') {
+    return;
+  }
+
+  const { root } = parse(path);
+  let current = root;
+  for (const part of path.slice(root.length).split(/[\\/]+/).filter(Boolean)) {
+    current = join(current, part);
+    let info;
+    try {
+      info = await lstat(current);
+    } catch {
+      throw new Error(`file_path ${path} was not found.`);
+    }
+
+    if (info.isSymbolicLink()) {
+      throw new Error(`file_path ${path} goes through a link, ${current}, which the hook does not follow on Windows: give the file's ` +
+        'own path.');
+    }
+  }
 }
 
 // Windows opens \\host\share, also as //host/share or \\?\UNC\host\share, over the network with the user's sign-in, and

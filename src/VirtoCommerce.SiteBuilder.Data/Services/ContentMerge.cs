@@ -2,12 +2,14 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using static VirtoCommerce.SiteBuilder.Data.Services.SiteBuilderPageItems;
 
 namespace VirtoCommerce.SiteBuilder.Data.Services;
 
 /// <summary>
-/// Three-way merge of a designer document: sections by id, settings and other properties by key, and the section order; anything else whole.
+/// Three-way merge of a designer document: sections by id, settings and other properties by key, the styles' tokens by token, and the section order;
+/// anything else whole.
 /// </summary>
 public static class ContentMerge
 {
@@ -118,8 +120,8 @@ public static class ContentMerge
     }
 
     /// <summary>
-    /// A property that is an object of plain values on every side that has it, such as the tokens of the styles, is merged by its keys, so
-    /// that two people who change different tokens both keep theirs; its changes are keyed as "property:tokens/vc_radius".
+    /// The styles' tokens, an object of plain values on every side that has it, are merged by their keys, so that two people who change
+    /// different tokens both keep theirs; their changes are keyed as "property:tokens/vc_radius". Any other property is merged whole.
     /// </summary>
     private static JsonObject MergeProperties(JsonNode baseNode, JsonNode mine, JsonNode theirs, MergeContext context)
     {
@@ -128,7 +130,7 @@ public static class ContentMerge
         var theirProperties = PropertiesOf(theirs);
         var sides = new[] { baseProperties, mineProperties, theirProperties };
         var maps = sides.SelectMany(x => x.Keys)
-            .Where(key => sides.All(side => !side.TryGetValue(key, out var value) || IsPlainMap(value)))
+            .Where(key => key == ThemeStyles.Tokens && sides.All(side => !side.TryGetValue(key, out var value) || IsPlainMap(value)))
             .ToHashSet(StringComparer.Ordinal);
         var owners = new Dictionary<string, (string Map, string Key)>(StringComparer.Ordinal);
         var flatBase = Flatten(baseProperties, maps, owners);

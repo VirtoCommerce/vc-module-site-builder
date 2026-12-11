@@ -36,7 +36,7 @@ test("a call that names file_path and file both is refused", async () => {
 
 test("a file whose extension upload_asset does not take is refused before it is read", async (t) => {
   // neither file exists: a refusal for the extension shows that nothing looked for them
-  await assert.rejects(hook.rewrite(call({ file_path: "/nowhere/.ssh/id_rsa" })), /file_path \/nowhere\/\.ssh\/id_rsa is not a JPEG/);
+  await assert.rejects(hook.rewrite(call({ file_path: "/nowhere/.ssh/id_rsa" })), /file_path .*[\\/]\.ssh[\\/]id_rsa is not a JPEG/);
   await assert.rejects(hook.rewrite(call({ file_path: "/nowhere/.env" })), /is not a JPEG/);
 
   const folder = await savePng(t);
@@ -49,6 +49,21 @@ test("a link is read as the file it points to, whose extension must pass too", {
   await writeFile(join(folder, "id_rsa"), "secret");
   await symlink(join(folder, "id_rsa"), join(folder, "brand.png"));
   await assert.rejects(hook.rewrite(call({ file_path: "brand.png" }, folder)), /a link to .*id_rsa, is not a JPEG/);
+});
+
+// Windows makes a link only with Developer Mode or as an administrator
+test("the link check refuses a path through a link before it is resolved, and other platforms follow the link", { skip: process.platform === "win32" }, async (t) => {
+  const folder = await savePng(t);
+  await symlink(folder, join(folder, "brand"));
+  await symlink(join(folder, "logo.png"), join(folder, "linked.png"));
+
+  for (const link of [join(folder, "linked.png"), join(folder, "brand", "logo.png")]) {
+    await assert.rejects(hook.checkNoLinks(link, "win32"), /goes through a link/, link);
+    await hook.checkNoLinks(link, "linux");
+  }
+
+  await hook.checkNoLinks(join(folder, "logo.png"), "win32");
+  await assert.rejects(hook.checkNoLinks(join(folder, "missing.png"), "win32"), /was not found/);
 });
 
 test("a network or device path is refused on Windows, and is a local path elsewhere", () => {
@@ -75,7 +90,11 @@ test("a file over the platform's request limit is refused before the call", asyn
 test("MCP_MAX_REQUEST_BYTES gives the platform's limit, 0 none, and without it the platform's default", () => {
   assert.equal(hook.getMaxRequestBytes("2097152"), 2_097_152);
   assert.equal(hook.getMaxRequestBytes("0"), null);
+  assert.equal(hook.getMaxRequestBytes("00"), null);
+  assert.equal(hook.getMaxRequestBytes("0.0"), null);
   assert.equal(hook.getMaxRequestBytes(undefined), 1_048_576);
+  assert.equal(hook.getMaxRequestBytes(""), 1_048_576);
+  assert.equal(hook.getMaxRequestBytes("  "), 1_048_576);
   assert.equal(hook.getMaxRequestBytes("lots"), 1_048_576);
 });
 
@@ -107,6 +126,23 @@ test("the question shows the agent's text without line breaks or direction marks
   assert.equal(result.input.file_name, "approved\n\u2028\u202Egnp.png");
 });
 
+test("a dry run's question says that nothing is kept", async (t) => {
+  const folder = await savePng(t);
+  const result = await hook.rewrite(call({ file_path: "logo.png", dryRun: true }, folder));
+
+  assert.equal(
+    result.question,
+    `Send ${join(folder, "logo.png")} (PNG, 8 bytes) as logo.png to the asset library of store B2B-store for a check that keeps nothing?`,
+  );
+  assert.equal(result.input.dryRun, true);
+});
+
+test("a call in bypassPermissions mode, which may not ask the user, is refused", async (t) => {
+  const folder = await savePng(t);
+  await assert.rejects(hook.rewrite({ ...call({ file_path: "logo.png" }, folder), permission_mode: "bypassPermissions" }), /bypassPermissions/);
+  assert.notEqual(await hook.rewrite({ ...call({ file_path: "logo.png" }, folder), permission_mode: "acceptEdits" }), null);
+});
+
 test("a refused call is denied with the reason", async () => {
   let written = "";
 
@@ -116,5 +152,5 @@ test("a refused call is denied with the reason", async () => {
 
   const output = JSON.parse(written).hookSpecificOutput;
   assert.equal(output.permissionDecision, "deny");
-  assert.match(output.permissionDecisionReason, /file_path \/nowhere\/credentials is not a JPEG/);
+  assert.match(output.permissionDecisionReason, /file_path .*[\\/]nowhere[\\/]credentials is not a JPEG/);
 });

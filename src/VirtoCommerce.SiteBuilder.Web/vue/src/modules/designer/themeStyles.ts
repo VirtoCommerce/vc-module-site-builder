@@ -53,6 +53,9 @@ const RANGES: Readonly<Record<string, { min: number; max: number }>> = {
 
 export const styleRange = (type: string): { min: number; max: number } | undefined => RANGES[type];
 
+/** As the server's: letter spacing is 0, or from -0.2em to 0.2em. */
+export const MAX_LETTER_SPACING_EM = 0.2;
+
 export const readStyleTokens = (value: unknown): StyleTokens =>
   isRecord(value) ? (Object.fromEntries(Object.entries(value).filter(([, x]) => isRecord(x) && isText(x.type) && isText(x.level))) as unknown as StyleTokens) : {};
 
@@ -127,11 +130,18 @@ export function removeFont(styles: ThemeStyles, family: string, tokens: StyleTok
 
 export function normalizeStyleValue(type: string, value: string): string {
   const text = value.trim();
-  if (!styleRange(type) || !/^\d+(\.\d+)?$/.test(text)) return text;
-  return Number(text) === 0 ? "0" : `${text}px`;
+  const unit = type === "letter-spacing" ? "em" : styleRange(type) && "px";
+  const number = unit === "em" ? /^-?\d+(\.\d+)?$/ : /^\d+(\.\d+)?$/;
+  if (!unit || !number.test(text)) return text;
+  return Number(text) === 0 ? "0" : `${text}${unit}`;
 }
 
 export function styleValueError(type: string, value: string): boolean {
+  if (type === "letter-spacing") {
+    if (value === "0") return false;
+    const [, number] = /^(-?\d{1,4}(?:\.\d{1,4})?)em$/.exec(value) ?? [];
+    return !number || Math.abs(Number(number)) > MAX_LETTER_SPACING_EM;
+  }
   const range = styleRange(type);
   if (!range) return false;
   if (value === "0") return range.min > 0;

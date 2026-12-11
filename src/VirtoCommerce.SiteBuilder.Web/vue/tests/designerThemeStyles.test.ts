@@ -84,14 +84,17 @@ test("removing a font removes the tokens that name it, which a save would refuse
   assert.deepEqual(stylesFile(removeFont(styles, "Roboto", TOKENS)), { tokens: { vc_radius: "4px" } });
 });
 
-test("a bare number gets px; a value the server would refuse is an error", () => {
+test("a bare number gets its unit; a value the server would refuse is an error", () => {
   assert.equal(normalizeStyleValue("length", " 12 "), "12px");
   assert.equal(normalizeStyleValue("length", "0"), "0");
   assert.equal(normalizeStyleValue("length", "0.0"), "0");
   assert.equal(normalizeStyleValue("width", "1280"), "1280px");
-  assert.equal(normalizeStyleValue("letter-spacing", "0.1"), "0.1");
-  for (const [type, value] of [["length", "0"], ["length", "64px"], ["length", "0.5rem"], ["width", "640px"], ["width", "160rem"]] as const) assert.equal(styleValueError(type, value), false, value);
-  for (const [type, value] of [["length", "65px"], ["length", "-1px"], ["length", "4"], ["length", "big"], ["width", "0"], ["width", "300px"]] as const) assert.equal(styleValueError(type, value), true, value);
+  assert.equal(normalizeStyleValue("letter-spacing", "0.1"), "0.1em");
+  assert.equal(normalizeStyleValue("letter-spacing", "-0.1"), "-0.1em");
+  assert.equal(normalizeStyleValue("letter-spacing", "-0"), "0");
+  assert.equal(normalizeStyleValue("length", "-0"), "-0");
+  for (const [type, value] of [["length", "0"], ["length", "64px"], ["length", "0.5rem"], ["width", "640px"], ["width", "160rem"], ["letter-spacing", "0"], ["letter-spacing", "-0.2em"], ["letter-spacing", "0.2em"], ["letter-spacing", "0.1em"]] as const) assert.equal(styleValueError(type, value), false, value);
+  for (const [type, value] of [["length", "65px"], ["length", "-1px"], ["length", "4"], ["length", "big"], ["width", "0"], ["width", "300px"], ["letter-spacing", "0.3em"], ["letter-spacing", "-0.3em"], ["letter-spacing", "2px"], ["letter-spacing", "0.1"], ["letter-spacing", "0.0"], ["letter-spacing", "wide"]] as const) assert.equal(styleValueError(type, value), true, value);
 });
 
 test("a value that is not an option comes first as it is, so that its field is not empty", () => {

@@ -188,7 +188,7 @@ public class ContentMergeTests
     }
 
     [Fact]
-    public void Merge_PropertyOfPlainValues_IsMergedByItsKeys()
+    public void Merge_TokensOfPlainValues_AreMergedByTheirKeys()
     {
         const string baseContent = """{"fonts":[{"family":"Inter"}],"shadow":"soft"}""";
         const string mine = """{"fonts":[{"family":"Inter"}],"tokens":{"vc_radius":"8px","vc_frame_gap":"0"},"shadow":"soft"}""";
@@ -205,7 +205,7 @@ public class ContentMergeTests
     }
 
     [Fact]
-    public void Merge_PropertyOfPlainValuesRemovedOnOneSide_RemovesTheKeysTheOtherDidNotChange()
+    public void Merge_TokensRemovedOnOneSide_RemovesTheKeysTheOtherDidNotChange()
     {
         const string baseContent = """{"tokens":{"vc_radius":"8px","vc_frame_gap":"0"}}""";
         const string mine = """{"tokens":{"vc_radius":"8px","vc_frame_gap":"0","vc_widget_radius":"4px"}}""";
@@ -217,7 +217,7 @@ public class ContentMergeTests
     }
 
     [Fact]
-    public void Merge_PropertyThatIsNotAnObjectOfPlainValuesOnEverySide_IsMergedWhole()
+    public void Merge_TokensThatAreNotAnObjectOfPlainValuesOnEverySide_AreMergedWhole()
     {
         const string baseContent = """{"tokens":{"a":"1"}}""";
         const string mine = """{"tokens":{"a":"1","b":"2"}}""";
@@ -226,6 +226,18 @@ public class ContentMergeTests
         var result = ContentMerge.Merge(baseContent, mine, theirs);
 
         Assert.Equal([("property:tokens", true)], result.Changes.Select(x => (x.Key, x.Conflict)));
+    }
+
+    [Fact]
+    public void Merge_ObjectOfPlainValuesOtherThanTokens_IsMergedWhole()
+    {
+        const string baseContent = """{"current":{"a":"1"}}""";
+        const string mine = """{"current":{"a":"1","b":"2"}}""";
+        const string theirs = """{"current":{"a":"1","c":"3"}}""";
+
+        var result = ContentMerge.Merge(baseContent, mine, theirs);
+
+        Assert.Equal([("property:current", true)], result.Changes.Select(x => (x.Key, x.Conflict)));
     }
 
     [Fact]

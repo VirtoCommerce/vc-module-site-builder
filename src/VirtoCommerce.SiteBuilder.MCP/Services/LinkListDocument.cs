@@ -37,8 +37,12 @@ public sealed record LinkListDocument(string Name, string Language, IList<LinkIn
 
     public MenuLinkList Find(IEnumerable<MenuLinkList> lists) => Find(lists, Name, Language);
 
-    public static MenuLinkList Find(IEnumerable<MenuLinkList> lists, string name, string language) =>
-        lists.FirstOrDefault(x => x.Name.EqualsIgnoreCase(name) && x.Language.EqualsIgnoreCase(language));
+    public static MenuLinkList Find(IEnumerable<MenuLinkList> lists, string name, string language) => Named(lists, name, language).FirstOrDefault();
+
+    public IList<MenuLinkList> FindAll(IEnumerable<MenuLinkList> lists) => Named(lists, Name, Language).ToList();
+
+    private static IEnumerable<MenuLinkList> Named(IEnumerable<MenuLinkList> lists, string name, string language) =>
+        lists.Where(x => x.Name.EqualsIgnoreCase(name) && x.Language.EqualsIgnoreCase(language));
 
     public static IEnumerable<MenuLink> InOrder(MenuLinkList list) => (list?.MenuLinks ?? []).OrderByDescending(x => x.Priority);
 

@@ -103,6 +103,7 @@ public class LinkListTools(
     private async Task<LinkListsChange> ChangeAsync(string storeId, IList<LinkListDocument> documents, Dictionary<string, string> expectedVersions, bool dryRun)
     {
         var lists = await linkListSearchService.SearchAll(storeId);
+        EnsureUnique(documents, lists);
 
         var change = new LinkListsChange
         {
@@ -146,6 +147,19 @@ public class LinkListTools(
         string.IsNullOrWhiteSpace(storeId)
             ? throw new McpException("Pass store_id: a link list belongs to a store.")
             : authorizationService.EnsureStoreAllowedAsync(context.User, storeId.Trim());
+
+    private static void EnsureUnique(IList<LinkListDocument> documents, IList<MenuLinkList> lists)
+    {
+        foreach (var document in documents)
+        {
+            var found = document.FindAll(lists);
+            if (found.Count > 1)
+            {
+                throw new McpException($"The store has {found.Count} link lists '{document.Key}' ({string.Join(", ", found.Select(x => x.Id))}), and " +
+                    $"which one a menu shows is not defined: rename or delete all but one in the back office, then call {ChangeAction} again.");
+            }
+        }
+    }
 
     private static void AddWarnings(LinkListsChange change, IList<LinkListDocument> documents, IList<LinkListDocument> changed, IList<MenuLinkList> lists)
     {

@@ -19,8 +19,8 @@ when the user then says no.
 The hook refuses a call, with a reason the model sees, when the file's name or the `file_name` sent does not end in an
 extension `upload_asset` takes (`jpg`, `jpeg`, `png`, `gif`, `webp`, `ico`, `woff2`, `woff`, `ttf`, `otf`: the hook
 reads no other file), the file is missing, the path given is a network or device one on Windows (`\\host\share`,
-`//host/share`, `\\?\UNC\…`, `\\.\pipe\…`: Windows would connect with the user's sign-in before the user is asked; a link
-is followed to its target, so give the file's own path), the
+`//host/share`, `\\?\UNC\…`, `\\.\pipe\…`: Windows would connect with the user's sign-in before the user is asked; on
+Windows a path through a link or a junction is refused for the same reason, so give the file's own path), the
 file is over 10 MB or over the platform's limit ([Request size](#request-size)), or the call names a file and its content
 both. The platform checks the file's type itself: an image or a font, by its first bytes.
 
@@ -28,6 +28,17 @@ A call the hook rewrites asks the user first, with the file's path, its type and
 example `Send /home/me/brand/logo.png (PNG, 84 KB) as logo.png to folder brand of the asset library of store B2B-store,
 where it gets a public link?`. The question shows the agent's text without control characters such as line breaks or
 direction marks. Deny rules in the settings still apply. Other calls go on unchanged, through the usual permission check.
+
+A dry run (`dryRun: true`) checks the file's bytes too, so the hook still reads and sends the file, and the question ends
+`… to folder brand of the asset library of store B2B-store for a check that keeps nothing?`.
+
+Whether the user sees the question depends on the session's permission mode:
+
+| Permission mode | What happens |
+|---|---|
+| `default`, `acceptEdits`, `auto` | Claude Code asks the question; the file is sent only if the user agrees. |
+| `dontAsk`, or a non-interactive run (`claude -p`) with nothing to answer the question | The call is refused; the file is not sent. |
+| `bypassPermissions` | The hook refuses the call: that mode skips permission prompts, so it may send the file without asking. |
 
 Without the hook, a call that names `file_path` reaches the server, which refuses it and says to install the hook or send
 the bytes themselves. Hooks are a Claude Code feature: an assistant without them sends the bytes in the call.

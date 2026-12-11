@@ -490,6 +490,7 @@
         "FONT_LIMIT": "テーマのフォントは最大 {max} 種類です。",
         "FONT_FILE_LIMIT": "フォントのファイルは最大 {max} 個です。既にある太さとスタイルのファイルは、そのファイルを置き換えます。",
         "STYLE_DEFAULT": "ストアフロントの既定",
+        "STYLE_LETTER_SPACING": "0、または -{max}em から {max}em。",
         "STYLE_RANGE": "{min}px から {max}px、または同じ大きさの rem。",
         "STYLE_RANGE_SAVE": "何も保存されていません: {style} が範囲外です。値を修正するか消去してから保存してください。",
         "STYLE_UNKNOWN": "ストアフロントのスタイルにありません",

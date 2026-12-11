@@ -490,6 +490,7 @@
         "FONT_LIMIT": "Ett tema kan ha högst {max} typsnitt.",
         "FONT_FILE_LIMIT": "Ett typsnitt kan ha högst {max} filer. En fil med en vikt och stil som det redan har ersätter den tidigare.",
         "STYLE_DEFAULT": "Som i butiken",
+        "STYLE_LETTER_SPACING": "0, eller från -{max}em till {max}em.",
         "STYLE_RANGE": "Från {min}px till {max}px, eller motsvarande i rem.",
         "STYLE_RANGE_SAVE": "Inget sparades: {style} ligger utanför det tillåtna intervallet. Rätta eller rensa värdet och spara sedan.",
         "STYLE_UNKNOWN": "finns inte bland butikens stilar",

@@ -100,10 +100,11 @@ public class AssetTools(
         "section, or a font file. JPEG, PNG, GIF, WebP and ICO images, WOFF2, WOFF, TTF and OTF fonts, by the file's first bytes; SVG " +
         "is refused, it can carry scripts. At most 10 MB, and no more than max_file_bytes in one call: about 765 KB with the platform's " +
         "default 1 MB MCP:MaxRequestBodySize. The file goes to the store's library, '/stores/{store_id}/Page Builder', or a folder " +
-        "in it, where the designer's Assets Library shows it. It never writes over a file: the same name with the same content " +
+        "in it, where the designer's Assets Library shows it. It writes over no file it finds: the same name with the same content " +
         "changes nothing, and other content under a name already taken, or under the name of a missing file that a page or a Shared " +
-        "Component names, is kept under that name with a hash of the content. It changes no page and no theme, and needs no " +
-        "approval: customers see the file once a page or the theme names its url and is published, or at once when the live theme, a file " +
+        "Component names, is kept under that name with a hash of the content. A store's uploads take turns; the back office and the " +
+        "Assets API do not take that turn, so a file one of them writes at the same moment is not covered. It changes no page and " +
+        "no theme, and needs no approval: customers see the file once a page or the theme names its url and is published, or at once when the live theme, a file " +
         "page or another store's page already names a missing file of that name. The answer's url is the link to " +
         "pass as logo_url, secondary_logo_url or favicon_url, as a font file's url in the styles, or as an image setting of a section. " +
         "With the client's file hook (Site Builder's README), give the file's local path as file_path; otherwise send its bytes in " +

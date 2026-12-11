@@ -91,8 +91,9 @@ public static class ThemeStyles
     }
 
     /// <summary>
-    /// The styles as the snapshot carries them: the font objects, the tokens of a text value and a text shadow, also those that fail
-    /// their rules, which the storefront checks one by one; anything else is left out.
+    /// The styles as the snapshot carries them, of the right shape as the palette's colors are: the fonts of a valid family and source, with
+    /// their weights and files as they are, the tokens of a valid name and value, and a known shadow; anything else is left out. The type and
+    /// range of a value are checked when the styles are published.
     /// </summary>
     [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
         Justification = "null means the theme sets no styles, so the snapshot has none and the storefront keeps its design.")]
@@ -104,25 +105,28 @@ public static class ThemeStyles
         }
 
         var result = new JObject();
-        var fonts = (root[Fonts] as JArray)?.OfType<JObject>().ToList();
+        var fonts = (root[Fonts] as JArray)?.OfType<JObject>().Where(IsFontShape).ToList();
         if (fonts?.Count > 0)
         {
             result[Fonts] = new JArray(fonts.Select(x => x.DeepClone()));
         }
 
-        var tokens = (root[Tokens] as JObject)?.Properties().Where(x => x.Value.Type == JTokenType.String).ToList();
+        var tokens = (root[Tokens] as JObject)?.Properties().Where(x => GetShapeError(x.Name, x.Value) == null).ToList();
         if (tokens?.Count > 0)
         {
             result[Tokens] = new JObject(tokens.Select(x => x.DeepClone()));
         }
 
-        if (GetText(root[Shadow]) is { } shadow)
+        if (GetText(root[Shadow]) is { } shadow && Shadows.Contains(shadow))
         {
             result[Shadow] = shadow;
         }
 
         return result.Count > 0 ? result : null;
     }
+
+    private static bool IsFontShape(JObject font) =>
+        GetText(font[Family]) is { } family && FamilyPattern.IsMatch(family) && GetText(font[Source]) is GoogleSource or FileSource;
 
     private static HashSet<string> ValidateFonts(JToken fonts, Func<string, bool> isAssetUrl, List<string> errors)
     {

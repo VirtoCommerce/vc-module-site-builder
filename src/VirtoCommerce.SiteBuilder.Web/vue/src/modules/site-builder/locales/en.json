@@ -490,6 +490,7 @@
         "FONT_LIMIT": "A theme has at most {max} fonts.",
         "FONT_FILE_LIMIT": "A font has at most {max} files. A file of a weight and style it has replaces that file.",
         "STYLE_DEFAULT": "Storefront's own",
+        "STYLE_LETTER_SPACING": "0, or from -{max}em to {max}em.",
         "STYLE_RANGE": "From {min}px to {max}px, or the equivalent in rem.",
         "STYLE_RANGE_SAVE": "Nothing was saved: {style} is out of range. Correct or clear it, then save.",
         "STYLE_UNKNOWN": "not a style of this storefront",

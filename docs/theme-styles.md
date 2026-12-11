@@ -18,7 +18,7 @@ The theme holds more than colors and logos. This page describes how to change th
 1. Pick a font for the text and one for the headings, and set the other fields. An empty field keeps the storefront's own value.
 1. Click **Save**. The preview shows each change before you save it; customers see it after **Publish theme**.
 
-Fields with a length take `px` or `rem`, and a bare number becomes `px`. A value outside the field's range is marked under the field, and the designer saves nothing until it is corrected or cleared.
+Fields with a length take `px` or `rem`, and a bare number becomes `px`. A value outside the field's range is marked under the field and does not reach the preview; leaving the field puts its last valid value back.
 
 **Side space** and **Space around header and footer** (`vc_frame_padding_x`, `vc_frame_gap`) apply at every screen width; a design's responsive steps give way to them.
 
@@ -79,10 +79,10 @@ White-labeling's main menu and footer links, when set, replace the category menu
 * A font file of `source: "file"` is a `.woff2`, `.woff`, `.ttf` or `.otf` file of the asset library. An agent puts one there with `upload_asset`, then names the `url` it answers in `files`:
 
   ```json
-  { "store_id": "B2B-store", "folder": "fonts", "file_name": "acme-sans-700.woff2", "file_path": "~/brand/acme-sans-700.woff2", "dryRun": true }
+  { "store_id": "B2B-store", "folder": "fonts", "file_name": "acme-sans-700.woff2", "file_path": "~/brand/acme-sans-700.woff2" }
   ```
 
-  `file_path` needs the client's [file hook](https://github.com/VirtoCommerce/vc-module-site-builder/tree/dev/samples/claude-code-file-hook), which asks the user before it sends the file; without it, the agent sends the bytes in base64 as `file`. A call carries a file of up to `max_file_bytes`, which every answer of `upload_asset` gives: about 765 KB with the platform's default 1 MB `MCP:MaxRequestBodySize`.
+  `file_path` needs the client's [file hook](https://github.com/VirtoCommerce/vc-module-site-builder/tree/dev/samples/claude-code-file-hook), which asks the user before it sends the file and sends none where it cannot ask (its README lists the permission modes). Without it, the agent sends the bytes in base64 as `file`. A call carries a file of up to `max_file_bytes`, which every answer of `upload_asset` gives: about 765 KB with the platform's default 1 MB `MCP:MaxRequestBodySize`.
 * An unknown token, or a value that is not of its type, is refused with the rule it breaks. The types and their values are in the [theme snapshot](contracts/theme-snapshot.md).
 * Customers see the change after `publish_theme`, which waits for a second person's approval. `discard_draft` drops the draft; it asks the user to confirm, so a client that cannot ask is sent to the designer.
 

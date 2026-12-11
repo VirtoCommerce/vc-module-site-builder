@@ -184,6 +184,7 @@ import {
   FONT_WEIGHTS,
   MAX_FONTS,
   MAX_FONT_FILES,
+  MAX_LETTER_SPACING_EM,
   SHADOWS,
   STYLE_CHOICES,
   basicTokens,
@@ -266,6 +267,7 @@ const invalid = (field: StyleField) => {
 };
 
 const rangeHint = ({ type }: StyleField) => {
+  if (type === "letter-spacing") return t(`${THEME}.STYLE_LETTER_SPACING`, { max: MAX_LETTER_SPACING_EM });
   const range = styleRange(type);
   return range ? t(`${THEME}.STYLE_RANGE`, range) : undefined;
 };

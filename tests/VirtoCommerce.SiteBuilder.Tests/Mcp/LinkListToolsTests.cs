@@ -232,6 +232,20 @@ public sealed class LinkListToolsTests : IAsyncDisposable
         Assert.DoesNotContain(change.Warnings, x => x.StartsWith("The sub-links of", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task AListWhoseNameAndLanguageTwoListsHave_IsRefused_AndNothingIsSaved()
+    {
+        var first = _context.LinkLists.Seed(StoreA, "Main menu", "en-US", ("Caps", "/caps"));
+        var second = _context.LinkLists.Seed(StoreA, "main menu", "en-US", ("Plugs", "/plugs"));
+
+        var result = await _context.CallAsync(MenuEditor(), Change,
+            new Dictionary<string, object>(Call(new { name = "Main menu", links = new[] { Link("Caps", "/new") } })) { ["dryRun"] = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains($"2 link lists 'en-US/Main menu' ({first.Id}, {second.Id})", result.Error, StringComparison.Ordinal);
+        Assert.Equal(0, _context.LinkLists.Saves);
+    }
+
     public static TheoryData<object, string> Refused => new()
     {
         { new { name = "", links = new[] { Link("A", "/a") } }, "name" },

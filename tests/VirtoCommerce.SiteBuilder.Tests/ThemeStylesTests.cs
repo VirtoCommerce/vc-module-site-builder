@@ -169,16 +169,23 @@ public class ThemeStylesTests
     [InlineData("""{ "fonts": [], "tokens": {} }""")]
     [InlineData("""{ "fonts": [42, "Inter"] }""")]
     [InlineData("""{ "css": "body{}", "tokens": { "vc_radius": 4 }, "shadow": true }""")]
+    [InlineData("""{ "fonts": [ { "family": "Inter" } ], "tokens": { "vc_radius": "4px;}" }, "shadow": "huge" }""")]
     public void AFileThatSetsNothing_GivesTheSnapshotNoStyles(string styles) => Assert.Null(ThemeStyles.Read(JToken.Parse(styles)));
 
     [Fact]
-    public void TheSnapshot_GetsTheFontObjectsTheTokensOfATextValueAndATextShadow_AlsoFailingOnes()
+    public void TheSnapshot_GetsTheFontsTokensAndShadowOfTheRightShape_NotTheirRanges()
     {
         var styles = JToken.Parse("""
             {
-              "fonts": [ { "source": "google", "family": "Roboto", "weights": [400, 400] }, 42, "Inter" ],
-              "tokens": { "vc_radius": "99px", "vc_number": 4, "vc_object": { "a": "b" } },
-              "shadow": "huge",
+              "fonts": [
+                { "source": "google", "family": "Roboto", "weights": [400, 400] },
+                { "source": "google", "family": "Bad;Family" },
+                { "source": "css", "family": "Inter" },
+                42,
+                "Inter"
+              ],
+              "tokens": { "vc_radius": "99px", "vc_gap": "4px;}", "Bad Name": "4px", "vc_number": 4, "vc_object": { "a": "b" } },
+              "shadow": "strong",
               "css": "body{}"
             }
             """);
@@ -187,7 +194,7 @@ public class ThemeStylesTests
             {
               "fonts": [ { "source": "google", "family": "Roboto", "weights": [400, 400] } ],
               "tokens": { "vc_radius": "99px" },
-              "shadow": "huge"
+              "shadow": "strong"
             }
             """);
 

@@ -490,6 +490,7 @@
         "FONT_LIMIT": "Teemassa voi olla enintään {max} fonttia.",
         "FONT_FILE_LIMIT": "Fontissa voi olla enintään {max} tiedostoa. Tiedosto, jonka paksuus ja tyyli fontilla jo on, korvaa aiemman.",
         "STYLE_DEFAULT": "Kuten kaupassa",
+        "STYLE_LETTER_SPACING": "0 tai -{max}em–{max}em.",
         "STYLE_RANGE": "{min}px–{max}px tai vastaava rem-yksikköinä.",
         "STYLE_RANGE_SAVE": "Mitään ei tallennettu: {style} on sallitun alueen ulkopuolella. Korjaa tai tyhjennä arvo ja tallenna sitten.",
         "STYLE_UNKNOWN": "ei kauppasivuston tyyleissä",

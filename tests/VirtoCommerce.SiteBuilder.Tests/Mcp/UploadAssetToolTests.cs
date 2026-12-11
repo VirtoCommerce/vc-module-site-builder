@@ -109,12 +109,15 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
         Assert.Equal(10 * 1024 * 1024, unlimited.MaxCallFileBytes);
     }
 
-    [Fact]
-    public async Task ACallWithoutAFile_SaysTheLimit()
+    [Theory]
+    [InlineData("logo.png", null)]
+    [InlineData(null, null)]
+    [InlineData(null, "not/a folder!")]
+    public async Task ACallWithoutAFile_SaysTheLimit_WhateverElseItLacks(string fileName, string folder)
     {
         _context.McpOptions.MaxRequestBodySize = 2 * 1024 * 1024;
 
-        var result = await UploadAsync(new { store_id = StoreA, file_name = "logo.png" });
+        var result = await UploadAsync(new { store_id = StoreA, file_name = fileName, folder });
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
         Assert.Contains("calls of up to 2,097,152 bytes (MCP:MaxRequestBodySize)", result.Error);
@@ -164,7 +167,7 @@ public sealed class UploadAssetToolTests : IAsyncDisposable
         Assert.Matches("^logo-[0-9a-f]{8}\\.png$", upload.FileName);
         Assert.Equal(_otherPng, _context.AssetLibrary.Files[$"{Library}/logo.png"]);
         Assert.Equal(_png, _context.AssetLibrary.Files[$"{Library}/{upload.FileName}"]);
-        Assert.Contains("never writes over a file", upload.Note);
+        Assert.Contains("writes over no file it finds", upload.Note);
 
         var again = await UploadedAsync(new { store_id = StoreA, file_name = "logo.png", file = Convert.ToBase64String(_png) });
         Assert.Equal("unchanged", again.Outcome);
