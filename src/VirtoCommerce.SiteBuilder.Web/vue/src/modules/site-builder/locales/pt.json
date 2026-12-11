@@ -251,7 +251,7 @@
     "DESIGNER": {
       "SECTIONS": "Seções",
       "CUSTOM_SECTIONS": "Seções personalizadas",
-      "CUSTOM_SECTIONS_LIST_FORBIDDEN": "As seções personalizadas são mostradas como publicadas: listar as seções personalizadas do tema requer permissão para ler o conteúdo do site.",
+      "CUSTOM_SECTIONS_LIST_FAILED": "As seções personalizadas são mostradas como publicadas: não foi possível listar as seções personalizadas do tema.",
       "GROUPS": {
         "HEADER": "Cabeçalho",
         "TEMPLATE": "Modelo",
@@ -542,7 +542,6 @@
         "CREATE_BUTTON": "Criar",
         "CREATE_FAILED": "Não foi possível criar o modelo.",
         "OPEN_FAILED": "Não foi possível abrir o modelo, por isso a página foi aberta novamente.",
-        "LIST_FORBIDDEN": "Apenas os modelos padrão são mostrados: listar os modelos do tema requer permissão para ler o conteúdo do site.",
         "LIST_FAILED": "Não foi possível listar os modelos do tema.",
         "CONFIRM_SWITCH": "Você tem alterações não salvas. Trocar mesmo assim? Elas serão perdidas.",
         "PRODUCT_TITLE": "Modelo de produto: {name}",

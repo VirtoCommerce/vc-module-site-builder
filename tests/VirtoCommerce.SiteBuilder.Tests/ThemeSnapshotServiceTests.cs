@@ -44,7 +44,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     public ThemeSnapshotServiceTests()
     {
         _stores = new FakeStoreService(_store);
-        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage);
+        _storageFactory = new ThemeStorageFactory(_stores, _storage, _storage, _storage, new ThemeStorageMigration(_lock, NullLogger<ThemeStorageMigration>.Instance));
         _catalogs = new SchemaCatalogService(_storageFactory);
         _publisher = Publisher(new NoContentHistory());
         _snapshots = Snapshots(_cache);
@@ -70,7 +70,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
         Assert.Equal((ThemeSnapshot.UnpublishedPublication, "de-DE"), (german.Publication, german.CultureName));
         Assert.Empty(_storage.Written);
         Assert.Equal(files, _storage.Files);
-        Assert.Null(await (await _storageFactory.OpenAsync(StoreId)).GetCurrentPublicationAsync());
+        Assert.Null(await (await _storageFactory.OpenAsync(StoreId, Ct)).GetCurrentPublicationAsync());
     }
 
     [Fact]
@@ -135,6 +135,26 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetPublishedAsync_NothingPublishedWhileTheThemeFolderIsCopied_AnswersTheThemeFolderWithoutWaiting()
+    {
+        // a theme folder from an earlier version, never published
+        _storage.Files[$"themes/{StoreId}/{Product}"] = Template("product-info");
+        _storage.Files[$"themes/{StoreId}/default/index.html"] = "<html></html>";
+        _lock.Hold();
+        try
+        {
+            var snapshot = await _snapshots.GetPublishedAsync(StoreId, null, Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+            Assert.Equal(ThemeSnapshot.UnpublishedPublication, snapshot.Publication);
+            Assert.Equal(["product-info"], Sections(snapshot, "product"));
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    [Fact]
     public async Task PublishAsync_Drafts_WritesLanguagesLiveFilesRecordPointerThenRemovesDrafts()
     {
         _storage.Files[Theme(Product)] = Template("product-info");
@@ -152,7 +172,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
         // A cut-off pointer falls back on the record, which marks a complete publication, so it is written after the live files.
         Assert.Equal([Theme(Product), Theme(Record(2)), Theme(Pointer)], _storage.Written.Skip(2));
         Assert.Equal("""{"publication":2}""", pointerAtRemoval);
-        Assert.Equal("en-US", (await (await _storageFactory.OpenAsync(StoreId)).GetPublicationRecordAsync(2)).DefaultLanguage);
+        Assert.Equal("en-US", (await (await _storageFactory.OpenAsync(StoreId, Ct)).GetPublicationRecordAsync(2)).DefaultLanguage);
         Assert.False(_storage.Files.ContainsKey(Theme(Product + "-draft")));
         Assert.Equal(["product-info", "related-products"], Sections(await _snapshots.GetPublishedAsync(StoreId, "de", Ct), "product"));
     }
@@ -258,7 +278,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
 
         _storage.Files[Theme(Pointer)] = "{";
 
-        Assert.Equal(1, await (await _storageFactory.OpenAsync(StoreId)).GetCurrentPublicationAsync());
+        Assert.Equal(1, await (await _storageFactory.OpenAsync(StoreId, Ct)).GetCurrentPublicationAsync());
     }
 
     [Fact]
@@ -938,7 +958,7 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     private TestThemeSnapshotService Snapshots(TestPlatformMemoryCache cache) =>
         new(_stores, _storageFactory, _publisher, cache, Options.Create(new ThemeSnapshotOptions()));
 
-    private static string Theme(string path) => $"themes/{StoreId}/{path}";
+    private static string Theme(string path) => $"sitebuilder/{StoreId}/{path}";
 
     private static string Record(int publication) => $"default/snapshots/{publication}/publication.json";
 

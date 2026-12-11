@@ -252,7 +252,7 @@ public sealed class PublishThemeToolTests : IAsyncDisposable
         var first = await DryRunAsync();
         (await _context.CallAsync(Publisher(), Tool, new { store_id = StoreA, expected_versions = first.ExpectedVersions, expected_catalog_hash = first.CatalogHash },
             Approved)).EnsureSucceeded();
-        var snapshot = Assert.Single(_context.Blobs.Files.Keys, x => x.StartsWith($"themes/{StoreA}/default/snapshots/", StringComparison.Ordinal) &&
+        var snapshot = Assert.Single(_context.Blobs.Files.Keys, x => x.StartsWith($"sitebuilder/{StoreA}/default/snapshots/", StringComparison.Ordinal) &&
             x.EndsWith("/en-US.json", StringComparison.Ordinal));
         _context.Blobs.Files[snapshot] = "{ not json";
         _context.Blobs.Files.Remove(ThemeFileKey(StoreA, "custom-sections/custom-stats.json"));

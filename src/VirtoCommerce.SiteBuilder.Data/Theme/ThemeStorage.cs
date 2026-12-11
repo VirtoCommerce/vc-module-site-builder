@@ -2,18 +2,23 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
+using VirtoCommerce.ContentModule.Core;
 using VirtoCommerce.ContentModule.Core.Services;
+using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
+/// <param name="provider">The storage the theme's folder is in: the builder's root, or the theme folder the package is deployed to.</param>
 public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingService publishingService, string themeName) : IThemeStorage
 {
     public const string TemplatesFolder = "templates";
     public const string TemplateRulesFile = "config/template_rules.json";
-    public const string HeaderGroupFile = "sections/header-group.json";
-    public const string FooterGroupFile = "sections/footer-group.json";
+    public const string SectionsFolder = "sections";
+    public const string HeaderGroupFile = SectionsFolder + "/header-group.json";
+    public const string FooterGroupFile = SectionsFolder + "/footer-group.json";
     public const string BrandFile = "config/brand.json";
     public const string SettingsDataFile = "config/settings_data.json";
     public const string PaletteFile = "config/palette.json";
@@ -50,6 +55,12 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
         [TemplateRulesFile, HeaderGroupFile, FooterGroupFile, BrandFile, SettingsDataFile, PaletteFile, DarkPaletteFile];
 
     /// <summary>
+    /// The folders the builder keeps under its own root. Of the templates folder, which the theme ships its own templates in, only the JSON files
+    /// right in it are the builder's; of the config folder only <see cref="PartFiles"/>.
+    /// </summary>
+    internal static IReadOnlyList<string> BuilderFolders { get; } = [TemplatesFolder, SectionsFolder, CustomSectionsFolder, SnapshotsFolder, CatalogsFolder];
+
+    /// <summary>
     /// The templates the storefront has whatever the theme holds: a rule or a page that names one gets it with no theme file, and its built-in
     /// one when the theme's own is deleted.
     /// </summary>
@@ -64,6 +75,35 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     /// <param name="file">The path relative to the theme folder.</param>
     public static bool IsThemeFile(string file) =>
         file != null && (PartFiles.Contains(file, StringComparer.Ordinal) || IsTemplateFile(file) || IsCustomSectionFile(file));
+
+    /// <summary>A file the builder writes, or a draft of one, or a folder of <see cref="BuilderFolders"/>, by its path inside the theme folder.</summary>
+    internal static bool IsBuilderPath(string pathInTheme)
+    {
+        if (pathInTheme == null)
+        {
+            return false;
+        }
+
+        var path = pathInTheme.Trim('/');
+        if (path.EndsWith(ModuleConstants.DraftSuffix, StringComparison.Ordinal))
+        {
+            path = path[..^ModuleConstants.DraftSuffix.Length];
+        }
+
+        if (path.StartsWith(TemplatesFolder + "/", StringComparison.Ordinal))
+        {
+            return GetFileName(path, TemplatesFolder) is { } templateFile && templateFile.EndsWith(JsonExtension, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return PartFiles.Contains(path, StringComparer.Ordinal) ||
+               BuilderFolders.Any(folder => path == folder || path.StartsWith(folder + "/", StringComparison.Ordinal));
+    }
+
+    /// <summary>A file or folder of the content module's themes type that the builder keeps under its own root, as "default/templates/product.json".</summary>
+    public static bool IsBuilderContent(string contentType, string path) =>
+        string.Equals(contentType, ContentConstants.ContentTypes.Themes, StringComparison.OrdinalIgnoreCase) &&
+        SiteBuilderContentPaths.IsInsideAThemeFolder(path ?? string.Empty) &&
+        IsBuilderPath(SiteBuilderContentPaths.GetPathInTheme(path));
 
     public static string GetLockResource(string storeId) => $"SiteBuilder:Theme:{storeId}";
 

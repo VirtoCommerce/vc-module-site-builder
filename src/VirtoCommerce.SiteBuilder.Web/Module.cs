@@ -16,6 +16,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VirtoCommerce.ContentModule.Core.Extensions;
+using VirtoCommerce.ContentModule.Core.Model;
 using VirtoCommerce.ContentModule.Core.Search;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Events;
@@ -172,6 +173,7 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddTransient<IContentHistory, GitHubSiteHistory>();
 
             serviceCollection.AddTransient<IThemeStorageFactory, ThemeStorageFactory>();
+            serviceCollection.AddSingleton<ThemeStorageMigration>();
             serviceCollection.AddTransient<IThemeSnapshotBuilder, ThemeSnapshotBuilder>();
             serviceCollection.AddTransient<IThemeValidator, ThemeValidator>();
             serviceCollection.AddTransient<CustomSectionUrlPolicy>();
@@ -244,6 +246,18 @@ namespace VirtoCommerce.SiteBuilder.Web
             gitContentSection.Get<GitContentOptions>()?.Validate();
 
             serviceCollection.Configure<ThemeSnapshotOptions>(GetSection(ThemeSnapshotOptions.SectionName));
+
+            // the operator's own Content:PathMappings entry wins, in any case: configuration keys ignore it, the content module's lookup does not
+            serviceCollection.PostConfigure<ContentOptions>(options =>
+            {
+                options.PathMappings ??= new Dictionary<string, string[]>();
+                if (!options.PathMappings.ContainsKey(ModuleConstants.Theme.ContentType))
+                {
+                    options.PathMappings[ModuleConstants.Theme.ContentType] = options.PathMappings
+                        .FirstOrDefault(x => string.Equals(x.Key, ModuleConstants.Theme.ContentType, StringComparison.OrdinalIgnoreCase)).Value ??
+                        [.. ModuleConstants.Theme.DefaultContentPath];
+                }
+            });
 
             return pageBuilderKeys;
 

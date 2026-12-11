@@ -30,6 +30,14 @@ namespace VirtoCommerce.SiteBuilder.Core
             public const string DefaultThemeName = "default";
             public const string ThemeNamePropertyName = "DefaultThemeName";
             public const string FallbackLanguage = "en-US";
+
+            /// <summary>
+            /// The content type of the theme files the builder writes, as Content:PathMappings names it: they are kept apart from the theme
+            /// folder, which a storefront deploy replaces.
+            /// </summary>
+            public const string ContentType = "sitebuilder";
+
+            public static IReadOnlyList<string> DefaultContentPath { get; } = ["SiteBuilder", "_storeId"];
         }
 
         public static class Palette

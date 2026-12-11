@@ -63,6 +63,7 @@ public class PageSettingsMigrationFilePages(
     private const string FolderEntryType = "folder";
     private const string Pages = ContentConstants.ContentTypes.Pages;
     private const string Blogs = ContentConstants.ContentTypes.Blogs;
+    private const string Themes = ContentConstants.ContentTypes.Themes;
     private const string UnexpectedGitError = "an unexpected error, which the platform log has.";
 
     // a byte order mark is read as a part of the text, and written back with it
@@ -631,6 +632,16 @@ public class PageSettingsMigrationFilePages(
                 paths.Add(livePath);
             }
         }
+    }
+
+    /// <summary>Whether the theme folder holds a file of the package or of Page Builder, live or as a draft.</summary>
+    public virtual async Task<bool> HasThemeFileAsync(string storeId, string themeName, string path)
+    {
+        var storageProvider = blobContentStorageProviderFactory.CreateProvider(contentPathResolver.GetContentBasePath(Themes, storeId, themeName));
+        var file = $"{themeName}/{path}";
+
+        return await storageProvider.GetBlobInfoAsync(file) != null ||
+            await storageProvider.GetBlobInfoAsync(publishingService.GetRelativeDraftUrl(file, true)) != null;
     }
 
     /// <summary>The folder of the blogs inside the pages, which are listed as blogs; <c>null</c> for none.</summary>

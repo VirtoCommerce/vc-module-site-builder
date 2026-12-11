@@ -12,7 +12,12 @@ the read fails with the validation errors, kept as long as a snapshot is cached 
 ## Theme files
 
 A theme is a folder in the Content module's `themes` storage of the store. The active theme is the one named by the
-store's `DefaultThemeName` property, `default` when it is empty. Paths below are relative to the theme folder.
+store's `DefaultThemeName` property, `default` when it is empty. Paths below are relative to the theme folder. The files
+below are kept in a folder of the same name in the `sitebuilder` storage (`SiteBuilder/{storeId}/` unless
+`Content:PathMappings:sitebuilder` says otherwise), so that a deploy of the theme package does not take them; the API
+names them by their path with the theme folder all the same. `config/settings_data.json` ships with the package too:
+Site Builder keeps the copy it took from the theme folder, and a later package's settings reach it only through a
+publication.
 
 | File | What it holds |
 |---|---|
@@ -601,6 +606,8 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 | Method and route | Permission | Returns |
 |---|---|---|
 | `POST api/site-builder/theme/publish?storeId&catalogHash` | `builder:publish` | `{ publication }`; 400 `{ error, errors }` when it names no catalog or the theme does not fit it |
+| `GET api/site-builder/theme/templates?storeId&theme` | `builder:read` | `[{ key, type, isDefault, published, hasDraft, deleted }]`: the theme's templates by key, the store's theme without `theme`; a template with a draft only has `published` false, one its draft deletes `deleted` true |
+| `GET api/site-builder/theme/custom-sections?storeId&theme` | `builder:read` | the theme's custom section types, those with a draft only included |
 | `GET api/site-builder/theme/status?storeId` | `builder:read` | `{ publication, drafts, newDrafts, deletedDrafts }`: the current publication, left out before the first, the theme files with a draft by their path in the theme (`templates/product.json`, `config/template_rules.json`), those of them with no live file, whose Discard deletes the file, a custom section type's the type ([Discard](history-api.md#discard)), and those that delete a template ([Theme files](#theme-files)) |
 | `DELETE api/site-builder/theme/template?storeId&key&eTag` | `builder:read` for the store, `builder:update`, `builder:templates` | `{ key, path, published, references }`: deletes an alternate template in the theme's draft ([Theme files](#theme-files)); `eTag` is the version `designer/theme-file` answered, and only that version is deleted. 400 for `product`, `category` or `page`, a key that is not a template key, or an `eTag` that is not a version at all; 404 when the theme has no such template or its draft deletes it already; 409 `{ error, errors, references[] }` while a template rule (`{ kind: "rule", id, pageType, position, published: false }`) or a database page (`{ kind: "page", id, name, permalink, cultureName, published }`) names it, and nothing is deleted, unless the storefront has the template built in (`product.b2c`); 412 when the template is not at `eTag`, as it changed since it was read; 428 without `eTag` |
 | `POST api/site-builder/save?storeId&theme&draft&catalogHash`, the files as the body | `builder:update`; `builder:templates` or `builder:theme` by theme file | 200; 400 `{ error, errors }` when a theme file does not fit the catalog it names; 400 `{ error }` for a live theme write, for a theme file outside the store's theme folder, for a file under `snapshots/` or `catalogs/`, or for any other file the [table](#theme-files) does not list; a live write of a page needs `builder:publish` |

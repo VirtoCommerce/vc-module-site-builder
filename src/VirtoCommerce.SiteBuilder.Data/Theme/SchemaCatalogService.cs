@@ -30,7 +30,7 @@ public class SchemaCatalogService(IThemeStorageFactory themeStorageFactory) : IS
         ParseCatalog(catalogJson);
         var hash = GetHash(catalogJson);
 
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
         if (await ReadCatalogAsync(storage, hash) == null)
         {
             await storage.WriteAsync(GetCatalogPath(hash), catalogJson);
@@ -45,7 +45,7 @@ public class SchemaCatalogService(IThemeStorageFactory themeStorageFactory) : IS
 
     public virtual async Task<string> GetAsync(string storeId, string hash, CancellationToken cancellationToken = default)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
         if (string.IsNullOrEmpty(hash))
         {
             hash = await ReadCurrentHashAsync(storage);
@@ -56,7 +56,7 @@ public class SchemaCatalogService(IThemeStorageFactory themeStorageFactory) : IS
 
     public virtual async Task<string> GetCurrentHashAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
         var hash = await ReadCurrentHashAsync(storage);
 
         return IsValidHash(hash) && await ReadCatalogAsync(storage, hash) != null ? hash : null;

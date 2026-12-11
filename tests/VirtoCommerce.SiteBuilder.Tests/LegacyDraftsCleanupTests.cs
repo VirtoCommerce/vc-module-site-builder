@@ -430,7 +430,7 @@ namespace VirtoCommerce.SiteBuilder.Tests
                 contentPermissionService: TestServices.Permissions(new FakeAuthorizationService(allowed)),
                 filePageDraftService: filePageDrafts,
             contentGuard: TestServices.ContentGuard,
-            themeStorageFactory: new ThemeStorageFactory(new FakeStoreService(new Store { Id = "vccom" }), new FakePathResolver(), new FakeStorageFactory(storage), null));
+            themeStorageFactory: new ThemeStorageFactory(new FakeStoreService(new Store { Id = "vccom" }), new FakePathResolver(), new FakeStorageFactory(storage), null, TestServices.ThemeMigration()));
 
             var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, "john")], "test");
             controller.ControllerContext = new ControllerContext

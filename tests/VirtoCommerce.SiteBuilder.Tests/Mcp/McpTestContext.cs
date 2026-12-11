@@ -472,7 +472,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     // A subclass stands for an extension of the stock service.
     public Func<IThemeStorageFactory, IDistributedLock, IEventPublisher, ThemeDraftService> CreateThemeDrafts { get; init; }
 
-    public ThemeStorageFactory ThemeStorage => _themeStorage ??= new ThemeStorageFactory(Stores, Blobs, Blobs, Blobs);
+    public ThemeStorageFactory ThemeStorage => _themeStorage ??= new ThemeStorageFactory(Stores, Blobs, Blobs, Blobs, TestServices.ThemeMigration());
 
     // The theme's custom section types as the tools read them, so a test can count the reads.
     public Mock<CustomSectionService> CustomSections => _customSections ??= new(ThemeStorage, GetDesigner().Themes) { CallBase = true };
@@ -590,7 +590,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     public static string FilePageKey(string storeId, string path, bool draft = false) => $"pages/{storeId}/{path}{(draft ? "-draft" : string.Empty)}";
 
     public static string ThemeFileKey(string storeId, string pathInTheme, bool draft = false) =>
-        $"themes/{storeId}/default/{pathInTheme}{(draft ? "-draft" : string.Empty)}";
+        $"sitebuilder/{storeId}/default/{pathInTheme}{(draft ? "-draft" : string.Empty)}";
 
     private sealed class HookedDesignerOperations(IDesignerOperationService inner, McpTestContext context) : IDesignerOperationService
     {

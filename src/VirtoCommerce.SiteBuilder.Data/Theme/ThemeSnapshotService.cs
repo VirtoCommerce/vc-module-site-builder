@@ -72,7 +72,7 @@ public class ThemeSnapshotService(
 
     protected virtual async Task<ThemeSnapshot> GetPublishedNoCacheAsync(string storeId, string language, string defaultLanguage, CancellationToken cancellationToken)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId);
+        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
         if (await storage.GetCurrentPublicationAsync() is not { } publication)
         {
             return await GetUnpublishedAsync(storeId, language, defaultLanguage, cancellationToken);

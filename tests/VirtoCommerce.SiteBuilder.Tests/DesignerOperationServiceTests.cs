@@ -42,7 +42,7 @@ public class DesignerOperationServiceTests
 
     public DesignerOperationServiceTests()
     {
-        _themes = new ThemeStorageFactory(_live.StoreService, _live, _live, _live);
+        _themes = new ThemeStorageFactory(_live.StoreService, _live, _live, _live, TestServices.ThemeMigration());
         _pages.SeedGroup(new GroupedSiteBuilderPage { Id = "g1", StoreId = "s1", Pages = [new SiteBuilderPage { Id = "p1", StoreId = "s1", Status = ModuleConstants.PageStatuses.Published }] });
         _pages.SeedContent("p1", Published);
         _pages.SeedGroup(new GroupedSiteBuilderPage { Id = "other", StoreId = "s2", Pages = [] });
@@ -607,6 +607,7 @@ public class DesignerOperationServiceTests
         _live.Files[Theme(Header)] = "live header";
         _live.Files[Theme($"{Header}-draft")] = HeaderFile;
         _live.Files[Theme($"{Rules}-draft")] = RulesFile;
+        _live.Files[Theme("default/" + ThemeStorageMigration.MarkerFile)] = "{}";
         var files = new Dictionary<string, string>(_live.Files);
         var request = DiscardRequest(new DesignerSavePage { GroupId = "g1" }, Header, Rules);
 
@@ -906,7 +907,7 @@ public class DesignerOperationServiceTests
         Assert.Empty(_history.Records);
     }
 
-    private static string Theme(string path) => $"themes/s1/{path}";
+    private static string Theme(string path) => $"sitebuilder/s1/{path}";
 
     private static string Page(string path) => $"pages/s1/{path}";
 

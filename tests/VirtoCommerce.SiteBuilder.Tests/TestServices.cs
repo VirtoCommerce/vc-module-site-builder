@@ -107,6 +107,8 @@ internal static class TestServices
     public static CustomSectionUrlPolicy CustomSectionUrlPolicy(string assetsUrl = AssetsUrl) =>
         new(new AssetUrls(assetsUrl), NullLogger<CustomSectionUrlPolicy>.Instance);
 
+    public static ThemeStorageMigration ThemeMigration() => new(new InProcessDistributedLock(), NullLogger<ThemeStorageMigration>.Instance);
+
     public static ThemeSnapshotBuilder ThemeSnapshotBuilder(string assetsUrl = AssetsUrl) => new(CustomSectionUrlPolicy(assetsUrl));
 
     public static FilePageDraftService FilePageDrafts(
@@ -122,7 +124,7 @@ internal static class TestServices
         IPublishingService publishing = null,
         IEventPublisher events = null) =>
         new(policy, repository, history, provisioner ?? new FakeGitContentProvisioner(), connection, options,
-            new ThemeStorageFactory(storeService, pathResolver, blobs, publishing), pathResolver, blobs, publishing, events);
+            new ThemeStorageFactory(storeService, pathResolver, blobs, publishing, ThemeMigration()), blobs, publishing, events);
 
     public static FilePageDraftService FilePageDrafts(FakeBlobStorage live, IOptions<GitContentOptions> options, IGitHubConnectionService connection,
         IGitContentPolicy policy, IGitContentRepository repository = null, IGitContentHistory history = null, IGitContentProvisioner provisioner = null) =>

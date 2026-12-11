@@ -41,7 +41,7 @@ public class ThemeTemplateDeleteTests
 
     public ThemeTemplateDeleteTests()
     {
-        _themes = new ThemeStorageFactory(_stores, _storage, _storage, _storage);
+        _themes = new ThemeStorageFactory(_stores, _storage, _storage, _storage, TestServices.ThemeMigration());
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -551,7 +551,7 @@ public class ThemeTemplateDeleteTests
         _catalog = await new SchemaCatalogService(_themes).SaveAsync(StoreId, catalog.ToString(), Ct);
     }
 
-    private static string Theme(string path) => $"themes/{StoreId}/{path}";
+    private static string Theme(string path) => $"sitebuilder/{StoreId}/{path}";
 
     private static string Template(params string[] sections) =>
         new JObject
