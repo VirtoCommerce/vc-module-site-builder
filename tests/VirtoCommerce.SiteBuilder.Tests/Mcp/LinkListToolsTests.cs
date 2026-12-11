@@ -248,7 +248,7 @@ public sealed class LinkListToolsTests : IAsyncDisposable
     };
 
     [Theory]
-    [MemberData(nameof(Refused))]
+    [MemberData(nameof(Refused), DisableDiscoveryEnumeration = true)]
     public async Task AnInvalidList_IsRefused_WithTheReason(object list, string reason)
     {
         var result = await _context.CallAsync(MenuEditor(), Change, new Dictionary<string, object>(Call(list)) { ["dryRun"] = true });
