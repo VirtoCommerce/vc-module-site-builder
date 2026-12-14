@@ -24,6 +24,7 @@ namespace VirtoCommerce.SiteBuilder.MCP.Tools;
 
 [McpServerToolType]
 [McpScope(McpScopes.Admin)]
+[McpRequiresBackgroundJobs]
 public class SectionBulkTools(
     IAuthorizationService authorizationService,
     ISiteBuilderSectionScanner sectionScanner,
