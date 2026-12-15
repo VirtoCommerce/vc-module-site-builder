@@ -49,10 +49,12 @@ The designer shows the storefront in a frame, at the store's address followed by
 ![A landing page in the designer](media/site-builder-designer.png){: style="display: block; margin: 0 auto;" }
 
 * **Sections** lists the page's sections between the header and the footer. **Add section** adds one; selecting a section opens its settings on the right, with **Content** and **Settings** tabs. Sections can be copied, pasted, hidden and reordered.
-* The header and footer are edited in the same list. **Theme** edits the theme settings, logos, palettes, [fonts and styles](theme-styles.md); **Shared** lists the Shared Components to place on the page.
-* **Save** keeps the changes as a draft, which the preview shows. **Publish** puts the draft live, **Preview** opens it on the storefront, and **Version history** restores an earlier version.
+* A click on a text in the preview lets you type over it ([Edit a text in the preview](editing-pages.md#edit-a-text-in-the-preview)).
+* The [header and footer](header-footer-and-brand.md#header-and-footer) are edited in the same list. **Theme** edits the [logos and palettes](header-footer-and-brand.md), and the [fonts and styles](theme-styles.md); **Shared** lists the Shared Components to place on the page.
+* The switcher above the preview opens the [product, category and page templates](templates-and-rules.md).
+* **Save** keeps the changes as a draft, which the preview shows. **Publish** puts the draft live, **Publish theme** puts the theme's drafts live, **Preview** opens the page on the storefront, and **Version history** restores an earlier version.
 
-Read more: [Multilanguage Pages](multilanguage-pages.md), [Version history](version-history.md).
+Read more: [Editing and saving pages](editing-pages.md), [Templates and template rules](templates-and-rules.md), [Header, footer, brand and colors](header-footer-and-brand.md), [Multilanguage Pages](multilanguage-pages.md), [Version history](version-history.md).
 
 
 <br>

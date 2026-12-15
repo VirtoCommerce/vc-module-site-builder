@@ -312,6 +312,9 @@ The [preview protocol](docs/contracts/preview-protocol.md) and the [theme snapsh
 ## Documentation
 
 * [Moving from Page Builder to Site Builder](docs/switch-from-page-builder.md) and [Staying on Page Builder for now](docs/stay-on-page-builder.md)
+* [Editing and saving pages](docs/editing-pages.md): text editing in the preview, Save and Publish, two people saving one page, unsaved changes after a lost sign-in
+* [Templates and template rules](docs/templates-and-rules.md), with layouts
+* [Header, footer, brand and colors](docs/header-footer-and-brand.md), with the palette generator and theme publishing
 * [Fonts, styles and menus](docs/theme-styles.md)
 * [Multilanguage Pages](docs/multilanguage-pages.md)
 * [Version history](docs/version-history.md) and [Sites on GitHub](docs/sites-on-github.md)
