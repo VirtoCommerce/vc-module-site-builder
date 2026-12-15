@@ -64,7 +64,7 @@ With a template open, click **Template rules** in the toolbar. The panel has fou
 
 * **Applies to**: the rules that pick the template you have open, and **Add rule**. The **Default** template needs no rules.
 * **Use this template for**: suggestions taken from the product, category or page in the preview, such as **Products in Printers**, **Products of type Physical**, **Products with BRAND = XEROX**, or **Pages at /landing**. A click adds the rule at the top of the list.
-* **All product rules** (or category, or page rules): every rule of the kind, in order. *"The first rule that matches wins. Drag to change the order."* A rule's switch turns it on and off, the bin removes it, and a click opens it for editing. **Not in the theme** marks a rule whose template the theme has no file for: the site then uses its built-in template of that name if it has one, else the default.
+* **All product rules** (or category, or page rules): every rule of the kind, in order. *"The first rule that matches wins. Drag to change the order."* A rule's switch turns it on and off, the bin removes it, and a click opens it for editing. **Not in the theme** marks a rule whose template the theme has no file for: the site then uses its built-in template of that name if it has one. If it has none, the site skips the rule and goes on to the next one, and uses the default when no rule matches.
 * **Test**: which template the previewed product, category or page gets, and from which rule. The rules as they are in the panel decide, saved or not.
 
 ### Write a rule
@@ -77,9 +77,9 @@ With a template open, click **Template rules** in the toolbar. The panel has fou
 | Categories | **In categories (and their subcategories)** |
 | Pages | **Page path** (`*` matches anything, as in `/landing/*`), **Language** (such as `de-DE`, or `de` for every German locale), **Kind of page** (**Designer pages** or **Page files**), **Page setting** (a name and a value) |
 
-Values must match exactly, letter case and spaces included. A page path is the exception: its letter case and its leading and trailing `/` do not matter.
+Values must match exactly, letter case and spaces included, with two exceptions. A page path ignores letter case, spaces around it, and its leading and trailing `/`. A language ignores letter case, and a language alone matches each of its regions: `de` matches `de-DE`.
 
-A storefront plugin may add conditions of its own. A rule with a condition the site doesn't know never matches, and the form says so.
+A rule with a condition the site doesn't know never matches, and the form says so.
 
 **Edit as JSON** shows the whole rules file for editing; **Apply** checks it and goes back to the list.
 
@@ -93,7 +93,7 @@ While the theme has no rules of its own for a kind of page, the default rules ap
 
 A content page can name its page template itself, whatever the rules say. Open the page in the designer and click **Page settings** at the top of the **Sections** list:
 
-* **Template**: the page template the page uses, by its key: the name of its file without `.json`, such as `page.landing`. The designer shows the file under the template's title, such as `default/templates/page.landing.json`. Empty: the template rules choose.
+* **Template**: the page template the page uses, by its key: the name of its file without `.json`, such as `page.landing`. Empty: the template rules choose.
 * **Layout**: see below.
 
 The page's own **Template** wins over the rules, and it must name a page template.

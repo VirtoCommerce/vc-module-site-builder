@@ -63,5 +63,5 @@ Read more: [Editing and saving pages](editing-pages.md), [Templates and template
 
 <div style="display: flex; justify-content: space-between;">
     <a href="../index">← Site Builder overview </a>
-    <a href="../create-new-block">Creating new block →</a>
+    <a href="../editing-pages">Editing and saving pages →</a>
 </div>

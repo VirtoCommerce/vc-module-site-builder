@@ -54,7 +54,7 @@ When you changed different parts, **Save** keeps both: it merges your changes wi
 
 When you both changed the same part, nothing is saved yet, and the **Someone else saved changes** dialog opens. Your changes are kept, and nothing is lost. The dialog lists:
 
-* **Changed by both of you: pick the version to keep**: each such part, with your value and theirs, and a **Mine** and a **Theirs** button.
+* **Changed by both of you: pick the version to keep**: each such part, with your value and theirs, and a choice between **Mine** and **Theirs**, each with what that side did, such as *Mine (changed)*. **Theirs** can't be chosen when they deleted the part.
 * **Only you changed (kept by a merge)** and **Only they changed (kept by a merge)**: the parts the merge keeps as they are.
 
 The dialog names a section as the **Sections** list does, so several sections of one type look alike in both places.
@@ -68,7 +68,7 @@ Then pick one way out:
 | **Load their version** | Discards your unsaved changes and shows the page as they saved it. |
 | **Cancel** | Closes the dialog. Your changes stay, unsaved. |
 
-If they save again before you merge, the dialog says *"Someone saved again meanwhile: the list is updated."* When the changes can't be compared part by part, the dialog says so, and only **Save over theirs** and **Load their version** remain.
+If they save again before you merge, the dialog says *"Someone saved again meanwhile: the list is updated."* When the changes can't be compared part by part, the dialog says so and **Merge** can't be used: **Save over theirs**, **Load their version** and **Cancel** remain.
 
 ### The AI assistant
 

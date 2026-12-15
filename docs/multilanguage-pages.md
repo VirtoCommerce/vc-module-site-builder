@@ -142,6 +142,6 @@ Multilanguage Pages need the versions of these components that include it, deplo
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../create-landing-page">← Getting started </a>
+    <a href="../theme-styles">← Fonts, styles and menus </a>
     <a href="../ai-assistant">AI Assistant →</a>
 </div>

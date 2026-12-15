@@ -32,7 +32,7 @@ Each version shows:
 
 ## Preview a version
 
-**Preview** shows the version in the designer's preview, with the bar *Viewing version … · date*, **Restore** and **Back to draft**. Nothing can be edited while a version is shown.
+**Preview** shows the version in the designer's preview, with the bar *Viewing version … · date*, **Restore** and **Back to draft**. While a version is shown, the preview can't be edited, and selecting a section goes back to the draft.
 
 The preview shows the page or template, the header and the footer as of that version, and the other theme parts as they are at the moment. A version that changed only the brand, the colors, the fonts and styles or the rules has no **Preview** for that reason.
 

@@ -119,3 +119,13 @@ White-labeling's main menu and footer links, when set, replace the category menu
 | `change_link_lists` | `builder:read`, `content:update` |
 
 The full list of tools is in the [README](https://github.com/VirtoCommerce/vc-module-site-builder#ai-agents-mcp).
+
+
+<br>
+<br>
+********
+
+<div style="display: flex; justify-content: space-between;">
+    <a href="../header-footer-and-brand">← Header, footer, brand and colors </a>
+    <a href="../multilanguage-pages">Multilanguage pages →</a>
+</div>
