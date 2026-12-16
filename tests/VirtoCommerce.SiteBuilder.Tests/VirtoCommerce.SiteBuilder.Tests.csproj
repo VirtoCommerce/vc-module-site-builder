@@ -29,7 +29,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.13" />
     <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.13" />
-    <PackageReference Include="VirtoCommerce.MCP.Testing" Version="3.1001.0" />
+    <PackageReference Include="VirtoCommerce.MCP.Testing" Version="3.1007.0-alpha.34-vcst-7068-agent-setup" />
     <!-- x-cms registers the builder page handler and type that Site Builder replaces -->
     <PackageReference Include="VirtoCommerce.XCMS.Data" Version="3.1009.0" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />
