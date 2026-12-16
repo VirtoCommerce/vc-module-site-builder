@@ -1,6 +1,6 @@
 # AI Assistant
 
-Have the AI assistant (Virto OZ) write or change pages for you from a request in plain words.
+Have the AI assistant (Virto OZ) write or change pages for you from a request in plain words, or do the same from Claude or ChatGPT.
 
 ## Ask the assistant
 
@@ -20,6 +20,16 @@ Have the AI assistant (Virto OZ) write or change pages for you from a request in
 * **Changes to a page.** It changes what you asked for and leaves the other sections alone. If the request is unclear, it asks which section you mean. It saves into the page's draft, next to any saved changes you haven't published yet. **Publish** puts both live.
 * **Why a page doesn't show.** It checks the page's status, **Visibility**, dates and user groups, and tells you the first cause it finds. It changes nothing.
 * **Changes to many pages.** It lists the pages it will change and the ones it skips, with a reason, and waits for your go-ahead. It saves in batches and asks before each next batch. If an error occurs, it stops and tells you how many pages it already saved.
+
+## Work from Claude or ChatGPT
+
+An AI app you already use, such as Claude or ChatGPT, can work on the site through the platform's MCP connection: pages, translations, templates and the theme.
+
+1. Ask your administrator for the connection address. ChatGPT and some other apps also need a client id ([AI agents](../admin/ai-agents.md)).
+1. Add the address to your app as a connector, for example in Claude: **Settings → Connectors → Add custom connector**. Sign in with your back-office account.
+1. Ask in plain words: *"Make a landing page for the winter sale from this brief"*, *"Which pages have no German translation?"*. The app also lists ready requests, such as a weekly content review, a landing page from a brief, or translating the site.
+
+The app works with your permissions. It shows what it will change before it changes it. Publishing a page or the theme, and changing what a published page or a menu shows, wait until someone with approval rights approves them. It can't delete pages, shared components or menus: do that in the designer.
 
 ## Good to know
 
