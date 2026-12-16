@@ -117,7 +117,7 @@ The page's title, keywords and description for search engines. It always stays a
 
 ## Custom sections
 
-Sections that an AI agent designed for your store ([Work from Claude or ChatGPT](ai-assistant.md#work-from-claude-or-chatgpt)) are under **Custom sections** in **Add section**. A custom section type is part of the theme, so it reaches customers with **Publish theme**.
+Sections that an AI agent designed for your store ([AI agents](../ai-agents.md#work-with-an-agent)) are under **Custom sections** in **Add section**. A custom section type is part of the theme, so it reaches customers with **Publish theme**.
 
 A section in the list can carry a mark:
 

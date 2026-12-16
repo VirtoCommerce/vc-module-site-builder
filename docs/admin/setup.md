@@ -8,7 +8,7 @@ Install Site Builder on a Virto Commerce platform, connect it to the storefront,
 * **Storefront**: vc-frontend 2.64.0 or later, or a fork merged with it, with `"site_builder_enabled": true` in `client-app/config/settings_data.json`. A platform whose storefront is older stays on [Page Builder](../stay-on-page-builder.md).
 * **Optional modules**:
     * Pages (`VirtoCommerce.Pages`) indexes database pages, so the storefront finds them by their address.
-    * MCP serves the tools for [AI agents](ai-agents.md).
+    * MCP serves the tools for [AI agents](../ai-agents.md).
 
 ## Install
 
@@ -97,7 +97,7 @@ The designer embeds the AI assistant, Virto OZ. Where you set its address depend
 
 Virto OZ runs in a cross-origin frame. The platform and Virto OZ must agree on the cross-origin headers (`frame-ancestors`, COEP, CORP), and in development both must be served over HTTPS. How it works: [AI assistant internals](../developer/ai-assistant.md).
 
-AI agents outside the back office, such as Claude or ChatGPT, connect through the MCP module. See [AI agents](ai-agents.md).
+AI agents outside the back office, such as Claude or ChatGPT, connect through the MCP module. See [AI agents](../ai-agents.md).
 
 
 <br>

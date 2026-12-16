@@ -1,6 +1,6 @@
 # AI Assistant
 
-Have the AI assistant (Virto OZ) write or change pages for you from a request in plain words, or do the same from Claude or ChatGPT.
+Have the AI assistant (Virto OZ) write or change pages for you from a request in plain words.
 
 ## Ask the assistant
 
@@ -23,13 +23,7 @@ Have the AI assistant (Virto OZ) write or change pages for you from a request in
 
 ## Work from Claude or ChatGPT
 
-An AI app you already use, such as Claude or ChatGPT, can work on the site through the platform's MCP connection: pages, translations, templates and the theme.
-
-1. Ask your administrator for the connection address. ChatGPT and some other apps also need a client id ([AI agents](../admin/ai-agents.md)).
-1. Add the address to your app as a connector, for example in Claude: **Settings → Connectors → Add custom connector**. Sign in with your back-office account.
-1. Ask in plain words: *"Make a landing page for the winter sale from this brief"*, *"Which pages have no German translation?"*. The app also lists ready requests, such as a weekly content review, a landing page from a brief, or translating the site.
-
-The app works with your permissions. It shows what it will change before it changes it. Publishing a page or the theme, and changing what a published page or a menu shows, wait until someone with approval rights approves them. It can't archive pages or delete shared components and menus: do that yourself ([The list of pages](pages.md#the-list-of-pages), [Shared components](pages.md#shared-components)).
+An AI agent you already use, such as Claude or ChatGPT, can do the same and more: translations, templates and the theme. See [AI agents](../ai-agents.md#work-with-an-agent).
 
 ## Good to know
 

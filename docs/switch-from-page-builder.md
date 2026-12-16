@@ -141,7 +141,7 @@ Add `.json-draft` and the extensions of the store's images and fonts, as [Instal
 
 ### Pages stored as files live in the theme folder
 
-Site Builder looks for pages stored as files in `Pages/{storeId}/` of the content storage. If yours live in the theme's `content/pages` folder, map the Content module's `pages` path there, as [Pages stored as files](admin/setup.md#pages-stored-as-files) shows.
+If your pages stored as files live in the theme's `content/pages` folder, map them as [Pages stored as files](admin/setup.md#pages-stored-as-files) shows.
 
 ### The log says the GitHub App connection could not be copied
 
@@ -193,6 +193,6 @@ Site Builder keeps its own settings. If you switch to it again later, it uses th
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../admin/ai-agents">← AI agents </a>
+    <a href="../ai-agents">← AI agents </a>
     <a href="../stay-on-page-builder">Stay on Page Builder →</a>
 </div>

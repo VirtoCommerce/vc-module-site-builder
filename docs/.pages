@@ -2,6 +2,7 @@ arrange:
   - index.md
   - editor
   - admin
+  - ai-agents.md
   - switch-from-page-builder.md
   - stay-on-page-builder.md
   - developer

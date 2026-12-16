@@ -2,5 +2,4 @@ title: For administrators
 arrange:
   - setup.md
   - github.md
-  - ai-agents.md
   - backup.md

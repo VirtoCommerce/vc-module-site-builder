@@ -1,6 +1,6 @@
 # AI Agents
 
-Set up AI agents, such as Claude or ChatGPT, to work on a store's pages, templates and theme through the MCP module, and see what each tool may do.
+Work on a store's pages, templates and theme from an AI agent, such as Claude or ChatGPT, through the MCP module: how to use it, how to set it up, and what each tool may do.
 
 Site Builder adds its toolset to `/admin/mcp`, the back-office endpoint of the [MCP module](https://github.com/VirtoCommerce/vc-module-mcp). It serves two kinds of work:
 
@@ -10,6 +10,45 @@ Site Builder adds its toolset to `/admin/mcp`, the back-office endpoint of the [
 They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words. The agent goes through the same checks as the designer: the user's store access, page and theme validation, drafts and version history. The [tools](#tools) list what it can do.
 
 Every change has a dry run. Publishing a page or the theme waits for a second person's approval, and so does changing what a published page or a menu shows, or who sees a page. Customers see nothing an agent publishes until then. Restoring a version and discarding a draft ask the user to confirm.
+
+## Work with an agent
+
+1. Ask your administrator for the connection address. ChatGPT and some other agents also need a client id ([Production setup](#production-setup)).
+1. Add the address to your agent as a connector, for example in Claude: **Settings → Connectors → Add custom connector**. Sign in with your back-office account.
+1. Ask in plain words: *"Make a landing page for the winter sale from this brief"*, *"Which pages have no German translation?"*. Or start from a ready request below.
+
+* The agent works with your permissions, in the stores your role covers.
+* When a change waits for approval, ask someone who approves changes ([Production setup](#production-setup)). Until then customers see nothing of it.
+* An agent can't take a file from your computer, except Claude Code with the [file hook](#theme-styles-menus-and-files). Upload the file to the store's library first ([Images and files](editor/pages.md#images-and-files)): the agent finds files there.
+
+### Ready requests
+
+MCP clients show the prompts as slash commands, such as `/mcp__virto__weekly_content_review` in Claude Code. Review prompts change nothing and ask before any action.
+
+| Prompt | For | What it does |
+| --- | --- | --- |
+| `weekly_content_review` | Content author | What waits for publication, what changed this week, what is missing, with a short action list |
+| `launch_landing_page` | Content author | From a brief to a Landing Page draft, its preview and its publication check |
+| `translate_site` | Content author | Missing and outdated translations of a language, created and translated once you agree |
+| `review_template_rules` | Site designer | Which template each kind of page gets, rules that never fire or point nowhere |
+| `rebrand_site` | Site designer | Palette from a brand color, logos, fonts and styles, header, footer and their menus, up to the theme's publication check |
+| `design_custom_section` | Site designer | From a description to a custom section type, placed on a page and checked for publication |
+| `review_theme_release` | Site designer | Every draft the theme's publication would take, who changed it, and what blocks it |
+| `review_site_change` | Approver | What a requested change would do, who made it, and what to check before approving |
+
+### What agents cannot do
+
+These stay with people in the back office, on purpose:
+
+- Delete or archive pages, or delete an empty Multilanguage Page. It can't be undone.
+- Delete shared components. It takes effect at once on every page.
+- Delete link lists. A header or footer may still name them.
+- Promote content to the production branch of a store's repository (`builder:promote`).
+- Overwrite or delete assets and asset folders, or upload anything but an image or a font file. SVG, documents and scripts stay with the designer.
+- Write free CSS into the theme, or load a font from anywhere but Google Fonts and the asset library.
+- Connect a store to GitHub, install the GitHub App, or clean up old drafts.
+- Preview the storefront as another user. It needs `loginOnBehalf`.
+- Check links to deleted products and categories, or section settings against the schemas. `find_content_gaps` says these are not checked, and why.
 
 ## Quick setup
 
@@ -32,7 +71,7 @@ The agent works as the signed-in user and sees only the tools that user's permis
 
 ## Production setup
 
-**Roles.** Give the content author and the site designer roles with the permissions their work needs. Every tool needs `builder:read` in the store it works in. Store scopes limit the agent as they limit the designer ([Roles and permissions](setup.md#roles-and-permissions)).
+**Roles.** Give the content author and the site designer roles with the permissions their work needs. Every tool needs `builder:read` in the store it works in. Store scopes limit the agent as they limit the designer ([Roles and permissions](admin/setup.md#roles-and-permissions)).
 
 | Permission | Gives |
 | --- | --- |
@@ -95,26 +134,13 @@ Follow bulk jobs with the MCP module's `get_job_status`. The MCP module audits t
 
 ## Theme styles, menus and files
 
-* **Styles.** Call `edit_theme_draft` with the part `styles`, `dryRun` and nothing else to get the current values and `style_token_types`. That lists every token the storefront takes, with its type and its level: `basic` for everyday use, or `advanced`, mostly for agents. `fonts` replaces the whole font list. A token set to `null` gets the storefront's own value back. An unknown token, or a value not of its type, is refused with the rule it breaks. The types are in the [theme snapshot](../contracts/theme-snapshot.md).
+* **Styles.** Call `edit_theme_draft` with the part `styles`, `dryRun` and nothing else to get the current values and `style_token_types`. That lists every token the storefront takes, with its type and its level: `basic` for everyday use, or `advanced`, mostly for agents. `fonts` replaces the whole font list. A token set to `null` gets the storefront's own value back. An unknown token, or a value not of its type, is refused with the rule it breaks. The types are in the [theme snapshot](contracts/theme-snapshot.md).
 * **Font files.** A font with `source: "file"` names `.woff2`, `.woff`, `.ttf` or `.otf` files of the asset library. The agent uploads one with `upload_asset`, then puts the `url` it returns in `files`.
 * **Menus.** `change_link_lists` takes all lists of a menu in one call, so they wait for one approval. The links replace the whole list, so the agent reads it first with `search_link_lists`. The dry run returns `expected_versions`. Send the call with them unchanged; it is refused if a list changed since the dry run. Sub-links left out stay as they are, and an empty list clears them. A link that runs script or carries a `data:` document is refused. Whether a page exists at an address is not checked. A list shows nowhere until a header or footer setting names it.
 * **Files from the computer.** `upload_asset` takes the file's bytes in base64 as `file`, which a model can't type for a real file. In Claude Code, the [file hook](https://github.com/VirtoCommerce/vc-module-site-builder/tree/dev/samples/claude-code-file-hook) lets the agent pass a file on the user's computer as `file_path` instead. The hook reads only images and fonts. It asks the user before it sends a file, naming its type, size and store, and sends nothing where it can't ask (its README lists the permission modes). To use a file on the web, save it on the computer first with a download the user approves (such as `curl -o`), and pass it as `file_path`. Neither the platform nor the hook downloads anything.
 * **Size of a call.** The platform's `MCP:MaxRequestBodySize` limits a call. Every `upload_asset` answer gives that limit as `max_request_bytes`, and the largest file a call can carry as `max_file_bytes`.
 
-## Prompts and resources
-
-MCP clients show the prompts as slash commands, such as `/mcp__virto__weekly_content_review` in Claude Code. Review prompts change nothing and ask before any action.
-
-| Prompt | For | What it does |
-| --- | --- | --- |
-| `weekly_content_review` | Content author | What waits for publication, what changed this week, what is missing, with a short action list |
-| `launch_landing_page` | Content author | From a brief to a Landing Page draft, its preview and its publication check |
-| `translate_site` | Content author | Missing and outdated translations of a language, created and translated once you agree |
-| `review_template_rules` | Site designer | Which template each kind of page gets, rules that never fire or point nowhere |
-| `rebrand_site` | Site designer | Palette from a brand color, logos, fonts and styles, header, footer and their menus, up to the theme's publication check |
-| `design_custom_section` | Site designer | From a description to a custom section type, placed on a page and checked for publication |
-| `review_theme_release` | Site designer | Every draft the theme's publication would take, who changed it, and what blocks it |
-| `review_site_change` | Approver | What a requested change would do, who made it, and what to check before approving |
+## Resources
 
 | Resource | What it holds | Permission |
 | --- | --- | --- |
@@ -128,19 +154,6 @@ MCP clients show the prompts as slash commands, such as `/mcp__virto__weekly_con
 | `site-builder://user-groups` | User groups a page's audience can name, paged | `builder:read`, `platform:setting:read` |
 | `site-builder://organizations` | Organizations a page's audience can name, by keyword, paged | `builder:read`, `customer:read` |
 
-## What agents cannot do
-
-These stay in the designer or with an administrator, on purpose:
-
-- Delete or archive pages, or delete an empty Multilanguage Page. It can't be undone.
-- Delete shared components. It takes effect at once on every page.
-- Delete link lists. A header or footer may still name them.
-- Promote content to the production branch of a store's repository (`builder:promote`).
-- Overwrite or delete assets and asset folders, or upload anything but an image or a font file. SVG, documents and scripts stay with the designer.
-- Write free CSS into the theme, or load a font from anywhere but Google Fonts and the asset library.
-- Connect a store to GitHub, install the GitHub App, or clean up old drafts.
-- Preview the storefront as another user. It needs `loginOnBehalf`.
-- Check links to deleted products and categories, or section settings against the schemas. `find_content_gaps` says these are not checked, and why.
 
 
 <br>
@@ -148,6 +161,6 @@ These stay in the designer or with an administrator, on purpose:
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../github">← Connect GitHub </a>
-    <a href="../../switch-from-page-builder">Move from Page Builder →</a>
+    <a href="../admin/github">← Connect GitHub </a>
+    <a href="../switch-from-page-builder">Move from Page Builder →</a>
 </div>
