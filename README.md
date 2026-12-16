@@ -203,7 +203,7 @@ The MCP module's **Agent setup** screen (Admin Shell, **Configuration → AI age
 
 **Approvers.** Approvers hold the MCP module's **Agent approver** role (`mcp:approve`) together with the role of the changes they approve, since an approved change runs as its approver. Keep `MCP.Approval.AllowSelfApproval` off, so that a second person approves every change.
 
-**Other agents.** ChatGPT, VS Code and other agents that do not register themselves need an OAuth application in **Security → OAuth applications**, as the MCP module's [Set up the platform for agents](https://github.com/VirtoCommerce/vc-module-mcp#set-up-the-platform-for-agents) describes; their users enter its client id. [Connect an AI agent](https://github.com/VirtoCommerce/vc-module-mcp#connect-an-ai-agent) has the steps for each agent.
+**Other agents.** ChatGPT, VS Code and other agents that do not register themselves need an OAuth application, which the MCP module's **Agent setup** registers with one action, as its [Set up the platform for agents](https://github.com/VirtoCommerce/vc-module-mcp#set-up-the-platform-for-agents) describes; their users enter its client id, and **How to connect** on the agent's row says where. [Connect an AI agent](https://github.com/VirtoCommerce/vc-module-mcp#connect-an-ai-agent) has the steps for each agent.
 
 ### Tools
 
