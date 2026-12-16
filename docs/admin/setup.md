@@ -79,7 +79,7 @@ Version history keeps the versions in GitHub, one private repository per site: s
 
 The designer embeds the AI assistant, Virto OZ. Where its address is set depends on where the designer is opened:
 
-* In the Admin Shell, the designer uses the assistant the Admin Shell is set up with: `ozAgentUrl` in the Admin Shell's `settings.json`.
+* In the Admin Shell, the designer uses the assistant the Admin Shell is built with: the address comes from `APP_AI_AGENT_URL` of the Admin Shell build (the vc-shell AI agent plugin), and `SiteBuilder.General.OzAgentUrl` does not apply there.
 * In the classic Manager, the designer takes the address from the global setting `SiteBuilder.General.OzAgentUrl`. Empty, the designer opened from there has no assistant.
 
 Virto OZ is shown in a cross-origin frame: the platform and Virto OZ must agree on the cross-origin headers (`frame-ancestors`, COEP, CORP), and in development both must be served over HTTPS. The assistant works with the permissions of the user who asks it. How it works: [AI assistant internals](../developer/ai-assistant.md).
