@@ -1,139 +1,139 @@
 # Theme
 
-How to change what every page of the store shares: the header and footer, the logos, the colors, the fonts and styles, and the menus.
+Change what every page of the store shares: the header and footer, the logos, the colors, the fonts and styles, and the menus.
 
-The theme is edited in the designer, from any page, and goes live as a whole with **Publish theme**. [Templates and their rules](templates.md) belong to the theme too.
+You edit the theme in the designer, from any page. It goes live as a whole with **Publish theme**. [Templates and their rules](templates.md) are part of the theme too.
 
-The header, the footer and the **Theme** tab need the permission **Allow to edit theme settings**. Without it, **Sections** has no **Header** and **Footer** groups and there is no **Theme** tab; the preview still shows the header and footer. Ask your administrator for the permission ([Roles and permissions](../admin/setup.md#roles-and-permissions)).
+The header, the footer and the **Theme** tab need the permission `builder:theme`. Without it, you don't see the **Header** and **Footer** groups or the **Theme** tab. Ask your administrator for the permission ([Roles and permissions](../admin/setup.md#roles-and-permissions)).
 
 ## Header and footer
 
-**Sections** shows the header in the **Header** group, above the page's own sections, and the footer in the **Footer** group, below them. A change there shows on every page whose layout includes the header and footer ([Layouts](templates.md#layouts)).
+A change to the header or footer shows on every page whose layout includes them ([Layouts](templates.md#layouts)).
 
-Each group has its own **Add section**, which offers only the sections that fit there, each of them once:
+In **Sections**, the **Header** group is above the page's sections and the **Footer** group is below them. Each group's **Add section** offers only the sections that fit there, once each.
 
-| Group | Sections |
-|---|---|
-| **Header** | **Header**, **Announcement bar** |
-| **Footer** | **Footer** |
-
-The settings below are those of the Virto Frontend storefront. A storefront of your own may offer other ones.
+These are the settings of the Virto Frontend storefront. A storefront of your own may offer other ones.
 
 **Header section**
 
-* **Logo width (px)**: empty, the logo takes the header's height. The logo itself is set in [Brand](#brand).
-* **Category menu**: **Show the category menu**, and the **Menu** it shows.
-* **Icons**: the **Menu** of the icons next to the search.
+* Leave **Logo width (px)** empty to fit the logo to the header's height. You set the logo itself in [Brand](#brand).
+* Under **Category menu**, **Show the category menu** turns it on, and **Menu** picks the [menu](#menus) it shows.
+* Under **Icons**, **Menu** picks the menu of the icons next to the search.
 
 **Footer section**
 
-* **Copyright text**: empty, the footer shows the version line.
-* **Show the Virto Commerce credit**.
-* **Menu** blocks: each is one column of links, with a **Heading**, and a store **Menu** or **Links** of its own. Without any **Menu** block, the footer shows the store's footer links.
-
-The footer shows the logo for dark backgrounds.
+* Leave **Copyright text** empty to show the version line instead.
+* **Show the Virto Commerce credit** turns the credit on or off.
+* Each **Menu** block is one column of links. It has a **Heading**, and either a store **Menu** or **Links** of its own. With no **Menu** block, the footer shows the store's footer links ([Menus](#menus)).
 
 ### Add an announcement bar
 
-A strip in the header, for a sale or a shipping notice.
+An announcement bar is a strip in the header, for a sale or a shipping notice.
 
 1. In the **Header** group, click **Add section** and pick **Announcement bar**.
-1. Select its **Announcement** block and type the **Text**, and a **Link** if it should lead somewhere.
-1. In the section's settings, pick the **Background color** and the **Text color** among the palette's colors. **Home page only** shows the bar on the home page alone.
+1. Select its **Announcement** block. Type the **Text**, and a **Link** if it should lead somewhere.
+1. In the section's settings, pick the **Background color** and the **Text color** from the palette.
+
+* **Home page only** shows the bar on the home page alone.
 
 ### Texts in each language
 
-The texts of the header and footer, such as the announcement, the copyright line and the column headings, can differ by language. On a page of a given language, you edit them in that language. On a template, and on a page with no language of its own, **Language of the texts** above the preview picks the language. Where a language has no text of its own yet, visitors in that language see the text of another language, and the settings name it.
+The texts of the header and footer can differ by language. These include the announcement, the copyright line and the column headings.
+
+* On a page in one language, you edit them in that language.
+* On a template, or on a page with no language of its own, pick the language in **Language of the texts** above the preview.
+* If a language has no text of its own yet, its visitors see the text of another language. The settings name that language.
 
 ## Menus
 
-A menu is a link list of the store: a name, one list per language under that name, and links in order. The header and footer settings pick a menu by its name.
+A menu is a link list of the store. It has a name, one list per language, and links in order. The header and footer settings pick a menu by its name.
 
 | Setting | Where the menu shows |
 |---|---|
-| Header, **Category menu** | The row of links under the search, or the **Catalog** dropdown, as the storefront is built ([Menu layout](../developer/schemas.md#menu-layout)); on phones, the catalog part of the main menu |
-| Header, **Icons** | The icons next to the search. Links to Bulk order, Lists, Orders and Cart keep their icon and count |
-| Footer, a **Menu** block | One column of links |
+| Header, **Category menu** | The row of links under the search, or the **Catalog** dropdown, depending on how the storefront is built ([Menu layout](../developer/schemas.md#menu-layout)). On phones, the catalog part of the main menu. |
+| Header, **Icons** | The icons next to the search. Links to Bulk order, Lists, Orders and Cart keep their icon and count. |
+| Footer, a **Menu** block | One column of links. |
 
 To change the links of a menu:
 
 1. In the classic Manager, open **Content**, find the store, and open **Link lists**.
-1. Open the list in the language you need, change its links, and save.
+1. Open the list in the language you need.
+1. Change its links and save.
 
-* The sub-links of a link are the link list named exactly as the link, in the same language. The **Catalog** dropdown and the phone menu show one level of them; the row of links and the footer show the first level only. A link that has the name of another list by chance shows that list's links as its sub-links.
-* A link list has no draft: a change of its links shows on the storefront at once, wherever the list is named, without **Publish theme**.
+* A link list has no draft. A change to its links shows on the storefront at once, wherever the list is used, without **Publish theme**.
+* To give a link sub-links, make a link list named exactly as the link, in the same language. The **Catalog** dropdown and the phone menu show one level of sub-links. The row of links under the search shows the menu's links without their sub-links, and so does a footer column with a **Menu**.
+* With no **Menu** block, the footer shows the store's footer links, the link list `footer-links`. Each of its links heads a column, and the link's sub-links fill the column.
 
 ## Brand
 
-Open the **Theme** tab, then **Brand**:
+Set the logos and the icon in the browser tab.
+
+1. Open the **Theme** tab, then **Brand**.
+1. For each field, click **Select** to pick a file from the store's asset library, or paste a URL.
 
 | Field | Where it shows |
 |---|---|
-| **Logo** | On light backgrounds: the header in the light theme |
+| **Logo** | The header in the light theme |
 | **Logo on dark backgrounds** | The footer, and the header in the dark theme |
 | **Favicon** | The icon in the browser tab |
 
-Click **Select** to pick a file of the store's asset library, or paste a URL.
-
 ## Colors
 
-Open the **Theme** tab, then **Colors**. The **Light theme** and **Dark theme** tabs hold the two palettes. Colors are grouped by family; open a family to change its colors. A color left empty keeps the storefront's own. The palette shows once the preview has loaded.
+Set the store's colors for the light and the dark theme.
 
-* Without dark colors, the storefront has no dark theme. Setting a dark color adds one.
-* Dark colors apply only together with light ones.
+1. Open the **Theme** tab, then **Colors**. The palette shows once the preview has loaded.
+1. Pick the **Light theme** or the **Dark theme** tab.
+1. Open a color family and change its colors. Leave a color empty to keep the storefront's own.
+
+* The storefront has a dark theme only if you set dark colors. Dark colors apply only together with light ones.
 * **Light or dark theme**, above the preview, shows the page in either theme.
 
 ### Generate the palettes from your brand colors
 
-**Generate from colors** builds both palettes, header and footer included, from one or two colors, with text that is readable on its background.
+Build both palettes from one or two colors, with text that is readable on its background.
 
-1. Enter the **Primary color** and, if you want, a **Second color (optional)**.
-1. Click **Generate**. The light and dark palettes are replaced.
-1. **Undo**, next to **Generate**, brings the previous palettes back.
+1. Under **Generate from colors**, enter the **Primary color**, and a **Second color (optional)** if you want one.
+1. Click **Generate**. The light and dark palettes are replaced, header and footer included.
+1. To go back, click **Undo** next to **Generate**.
 
 ### Check the contrast
 
-Below the colors, **Contrast (WCAG AA)** checks the palette as you change it. It lists each text and background pair below the WCAG AA contrast, with its ratio and the ratio it needs, or says *"Every pair checked is readable."* It also counts the pairs below AA in the other palette, and the pairs it can't check because their colors are left to the storefront.
+**Contrast (WCAG AA)**, below the colors, checks the palette as you change it. It lists each text and background pair below WCAG AA, with its ratio and the ratio it needs.
 
-**Publish theme** checks the palettes again, and refuses a palette with a pair below WCAG 2.2 AA. It checks the colors of an announcement bar the same way, in the light and the dark theme.
+* **Publish theme** checks the palettes again and refuses a pair below WCAG 2.2 AA. It checks the colors of an announcement bar the same way, in both themes.
 
 ## Fonts and styles
 
-1. Click **Theme**, then **Fonts and styles**.
-1. Add the fonts the theme uses, with **Add font**:
-    * **Google Fonts**: write the family as Google Fonts names it, and pick its weights. A weight the family does not have keeps the whole font from loading, and the fallback font shows.
-    * **Own file**: write a family name, pick one weight, and select a font file of the asset library (**Select a font file**). Add the same family again for another weight or for italic.
-1. Pick the **Text font** and the **Heading font**, and set the other fields: weights, letter case, corner radii, **Content width**, spaces, **Background around the page** and **Shadow of blocks**. An empty field keeps the storefront's own value.
-1. Click **Save**. The preview shows each change before you save it; customers see it after **Publish theme**.
+Set the fonts, spaces and shapes that the whole store uses.
 
-* Fields with a length take `px` or `rem`, and a bare number becomes `px`. A value outside the field's range is marked under the field and does not reach the preview; leaving the field puts its last valid value back.
-* **Side space** and **Space around header and footer** apply at every screen width, over the storefront's own steps for phones and tablets.
-* **Background around the page** takes a color of the palette, so the dark theme keeps its own. It fills the space around the header, the footer and the page; a page that paints its own background covers it. The page's own background is **Body bg** in **Colors**.
+1. Open **Theme**, then **Fonts and styles**.
+1. Click **Add font** for each font the theme uses:
+    * **Google Fonts**: type the family as Google Fonts names it, and pick its weights. Pick only weights the family has. One missing weight stops the whole font from loading, and the fallback font shows.
+    * **Own file**: type a family name, pick one weight, and pick a font file of the asset library with **Select a font file**. Add the same family again for each other weight, or for italic.
+1. Pick the **Text font** and the **Heading font**.
+1. Set the other fields you need, such as weights, letter case, corner radii, **Content width**, spaces, **Background around the page** and **Shadow of blocks**. Leave a field empty to keep the storefront's own value.
+1. Click **Save**. The preview shows each change at once. Customers see it after **Publish theme**.
+
+* Fields with a length take `px` or `rem`. A bare number means `px`. A value outside the field's range is marked under the field and doesn't reach the preview.
 * Removing a font also clears the fields that use it.
-* Uploading a font file to the asset library needs the permission **platform:asset:create**.
-* The storefront has more styles than the fields show, such as the radius of each component and the scales of text size and spacing. An [AI agent](../admin/ai-agents.md) can set them, and the designer keeps them when you save; a line at the end of the section counts them.
-* A value the storefront's own component sets stays, whatever the theme says: for example, the letter case of a category page's title, the corners of checkboxes and of the sign-in card of the home page, and the pill shape of the stock badge. A design other than classic may set the radius of some components itself.
+* Uploading a font file to the asset library needs the permission `platform:asset:create`.
 
 ## White-labeling
 
-When white-labeling sets the logo, the colors, the main menu or the footer links for a store or an organization, the storefront shows those instead of the theme's. A field it overrides for the visitor the preview shows is marked *"Set by white-labeling for this visitor: a change here doesn't show."* Fonts and styles stay as the theme sets them.
+White-labeling can replace the theme's logo, colors, main menu or footer links for a store or an organization. The designer marks each field that white-labeling overrides for the visitor the preview shows. A change to such a field doesn't show. Fonts and styles always come from the theme.
 
 ## Publish the theme
 
-**Save** keeps theme changes as drafts. Theme drafts are shared: the header, the colors or a template that one person saved are the drafts everyone sees in the designer's preview, on every page. Customers see none of them until the theme is published.
+Theme changes reach customers only when someone publishes the theme. This needs a permission ([Save and publish](pages.md#save-and-publish)).
+
+Theme drafts are shared. When one person saves a header, a color or a template, everyone sees that draft in the designer's preview, on every page.
 
 1. Save your changes.
-1. Click **Publish theme**. It shows how many drafts wait, as **Publish theme (3)**.
-1. When the publication succeeds, the designer says *"Theme published: publication …"* with its number.
+1. Click **Publish theme**. The button shows how many drafts wait, such as **Publish theme (3)**.
 
-**Publish theme** puts every theme draft live at once: the header and footer, the brand, the colors, the fonts and styles, the templates and the template rules, including the drafts other people saved. When a check fails, nothing is published: the message lists what to fix, and the site keeps the theme it has.
-
-To throw theme drafts away, see [Discard saved drafts](pages.md#discard-saved-drafts).
-
-## Good to know
-
-* **Publish theme** needs a permission: see [Save and publish](pages.md#save-and-publish).
-* **Publish** on a page publishes the page only, and **Publish theme** does not publish pages.
+* **Publish theme** puts every theme draft live at once, including the drafts other people saved: header and footer, brand, colors, fonts and styles, templates and template rules. To throw theme drafts away instead, see [Discard saved drafts](pages.md#discard-saved-drafts).
+* If a check fails, nothing is published. The message lists what to fix, and the site keeps its current theme.
+* **Publish theme** doesn't publish pages, and a page's **Publish** doesn't publish the theme.
 
 
 <br>

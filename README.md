@@ -1,17 +1,13 @@
 # Site Builder
 
-Site Builder lets a merchandiser build the storefront's pages, catalog templates and theme in a visual designer, next to a live preview of the real storefront. It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)): the two can't be installed together, and Site Builder uses Page Builder's database as it is, so existing pages stay.
+Site Builder is the Virto Commerce designer for the storefront. Merchandisers build pages, catalog templates and the theme next to a live preview of the real storefront. It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)) and keeps its pages ([Move from Page Builder](docs/admin/switch-from-page-builder.md)).
 
 ![A landing page in the Site Builder designer](docs/media/site-builder-designer.png)
-
-## Requirements
-
-Platform and storefront versions, and the modules Site Builder needs: [Install and set up](docs/admin/setup.md#requirements).
 
 ## Documentation
 
 * **Editors** (marketers, content managers): [Getting started](docs/editor/getting-started.md), [Edit pages](docs/editor/pages.md), [Templates](docs/editor/templates.md), [Theme](docs/editor/theme.md), [Languages](docs/editor/languages.md), [History](docs/editor/history.md), [AI assistant](docs/editor/ai-assistant.md), [Sections](docs/editor/sections.md).
-* **Administrators**: [Install and set up](docs/admin/setup.md), [Connect GitHub](docs/admin/github.md), [AI agents](docs/admin/ai-agents.md), [Move from Page Builder](docs/admin/switch-from-page-builder.md), [Stay on Page Builder](docs/admin/stay-on-page-builder.md), [Backup](docs/admin/backup.md).
+* **Administrators**: [Install and set up](docs/admin/setup.md) (with the [requirements](docs/admin/setup.md#requirements)), [Connect GitHub](docs/admin/github.md), [AI agents](docs/admin/ai-agents.md), [Move from Page Builder](docs/admin/switch-from-page-builder.md), [Stay on Page Builder](docs/admin/stay-on-page-builder.md), [Backup](docs/admin/backup.md).
 * **Developers**: [Architecture](docs/developer/architecture.md), [Schemas](docs/developer/schemas.md), [Create a section](docs/developer/create-section.md), [Controls](docs/developer/controls/string.md), [Contracts](docs/developer/contracts/preview-protocol.md), [History on GitHub](docs/developer/history.md), [AI assistant internals](docs/developer/ai-assistant.md), [Multilanguage API](docs/developer/multilanguage-api.md), [Integration](docs/developer/integration.md), [Theme storage](docs/developer/theme-storage.md).
 * [Latest release](https://github.com/VirtoCommerce/vc-module-site-builder/releases/latest) · [Module installation](https://docs.virtocommerce.org/platform/user-guide/modules-installation/) · [Deploying a module from source](https://docs.virtocommerce.org/platform/developer-guide/Tutorials-and-How-tos/Tutorials/deploy-module-from-source-code/)
 

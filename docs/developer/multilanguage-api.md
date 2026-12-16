@@ -1,10 +1,10 @@
 # Multilanguage API
 
-The endpoints and the storefront fields behind Multilanguage Pages. What the pages are and how editors use them: [Languages](../editor/languages.md).
+Work with Multilanguage Pages through the REST API, and read them on the storefront. What the pages are and how editors use them: [Languages](../editor/languages.md).
 
 ## REST endpoints
 
-Every endpoint checks the permission below, and the user's access to the page's store.
+Every endpoint checks the permission below and the user's access to the page's store.
 
 | Endpoint | Permission | Purpose |
 |---|---|---|

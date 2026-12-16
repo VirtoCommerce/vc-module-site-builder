@@ -1,8 +1,8 @@
 # Sections
 
-The sections the Virto Frontend storefront offers under **Add section**, to help you pick one. A storefront of your own may offer other ones.
+Pick the right section for a page. These are the sections the Virto Frontend storefront offers under **Add section**. A storefront of your own may offer other ones.
 
-The pictures show the sections on a storefront with its own palette. Sections also have shared settings on their **Settings** tab: an anchor to link to the section, and a background. **Page heading** has no background, and **Breadcrumbs** has neither.
+The pictures show the sections on a storefront with its own palette. Each section also has a **Settings** tab, with an anchor to link to the section and a background. **Page heading** has no background, and **Breadcrumbs** has neither.
 
 What **Add section** offers depends on what is open:
 
@@ -26,7 +26,7 @@ A title and a row of buttons, each with a label and a link.
 
 ## Call to Action with Image
 
-A title, a subtitle and an image, on the right or on the left, with the image's alternative text.
+A title, a subtitle and an image with its alternative text. The image goes on the right or on the left.
 
 ![Call to Action with Image](../media/blocks/call-to-action-with-image.png)
 
@@ -62,7 +62,7 @@ A title, a subtitle and a number of products that match a keyword.
 
 ## Products carousel
 
-Products that match a keyword, or the products of a list of SKUs, in a carousel with a set number of cards per view. Cards are full or short.
+Products that match a keyword, or the products of a list of SKUs, in a carousel. You set the number of cards per view, and full or short cards.
 
 ![Products carousel](../media/blocks/products-carousel.png)
 
@@ -92,7 +92,7 @@ The storefront's sign-in form.
 
 ## Category
 
-The product list of a category, or of a keyword, with the storefront's filters, sorting and view mode. Each part of the listing can be hidden.
+The product list of a category or a keyword, with the storefront's filters, sorting and view mode. You can hide each part of the listing.
 
 ![Category](../media/blocks/category.png)
 
@@ -112,7 +112,7 @@ The way from the home page to this page. A page has one at most.
 
 ## Page Header
 
-The page's information for search engines: its title, keywords and description. It always stays at the top of the section list, and can't be added or removed.
+The page's title, keywords and description for search engines. It always stays at the top of the section list. You can't add or remove it.
 
 
 <br>
