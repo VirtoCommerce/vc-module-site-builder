@@ -1,8 +1,8 @@
-# Create new block
+# Create a Section
 
-This tutorial will show you how to create a new block. We are going to create a simple block that displays selected products on the frontend.
+Build a section for the Virto Frontend storefront that shows selected products, and add it to a page in the designer.
 
-![The finished block in the designer](media/create-new-block/result.png)
+![The finished block in the designer](../media/create-new-block/result.png)
 
 !!! note
     Virto Frontend already contains the result of this tutorial: the **demo-product-list.vue** component, registered in **index.ts**, and the **__demo-product-list.json** descriptor. The storefront does not load a descriptor whose file name starts with `__`, so the block is not offered until you create **demo-product-list.json**.
@@ -101,7 +101,7 @@ The layout defines the HTML structure and logic for our block. Since we use a Vu
     ...
     ```
 
-1. Make sure Site Builder is switched on in **vc-frontend/blob/dev/client-app/config/settings_data.json**. The theme ships with `false`, and without `true` the storefront does not work with the Site Builder designer:
+1. Make sure Site Builder is switched on in **vc-frontend/blob/dev/client-app/config/settings_data.json** ([Site Builder switch](schemas.md#site-builder-switch)):
 
     ```json title="settings_data.json"
     {
@@ -125,17 +125,17 @@ The designer reads the sections from the storefront it previews: when the previe
 
 To add the newly created block to a page:
 
-1. Create a new **products-promo** page as described [here](create-landing-page.md).
+1. Create a **products-promo** page, as [Getting started](../editor/getting-started.md) describes.
 
-1. Add your block to the page: click **Add section** and select **Demo products list**. When you point at a section in the list, the preview shows it with its default values.
+1. Add your block to the page: click **Add section** and select **Demo products list**.
 
-    ![Demo products list under Add section](media/create-new-block/add-section.png)
+    ![Demo products list under Add section](../media/create-new-block/add-section.png)
 
 After adding the block, it will be visible in the preview area, and its settings open on the right.
 
-![The block on the page, with its settings](media/create-new-block/block-added.png)
+![The block on the page, with its settings](../media/create-new-block/block-added.png)
 
-# Add product property to block
+## Add product property to block
 
 To make the block display specific products, we need to update its settings to include a product selection field. 
 
@@ -182,7 +182,7 @@ The query takes the store from `location.params.storeId` and the page's language
 
 We can select products from the list. The request names no `value`, so the setting stores the whole product, which the layout below reads.
 
-![Selecting a product](media/create-new-block/select-product.png){: width="300" }
+![Selecting a product](../media/create-new-block/select-product.png){: width="300" }
 
 ## Configure products list layout
 
@@ -212,6 +212,6 @@ To visually display the selected products, we need to update the block layout wi
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../create-landing-page">← Getting started </a>
-    <a href="../block-library">Block library →</a>
+    <a href="../schemas">← Schemas </a>
+    <a href="../history">History on GitHub →</a>
 </div>

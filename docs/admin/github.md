@@ -1,28 +1,6 @@
-# Sites on GitHub
+# Connect GitHub
 
-Site Builder can keep each site's pages in **its own GitHub repository** — the admin calls it *version history*. Every
-change becomes a commit, and any earlier version can be previewed and restored from the designer's **Version history**
-panel.
-
-- **Pages in a site's page list** (kept in the platform's database) stay in the database, which the storefront is
-  served from. Each save, publish, restore and discard is also committed to the site repository's base branch as
-  `database-pages/{groupId}.json`: one linear history per page. The published version is the newest commit whose file
-  is byte for byte the published content, so nothing else has to record it. Recording is best effort: a GitHub
-  outage costs the history an entry, never the editor a save (the platform logs a warning).
-- **File pages** (a site's Files › Pages) move into the repository entirely: a save is a commit on the editor's work
-  branch, publishing merges it into the base branch, and the platform then writes the published page to the live
-  storage itself, so the repositories need no CI.
-- **Theme files** (product, category and page templates, the template rules, the header and footer groups, the theme
-  settings) stay in the theme storage, like database pages. Each save, restore and discard is also committed to the base
-  branch as `theme/{path}`, e.g. `theme/default/templates/product.json`, with the bytes the storage holds. Publishing
-  moves the saved draft live byte for byte, so the published version is again the newest commit holding the live
-  file's content.
-- **One version per Save.** A designer Save writes the page or template, its rules, the header, the footer, the brand
-  and the palettes in one request, as drafts, and the history records them as one commit holding every file it changed
-  (with a `VC-Save: {id}` trailer naming the save). A restore and a
-  theme publication are one commit each as well. The Version history panel lists the commits that changed any of the
-  files shown, such as "Saved · Template, Header"; restoring one brings back what it changed, as drafts, and Publish
-  then puts them live. The [history API](contracts/history-api.md) names a version by an opaque `versionId`.
+Connect the platform to GitHub once, so that every site keeps the versions of its pages, templates and theme in a private repository of its own, and editors get [version history](../editor/history.md). How the versions are stored: [History on GitHub](../developer/history.md).
 
 ## How it is organised
 
@@ -46,7 +24,7 @@ restored into staging must not create or archive repositories in production's or
    *Read and write* and no webhook. Select **Create GitHub App**. You must be an owner of the organization.
 4. GitHub hands the App's id and private key to the platform and asks you to **install** the App: install it on the
    organization with access to **all repositories**, so repositories created later are covered.
-5. GitHub brings you back to the admin page you started from, where **GitHub** now shows the organization, the App
+5. GitHub brings you back to the admin page you started from, where **GitHub** shows the organization, the App
    and every site with its repository. Open a site's **History** and select **Enable history**: the site's repository
    is created and every later save is a version.
 
@@ -97,7 +75,7 @@ Without a `BaseBranch` in configuration, the one-click setup uses `main`.
   repository's description, `Page Builder content of store {storeId}`, marks it as the module's.
 - **First save** of a site that is on but has no repository yet creates it, so nothing fails on a missing branch.
 - **Publish / Unpublish**: the work branch is merged into the base branch, then the platform writes (or removes) the
-  live page from what the base branch now holds. Publishing or unpublishing again repairs a live write that failed
+  live page from what the base branch holds. Publishing or unpublishing again repairs a live write that failed
   after its merge.
 - **Turn off history**: pages are saved to the platform's storage again; the repository and its history stay.
 - **Site deleted**: its repository is archived — only a repository marked as that site's, one the module created or
@@ -121,14 +99,12 @@ including ones nothing marks as a site's. The list is empty by default, so nothi
 allowed. A site with the switch on that names anything else gets an error on save and publish until the setting or the
 list is corrected; its pages do not fall back to the platform's storage.
 
-Such a repository keeps the git flow of earlier installations, as the shared one does: the merge to its base branch is
-what its own deployment takes live, so the platform writes no live pages for it, and it holds no history of database
+Such a repository, like the shared one, is taken live by its own deployment from its base branch, so the platform writes no live pages for it, and it holds no history of database
 pages or theme files. A repository the module created for another store is refused, whichever way a site names it.
 
-## Earlier installations: one shared repository
+## One repository for every store
 
-Setting `Repository` (instead of `Organization`) keeps the earlier model: one repository for every store, with a token
-(`Token`) or the App. To move to one repository per site, first set each git-enabled store's **Git repository** to the
+Setting `Repository` instead of `Organization` keeps one repository for every store, with a token (`Token`) or the App. To move to one repository per site, first set each git-enabled store's **Git repository** to the
 shared repository, then replace `Repository` with `Organization` and list the shared repository in
 `AllowedRepositories`. `Repository` and `Organization` cannot be set together.
 
@@ -142,5 +118,14 @@ shared repository, then replace `Repository` with `Organization` and list the sh
   it in line.
 - Changing `RepositoryPrefix` after repositories exist points sites without their own setting at new, empty
   repositories.
-- GitHub's rate limit (about 5,000 requests per hour) is shared by all sites of an installation; page reads and
-  version lists are cached.
+- GitHub's rate limit is shared by all sites of an installation; page reads and version lists are cached.
+
+
+<br>
+<br>
+********
+
+<div style="display: flex; justify-content: space-between;">
+    <a href="../setup">← Install and set up </a>
+    <a href="../ai-agents">AI agents →</a>
+</div>

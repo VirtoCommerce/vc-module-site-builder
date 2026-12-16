@@ -25,6 +25,6 @@ This control allows users to select a date with the browser's date picker. The v
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../../schemas">← Schemas </a>
+    <span></span>
     <a href="../checkbox">Checkbox →</a>
 </div>

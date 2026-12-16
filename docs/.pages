@@ -1,11 +1,5 @@
 arrange:
   - index.md
-  - create-landing-page.md
-  - editing-pages.md
-  - templates-and-rules.md
-  - header-footer-and-brand.md
-  - theme-styles.md
-  - multilanguage-pages.md
-  - ai-assistant.md
-  - version-history.md
-  - ...
+  - editor
+  - admin
+  - developer

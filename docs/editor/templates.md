@@ -1,8 +1,10 @@
-# Templates and Template Rules
+# Templates
 
-A template is what every page of a kind gets around its own content: the sections above and below a product, a category's product list, or a content page. Template rules decide which template a page gets, so that, for example, printers get a template with a cartridge offer while other products keep the default one. This page shows how to edit, create and delete templates, how to write their rules, and how layouts work.
+How to change what every product, category or content page shows around its own content, and how to give some pages a template of their own.
 
-![A product template with its template rules](media/site-builder-template-rules.png)
+A template holds the sections above and below a product, a category's product list, or a content page. Template rules decide which template a page gets: printers, for example, can get a template with a cartridge offer while other products keep the default one.
+
+![A product template with its template rules](../media/site-builder-template-rules.png)
 
 ## Kinds of templates
 
@@ -16,7 +18,7 @@ Each kind has a **Default** template, which every page of that kind gets unless 
 
 Every template keeps its main section: it can't be removed or hidden. When a template lacks it, the **Sections** list says so and offers **Add it**, or **Show it** for a hidden one.
 
-Templates and their rules need the permission to edit templates (`builder:templates`). Without it, the designer has no template switcher.
+Templates and their rules need the permission **Allow to change template during editing**. Without it, the designer has no template switcher: ask your administrator for it ([Roles and permissions](../admin/setup.md#roles-and-permissions)).
 
 ## Open a template
 
@@ -34,7 +36,7 @@ To go back to the page, pick it under **Pages** in the switcher.
 
 ## Edit a template
 
-A template is edited like a page: add, move, copy, hide and remove sections, and change their settings. The header and footer show above and below it, as on a page ([Header, footer, brand and colors](header-footer-and-brand.md)).
+A template is edited like a page: add, move, copy, hide and remove sections, and change their settings. The header and footer show above and below it, as on a page ([Theme](theme.md#header-and-footer)).
 
 On a product template, the **Product** section's **Variations** setting chooses how a product's variations show: as a sortable table with filters (B2B) or as options (B2C).
 
@@ -93,7 +95,7 @@ While the theme has no rules of its own for a kind of page, the default rules ap
 
 A content page can name its page template itself, whatever the rules say. Open the page in the designer and click **Page settings** at the top of the **Sections** list:
 
-* **Template**: the page template the page uses, by its key: the name of its file without `.json`, such as `page.landing`. Empty: the template rules choose.
+* **Template**: the key of the page template the page uses, such as `page.landing`. Empty: the template rules choose.
 * **Layout**: see below.
 
 The page's own **Template** wins over the rules, and it must name a page template.
@@ -118,6 +120,6 @@ Product, category, cart, checkout and account pages keep their own layout.
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../editing-pages">← Editing and saving pages </a>
-    <a href="../header-footer-and-brand">Header, footer, brand and colors →</a>
+    <a href="../pages">← Edit pages </a>
+    <a href="../theme">Theme →</a>
 </div>

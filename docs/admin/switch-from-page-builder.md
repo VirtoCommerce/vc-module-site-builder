@@ -1,10 +1,6 @@
 # Moving from Page Builder to Site Builder
 
-Site Builder replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)). This guide is for the team that runs a Virto Commerce platform with Page Builder and wants to move a store to Site Builder: the platform administrator, the storefront developer, and the content manager who checks the pages afterwards.
-
-## Why move
-
-From the Site Builder release, Page Builder gets fixes only; every new feature goes into Site Builder. What Site Builder does: [README](../README.md#what-it-does).
+Move a platform that runs Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)) to Site Builder, which replaces it. The steps involve the platform administrator, the storefront developer, and a content manager who checks the pages afterwards. Not ready to move yet: [Stay on Page Builder](stay-on-page-builder.md).
 
 ## What carries over
 
@@ -20,7 +16,7 @@ The two modules cannot be installed together: the platform refuses to load Site 
 ## Before you start
 
 * **Platform** 3.1112.0 or later.
-* **A backup** of the platform database and of the content storage. The platform's **Export/Import** covers database pages, multilanguage pages and shared components, but not pages stored as files or the theme, so back up the storage as well.
+* **A backup** of the platform database and of the content storage ([Backup](backup.md)).
 * **Permissions**: installing modules needs a platform administrator. Moving page headings needs `builder:update` and `builder:publish`, and `builder:read` in the store.
 * **A quiet moment.** Moving page headings changes published pages in place, so customers see the change at once. Ask editors not to edit pages while it runs.
 * **A look at [Only if it applies to you](#only-if-it-applies-to-you).** Most platforms need none of it, but a platform that needs one of those changes needs it at the step named there.
@@ -60,6 +56,8 @@ The move changes both the draft and the published version of every database page
 
 A page with no name gets its heading as its name, because the storefront names such a page by its heading.
 
+Scripts can run the tool through `api/site-builder/page-settings-migration`: `GET` for the state, `GET …/documents` for the report, `POST` to check (`dryRun=true`) or move, `POST …/rollback` to roll back.
+
 ### What the move leaves as it is
 
 | Reason in the report | What to do |
@@ -71,7 +69,7 @@ A page with no name gets its heading as its name, because the storefront names s
 | The store keeps its pages in git, and its repository can't be used now. | Check the GitHub connection, then check again. |
 | The page has no content, its content is not valid JSON, or the heading in the page settings is not text. | Open the page in the designer and fix it, or leave it. |
 
-Archived versions are not moved. The theme file `content/templates/product.json` is not moved either: the storefront has not read it since vc-frontend 2.10.0. If you want that product template, rebuild it in the designer.
+Archived versions are not moved, and the report does not list them, nor pages that exist only on an editor's branch. The theme file `content/templates/product.json` is not moved either: the storefront has not read it since vc-frontend 2.10.0. If you want that product template, rebuild it in the designer.
 
 ### Rolling back the move
 
@@ -83,7 +81,7 @@ Archived versions are not moved. The theme file `content/templates/product.json`
 * A copy, an import or a version restored from history keeps the settings of its source. If such a page comes from before the move, it shows no heading or breadcrumbs on the storefront: run the move again.
 * Pages stored as files, and pages created before the designer saved the storefront's sections, are not created with the new sections. Run the move right after the update, and again if such pages appear.
 
-About speed: on a test platform with PostgreSQL, a move of 3,000 pages took 2.5 minutes, and its rollback under 3 minutes.
+How long it takes: on a test platform with PostgreSQL, a move of 3,000 pages took 2.5 minutes, and its rollback under 3 minutes.
 
 ## Step 5. Check the storefront
 
@@ -100,17 +98,11 @@ Each of these concerns some platforms only. If the first line of a part does not
 
 ### The storefront forbids being shown in a frame
 
-The designer shows the storefront in a frame, as Page Builder's designer did, so a storefront that worked with Page Builder needs nothing here. To check, open the storefront and look at the response headers of its first request (the browser's developer tools, **Network**):
-
-* **Neither `Content-Security-Policy` with `frame-ancestors` nor `X-Frame-Options`**: nothing to do, framing is allowed.
-* **`Content-Security-Policy` with `frame-ancestors`**: add the platform's address to it, for example `frame-ancestors 'self' https://admin.example.com`.
-* **`X-Frame-Options: DENY` or `SAMEORIGIN`**: remove it and send `frame-ancestors` as above instead. `X-Frame-Options` cannot name another site.
-
-These headers are set where the storefront is served, not in vc-frontend: the web server (nginx, IIS), the hosting (Azure App Service, Kubernetes ingress) or the CDN in front of it.
+The designer shows the storefront in a frame, as Page Builder's designer did, so a storefront that worked with Page Builder needs nothing here. To check the storefront's headers and allow the platform: [Set up the preview](setup.md#set-up-the-preview).
 
 ### The log says the configuration forces Page Builder settings
 
-After Step 2, the platform log may say *"The configuration forces Page Builder settings, which do not apply to Site Builder: …"*, followed by each key and the key to rename it to. These are settings forced in configuration under `VirtoCommerce:Settings:Override`, which the back office shows as read-only; values saved in the back office are copied for you in Step 2 and are not concerned. The platform finds them by the setting's name, and Site Builder's settings have new names, so these values are not applied until you rename the keys:
+After Step 2, the platform log may say *"The configuration forces Page Builder settings, which do not apply to Site Builder: …"*, followed by each key and the key to rename it to. These are settings forced in configuration under `VirtoCommerce:Settings:Override`, which the back office shows as read-only; values saved in the back office are copied for you in Step 2 and are not concerned. The platform finds them by the setting's name, and Site Builder's settings have names of their own, so these values are not applied until you rename the keys:
 
 | Old setting name | New setting name |
 |---|---|
@@ -121,7 +113,7 @@ After Step 2, the platform log may say *"The configuration forces Page Builder s
 | `VirtoCommerce.PageBuilderModule.Store.GitContentEnabled` | `SiteBuilder.Store.GitContentEnabled` |
 | `VirtoCommerce.PageBuilderModule.Store.GitContentRepository` | `SiteBuilder.Store.GitContentRepository` |
 
-For example, `VirtoCommerce:Settings:Override:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.StoreUrl` becomes `VirtoCommerce:Settings:Override:CurrentValue:Global:SiteBuilder.General.StoreUrl`. The keys are in the platform's `appsettings.json`, its environment variables, or the secret store they come from (Azure App Service configuration, Kubernetes secrets, Azure Key Vault): whoever deploys the platform renames them. To avoid a gap, rename them together with Step 2.
+For example, `VirtoCommerce:Settings:Override:CurrentValue:Global:VirtoCommerce.PageBuilderModule.General.StoreUrl` becomes `VirtoCommerce:Settings:Override:CurrentValue:Global:SiteBuilder.General.StoreUrl`. The warning finds a key in either form, with dots or with underscores as Virto Cloud writes them. The keys are in the platform's `appsettings.json`, its environment variables, or the secret store they come from (Azure App Service configuration, Kubernetes secrets, Azure Key Vault): whoever deploys the platform renames them. To avoid a gap, rename them together with Step 2.
 
 ### The log warns about Page Builder's configuration names
 
@@ -135,22 +127,22 @@ After Step 2, the platform log may say *"Site Builder read Page Builder's config
 
 ### The file extensions whitelist lists extensions
 
-If **Settings › Platform › Security › File extensions whitelist** lists any extension, add `.json-draft`: Site Builder saves theme drafts in such files, and every theme draft save fails without it. An empty whitelist needs nothing.
+Add `.json-draft` and the extensions of the store's images and fonts, as [Install](setup.md#install) describes.
 
 ### Pages stored as files live in the theme folder
 
-Site Builder looks for pages stored as files in `Pages/{storeId}/` of the content storage. If yours live in the theme's `content/pages` folder, map the Content module's `pages` path there, as the [README](../README.md#requirements) shows.
+Site Builder looks for pages stored as files in `Pages/{storeId}/` of the content storage. If yours live in the theme's `content/pages` folder, map the Content module's `pages` path there, as [Pages stored as files](setup.md#pages-stored-as-files) shows.
 
 ### The log says the GitHub App connection could not be copied
 
 This happens when the server's data protection keys were not kept between deployments. Connect the GitHub App again in the store's settings.
 
-## What changes for editors
+## What to tell editors
 
-* **Where the designer is.** In the Admin Shell: **Sites**, a store, the **Pages** tab. **New page** creates a page, and a page in the list opens in the designer. The store's **Site Builder** widget opens the store's page list. In the classic Manager: **Content**, a store, **Pages**, **Add**, **Design page** creates a page stored as a file and opens the designer in a new tab.
-* **Page heading and breadcrumbs** are sections now, not page settings.
-* **Save and Publish** work as before: **Save** keeps a draft that the preview shows, **Publish** puts it live. The theme is published as a whole, with every theme draft at once.
-* **Version history** needs a store connected to GitHub ([Sites on GitHub](sites-on-github.md)). A platform without GitHub has no version history.
+* Where the designer is, and how to make a page: [Getting started](../editor/getting-started.md).
+* A page's heading and breadcrumbs are the **Page heading** and **Breadcrumbs** sections, not page settings.
+* **Save** keeps a draft that the preview shows, and **Publish** puts it live. The theme is published as a whole, with **Publish theme** ([Theme](../editor/theme.md#publish-the-theme)).
+* Version history needs the platform connected to GitHub ([Connect GitHub](github.md)).
 
 ## If your storefront is a fork of vc-frontend
 
@@ -158,12 +150,12 @@ A fork needs the same storefront changes as vc-frontend 2.64.0: the theme snapsh
 
 The merge brings these breaking changes for forks:
 
-* The page types `IPageTemplate` and `IPageContent` are now `IThemePageDocument` and `IThemeItem` from `@/core/theme-snapshot`, with loosely typed fields: code that reads them narrows the value first. Every block needs a `type`, so a fork's own `config/product-default.json` and `config/product_b2c.json` need `"type"` on every block.
-* `getBlockType` (`plugins/builder-preview/block-mapping.ts`) is removed; `getBuilderOrigin` moved to `@/core/theme-snapshot`; `isPreviewMode` is no longer exported: use `isDesignerPreview()`.
+* The page types `IPageTemplate` and `IPageContent` become `IThemePageDocument` and `IThemeItem` from `@/core/theme-snapshot`, with loosely typed fields: code that reads them narrows the value first. Every block needs a `type`, so a fork's own `config/product-default.json` and `config/product_b2c.json` need `"type"` on every block.
+* `getBlockType` (`plugins/builder-preview/block-mapping.ts`) is removed; `getBuilderOrigin` moved to `@/core/theme-snapshot`; `isPreviewMode` is not exported: use `isDesignerPreview()`.
 * The palette in `#vc-theme-variables` is set through the CSSOM, so the element's `textContent` is empty. Code that copies the page's styles as HTML, such as a print window, takes the palette from `getThemeVariablesCss()`.
 * The product page's B2C layout comes from `variationsLayout` on the template's `product-info` section. A fork's own `config/product_b2c.json` needs `"variationsLayout": "b2c"`, or its B2C products show variations as B2B.
 
-A fork's own components are not editable in the designer until they are sections. A section is a Vue component registered in the storefront and a JSON schema the designer reads: see [Schemas](schemas.md) and [Create a new block](create-new-block.md).
+A fork's own components are not editable in the designer until they are sections. A section is a Vue component registered in the storefront and a JSON schema the designer reads: see [Schemas](../developer/schemas.md) and [Create a section](../developer/create-section.md).
 
 ## Going back to Page Builder
 
@@ -180,9 +172,19 @@ Site Builder keeps its own settings: if you switch to it again later, it uses th
 | What you see | Why, and what to do |
 |---|---|
 | The designer says *"This storefront does not support the new Site Builder designer"*. | The storefront in the preview is older than 2.64.0, or `site_builder_enabled` is off there ([Step 1](#step-1-update-the-storefront)). The preview address is the global setting `SiteBuilder.General.StoreUrl`, or else the store's secure URL, or else its URL. |
-| The preview stays blank, and the browser console says the page refused to be framed. | The storefront's `Content-Security-Policy` or `X-Frame-Options` forbids the platform's site: allow it ([The storefront forbids being shown in a frame](#the-storefront-forbids-being-shown-in-a-frame)). |
+| The preview stays blank, and the browser console says the page refused to be framed. | The storefront's `Content-Security-Policy` or `X-Frame-Options` forbids the platform's site: allow it ([Set up the preview](setup.md#set-up-the-preview)). |
 | **Check** says the storefront does not have the sections yet. | Update every storefront that shows the store, open the designer once ([Step 3](#step-3-open-the-designer-once-in-each-store)), then check again. |
 | Every theme draft save fails. | Add `.json-draft` to the file extensions whitelist ([whitelist](#the-file-extensions-whitelist-lists-extensions)). |
 | Version history or publishing through GitHub stopped working. | The GitHub App connection could not be copied: the platform log names the setting. Connect the GitHub App again. |
-| A setting forced in configuration no longer applies. | Rename its key from the Page Builder name to the Site Builder name ([forced settings](#the-log-says-the-configuration-forces-page-builder-settings)). |
+| A setting forced in configuration doesn't apply. | Rename its key from the Page Builder name to the Site Builder name ([forced settings](#the-log-says-the-configuration-forces-page-builder-settings)). |
 | A page shows no heading or breadcrumbs. | It was restored, copied or imported from before the move, or skipped by it: run **Check** and **Move pages** again. |
+
+
+<br>
+<br>
+********
+
+<div style="display: flex; justify-content: space-between;">
+    <a href="../ai-agents">← AI agents </a>
+    <a href="../stay-on-page-builder">Stay on Page Builder →</a>
+</div>

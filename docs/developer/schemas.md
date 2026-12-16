@@ -1,5 +1,6 @@
 # Schemas
-This section describes the schema structure that powers the Site Builder in Virto Commerce. It explains how to define and organize templates, sections, blocks, shared settings, and reusable objects. These JSON-based schemas enable developers to control layout, behavior, and editable settings in the Site Builder through a structured, extensible configuration.
+
+The JSON schemas in the storefront theme that tell the designer which templates, sections, blocks and settings exist. Each setting's control is described under Controls.
 
 ## Theme structure
 Site Builder reads its schemas from the storefront theme, [Virto Frontend](https://github.com/VirtoCommerce/vc-frontend). Developers can extend or customize Site Builder behavior through the theme repository.
@@ -40,7 +41,7 @@ The `theme` folder holds schemas that only Site Builder uses. In the Site Builde
 
 ### Site Builder switch
 
-The storefront works with Site Builder only when `client-app/config/settings_data.json` has `"site_builder_enabled": true` in `settings`. The theme ships it as `false`. Without it, the storefront has no theme snapshot and does not answer the Site Builder designer's preview protocol (version 2). The file is bundled at build time, so set the switch before you build the theme.
+The storefront works with Site Builder only when `client-app/config/settings_data.json` has `"site_builder_enabled": true` in `settings`, as vc-frontend ships it from 2.64.0. Without it, the storefront has no theme snapshot and does not answer the Site Builder designer's preview protocol (version 2). The file is bundled at build time, so set the switch before you build the theme.
 
 ### Schema catalog
 
@@ -274,6 +275,6 @@ The `objects` folder holds object definitions. They are part of the schema catal
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../block-library">← Block library </a>
-    <a href="../controls/calendar">Controls →</a>
+    <a href="../architecture">← Architecture </a>
+    <a href="../create-section">Create a section →</a>
 </div>

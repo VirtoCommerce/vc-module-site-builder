@@ -1,10 +1,10 @@
-# Staying on Page Builder for now
+# Staying on Page Builder
 
-Site Builder replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)). This page is for teams that keep Page Builder for a while: what support Page Builder gets from now on, and what to do so that platform and storefront updates do not move you to Site Builder by accident.
+Keep Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)) for a while, and keep platform and storefront updates from moving you to Site Builder, which replaces it, by accident.
 
-## What Page Builder gets from now on
+## What Page Builder gets
 
-**Page Builder is in maintenance.** It gets bug fixes and security fixes only. It gets no new features: every new feature goes into [Site Builder](../README.md#what-it-does). The date Page Builder support ends will be announced separately.
+**Page Builder is in maintenance.** It gets bug fixes and security fixes only. Features go into [Site Builder](../index.md). The date Page Builder support ends will be announced separately.
 
 Plan the move to Site Builder: [Moving from Page Builder to Site Builder](switch-from-page-builder.md). Your pages carry over, because Site Builder uses Page Builder's database as it is.
 
@@ -30,7 +30,7 @@ From vc-frontend 2.64.0, `site_builder_enabled` is on by default. A store that s
 "site_builder_enabled": false
 ```
 
-With it off, the storefront works with Page Builder as before: Page Builder's designer shows it in its preview, and pages draw their heading and breadcrumbs from the page settings.
+With it off, the storefront works with Page Builder: Page Builder's designer shows it in its preview, and pages draw their heading and breadcrumbs from the page settings.
 
 For a fork: when you merge upstream vc-frontend 2.64.0 or later, keep `false` in the fork's own `settings_data.json`.
 
@@ -51,3 +51,13 @@ Give editors who publish `builder:publish`, and check that every editor still ha
 2. Follow [Moving from Page Builder to Site Builder](switch-from-page-builder.md): replace the module, open the designer once, and move page headings and breadcrumbs to sections with the **Move page settings** tool.
 
 Pages, roles and settings carry over. Back up the database and the content storage first.
+
+
+<br>
+<br>
+********
+
+<div style="display: flex; justify-content: space-between;">
+    <a href="../switch-from-page-builder">← Move from Page Builder </a>
+    <a href="../backup">Backup →</a>
+</div>
