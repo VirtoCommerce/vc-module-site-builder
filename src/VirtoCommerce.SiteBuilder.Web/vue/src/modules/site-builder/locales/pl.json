@@ -413,7 +413,7 @@
         "EMPTY": "Brak współdzielonych komponentów. W Sekcjach wybierz Zaznacz, zaznacz sekcje i zapisz je jako współdzielony komponent."
       },
       "USED_ON": "Stron: {count}",
-      "ARCHIVED": "Ta strona jest zarchiwizowana. Przywróć ją, aby edytować w projektancie.",
+      "ARCHIVED": "Ta strona jest zarchiwizowana i nie można jej edytować. Aby użyć jej ponownie, wybierz „Zapisz treść” w jej szczegółach, a potem „Wczytaj treść” w „Strony szkicowe”.",
       "PUBLISHING": "Publikowanie…",
       "RETRY_PUBLISH": "Ponów publikację",
       "PROMOTE": "Przenieś na produkcję",

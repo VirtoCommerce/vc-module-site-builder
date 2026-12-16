@@ -1,18 +1,17 @@
-# Create new block
+# Create a Section
 
-This tutorial will show you how to create a new block. We are going to create a simple block that displays selected products on the frontend.
+Build a section for the Virto Frontend storefront that shows selected products, and add it to a page in the designer.
 
 ![The finished block in the designer](media/create-new-block/result.png)
 
 !!! note
     Virto Frontend already contains the result of this tutorial: the **demo-product-list.vue** component, registered in **index.ts**, and the **__demo-product-list.json** descriptor. The storefront does not load a descriptor whose file name starts with `__`, so the block is not offered until you create **demo-product-list.json**.
 
-
 ## Create block descriptor
 
-Every block starts with a descriptor file. This is a JSON file that defines the block’s structure, behavior, and settings. Descriptor files are located at the following path: **vc-frontend/blob/dev/client-app/plugins/builder-preview/schemas/sections/block-alias.json**. The file name is the block type. The storefront loads every descriptor in this folder, so the file needs no registration.
+Every block starts with a descriptor: a JSON file that defines the block’s structure, behavior and settings. Descriptors live at **vc-frontend/blob/dev/client-app/plugins/builder-preview/schemas/sections/block-alias.json**. The file name is the block type. The storefront loads every descriptor in this folder, so the file needs no registration.
 
-Let's name our block **demo-product-list** and create a file called **demo-product-list.json**, with the following content:
+Name the block **demo-product-list** and create **demo-product-list.json**:
 
 ```json title="demo-product-list.json"
 {
@@ -37,16 +36,15 @@ Let's name our block **demo-product-list** and create a file called **demo-produ
 }
 ```
 
-At this stage, we’ve added two settings fields. Additional properties will be added later.
+The block has two settings so far. You add a product setting [later](#add-product-property-to-block).
 
 ## Add block to template descriptor
 
-Since frontend can include multiple templates, we need to specify which templates our block can be used with. A template offers the sections listed in the **sections** array of its descriptor. A template descriptor without that array offers every section that has no `targetTemplates` or names the template there.
+The storefront has several templates, and each one decides which blocks it offers. A template offers the sections listed in the **sections** array of its descriptor. A template descriptor without that array offers every section that has no `targetTemplates`, or names the template there.
 
-The descriptor of content pages, **vc-frontend/blob/dev/client-app/plugins/builder-preview/schemas/theme/templates/page.json**, has no **sections** array, and our block has no `targetTemplates`, so every page offers it already.
+The descriptor of content pages, **vc-frontend/blob/dev/client-app/plugins/builder-preview/schemas/theme/templates/page.json**, has no **sections** array, and the block has no `targetTemplates`, so every page offers it already.
 
-To offer the block on the product template too, open the file located at
-**vc-frontend/blob/dev/client-app/plugins/builder-preview/schemas/theme/templates/product.json**, and include our block in the **sections** array. In Site Builder this file overrides **schemas/templates/product.json**.
+To offer the block on the product template too, open **vc-frontend/blob/dev/client-app/plugins/builder-preview/schemas/theme/templates/product.json** and add the block to its **sections** array. In Site Builder this file overrides **schemas/templates/product.json**.
 
 ```json title="product.json"
 {
@@ -61,9 +59,9 @@ To offer the block on the product template too, open the file located at
 
 ## Add block layout
 
-The layout defines the HTML structure and logic for our block. Since we use a Vue.js-based solution, the layout should be implemented as a Vue component.
+The layout is the block's HTML structure and logic. The storefront is built on Vue.js, so the layout is a Vue component.
 
-1. Create a new **vc-frontend/blob/dev/client-app/shared/static-content/components/demo-product-list.vue** file with the following content. A `model` prop gets the whole block with its settings:
+1. Create **vc-frontend/blob/dev/client-app/shared/static-content/components/demo-product-list.vue**. Its `model` prop gets the whole block with its settings:
 
 
     ```vue title="demo-product-list.vue"
@@ -88,7 +86,7 @@ The layout defines the HTML structure and logic for our block. Since we use a Vu
     </script>
     ```
 
-1. Register the new block in the frontend. Open the **vc-frontend/blob/dev/client-app/shared/static-content/components/index.ts** file and add the following lines. The key is the block type, the name of the descriptor file:
+1. Register the block in **vc-frontend/blob/dev/client-app/shared/static-content/components/index.ts**. The key is the block type, the name of the descriptor file:
 
     ```ts title="index.ts"
     ...
@@ -101,7 +99,7 @@ The layout defines the HTML structure and logic for our block. Since we use a Vu
     ...
     ```
 
-1. Make sure Site Builder is switched on in **vc-frontend/blob/dev/client-app/config/settings_data.json**. The theme ships with `false`, and without `true` the storefront does not work with the Site Builder designer:
+1. Make sure Site Builder is switched on in **vc-frontend/blob/dev/client-app/config/settings_data.json** ([Site Builder switch](schemas.md#site-builder-switch)):
 
     ```json title="settings_data.json"
     {
@@ -113,7 +111,7 @@ The layout defines the HTML structure and logic for our block. Since we use a Vu
     }
     ```
 
-1. Recompile the Frontend application by running:
+1. Build the storefront:
 
     ```bash
     yarn run build
@@ -121,25 +119,21 @@ The layout defines the HTML structure and logic for our block. Since we use a Vu
 
 ## Add block to page
 
-The designer reads the sections from the storefront it previews: when the preview loads, the storefront sends its schemas to the designer. The block is offered once the rebuilt theme runs in the store.
+The designer reads the sections from the storefront it previews. When the preview loads, the storefront sends its schemas to the designer, so the block is offered once the rebuilt theme runs in the store.
 
-To add the newly created block to a page:
+1. Create a **products-promo** page, as [Getting started](editor/getting-started.md) describes.
 
-1. Create a new **products-promo** page as described [here](create-landing-page.md).
-
-1. Add your block to the page: click **Add section** and select **Demo products list**. When you point at a section in the list, the preview shows it with its default values.
+1. Add your block to the page: click **Add section** and select **Demo products list**.
 
     ![Demo products list under Add section](media/create-new-block/add-section.png)
 
-After adding the block, it will be visible in the preview area, and its settings open on the right.
+The block shows in the preview, and its settings open on the right.
 
 ![The block on the page, with its settings](media/create-new-block/block-added.png)
 
-# Add product property to block
+## Add product property to block
 
-To make the block display specific products, we need to update its settings to include a product selection field. 
-
-Open the block settings file and add the following configuration to the **settings** array:
+To show chosen products, give the block a product setting. Add it to the **settings** array of the descriptor:
 
 ```json
 {
@@ -180,13 +174,13 @@ Open the block settings file and add the following configuration to the **settin
 
 The query takes the store from `location.params.storeId` and the page's language from `settings.cultureName`: xAPI returns prices only for a language and a currency. See [Select](controls/select.md) for the other placeholders.
 
-We can select products from the list. The request names no `value`, so the setting stores the whole product, which the layout below reads.
+You can select products from the list. The request names no `value`, so the setting stores the whole product, which the layout below reads.
 
 ![Selecting a product](media/create-new-block/select-product.png){: width="300" }
 
 ## Configure products list layout
 
-To visually display the selected products, we need to update the block layout with the following markup:
+To show the selected products, add this markup to the block layout:
 
 ```vue
 <div class="flex flex-row justify-center space-x-4">
@@ -212,6 +206,6 @@ To visually display the selected products, we need to update the block layout wi
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../create-landing-page">← Getting started </a>
-    <a href="../block-library">Block library →</a>
+    <a href="../schemas">← Schemas </a>
+    <a href="../developer/history">History on GitHub →</a>
 </div>

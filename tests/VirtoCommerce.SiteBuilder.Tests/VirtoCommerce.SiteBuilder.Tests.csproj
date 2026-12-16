@@ -17,6 +17,8 @@
     <None Include="..\TestData\permalink-cases.json" Link="TestData\permalink-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Shared with the designer tests, so an agent and the designer create the same new item. -->
     <None Include="..\TestData\new-item-cases.json" Link="TestData\new-item-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The roles of the AI agents' guide, which SiteBuilderRoleReadmeTests compares with the roles Site Builder declares. -->
+    <None Include="..\..\docs\ai-agents.md" Link="TestData\ai-agents.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="10.1.0">

@@ -413,7 +413,7 @@
         "EMPTY": "Jaettuja komponentteja ei vielä ole. Valitse Osiot-kohdassa Valitse, merkitse osiot ja tallenna ne jaetuksi komponentiksi."
       },
       "USED_ON": "{count} sivu(a)",
-      "ARCHIVED": "Tämä sivu on arkistoitu. Palauta se muokataksesi sitä suunnittelijassa.",
+      "ARCHIVED": "Tämä sivu on arkistoitu, eikä sitä voi muokata. Jos haluat käyttää sitä uudelleen, valitse sen tiedoista ”Tallenna sisältö” ja sitten kohdassa ”Luonnossivut” ”Lataa sisältö”.",
       "PUBLISHING": "Julkaistaan…",
       "RETRY_PUBLISH": "Yritä julkaisua uudelleen",
       "PROMOTE": "Siirrä tuotantoon",

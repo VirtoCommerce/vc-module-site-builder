@@ -413,7 +413,7 @@
         "EMPTY": "Noch keine geteilten Komponenten. Wählen Sie unter Abschnitte „Auswählen“, markieren Sie die Abschnitte und speichern Sie sie als geteilte Komponente."
       },
       "USED_ON": "{count} Seite(n)",
-      "ARCHIVED": "Diese Seite ist archiviert. Stellen Sie sie wieder her, um sie im Designer zu bearbeiten.",
+      "ARCHIVED": "Diese Seite ist archiviert und kann nicht bearbeitet werden. Um sie wiederzuverwenden, nutzen Sie „Inhalt speichern“ in ihren Details und dann „Inhalt laden“ unter „Entwurfsseiten“.",
       "PUBLISHING": "Wird veröffentlicht…",
       "RETRY_PUBLISH": "Veröffentlichung wiederholen",
       "PROMOTE": "In Produktion übernehmen",

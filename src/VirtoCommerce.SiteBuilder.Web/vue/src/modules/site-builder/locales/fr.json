@@ -413,7 +413,7 @@
         "EMPTY": "Aucun composant partagé pour l'instant. Dans Sections, choisissez Sélectionner, cochez les sections et enregistrez-les comme composant partagé."
       },
       "USED_ON": "{count} page(s)",
-      "ARCHIVED": "Cette page est archivée. Restaurez-la pour la modifier dans le concepteur.",
+      "ARCHIVED": "Cette page est archivée et ne peut pas être modifiée. Pour la réutiliser, utilisez « Enregistrer le contenu » dans ses détails, puis « Charger le contenu » dans « Pages brouillon ».",
       "PUBLISHING": "Publication en cours…",
       "RETRY_PUBLISH": "Réessayer la publication",
       "PROMOTE": "Promouvoir en production",

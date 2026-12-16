@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Microsoft.Extensions.DependencyInjection;
 using VirtoCommerce.MCP.Core.Roles;
@@ -9,13 +10,14 @@ using Xunit;
 
 namespace VirtoCommerce.SiteBuilder.Tests.Mcp;
 
-// README.md's "### Production setup" gives each role a heading of its name, "#### Content author" and "#### Site designer",
-// then its description and a ```json block of its permissions. These tests read them under the heading of each role that
-// AddSiteBuilderMcp declares, the roles Agent setup creates, so the README cannot drift from them.
+// The AI agents' guide (docs/ai-agents.md, which the test project copies to TestData) gives each role a heading of its name
+// under "## Production setup", "### Content author" and "### Site designer", then its description and a ```json block of
+// its permissions. These tests read them under the heading of each role that AddSiteBuilderMcp declares, the roles Agent
+// setup creates, so the guide cannot drift from them.
 public sealed class SiteBuilderRoleReadmeTests
 {
-    private const string SectionHeading = "### Production setup";
-    private const string RoleHeadingPrefix = "#### ";
+    private const string SectionHeading = "## Production setup";
+    private const string RoleHeadingPrefix = "### ";
 
     public static TheoryData<string> DeclaredRoleIds => new(DeclaredRoles().Select(x => x.Id));
 
@@ -25,7 +27,7 @@ public sealed class SiteBuilderRoleReadmeTests
     {
         var role = DeclaredRoles().Single(x => x.Id == roleId);
 
-        McpReadme.Find().VerifyPermissions(RoleHeadingPrefix + role.Name, role.Permissions.Select(x => x.Name), SectionHeading);
+        ReadGuide().VerifyPermissions(RoleHeadingPrefix + role.Name, role.Permissions.Select(x => x.Name), SectionHeading);
     }
 
     [Theory]
@@ -34,8 +36,10 @@ public sealed class SiteBuilderRoleReadmeTests
     {
         var role = DeclaredRoles().Single(x => x.Id == roleId);
 
-        Assert.Contains(role.Description, McpReadme.Find().GetSection(RoleHeadingPrefix + role.Name, SectionHeading).Text, StringComparison.Ordinal);
+        Assert.Contains(role.Description, ReadGuide().GetSection(RoleHeadingPrefix + role.Name, SectionHeading).Text, StringComparison.Ordinal);
     }
+
+    private static McpReadme ReadGuide() => new(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "ai-agents.md")));
 
     private static IEnumerable<McpRole> DeclaredRoles() =>
         new ServiceCollection()

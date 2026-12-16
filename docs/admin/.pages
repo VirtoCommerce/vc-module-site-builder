@@ -1,0 +1,5 @@
+title: For administrators
+arrange:
+  - setup.md
+  - github.md
+  - backup.md

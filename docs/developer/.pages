@@ -1,0 +1,8 @@
+title: For developers
+arrange:
+  - architecture.md
+  - history.md
+  - ai-assistant.md
+  - multilanguage-api.md
+  - integration.md
+  - theme-storage.md

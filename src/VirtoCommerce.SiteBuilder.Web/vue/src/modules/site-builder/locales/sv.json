@@ -413,7 +413,7 @@
         "EMPTY": "Inga delade komponenter än. Under Sektioner väljer du Välj, markerar sektionerna och sparar dem som en delad komponent."
       },
       "USED_ON": "{count} sida(or)",
-      "ARCHIVED": "Den här sidan är arkiverad. Återställ den för att redigera den i designern.",
+      "ARCHIVED": "Den här sidan är arkiverad och kan inte redigeras. Om du vill återanvända den använder du ”Spara innehåll” i dess detaljer och sedan ”Läs in innehåll” under ”Utkastsidor”.",
       "PUBLISHING": "Publicerar…",
       "RETRY_PUBLISH": "Försök publicera igen",
       "PROMOTE": "Flytta till produktion",

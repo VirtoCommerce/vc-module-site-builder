@@ -3,3 +3,4 @@ arrange:
   - theme-snapshot.md
   - preview-protocol.md
   - history-api.md
+  - custom-sections.md

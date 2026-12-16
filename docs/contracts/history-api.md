@@ -5,7 +5,7 @@ one save: when a save changed a page and theme files, it is one version listing 
 opaque `versionId`; no git sha, branch or GitHub cursor reaches the caller.
 
 File pages on the git flow keep their own history, `GET api/site-builder/git/history`
-([version history](../version-history.md)).
+([version history](../developer/history.md)).
 
 ## Where versions come from
 

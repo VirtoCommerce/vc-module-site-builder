@@ -413,7 +413,7 @@
         "EMPTY": "No shared components yet. In Sections, choose Select, tick the sections and save them as a shared component."
       },
       "USED_ON": "{count} page(s)",
-      "ARCHIVED": "This page is archived. Restore it to edit it in the designer.",
+      "ARCHIVED": "This page is archived and can't be edited. To reuse it, use Save content in its details, then Load content in Draft pages.",
       "PUBLISHING": "Publishing…",
       "RETRY_PUBLISH": "Retry publish",
       "PROMOTE": "Promote to production",

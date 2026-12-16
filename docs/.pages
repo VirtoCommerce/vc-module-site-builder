@@ -1,7 +1,12 @@
 arrange:
   - index.md
-  - create-landing-page.md
-  - multilanguage-pages.md
-  - ai-assistant.md
-  - version-history.md
-  - ...
+  - editor
+  - admin
+  - ai-agents.md
+  - switch-from-page-builder.md
+  - stay-on-page-builder.md
+  - developer
+  - schemas.md
+  - create-new-block.md
+  - controls
+  - contracts
