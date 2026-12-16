@@ -10,7 +10,7 @@ The designer has three parts.
 * In the middle is the storefront preview. The bar above it switches to the [templates](templates.md) and sets the **Preview size** and the **Light or dark theme**.
 * On the right are the settings of what you select.
 
-**Preview as**, above the preview, shows the page as one of the store's preview customers sees it. It is there when your role has `builder:preview-as` and your administrator has listed preview customers ([Preview as a customer](../admin/setup.md#preview-as-a-customer)). While a customer is picked, the preview takes no clicks. If the preview can't show the page as that customer, the designer says so and shows it as an anonymous visitor.
+**Preview as**, above the preview, shows the page as a customer sees it: pick one of the store's preview customers. It is there when your role has `builder:preview-as` and your administrator has listed preview customers ([Preview as a customer](../admin/setup.md#preview-as-a-customer)). While a customer is picked, the preview takes no clicks. If the preview can't show the page as that customer, the designer says so and shows it as an anonymous visitor.
 
 ## Work with sections and blocks
 

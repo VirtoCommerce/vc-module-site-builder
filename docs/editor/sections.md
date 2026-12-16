@@ -117,15 +117,16 @@ The page's title, keywords and description for search engines. It always stays a
 
 ## Custom sections
 
-Sections that an AI agent designed for your store ([AI agents](../ai-agents.md#work-with-an-agent)) are under **Custom sections** in **Add section**. A custom section type is part of the theme, so it reaches customers with **Publish theme**.
+Sections that an AI agent designed for your store ([AI agents](../ai-agents.md#work-with-an-agent)) are under **Custom sections** in **Add section**. A custom section type is part of the theme.
 
 A section in the list can carry a mark:
 
 * **Not published**: its type is not published yet. Customers don't see the section until the theme is published.
 * **Not found**: its type no longer exists, so the storefront shows nothing in its place.
-* **Not in this storefront**: the storefront doesn't have this section type now, for example because its plugin is off. The section is kept and shows again when the type is back. This mark can appear on any section, not only a custom one.
+* **Not in this storefront**: the storefront doesn't have this section type now, for example because the storefront plugin that adds it is off. The section is kept and shows again when the type is back. This mark can appear on any section, not only a custom one.
 
-Discarding a custom section type that was never published deletes it for good. Pages that place it show nothing there.
+In [Discard all changes](pages.md#discard-saved-drafts), discarding a custom section type that was never published deletes it for good. Pages that place it show nothing there.
+
 
 <br>
 <br>

@@ -67,7 +67,7 @@ A complete connection in configuration takes precedence over the one-click setup
 
 Use this when a production environment deploys the pages stored as files from its own branch of each site's repository.
 
-1. Set `ReleaseBranch` to that branch. It must differ from `BaseBranch`: the platform doesn't start with both naming the same branch.
+1. Set `ReleaseBranch` to that branch. It must differ from `BaseBranch`. With the connection set in configuration, the platform doesn't start if both name the same branch.
 1. Give the people who may change production `builder:promote` ([Roles and permissions](setup.md#roles-and-permissions)).
 
 In the designer, pages stored as files then have **Promote to production**. It works on a published page without draft changes whose production version is behind. It places the page's file, as the base branch holds it, onto the release branch through a pull request. Only that page goes, never the rest of the base branch. Production updates when the pull request merges.

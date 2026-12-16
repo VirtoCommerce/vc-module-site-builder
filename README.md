@@ -1,6 +1,6 @@
 # Site Builder
 
-Site Builder is the Virto Commerce designer for the storefront. Merchandisers build pages, catalog templates and the theme next to a live preview of the real storefront. Pages, templates and the theme can also be changed by the built-in AI assistant or by AI agents such as Claude and ChatGPT through MCP ([AI agents](docs/ai-agents.md)). It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)) and keeps its pages ([Move from Page Builder](docs/switch-from-page-builder.md)).
+Site Builder is the Virto Commerce designer for the storefront. Merchandisers build pages, catalog templates and the theme next to a live preview of the real storefront. The built-in AI assistant writes and changes pages, and AI agents such as Claude and ChatGPT work on pages, templates and the theme through MCP ([AI agents](docs/ai-agents.md)). It replaces Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-module-pagebuilder)) and keeps its pages ([Move from Page Builder](docs/switch-from-page-builder.md)).
 
 ![A landing page in the Site Builder designer](docs/media/site-builder-designer.png)
 

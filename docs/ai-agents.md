@@ -7,23 +7,22 @@ Site Builder adds its toolset to `/admin/mcp`, the back-office endpoint of the [
 * **The content author**, a marketer or content manager: Landing Pages, content pages, translations, SEO, and who sees a page.
 * **The site designer**, who owns how the site looks: product, category and page templates, the rules that choose a template, header, footer, brand, palette and styles.
 
-They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words. The agent goes through the same checks as the designer: the user's store access, page and theme validation, drafts and version history. The [tools](#tools) list what it can do.
+They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words. The agent works as the signed-in user, with that user's permissions and stores, and goes through the same checks as the designer: page and theme validation, drafts and version history. The [tools](#tools) list what it can do.
 
 Every change has a dry run. Publishing a page or the theme waits for a second person's approval, and so does changing what a published page or a menu shows, or who sees a page. Customers see nothing an agent publishes until then. Restoring a version and discarding a draft ask the user to confirm.
 
 ## Work with an agent
 
 1. Ask your administrator for the connection address. ChatGPT and some other agents also need a client id ([Production setup](#production-setup)).
-1. Add the address to your agent as a connector, for example in Claude: **Settings → Connectors → Add custom connector**. Sign in with your back-office account.
+1. Add the address to your agent and sign in with your back-office account, as step 3 of [Quick setup](#quick-setup) shows.
 1. Ask in plain words: *"Make a landing page for the winter sale from this brief"*, *"Which pages have no German translation?"*. Or start from a ready request below.
 
-* The agent works with your permissions, in the stores your role covers.
-* When a change waits for approval, ask someone who approves changes ([Production setup](#production-setup)). Until then customers see nothing of it.
-* An agent can't take a file from your computer, except Claude Code with the [file hook](#theme-styles-menus-and-files). Upload the file to the store's library first ([Images and files](editor/pages.md#images-and-files)): the agent finds files there.
+* When a change waits for approval, ask someone who approves changes ([Production setup](#production-setup)).
+* An agent can't take a file from your computer. Upload the file to the store's **Assets Library** first ([Images and files](editor/pages.md#images-and-files)): the agent finds files there.
 
 ### Ready requests
 
-MCP clients show the prompts as slash commands, such as `/mcp__virto__weekly_content_review` in Claude Code. Review prompts change nothing and ask before any action.
+An agent that shows a connector's prompts lists these. Claude Code shows them as slash commands, such as `/mcp__virto__weekly_content_review` for a connector named `virto`. Review prompts change nothing and ask before any action.
 
 | Prompt | For | What it does |
 | --- | --- | --- |
@@ -47,7 +46,7 @@ These stay with people in the back office, on purpose:
 - Overwrite or delete assets and asset folders, or upload anything but an image or a font file. SVG, documents and scripts stay with the designer.
 - Write free CSS into the theme, or load a font from anywhere but Google Fonts and the asset library.
 - Connect a store to GitHub, install the GitHub App, or clean up old drafts.
-- Preview the storefront as another user. It needs `loginOnBehalf`.
+- Preview the storefront as a customer. That stays in the designer ([Preview as](editor/pages.md#the-designer)).
 - Check links to deleted products and categories, or section settings against the schemas. `find_content_gaps` says these are not checked, and why.
 
 ## Quick setup
@@ -67,7 +66,7 @@ To try the toolset with Claude Code, Claude Desktop or claude.ai and one adminis
    - Claude Desktop or claude.ai: **Settings → Connectors → Add custom connector** with the endpoint URL.
 4. **Let the account approve its own changes**: set the MCP module's setting `MCP.Approval.AllowSelfApproval` to true, and approve publications in **Agent approvals**. An administrator has every permission the tools need.
 
-The agent works as the signed-in user and sees only the tools that user's permissions allow.
+The agent sees only the tools the user's permissions allow.
 
 ## Production setup
 
@@ -153,7 +152,6 @@ Follow bulk jobs with the MCP module's `get_job_status`. The MCP module audits t
 | `site-builder://stores/{store_id}/settings` | Languages, time zone and publication flow (git or blob) of a store | `builder:read`, `platform:setting:read` |
 | `site-builder://user-groups` | User groups a page's audience can name, paged | `builder:read`, `platform:setting:read` |
 | `site-builder://organizations` | Organizations a page's audience can name, by keyword, paged | `builder:read`, `customer:read` |
-
 
 
 <br>

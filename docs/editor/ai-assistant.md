@@ -21,15 +21,15 @@ Have the AI assistant (Virto OZ) write or change pages for you from a request in
 * **Why a page doesn't show.** It checks the page's status, **Visibility**, dates and user groups, and tells you the first cause it finds. It changes nothing.
 * **Changes to many pages.** It lists the pages it will change and the ones it skips, with a reason, and waits for your go-ahead. It saves in batches and asks before each next batch. If an error occurs, it stops and tells you how many pages it already saved.
 
-## Work from Claude or ChatGPT
-
-An AI agent you already use, such as Claude or ChatGPT, can do the same and more: translations, templates and the theme. See [AI agents](../ai-agents.md#work-with-an-agent).
-
 ## Good to know
 
 * It works with your permissions. It publishes only when you ask and confirm, page by page, and never as part of a change to many pages.
-* It can't turn a page's **Visibility** on or off, restore an archived page, or undo its own changes. To take a change back, use [History](history.md) or [Discard all changes](pages.md#discard-saved-drafts).
+* It can't turn a page's **Visibility** on or off, or undo its own changes. To take a change back, use [History](history.md) or [Discard all changes](pages.md#discard-saved-drafts).
 * If you see no **AI Assistant** in the toolbar, it is not set up on your platform. Ask your administrator ([AI assistant](../admin/setup.md#ai-assistant)).
+
+## Work from Claude or ChatGPT
+
+An AI agent you already use, such as Claude or ChatGPT, can do the same and more: translations, templates and the theme. See [AI agents](../ai-agents.md#work-with-an-agent).
 
 
 <br>

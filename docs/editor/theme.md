@@ -69,7 +69,7 @@ To change the links of a menu:
 Set the logos and the icon in the browser tab.
 
 1. Open the **Theme** tab, then **Brand**.
-1. For each field, click **Select** to pick a file from the store's asset library, or paste a URL.
+1. For each field, click **Select** to pick a file from the store's **Assets Library** ([Images and files](pages.md#images-and-files)), or paste a URL.
 
 | Field | Where it shows |
 |---|---|
@@ -109,14 +109,14 @@ Set the fonts, spaces and shapes that the whole store uses.
 1. Open **Theme**, then **Fonts and styles**.
 1. Click **Add font** for each font the theme uses:
     * **Google Fonts**: type the family as Google Fonts names it, and pick its weights. Pick only weights the family has. One missing weight stops the whole font from loading, and the fallback font shows.
-    * **Own file**: type a family name, pick one weight, and pick a font file of the asset library with **Select a font file**. Add the same family again for each other weight, or for italic.
+    * **Own file**: type a family name, pick one weight, and pick a font file of the **Assets Library** with **Select a font file**. Add the same family again for each other weight, or for italic.
 1. Pick the **Text font** and the **Heading font**.
 1. Set the other fields you need, such as weights, letter case, corner radii, **Content width**, spaces, **Background around the page** and **Shadow of blocks**. Leave a field empty to keep the storefront's own value.
 1. Click **Save**. The preview shows each change at once. Customers see it after **Publish theme**.
 
 * Fields with a length take `px` or `rem`. A bare number means `px`. A value outside the field's range is marked under the field and doesn't reach the preview.
 * Removing a font also clears the fields that use it.
-* Uploading a font file to the asset library needs the permission `platform:asset:create`.
+* Uploading a font file needs a permission ([Images and files](pages.md#images-and-files)).
 
 ## White-labeling
 
