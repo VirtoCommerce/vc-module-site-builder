@@ -413,7 +413,7 @@
         "EMPTY": "Ainda não há componentes compartilhados. Em Seções, escolha Selecionar, marque as seções e salve-as como componente compartilhado."
       },
       "USED_ON": "{count} página(s)",
-      "ARCHIVED": "Esta página está arquivada. Restaure-a para editá-la no designer.",
+      "ARCHIVED": "Esta página está arquivada e não pode ser editada. Para reutilizá-la, use «Guardar conteúdo» nos detalhes e depois «Carregar conteúdo» em «Páginas em rascunho».",
       "PUBLISHING": "Publicando…",
       "RETRY_PUBLISH": "Tentar publicar novamente",
       "PROMOTE": "Promover para produção",

@@ -413,7 +413,7 @@
         "EMPTY": "Ingen delte komponenter ennå. Under Seksjoner velger du Velg, krysser av seksjonene og lagrer dem som en delt komponent."
       },
       "USED_ON": "{count} side(r)",
-      "ARCHIVED": "Denne siden er arkivert. Gjenopprett den for å redigere den i designeren.",
+      "ARCHIVED": "Denne siden er arkivert og kan ikke redigeres. For å bruke den på nytt, bruk «Lagre innhold» i detaljene og deretter «Last inn innhold» under «Utkastsider».",
       "PUBLISHING": "Publiserer…",
       "RETRY_PUBLISH": "Prøv å publisere på nytt",
       "PROMOTE": "Overfør til produksjon",

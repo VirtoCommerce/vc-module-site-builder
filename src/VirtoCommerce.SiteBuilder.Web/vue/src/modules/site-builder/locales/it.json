@@ -413,7 +413,7 @@
         "EMPTY": "Ancora nessun componente condiviso. In Sezioni scegli Seleziona, spunta le sezioni e salvale come componente condiviso."
       },
       "USED_ON": "{count} pagina/e",
-      "ARCHIVED": "Questa pagina è archiviata. Ripristinala per modificarla nel designer.",
+      "ARCHIVED": "Questa pagina è archiviata e non può essere modificata. Per riutilizzarla, usa «Salva contenuto» nei suoi dettagli, poi «Carica contenuto» in «Pagine in bozza».",
       "PUBLISHING": "Pubblicazione in corso…",
       "RETRY_PUBLISH": "Riprova a pubblicare",
       "PROMOTE": "Promuovi in produzione",
