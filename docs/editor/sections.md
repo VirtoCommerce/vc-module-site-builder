@@ -115,6 +115,18 @@ The way from the home page to this page. A page has one at most.
 The page's title, keywords and description for search engines. It always stays at the top of the section list. You can't add or remove it.
 
 
+## Custom sections
+
+Sections that an AI agent designed for your store ([Work from Claude or ChatGPT](ai-assistant.md#work-from-claude-or-chatgpt)) are under **Custom sections** in **Add section**. A custom section type is part of the theme, so it reaches customers with **Publish theme**.
+
+A section in the list can carry a mark:
+
+* **Not published**: its type is not published yet. Customers don't see the section until the theme is published.
+* **Not found**: its type no longer exists, so the storefront shows nothing in its place.
+* **Not in this storefront**: the storefront doesn't have this section type now, for example because its plugin is off. The section is kept and shows again when the type is back. This mark can appear on any section, not only a custom one.
+
+Discarding a custom section type that was never published deletes it for good. Pages that place it show nothing there.
+
 <br>
 <br>
 ********

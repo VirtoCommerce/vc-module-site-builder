@@ -48,9 +48,10 @@ A complete connection in configuration takes precedence over the one-click setup
    SiteBuilder__GitContent__BaseBranch=main
    SiteBuilder__GitContent__AutoCreateRepositories=true   # optional: new sites get their repository at once
    SiteBuilder__GitContent__RepositoryPrefix=site-         # optional, the default
+   SiteBuilder__GitContent__ReleaseBranch=production       # optional: see Promote to production
    ```
 
-   You can write the private key on one line with `\n` escapes.
+   You can write the private key on one line with `\n` escapes. For GitHub Enterprise, also set `ApiUrl` (by default `https://api.github.com/`) and `GraphQlUrl` (by default `https://api.github.com/graphql`) to your server's REST and GraphQL addresses.
 5. In the admin, open **Sites → a site → History**, select **Test connection**, then **Enable history**.
 
 ## What happens when
@@ -58,8 +59,18 @@ A complete connection in configuration takes precedence over the one-click setup
 - **Enable history**, or a site is added with the one-click setup or `AutoCreateRepositories`: the module creates the site's repository, private and with a first commit. If the repository exists, the module adopts it and marks it as the site's. It makes the base branch ready, and `ReleaseBranch` when configured. The repository's description, `Page Builder content of store {storeId}`, marks it as the module's.
 - **First save** of a site that has history on but no repository yet creates the repository, so nothing fails on a missing branch.
 - **Publish / Unpublish**: the work branch is merged into the base branch. Then the platform writes (or removes) the live page from what the base branch holds. If the live write fails after the merge, publish or unpublish again to repair it.
+- **Old draft files**: a store that kept pages stored as files before history was on still has their old draft files in the content storage. In the classic Manager, **Delete old draft file** on such a page removes it and leaves the page alone. It keeps a draft that is the page's only copy, or that holds changes the published page doesn't have. It needs `builder:delete`.
 - **Turn off history**: pages are saved to the platform's storage again. The repository and its history stay.
 - **Site deleted**: its repository is archived, but only a repository marked as that site's, one the module created or took over for it. Restoring the site under the same id brings the repository back.
+
+## Promote to production
+
+Use this when a production environment deploys the pages stored as files from its own branch of each site's repository.
+
+1. Set `ReleaseBranch` to that branch. It must differ from `BaseBranch`: the platform doesn't start with both naming the same branch.
+1. Give the people who may change production `builder:promote`. Publishing alone reaches only the environment editors work against.
+
+In the designer, pages stored as files then have **Promote to production**. It works on a published page without draft changes whose production version is behind. It places the page's file, as the base branch holds it, onto the release branch through a pull request. Only that page goes, never the rest of the base branch. Production updates when the pull request merges.
 
 ## A site with its own repository
 

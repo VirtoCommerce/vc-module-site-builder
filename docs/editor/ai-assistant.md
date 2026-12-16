@@ -29,7 +29,7 @@ An AI app you already use, such as Claude or ChatGPT, can work on the site throu
 1. Add the address to your app as a connector, for example in Claude: **Settings → Connectors → Add custom connector**. Sign in with your back-office account.
 1. Ask in plain words: *"Make a landing page for the winter sale from this brief"*, *"Which pages have no German translation?"*. The app also lists ready requests, such as a weekly content review, a landing page from a brief, or translating the site.
 
-The app works with your permissions. It shows what it will change before it changes it. Publishing a page or the theme, and changing what a published page or a menu shows, wait until someone with approval rights approves them. It can't delete pages, shared components or menus: do that in the designer.
+The app works with your permissions. It shows what it will change before it changes it. Publishing a page or the theme, and changing what a published page or a menu shows, wait until someone with approval rights approves them. It can't archive pages or delete shared components and menus: do that yourself ([The list of pages](pages.md#the-list-of-pages), [Shared components](pages.md#shared-components)).
 
 ## Good to know
 

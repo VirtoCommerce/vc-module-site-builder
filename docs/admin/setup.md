@@ -35,6 +35,10 @@ The designer shows the storefront in a frame. The frame's address is the storefr
 
 If the designer says the storefront doesn't support it, the storefront is older than vc-frontend 2.64.0, or Site Builder is off in its settings ([Site Builder switch](../schemas.md#site-builder-switch)).
 
+## Upgrade
+
+Upgrade the module as any other. An upgrade from a version that kept the theme's state in the theme folder needs a set order, and going back needs the state copied back: see [Upgrade from state in the theme folder](../developer/theme-storage.md#upgrade-from-state-in-the-theme-folder).
+
 ## Pages stored as files
 
 Site Builder reads pages stored as files from `Pages/{storeId}/` of the content storage. To edit the pages a vc-frontend theme ships in its `content/pages` folder, point the Content module's `pages` path there:
@@ -63,13 +67,16 @@ Give editors a role with the permissions their work needs.
 | `builder:shared-components:read`, `:create`, `:update`, `:delete` | Work with shared components |
 | `builder:preview-as` | [Preview pages as a customer](#preview-as-a-customer) |
 | `builder:promote` | Promote a page to the production branch of the store's repository. Publishing reaches only the environment editors work against. |
-| `platform:asset:create` | Upload images and font files to the asset library |
+| `platform:asset:read`, `:create`, `:delete` | Open the store's **Assets Library**; upload and replace files; delete them |
+| `builder:access` | Nothing: Site Builder doesn't check it |
 
 You can grant `builder:read`, `builder:shared-components:read` and `builder:preview-as` for some stores only (**Only for selected stores**). Every Site Builder endpoint checks the store it addresses. Besides the endpoint's own permission, the user needs `builder:read` in that store, either for every store or through the scope. An account bound to a store reaches only that store.
 
 ## Preview as a customer
 
 Editors with `builder:preview-as` can preview pages as one of the store's preview users, in the stores their role grants it for. List those users in the store setting **Preview user IDs**, one per line. Only customer accounts can be previewed: an administrator or a manager listed there is refused.
+
+Behind several platform instances, the instances must share the platform's data protection keys, as they do with Redis ([Where the App is kept](github.md#where-the-app-is-kept)). Otherwise a preview started on one instance is refused on another.
 
 ## Multilanguage pages
 

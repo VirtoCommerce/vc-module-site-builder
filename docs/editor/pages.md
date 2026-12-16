@@ -10,6 +10,8 @@ The designer has three parts.
 * In the middle is the storefront preview. The bar above it switches to the [templates](templates.md) and sets the **Preview size** and the **Light or dark theme**.
 * On the right are the settings of what you select.
 
+**Preview as**, above the preview, shows the page as one of the store's preview customers sees it. It is there when your role has `builder:preview-as` and your administrator has listed preview customers ([Preview as a customer](../admin/setup.md#preview-as-a-customer)). While a customer is picked, the preview takes no clicks. If the preview can't show the page as that customer, the designer says so and shows it as an anonymous visitor.
+
 ## Work with sections and blocks
 
 A page is a stack of sections, and some sections hold blocks.
@@ -27,6 +29,7 @@ A shared component is a group of sections that several pages use. When you edit 
 * Under **Shared**, **Add to page** places a component on the page, and **Edit** opens it.
 * On a page, **Detach** replaces a shared component with a copy of its sections that only this page uses.
 * Shared components go on pages only, not into templates.
+* To rename or delete a shared component, click **Shared components** in the toolbar of the store's **Pages** tab. A component that a page uses can't be deleted: remove it from those pages first. Renaming needs `builder:shared-components:update`, and deleting needs `builder:shared-components:delete`.
 
 ## Edit a text in the preview
 
@@ -39,6 +42,31 @@ The quickest way to change a heading or a label is to type over it in the previe
 * Clicks in the preview select things while the inspector is on. It is on when the designer opens. **Turn off the inspector** and **Turn on the inspector**, above the preview, switch it (Shift+I).
 * You can type over plain texts, such as titles, headings, labels and the copyright line. Edit rich text, Markdown, links and images in the settings on the right.
 * Texts of the header and footer need the permission `builder:theme`. Without it, your edit there is not kept. These texts can also differ by language ([Texts in each language](theme.md#texts-in-each-language)).
+
+## The list of pages
+
+The store's **Pages** tab sorts the pages into views:
+
+| View | Pages |
+|---|---|
+| **Draft** | Not published yet |
+| **Pending** | Published, waiting for their **Start date** |
+| **Active** | Published and on the storefront |
+| **Archived** | Archived, or past their **End date** |
+| **All Pages** | All of them |
+
+* **Archive**, in the page's row or its details, takes the page off the storefront. It needs `builder:delete`. An archived page can't be edited, cloned or brought back.
+* **Save content**, in the page's details, downloads the page and its settings as a file. **Load content**, in the **Draft** view, opens a new page from such a file: check its settings and save it. This is also the way to reuse an archived page.
+
+## Images and files
+
+Images and other files of the store are in the **Assets Library**. Click **Assets** in the toolbar of the **Pages** tab. A setting that takes a file has **Select**, which picks from the same library.
+
+* **Upload** adds files to the open folder. You can also drop them on the list. **Create folder** makes a folder, named in lowercase letters, numbers, spaces and single dashes.
+* Click a file to see its URL, with **Copy URL**, and **Used in**: the pages and shared components that use it.
+* **Replace**, in the file's details, changes the file itself, and so does an upload under a name the folder already has. Every page that uses the file shows the new one at once, published pages too, with no **Publish**. **Replace** doesn't ask first. An upload under an existing name asks, says how many items use the file, and offers **Upload as** another name.
+* **Delete** removes the file at once, from published pages too. It can't be undone. The library first tells you how many items use the file.
+* Uploading and replacing need `platform:asset:create`, and deleting needs `platform:asset:delete`.
 
 ## Page settings
 
@@ -53,7 +81,7 @@ Page settings hold the page's address, its search listing, and who sees it when.
 * **Start date** is when the page becomes visible, and **End date** is when it becomes hidden.
 * The page's template and layout are set in the designer, under **Page settings** at the top of **Sections** ([Choose a template for one page](templates.md#choose-a-template-for-one-page)).
 * Several pages can share a permalink if they are for different visitors or dates. If another page is already published at the permalink for the same visitors, **Publish** offers to unpublish it. If that page has unpublished changes, publish or discard them first.
-* **Clone**, in the page's details, copies the page. An archived page can't be edited in the designer until you restore it.
+* **Clone**, in the page's details, copies the page.
 
 ## Save and publish
 

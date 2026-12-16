@@ -50,6 +50,11 @@ Restore a version to undo a mistake, even one that is already live.
 
 * Each **Save** is one version, with every part you changed. Each publication, restore and discard is a version too.
 * A page stored as a file ([Getting started](getting-started.md#good-to-know)) has a history of its own if its store keeps pages in GitHub. Each **Save** is a version on your own work branch, marked **Your draft**. **Publish** merges it into the site's repository. **Preview** opens such a version on the storefront in another tab, and **Restore** makes it your draft to publish.
+* While such a page goes live, the status next to the preview can show:
+    * **Publishing…**: the publish is under way.
+    * **Awaiting merge**: the site's repository runs checks on each change, and they haven't passed yet. Click **Retry publish** once they pass.
+    * **Site not up to date**: someone merged a change to the page on GitHub, so the storefront still shows the earlier version. Publish or unpublish the page again.
+* **Promote to production** sends a published page stored as a file to the production site, where your administrator has set one up ([Promote to production](../admin/github.md#promote-to-production)). It needs `builder:promote`.
 
 
 <br>
