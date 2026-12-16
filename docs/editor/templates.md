@@ -100,6 +100,8 @@ A content page can name its page template itself, whatever the rules say. Open t
 
 The page's own **Template** wins over the rules, and it must name a page template.
 
+The switcher shows templates by name, but the field needs the key: `page.` and the name the template was created with, in small letters, with hyphens between the words. A page template created as *Spring sale* has the key `page.spring-sale`. **Saved as**, under the name when you create a template, shows it too.
+
 ## Layouts
 
 A content page has a layout, which says what the site shows around it:

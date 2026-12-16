@@ -55,6 +55,8 @@ When you change a setting of the Multilanguage Page that some languages set them
 
 Publishing the source language version starts a new revision. A translation published, created as a copy or marked up to date before that is **Outdated**, in the **Languages** table and in the pages list, until it is published again or marked up to date.
 
+Until the source language version is first published as part of the Multilanguage Page, there is no revision, so no translation is **Outdated**.
+
 ## Find pages by language
 
 The store's page list shows a Multilanguage Page as one row of type *Multilanguage*, with a status for each language: published, published with unpublished changes, draft, outdated (dashed yellow), archived (red) or missing (dashed gray). The list's filters add:

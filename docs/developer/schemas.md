@@ -43,6 +43,10 @@ The `theme` folder holds schemas that only Site Builder uses. In the Site Builde
 
 The storefront works with Site Builder only when `client-app/config/settings_data.json` has `"site_builder_enabled": true` in `settings`, as vc-frontend ships it from 2.64.0. Without it, the storefront has no theme snapshot and does not answer the Site Builder designer's preview protocol (version 2). The file is bundled at build time, so set the switch before you build the theme.
 
+### Menu layout
+
+`desktop_menu_mode` in the same `settings_data.json` picks how the header shows the category menu on a desktop: `horizontal`, a row of links under the search, or `fullscreen`, a **Catalog** dropdown. It is bundled at build time as well.
+
 ### Schema catalog
 
 When the designer opens the storefront in its preview, the storefront sends its schema catalog in the `loaded` message: the schemas, the palette tokens, the template conditions, the built-in templates, a hash and the protocol version 2. When the server does not have a catalog with that hash, or it is not the store's current catalog, the designer uploads it to `/api/site-builder/catalog`. The server stores it in the content storage under `SiteBuilder/{storeId}/{theme}` as `catalogs/{hash}.json`, and `catalogs/current.json` names the latest one. The server validates and cleans page and theme content against the catalog. See [Section schema catalog](contracts/theme-snapshot.md#section-schema-catalog). The catalog may hold the schemas' names and labels per language, which the designer shows in its own language ([Schemas](contracts/preview-protocol.md#schemas)).

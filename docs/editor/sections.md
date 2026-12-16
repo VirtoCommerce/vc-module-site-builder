@@ -2,9 +2,15 @@
 
 The sections the Virto Frontend storefront offers under **Add section**, to help you pick one. A storefront of your own may offer other ones.
 
-The pictures show the sections on a storefront with its own palette. Every section also has the shared settings on its **Settings** tab: an anchor to link to it, and a background.
+The pictures show the sections on a storefront with its own palette. Sections also have shared settings on their **Settings** tab: an anchor to link to the section, and a background. **Page heading** has no background, and **Breadcrumbs** has neither.
 
-Templates add their own sections: **Product**, **Customer reviews**, **Related products** and **Recommended products** on product templates, **Product listing** on category templates, and **Page content** on page templates ([Templates](templates.md)). The header and footer are sections too: **Announcement bar**, **Header** and **Footer** ([Theme](theme.md#header-and-footer)).
+What **Add section** offers depends on what is open:
+
+* **A page**: the sections below.
+* **A category template** or **a page template**: the sections below except **Page heading** and **Breadcrumbs**, plus the template's main section ([Kinds of templates](templates.md#kinds-of-templates)).
+* **A product template**: only **Image**, **Text**, **Product**, **Customer reviews**, **Related products** and **Recommended products**.
+
+The header and footer are sections too: **Announcement bar**, **Header** and **Footer** ([Theme](theme.md#header-and-footer)).
 
 ## Title
 

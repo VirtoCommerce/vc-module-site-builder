@@ -7,7 +7,7 @@ using static VirtoCommerce.SiteBuilder.Data.Theme.CustomSectionText;
 
 namespace VirtoCommerce.SiteBuilder.MCP.Services;
 
-// The section_kit resource; its prose follows docs/contracts/custom-sections.md.
+// The section_kit resource; its prose follows docs/developer/contracts/custom-sections.md.
 public static class SectionKitGuide
 {
     public const string ExampleType = "custom-stats-band";

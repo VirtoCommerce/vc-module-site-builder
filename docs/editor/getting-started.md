@@ -26,7 +26,8 @@ Make a page and put it on the storefront, in about ten minutes.
 ## Good to know
 
 * Sections, page settings, saving and publishing in detail: [Edit pages](pages.md).
-* **Publish** needs the permission **builder:publish**. Without it, save the page and ask someone who has it to publish it, or ask your administrator for the permission ([Roles and permissions](../admin/setup.md#roles-and-permissions)).
+* Later, a click on a page in the **Pages** tab opens it in the designer.
+* Publishing needs a permission: see [Save and publish](pages.md#save-and-publish).
 * The store's **Site Builder** widget opens a list of the same pages, where **Add** creates a **Landing Page**, or a **Multilanguage Page** when the store has more than one language ([Languages](languages.md)).
 * In the classic Manager, open **Content**, find the store, and click the **Pages** widget. Click **Add**, then **Design page**, fill in the file name, the language and the permalink, and click **Create**. The page is kept as a file, and the designer opens it in a new tab.
 * When the designer shows no preview, the storefront is not set up for it yet: ask your administrator ([Set up the preview](../admin/setup.md#set-up-the-preview)).

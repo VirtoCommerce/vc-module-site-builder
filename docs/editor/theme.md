@@ -51,7 +51,7 @@ A menu is a link list of the store: a name, one list per language under that nam
 
 | Setting | Where the menu shows |
 |---|---|
-| Header, **Category menu** | The row of links under the search, or the **Catalog** dropdown, as the storefront is set up; on phones, the catalog part of the main menu |
+| Header, **Category menu** | The row of links under the search, or the **Catalog** dropdown, as the storefront is built ([Menu layout](../developer/schemas.md#menu-layout)); on phones, the catalog part of the main menu |
 | Header, **Icons** | The icons next to the search. Links to Bulk order, Lists, Orders and Cart keep their icon and count |
 | Footer, a **Menu** block | One column of links |
 
@@ -128,11 +128,11 @@ When white-labeling sets the logo, the colors, the main menu or the footer links
 
 **Publish theme** puts every theme draft live at once: the header and footer, the brand, the colors, the fonts and styles, the templates and the template rules, including the drafts other people saved. When a check fails, nothing is published: the message lists what to fix, and the site keeps the theme it has.
 
-To throw theme drafts away, click **Discard all changes** and tick the theme parts to discard: each goes back to its published version. Theme parts are not ticked at first, as other people may have saved in them.
+To throw theme drafts away, see [Discard saved drafts](pages.md#discard-saved-drafts).
 
 ## Good to know
 
-* **Publish theme** needs the permission **builder:publish**.
+* **Publish theme** needs a permission: see [Save and publish](pages.md#save-and-publish).
 * **Publish** on a page publishes the page only, and **Publish theme** does not publish pages.
 
 

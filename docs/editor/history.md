@@ -10,7 +10,7 @@ Version history keeps the versions in GitHub, in a private repository of the sit
 |---|---|
 | **Version history** | History is on. |
 | **Enable history** | History is off for the site. The button opens the site's history settings, where you can turn it on. While the platform is not connected to GitHub, they say so. |
-| Neither | The site keeps its pages in a repository set up by hand, so its pages and theme have no version history. |
+| Neither | The site uses a repository set up by hand: the pages of its page list, its templates and its theme have no version history. Its pages kept as files do. |
 
 Connecting the platform to GitHub is a task for its administrator: ask them to [connect GitHub](../admin/github.md). Without version history, saving, publishing and discarding work the same; only earlier versions are not kept.
 
@@ -48,9 +48,9 @@ To roll back a page that went live with a mistake, restore the last good version
 * Each **Save** is one version, holding every part you changed in it. A publication, a restore and a discard are a version each too.
 * Nothing is lost by a restore: the restore is itself a version, so the drafts it replaced stay in the list.
 * Restoring a part needs the same permission as saving it. Without it, **Restore** is not available and names the parts you may not change.
-* **Discard all changes**, at the bottom of the panel or in the toolbar, lists the saved drafts and lets you pick the ones to throw away: each goes back to its published version.
+* To throw saved drafts away instead, see [Discard saved drafts](pages.md#discard-saved-drafts).
 * A version is recorded after the save itself. If GitHub does not answer, the save stands and the history misses that version.
-* A page kept as a file, such as one made in the classic Manager with **Design page**, has a history of its own when its store keeps pages in GitHub. Each **Save** is a version on your own work branch, marked **Your draft**, and **Publish** merges it into the site's repository. **Preview** opens such a version on the storefront in a new tab, and **Restore** makes it your draft, which you then publish.
+* A page kept as a file, such as one made in the classic Manager with **Design page**, has a history of its own when its store keeps pages in GitHub, in the site's repository or one set up by hand. Each **Save** is a version on your own work branch, marked **Your draft**, and **Publish** merges it into the site's repository. **Preview** opens such a version on the storefront in a new tab, and **Restore** makes it your draft, which you then publish.
 
 
 <br>

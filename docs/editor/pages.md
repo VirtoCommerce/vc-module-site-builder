@@ -12,7 +12,7 @@ How to build a page from sections in the designer, set up the page, and save and
 
 1. To add a section, click **Add section**, type in **Search sections** if the list is long, and pick one.
 1. To change a section, select it in the list or in the preview. Its settings open on the right. A section that holds blocks lists them there, with **Add block**.
-1. To change the order, drag a section in the list, or use **Move up** and **Move down**.
+1. To change the order, drag a section or block in the list.
 1. **More actions** on a section or block offers **Duplicate**, **Copy**, **Paste**, **Hide** or **Show**, and **Remove**. A copied section can be pasted on any page of the site.
 1. To act on several sections at once, click **Select** above the list, tick the sections, and click **Delete** or **Save as shared component**.
 
@@ -36,11 +36,11 @@ The inspector is on when the designer opens: a click in the preview selects the 
 * Rich text, Markdown, links and images are edited in the settings on the right.
 * The texts of the header and footer need the permission **Allow to edit theme settings**. Without it, an edit there is not taken, and the text goes back to what it was.
 
-A text that has a version per language is edited in the language the preview shows: the page's language or, for a template, the header and the footer, the language picked with **Language of the texts** above the preview.
+A text that has a version per language is edited in the language the preview shows ([Texts in each language](theme.md#texts-in-each-language)).
 
 ## Page settings
 
-Most page settings are in the page's details, in the store's **Pages** tab:
+Most page settings are in the page's details. In the store's **Pages** tab, a click on a page opens it in the designer; the **Page details** icon of its row opens its details:
 
 | Setting | What it does |
 |---|---|
@@ -55,7 +55,7 @@ Most page settings are in the page's details, in the store's **Pages** tab:
 
 In the designer, **Page settings** at the top of **Sections** holds the page's **Template** and **Layout** ([Choose a template for one page](templates.md#choose-a-template-for-one-page)). The storefront may add rows of its own there, such as **Page Header**, with the same search engine fields.
 
-Several pages can share a permalink when they are for different visitors or dates. When another page is already published at the permalink for the same visitors, **Publish** lists it and asks whether to unpublish it.
+Several pages can share a permalink when they are for different visitors or dates. When another page is already published at the permalink for the same visitors, **Publish** lists it and asks whether to unpublish it. If that page has unpublished changes, publishing is refused until they are published or discarded.
 
 ## Save and publish
 
@@ -66,21 +66,29 @@ Several pages can share a permalink when they are for different visitors or date
 | **Publish** | Puts the page's draft live. Theme drafts stay drafts. |
 | **Publish theme** | Puts every theme draft live at once, including the drafts other people saved: see [Publish the theme](theme.md#publish-the-theme). |
 | **Unpublish** | Takes the page off the storefront. |
-| **Discard all changes** | Lists the saved drafts and lets you pick the ones to throw away: each goes back to its published version. |
+| **Discard all changes** | Throws saved drafts away: see [Discard saved drafts](#discard-saved-drafts). |
 | **Undo**, **Redo** | Take back the last change, or bring it back. |
 
 The status next to the preview tells where the page is: **Unsaved changes**, **Draft**, **Published**, or **Published · draft changes**.
 
 * **Preview** and **Publish** are available once your changes are saved. **Unpublish** is available for a published page without draft changes.
-* **Publish** and **Publish theme** need the permission **builder:publish**.
+* **Publish** and **Publish theme** need the permission **builder:publish**. Without it, save your changes and ask someone who has it to publish them, or ask your administrator for the permission ([Roles and permissions](../admin/setup.md#roles-and-permissions)).
 * Closing the designer with unsaved changes asks *"You have unsaved changes. Close the designer anyway?"*. Closing anyway drops them.
+
+### Discard saved drafts
+
+1. Click **Discard all changes**, in the toolbar or at the bottom of **Version history**.
+1. Tick the drafts to throw away. Theme parts are not ticked at first: theme drafts are shared by every page, so discarding one also discards what others saved in it.
+1. Click **Discard**. Each draft goes back to its published version, and unsaved changes are discarded too.
 
 ## When someone else saved the same page
 
-Each Save goes with the version of the page, and of each theme part, that you started from. When someone else saved the same page, template or theme part in the meantime, the designer does not write over their work. It compares what each of you changed since that version, part by part:
+Each Save goes with the version of the page, and of each theme part, that you started from. When someone else saved the same page of the site's page list, template or theme part in the meantime, the designer does not write over their work. It compares what each of you changed since that version, part by part:
 
 * on a page or a template, and in the header and footer: each section, each page setting, and the order of the sections;
 * in the theme: each logo, each color, each style, and the rules of each page type.
+
+A page kept as a file is not merged: when someone saved it in the meantime, the designer says *"This page changed while you were editing it. Reopen it to get the latest version; your changes weren't saved."*
 
 **Different parts: merged for you.** When you changed different parts, **Save** keeps both. The message reads *"Someone else saved this meanwhile. Your changes were merged with theirs and saved. They changed: …"*, followed by the parts they changed. The designer then shows the merged version.
 

@@ -135,7 +135,7 @@ Site Builder looks for pages stored as files in `Pages/{storeId}/` of the conten
 
 ### The log says the GitHub App connection could not be copied
 
-This happens when the server's data protection keys were not kept between deployments. Connect the GitHub App again in the store's settings.
+This happens when the server's data protection keys were not kept between deployments. Connect the GitHub App again: in the Admin Shell, on the Sites panel, click the **History on** or **Set up history** widget, then **Set up again**, as [Connect GitHub](github.md#set-it-up-in-one-click) describes.
 
 ## What to tell editors
 
@@ -175,7 +175,7 @@ Site Builder keeps its own settings: if you switch to it again later, it uses th
 | The preview stays blank, and the browser console says the page refused to be framed. | The storefront's `Content-Security-Policy` or `X-Frame-Options` forbids the platform's site: allow it ([Set up the preview](setup.md#set-up-the-preview)). |
 | **Check** says the storefront does not have the sections yet. | Update every storefront that shows the store, open the designer once ([Step 3](#step-3-open-the-designer-once-in-each-store)), then check again. |
 | Every theme draft save fails. | Add `.json-draft` to the file extensions whitelist ([whitelist](#the-file-extensions-whitelist-lists-extensions)). |
-| Version history or publishing through GitHub stopped working. | The GitHub App connection could not be copied: the platform log names the setting. Connect the GitHub App again. |
+| Version history or publishing through GitHub stopped working. | The GitHub App connection could not be copied: the platform log names the setting. Connect the GitHub App again ([The log says the GitHub App connection could not be copied](#the-log-says-the-github-app-connection-could-not-be-copied)). |
 | A setting forced in configuration doesn't apply. | Rename its key from the Page Builder name to the Site Builder name ([forced settings](#the-log-says-the-configuration-forces-page-builder-settings)). |
 | A page shows no heading or breadcrumbs. | It was restored, copied or imported from before the move, or skipped by it: run **Check** and **Move pages** again. |
 

@@ -6,7 +6,7 @@ Connect the platform to GitHub once, so that every site keeps the versions of it
 
 | Level | What | Where it lives |
 |---|---|---|
-| Environment (once) | The GitHub connection: a GitHub App and the organization that holds the site repositories | **Sites → GitHub** in the admin (the one-click setup), or `SiteBuilder:GitContent` in configuration — which wins when complete |
+| Environment (once) | The GitHub connection: a GitHub App and the organization that holds the site repositories | The **Version history** blade for **All sites**, opened from the Sites panel (the one-click setup), or `SiteBuilder:GitContent` in configuration — which wins when complete |
 | Site | Its repository, `{Organization}/{RepositoryPrefix}{storeId}` (e.g. `Acme-Sites/site-b2b-store`), and the on/off switch | Created by the module; the switch is the store setting *Publish pages through Git* |
 
 Use **one organization per environment** (for example `Acme-Sites` and `Acme-Sites-Staging`): a production database
@@ -14,17 +14,17 @@ restored into staging must not create or archive repositories in production's or
 
 ## Set it up in one click
 
-1. Open **Sites → GitHub** in the admin (the GitHub button on the Sites panel). A site's **History** panel points there
-   while the platform has no connection.
-   It is in Admin Shell (`/apps/admin-shell/`), not the classic admin: **Sites** in the menu, then the **History**
-   widget, which reads **Set up history** until the platform is connected.
+1. In the Admin Shell (`/apps/admin-shell/`), not the classic admin, open **Sites** in the menu and click the
+   **Set up history** widget (it reads **History on** once the platform is connected). The **Version history** blade
+   for **All sites** opens. A site's own **History** widget offers **Set up history** too while the platform has no
+   connection.
 2. Enter the GitHub organization for this environment's sites (create one on GitHub first if needed) and select
    **Create GitHub App**. It takes the *Update settings* permission, since it connects the whole platform.
 3. GitHub opens in a new tab with the App ready to create — private, with Administration, Contents and Pull requests
    *Read and write* and no webhook. Select **Create GitHub App**. You must be an owner of the organization.
 4. GitHub hands the App's id and private key to the platform and asks you to **install** the App: install it on the
    organization with access to **all repositories**, so repositories created later are covered.
-5. GitHub brings you back to the admin page you started from, where **GitHub** shows the organization, the App
+5. GitHub brings you back to the admin page you started from, where **Version history** shows the organization, the App
    and every site with its repository. Open a site's **History** and select **Enable history**: the site's repository
    is created and every later save is a version.
 

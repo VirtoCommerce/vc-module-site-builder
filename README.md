@@ -6,8 +6,7 @@ Site Builder lets a merchandiser build the storefront's pages, catalog templates
 
 ## Requirements
 
-* **Platform** 3.1112.0 or later, with the modules listed in [`module.manifest`](src/VirtoCommerce.SiteBuilder.Web/module.manifest), among them Content, XCMS and xAPI. The Pages module (`VirtoCommerce.Pages`) is optional: it indexes database pages, so the storefront finds them by their address. The MCP module is optional too: it serves the tools for AI agents.
-* **Storefront**: vc-frontend 2.64.0 or later, or a fork merged with it, with `"site_builder_enabled": true` in `client-app/config/settings_data.json`. A platform whose storefront is older stays on Page Builder.
+Platform and storefront versions, and the modules Site Builder needs: [Install and set up](docs/admin/setup.md#requirements).
 
 ## Documentation
 

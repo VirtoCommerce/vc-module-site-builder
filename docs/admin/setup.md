@@ -2,9 +2,14 @@
 
 Install Site Builder on a Virto Commerce platform, connect it to the storefront, and give people access.
 
+## Requirements
+
+* **Platform** 3.1112.0 or later, with the modules listed in the module's `module.manifest`, among them Content, XCMS and xAPI. The Pages module (`VirtoCommerce.Pages`) is optional: it indexes database pages, so the storefront finds them by their address. The MCP module is optional too: it serves the tools for AI agents.
+* **Storefront**: vc-frontend 2.64.0 or later, or a fork merged with it, with `"site_builder_enabled": true` in `client-app/config/settings_data.json`. A platform whose storefront is older stays on Page Builder.
+
 ## Install
 
-1. Check the [requirements](../../README.md#requirements).
+1. Check the [requirements](#requirements).
 1. In the back office, open **Modules** and install **Site Builder**. If Page Builder is installed, follow [Move from Page Builder](switch-from-page-builder.md) instead: the two can't be installed together.
 1. Restart the platform.
 1. If **Settings › Platform › Security › File extensions whitelist** lists any extension, add `.json-draft`: Site Builder saves theme drafts in such files, and every theme draft save fails without it. Add the image and font extensions the store uploads to the asset library too, of `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.ico`, `.woff2`, `.woff`, `.ttf` and `.otf`: uploads of the others, theme font files included, are refused. An empty whitelist needs nothing.
@@ -50,8 +55,8 @@ Give editors a role with the permissions their work needs. The role screen shows
 | `builder:theme` | Allow to edit theme settings | Edit the header, the footer and the **Theme** tab |
 | `builder:templates` | Allow to change template during editing | Edit templates and template rules |
 | `builder:shared-components:read`, `:create`, `:update`, `:delete` | | Work with shared components |
-| `builder:preview-as` | Allow to preview pages as one of the store's preview users | Preview pages as a customer |
-| `builder:promote` | Allow to promote a page to production | Promote a page to the production branch of the store's repository |
+| `builder:preview-as` | Allow to preview pages as one of the store's preview users. Only customer accounts can be previewed. | Preview pages as a customer |
+| `builder:promote` | Allow to promote a page to production. Separate from publishing, which only reaches the environment editors work against. | Promote a page to the production branch of the store's repository |
 | `platform:asset:create` | | Upload images and font files to the asset library |
 
 A role can hold `builder:read`, `builder:shared-components:read` and `builder:preview-as` for selected stores only (**Only for selected stores**). Every Site Builder endpoint checks the store it addresses: besides its own permission, the user needs the read permission in that store, for every store or through the scope. An account bound to a store reaches that store only.
@@ -72,7 +77,12 @@ Version history keeps the versions in GitHub, one private repository per site: s
 
 ## AI assistant
 
-The designer embeds the AI assistant, Virto OZ, from the address in the global setting `SiteBuilder.General.OzAgentUrl`. Empty, the designer has no assistant. Virto OZ is shown in a cross-origin frame: the platform and Virto OZ must agree on the cross-origin headers (`frame-ancestors`, COEP, CORP), and in development both must be served over HTTPS. The assistant works with the permissions of the user who asks it. How it works: [AI assistant internals](../developer/ai-assistant.md).
+The designer embeds the AI assistant, Virto OZ. Where its address is set depends on where the designer is opened:
+
+* In the Admin Shell, the designer uses the assistant the Admin Shell is set up with: `ozAgentUrl` in the Admin Shell's `settings.json`.
+* In the classic Manager, the designer takes the address from the global setting `SiteBuilder.General.OzAgentUrl`. Empty, the designer opened from there has no assistant.
+
+Virto OZ is shown in a cross-origin frame: the platform and Virto OZ must agree on the cross-origin headers (`frame-ancestors`, COEP, CORP), and in development both must be served over HTTPS. The assistant works with the permissions of the user who asks it. How it works: [AI assistant internals](../developer/ai-assistant.md).
 
 AI agents outside the back office, such as Claude or ChatGPT, connect through the MCP module: see [AI agents](ai-agents.md).
 
