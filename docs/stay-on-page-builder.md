@@ -4,7 +4,7 @@ Keep Page Builder ([vc-module-pagebuilder](https://github.com/VirtoCommerce/vc-m
 
 ## What Page Builder gets
 
-**Page Builder is in maintenance.** It gets bug fixes and security fixes only. Features go into [Site Builder](../index.md). The date Page Builder support ends will be announced separately. Plan the move with [Moving from Page Builder to Site Builder](switch-from-page-builder.md).
+**Page Builder is in maintenance.** It gets bug fixes and security fixes only. Features go into [Site Builder](index.md). The date Page Builder support ends will be announced separately. Plan the move with [Moving from Page Builder to Site Builder](switch-from-page-builder.md).
 
 ## Who stays on Page Builder
 
@@ -48,7 +48,7 @@ Give `builder:publish` to editors who publish, and check that every editor still
 1. Update the storefront to vc-frontend 2.64.0 or later, or merge it into your fork, and set `site_builder_enabled` to `true`.
 2. Follow [Moving from Page Builder to Site Builder](switch-from-page-builder.md): replace the module, open the designer once, and move page headings and breadcrumbs to sections with the **Move page settings** tool.
 
-[What carries over](switch-from-page-builder.md#what-carries-over) lists what you keep. [Back up](backup.md) the database and the content storage first.
+[What carries over](switch-from-page-builder.md#what-carries-over) lists what you keep. [Back up](admin/backup.md) the database and the content storage first.
 
 
 <br>
@@ -57,5 +57,5 @@ Give `builder:publish` to editors who publish, and check that every editor still
 
 <div style="display: flex; justify-content: space-between;">
     <a href="../switch-from-page-builder">← Move from Page Builder </a>
-    <a href="../backup">Backup →</a>
+    <a href="../admin/backup">Backup →</a>
 </div>

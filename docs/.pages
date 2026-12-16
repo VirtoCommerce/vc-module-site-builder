@@ -2,4 +2,10 @@ arrange:
   - index.md
   - editor
   - admin
+  - switch-from-page-builder.md
+  - stay-on-page-builder.md
   - developer
+  - schemas.md
+  - create-new-block.md
+  - controls
+  - contracts

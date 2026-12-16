@@ -274,6 +274,6 @@ The `objects` folder holds object definitions. They are part of the schema catal
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../architecture">← Architecture </a>
-    <a href="../create-section">Create a section →</a>
+    <a href="../developer/architecture">← Architecture </a>
+    <a href="../create-new-block">Create a section →</a>
 </div>

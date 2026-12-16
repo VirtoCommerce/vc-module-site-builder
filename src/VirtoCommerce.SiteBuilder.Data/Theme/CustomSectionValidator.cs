@@ -14,7 +14,7 @@ using static VirtoCommerce.SiteBuilder.Data.Theme.CustomSectionText;
 
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
-/// <summary>Refuses what the storefront would leave out of a type, naming the rule (docs/developer/contracts/custom-sections.md).</summary>
+/// <summary>Refuses what the storefront would leave out of a type, naming the rule (docs/contracts/custom-sections.md).</summary>
 public class CustomSectionValidator(
     CustomSectionTemplateValidator templateValidator,
     CustomSectionCssValidator cssValidator,

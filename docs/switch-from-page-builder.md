@@ -13,8 +13,8 @@ The two modules can't be installed together. The platform refuses to load Site B
 
 ## Before you start
 
-* **The platform version** that the [requirements](setup.md#requirements) name.
-* **A backup** of the platform database and of the content storage ([Backup](backup.md)).
+* **The platform version** that the [requirements](admin/setup.md#requirements) name.
+* **A backup** of the platform database and of the content storage ([Backup](admin/backup.md)).
 * **Permissions**: installing modules needs a platform administrator. Moving page headings needs `builder:update` and `builder:publish`, and `builder:read` in the store.
 * **A quiet moment.** Moving page headings changes published pages in place, so customers see the change at once. Ask editors not to edit pages while it runs.
 * **A look at [Only if it applies to you](#only-if-it-applies-to-you).** Most platforms need none of it. A part that applies names the step where you need it.
@@ -100,11 +100,11 @@ Each part below applies to some platforms only. Its heading names the case. Skip
 
 ### The storefront has `site_builder_enabled` set to `false`
 
-If you set `site_builder_enabled` to `false` in the storefront's `client-app/config/settings_data.json`, set it back to `true` in Step 1 ([Site Builder switch](../developer/schemas.md#site-builder-switch)). With it off, the designer says the storefront doesn't support it.
+If you set `site_builder_enabled` to `false` in the storefront's `client-app/config/settings_data.json`, set it back to `true` in Step 1 ([Site Builder switch](schemas.md#site-builder-switch)). With it off, the designer says the storefront doesn't support it.
 
 ### The storefront forbids being shown in a frame
 
-The designer shows the storefront in a frame, as Page Builder's designer did, so a storefront that worked with Page Builder needs nothing here. To check the storefront's headers and allow the platform, see [Set up the preview](setup.md#set-up-the-preview).
+The designer shows the storefront in a frame, as Page Builder's designer did, so a storefront that worked with Page Builder needs nothing here. To check the storefront's headers and allow the platform, see [Set up the preview](admin/setup.md#set-up-the-preview).
 
 ### The log says the configuration forces Page Builder settings
 
@@ -137,22 +137,22 @@ After Step 2, the platform log may say *"Site Builder read Page Builder's config
 
 ### The file extensions whitelist lists extensions
 
-Add `.json-draft` and the extensions of the store's images and fonts, as [Install](setup.md#install) describes.
+Add `.json-draft` and the extensions of the store's images and fonts, as [Install](admin/setup.md#install) describes.
 
 ### Pages stored as files live in the theme folder
 
-Site Builder looks for pages stored as files in `Pages/{storeId}/` of the content storage. If yours live in the theme's `content/pages` folder, map the Content module's `pages` path there, as [Pages stored as files](setup.md#pages-stored-as-files) shows.
+Site Builder looks for pages stored as files in `Pages/{storeId}/` of the content storage. If yours live in the theme's `content/pages` folder, map the Content module's `pages` path there, as [Pages stored as files](admin/setup.md#pages-stored-as-files) shows.
 
 ### The log says the GitHub App connection could not be copied
 
-This happens when the server's data protection keys were not kept between deployments ([Where the App is kept](github.md#where-the-app-is-kept)). Connect the GitHub App again: in the Admin Shell, on the Sites panel, click the **History on** or **Set up history** widget, then **Set up again**, as [Connect GitHub](github.md#set-it-up-in-one-click) describes.
+This happens when the server's data protection keys were not kept between deployments ([Where the App is kept](admin/github.md#where-the-app-is-kept)). Connect the GitHub App again: in the Admin Shell, on the Sites panel, click the **History on** or **Set up history** widget, then **Set up again**, as [Connect GitHub](admin/github.md#set-it-up-in-one-click) describes.
 
 ## What to tell editors
 
-* Where the designer is, and how to make a page: [Getting started](../editor/getting-started.md).
+* Where the designer is, and how to make a page: [Getting started](editor/getting-started.md).
 * A page's heading and breadcrumbs are the **Page heading** and **Breadcrumbs** sections, not page settings.
-* **Save** keeps a draft that the preview shows, and **Publish** puts it live. The theme is published as a whole, with **Publish theme** ([Theme](../editor/theme.md#publish-the-theme)).
-* Version history needs the platform connected to GitHub ([Connect GitHub](github.md)).
+* **Save** keeps a draft that the preview shows, and **Publish** puts it live. The theme is published as a whole, with **Publish theme** ([Theme](editor/theme.md#publish-the-theme)).
+* Version history needs the platform connected to GitHub ([Connect GitHub](admin/github.md)).
 
 ## If your storefront is a fork of vc-frontend
 
@@ -165,7 +165,7 @@ The merge brings these breaking changes for forks:
 * The palette in `#vc-theme-variables` is set through the CSSOM, so the element's `textContent` is empty. Code that copies the page's styles as HTML, such as a print window, takes the palette from `getThemeVariablesCss()`.
 * The product page's B2C layout comes from `variationsLayout` on the template's `product-info` section. A fork's own `config/product_b2c.json` needs `"variationsLayout": "b2c"`, or its B2C products show variations as B2B.
 
-A fork's own components can't be edited in the designer until they are sections. A section is a Vue component registered in the storefront, plus a JSON schema the designer reads. See [Schemas](../developer/schemas.md) and [Create a section](../developer/create-section.md).
+A fork's own components can't be edited in the designer until they are sections. A section is a Vue component registered in the storefront, plus a JSON schema the designer reads. See [Schemas](schemas.md) and [Create a section](create-new-block.md).
 
 ## Going back to Page Builder
 
@@ -179,8 +179,8 @@ Site Builder keeps its own settings. If you switch to it again later, it uses th
 
 | What you see | Why, and what to do |
 |---|---|
-| The designer says the storefront doesn't support it. | The storefront in the preview is older than 2.64.0, or `site_builder_enabled` is off there ([Step 1](#step-1-update-the-storefront)). Which storefront the preview shows: [Set up the preview](setup.md#set-up-the-preview). |
-| The preview stays blank, and the browser console says the page refused to be framed. | The storefront's `Content-Security-Policy` or `X-Frame-Options` forbids the platform's site. Allow it ([Set up the preview](setup.md#set-up-the-preview)). |
+| The designer says the storefront doesn't support it. | The storefront in the preview is older than 2.64.0, or `site_builder_enabled` is off there ([Step 1](#step-1-update-the-storefront)). Which storefront the preview shows: [Set up the preview](admin/setup.md#set-up-the-preview). |
+| The preview stays blank, and the browser console says the page refused to be framed. | The storefront's `Content-Security-Policy` or `X-Frame-Options` forbids the platform's site. Allow it ([Set up the preview](admin/setup.md#set-up-the-preview)). |
 | **Check** says the storefront does not have the sections yet. | Update every storefront that shows the store, open the designer once ([Step 3](#step-3-open-the-designer-once-in-each-store)), then check again. |
 | Every theme draft save fails. | Add `.json-draft` to the file extensions whitelist ([whitelist](#the-file-extensions-whitelist-lists-extensions)). |
 | Version history or publishing through GitHub stopped working. | The GitHub App connection could not be copied; the platform log names the setting. Connect the GitHub App again ([The log says the GitHub App connection could not be copied](#the-log-says-the-github-app-connection-could-not-be-copied)). |
@@ -193,6 +193,6 @@ Site Builder keeps its own settings. If you switch to it again later, it uses th
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../ai-agents">← AI agents </a>
+    <a href="../admin/ai-agents">← AI agents </a>
     <a href="../stay-on-page-builder">Stay on Page Builder →</a>
 </div>

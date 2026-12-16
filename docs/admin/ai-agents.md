@@ -95,7 +95,7 @@ Follow bulk jobs with the MCP module's `get_job_status`. The MCP module audits t
 
 ## Theme styles, menus and files
 
-* **Styles.** Call `edit_theme_draft` with the part `styles`, `dryRun` and nothing else to get the current values and `style_token_types`. That lists every token the storefront takes, with its type and its level: `basic` for everyday use, or `advanced`, mostly for agents. `fonts` replaces the whole font list. A token set to `null` gets the storefront's own value back. An unknown token, or a value not of its type, is refused with the rule it breaks. The types are in the [theme snapshot](../developer/contracts/theme-snapshot.md).
+* **Styles.** Call `edit_theme_draft` with the part `styles`, `dryRun` and nothing else to get the current values and `style_token_types`. That lists every token the storefront takes, with its type and its level: `basic` for everyday use, or `advanced`, mostly for agents. `fonts` replaces the whole font list. A token set to `null` gets the storefront's own value back. An unknown token, or a value not of its type, is refused with the rule it breaks. The types are in the [theme snapshot](../contracts/theme-snapshot.md).
 * **Font files.** A font with `source: "file"` names `.woff2`, `.woff`, `.ttf` or `.otf` files of the asset library. The agent uploads one with `upload_asset`, then puts the `url` it returns in `files`.
 * **Menus.** `change_link_lists` takes all lists of a menu in one call, so they wait for one approval. The links replace the whole list, so the agent reads it first with `search_link_lists`. The dry run returns `expected_versions`. Send the call with them unchanged; it is refused if a list changed since the dry run. Sub-links left out stay as they are, and an empty list clears them. A link that runs script or carries a `data:` document is refused. Whether a page exists at an address is not checked. A list shows nowhere until a header or footer setting names it.
 * **Files from the computer.** `upload_asset` takes the file's bytes in base64 as `file`, which a model can't type for a real file. In Claude Code, the [file hook](https://github.com/VirtoCommerce/vc-module-site-builder/tree/dev/samples/claude-code-file-hook) lets the agent pass a file on the user's computer as `file_path` instead. The hook reads only images and fonts. It asks the user before it sends a file, naming its type, size and store, and sends nothing where it can't ask (its README lists the permission modes). To use a file on the web, save it on the computer first with a download the user approves (such as `curl -o`), and pass it as `file_path`. Neither the platform nor the hook downloads anything.
@@ -149,5 +149,5 @@ These stay in the designer or with an administrator, on purpose:
 
 <div style="display: flex; justify-content: space-between;">
     <a href="../github">← Connect GitHub </a>
-    <a href="../switch-from-page-builder">Move from Page Builder →</a>
+    <a href="../../switch-from-page-builder">Move from Page Builder →</a>
 </div>

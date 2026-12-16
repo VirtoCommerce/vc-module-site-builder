@@ -1,10 +1,6 @@
 title: For developers
 arrange:
   - architecture.md
-  - schemas.md
-  - create-section.md
-  - controls
-  - contracts
   - history.md
   - ai-assistant.md
   - multilanguage-api.md

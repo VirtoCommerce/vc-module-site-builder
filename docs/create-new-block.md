@@ -2,7 +2,7 @@
 
 Build a section for the Virto Frontend storefront that shows selected products, and add it to a page in the designer.
 
-![The finished block in the designer](../media/create-new-block/result.png)
+![The finished block in the designer](media/create-new-block/result.png)
 
 !!! note
     Virto Frontend already contains the result of this tutorial: the **demo-product-list.vue** component, registered in **index.ts**, and the **__demo-product-list.json** descriptor. The storefront does not load a descriptor whose file name starts with `__`, so the block is not offered until you create **demo-product-list.json**.
@@ -121,15 +121,15 @@ The layout is the block's HTML structure and logic. The storefront is built on V
 
 The designer reads the sections from the storefront it previews. When the preview loads, the storefront sends its schemas to the designer, so the block is offered once the rebuilt theme runs in the store.
 
-1. Create a **products-promo** page, as [Getting started](../editor/getting-started.md) describes.
+1. Create a **products-promo** page, as [Getting started](editor/getting-started.md) describes.
 
 1. Add your block to the page: click **Add section** and select **Demo products list**.
 
-    ![Demo products list under Add section](../media/create-new-block/add-section.png)
+    ![Demo products list under Add section](media/create-new-block/add-section.png)
 
 The block shows in the preview, and its settings open on the right.
 
-![The block on the page, with its settings](../media/create-new-block/block-added.png)
+![The block on the page, with its settings](media/create-new-block/block-added.png)
 
 ## Add product property to block
 
@@ -176,7 +176,7 @@ The query takes the store from `location.params.storeId` and the page's language
 
 You can select products from the list. The request names no `value`, so the setting stores the whole product, which the layout below reads.
 
-![Selecting a product](../media/create-new-block/select-product.png){: width="300" }
+![Selecting a product](media/create-new-block/select-product.png){: width="300" }
 
 ## Configure products list layout
 
@@ -207,5 +207,5 @@ To show the selected products, add this markup to the block layout:
 
 <div style="display: flex; justify-content: space-between;">
     <a href="../schemas">← Schemas </a>
-    <a href="../history">History on GitHub →</a>
+    <a href="../developer/history">History on GitHub →</a>
 </div>

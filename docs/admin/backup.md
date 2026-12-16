@@ -24,6 +24,6 @@ Pages stored as files and the theme live in the content storage (and in GitHub w
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../stay-on-page-builder">← Stay on Page Builder </a>
+    <a href="../../stay-on-page-builder">← Stay on Page Builder </a>
     <span></span>
 </div>

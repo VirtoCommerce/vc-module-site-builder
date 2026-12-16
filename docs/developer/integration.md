@@ -5,7 +5,7 @@ See how published content reaches the storefront, read and write pages through t
 ## How content reaches the storefront
 
 * **Database pages** (Landing and Multilanguage Pages). With the Pages module, a page is indexed as soon as it is published. The storefront finds it by its address (`slugInfo`) and reads it through xAPI (`pageDocument`). There is no cache to clear.
-* **Theme.** The storefront reads the published theme through `themeSnapshot` ([theme snapshot](contracts/theme-snapshot.md)). The platform caches it, and a theme publication clears that cache on every instance.
+* **Theme.** The storefront reads the published theme through `themeSnapshot` ([theme snapshot](../contracts/theme-snapshot.md)). The platform caches it, and a theme publication clears that cache on every instance.
 * **Pages stored as files.** The Content module indexes them. An added or renamed page stored as a file is found by its address once the Content module indexes it again.
 
 ## Page content and versions

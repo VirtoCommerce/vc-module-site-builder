@@ -14,11 +14,11 @@ Recording a database page or a theme file is best effort. A GitHub outage costs 
 
 A designer Save writes the page or template, its rules, the header, the footer, the brand and the palettes as drafts, in one request. The history records it as one commit holding every file it changed, with a `VC-Save: {id}` trailer naming the save. A restore and a theme publication are one commit each as well.
 
-The **Version history** panel lists the commits that changed any of the files shown. Restoring one brings back what it changed as drafts, and **Publish** puts them live. The [history API](contracts/history-api.md) names a version by an opaque `versionId`.
+The **Version history** panel lists the commits that changed any of the files shown. Restoring one brings back what it changed as drafts, and **Publish** puts them live. The [history API](../contracts/history-api.md) names a version by an opaque `versionId`.
 
 ## Endpoints
 
-Pages and theme files: [History API](contracts/history-api.md). Pages stored as files have their own:
+Pages and theme files: [History API](../contracts/history-api.md). Pages stored as files have their own:
 
 | Endpoint | What it does |
 |---|---|
@@ -32,6 +32,6 @@ Pages and theme files: [History API](contracts/history-api.md). Pages stored as 
 ********
 
 <div style="display: flex; justify-content: space-between;">
-    <a href="../create-section">← Create a section </a>
+    <a href="../../create-new-block">← Create a section </a>
     <a href="../ai-assistant">AI assistant internals →</a>
 </div>

@@ -50,7 +50,7 @@ A menu is a link list of the store. It has a name, one list per language, and li
 
 | Setting | Where the menu shows |
 |---|---|
-| Header, **Category menu** | The row of links under the search, or the **Catalog** dropdown, depending on how the storefront is built ([Menu layout](../developer/schemas.md#menu-layout)). On phones, the catalog part of the main menu. |
+| Header, **Category menu** | The row of links under the search, or the **Catalog** dropdown, depending on how the storefront is built ([Menu layout](../schemas.md#menu-layout)). On phones, the catalog part of the main menu. |
 | Header, **Icons** | The icons next to the search. Links to Bulk order, Lists, Orders and Cart keep their icon and count. |
 | Footer, a **Menu** block | One column of links. |
 

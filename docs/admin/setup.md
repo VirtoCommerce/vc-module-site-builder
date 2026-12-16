@@ -5,7 +5,7 @@ Install Site Builder on a Virto Commerce platform, connect it to the storefront,
 ## Requirements
 
 * **Platform** 3.1112.0 or later, with the modules listed in the module's `module.manifest`, including Content, XCMS and xAPI.
-* **Storefront**: vc-frontend 2.64.0 or later, or a fork merged with it, with `"site_builder_enabled": true` in `client-app/config/settings_data.json`. A platform whose storefront is older stays on [Page Builder](stay-on-page-builder.md).
+* **Storefront**: vc-frontend 2.64.0 or later, or a fork merged with it, with `"site_builder_enabled": true` in `client-app/config/settings_data.json`. A platform whose storefront is older stays on [Page Builder](../stay-on-page-builder.md).
 * **Optional modules**:
     * Pages (`VirtoCommerce.Pages`) indexes database pages, so the storefront finds them by their address.
     * MCP serves the tools for [AI agents](ai-agents.md).
@@ -13,7 +13,7 @@ Install Site Builder on a Virto Commerce platform, connect it to the storefront,
 ## Install
 
 1. Check the [requirements](#requirements).
-1. If Page Builder is installed, follow [Move from Page Builder](switch-from-page-builder.md) instead.
+1. If Page Builder is installed, follow [Move from Page Builder](../switch-from-page-builder.md) instead.
 1. In the back office, open **Modules** and install **Site Builder**.
 1. Restart the platform.
 1. Open **Settings › Platform › Security › File extensions whitelist**. If it is empty, skip this step. If it lists any extension, add:
@@ -33,7 +33,7 @@ The designer shows the storefront in a frame. The frame's address is the storefr
     Change these headers where the storefront is served: the web server (nginx, IIS), the hosting (Azure App Service, Kubernetes ingress) or the CDN in front of it.
 1. Open a page in the designer. The preview shows the storefront, and the designer uploads the sections the storefront offers.
 
-If the designer says the storefront doesn't support it, the storefront is older than vc-frontend 2.64.0, or Site Builder is off in its settings ([Site Builder switch](../developer/schemas.md#site-builder-switch)).
+If the designer says the storefront doesn't support it, the storefront is older than vc-frontend 2.64.0, or Site Builder is off in its settings ([Site Builder switch](../schemas.md#site-builder-switch)).
 
 ## Pages stored as files
 
