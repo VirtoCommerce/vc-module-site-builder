@@ -64,8 +64,11 @@ public sealed class SiteBuilderRoleTests : IAsyncDisposable
     {
         var roles = AssembleRoles(InitializeModule(mcpInstalled: true)).OrderBy(x => x.Role.Id, StringComparer.Ordinal).ToList();
 
-        // The ids are what other modules' additions name, and the names are the AI agents guide's headings.
-        Assert.Equal([("content-author", "Content author"), ("site-designer", "Site designer")], roles.Select(x => (x.Role.Id, x.Role.Name)));
+        // The ids are what other modules' additions name, and the names are the AI agents guide's headings. A name says the
+        // role is for AI agents: role names are unique on a platform, and plain job titles are often taken.
+        Assert.Equal(
+            [("content-author", "Content author (AI agents)"), ("site-designer", "Site designer (AI agents)")],
+            roles.Select(x => (x.Role.Id, x.Role.Name)));
         Assert.All(roles, x => Assert.Equal("VirtoCommerce.SiteBuilder", x.Role.ModuleId));
         Assert.All(roles, x => Assert.Equal(McpScopes.Admin, x.Role.ScopeName));
         Assert.All(roles, x => Assert.False(string.IsNullOrWhiteSpace(x.Role.Description)));

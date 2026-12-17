@@ -70,11 +70,11 @@ The agent sees only the tools the user's permissions allow.
 
 ## Production setup
 
-**Roles.** Site Builder declares the roles of the content author and the site designer, each with the permissions its work needs. Every tool needs `builder:read` in the store it works in.
+**Roles.** Site Builder declares two roles, **Content author (AI agents)** and **Site designer (AI agents)**, each with the permissions its work needs. Every tool needs `builder:read` in the store it works in.
 
 <!-- SiteBuilderRoleReadmeTests compares the description and the json block under each role heading below with the role Site Builder declares (ContentAuthorRole, SiteDesignerRole). Keep each heading as the role's name. -->
 
-### Content author
+### Content author (AI agents)
 
 Works on the site's content through an AI agent: landing pages and content pages, their translations and SEO, the Shared Components they place, and who sees a page.
 
@@ -96,7 +96,7 @@ Works on the site's content through an AI agent: landing pages and content pages
 ]
 ```
 
-### Site designer
+### Site designer (AI agents)
 
 Owns how the site looks, through an AI agent: product, category and page templates and the rules that choose them, the header, footer, brand, palette and styles, and the menus that the header and footer name.
 

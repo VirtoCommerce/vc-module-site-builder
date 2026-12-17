@@ -11,8 +11,8 @@ using Xunit;
 namespace VirtoCommerce.SiteBuilder.Tests.Mcp;
 
 // The AI agents' guide (docs/ai-agents.md, which the test project copies to TestData) gives each role a heading of its name
-// under "## Production setup", "### Content author" and "### Site designer", then its description and a ```json block of
-// its permissions. These tests read them under the heading of each role that AddSiteBuilderMcp declares, the roles Agent
+// under "## Production setup", "### Content author (AI agents)" and "### Site designer (AI agents)", then its description
+// and a ```json block of its permissions. These tests read them under the heading of each role that AddSiteBuilderMcp declares, the roles Agent
 // setup creates, so the guide cannot drift from them.
 public sealed class SiteBuilderRoleReadmeTests
 {

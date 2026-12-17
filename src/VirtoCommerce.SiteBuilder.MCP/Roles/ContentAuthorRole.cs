@@ -18,7 +18,7 @@ public static class ContentAuthorRole
         {
             Id = Id,
             ModuleId = ModuleConstants.ModuleId,
-            Name = "Content author",
+            Name = "Content author (AI agents)",
             Description = "Works on the site's content through an AI agent: landing pages and content pages, their translations and SEO, " +
                 "the Shared Components they place, and who sees a page.",
             Permissions =

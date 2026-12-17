@@ -19,7 +19,7 @@ public static class SiteDesignerRole
         {
             Id = Id,
             ModuleId = ModuleConstants.ModuleId,
-            Name = "Site designer",
+            Name = "Site designer (AI agents)",
             Description = "Owns how the site looks, through an AI agent: product, category and page templates and the rules that choose them, " +
                 "the header, footer, brand, palette and styles, and the menus that the header and footer name.",
             Permissions =
