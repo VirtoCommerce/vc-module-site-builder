@@ -17,6 +17,8 @@
     <None Include="..\TestData\permalink-cases.json" Link="TestData\permalink-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Shared with the designer tests, so an agent and the designer create the same new item. -->
     <None Include="..\TestData\new-item-cases.json" Link="TestData\new-item-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The roles of the AI agents' guide, which SiteBuilderRoleReadmeTests compares with the roles Site Builder declares. -->
+    <None Include="..\..\docs\ai-agents.md" Link="TestData\ai-agents.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="10.1.0">
@@ -27,7 +29,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.13" />
     <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.13" />
-    <PackageReference Include="VirtoCommerce.MCP.Testing" Version="3.1001.0" />
+    <PackageReference Include="VirtoCommerce.MCP.Testing" Version="3.1007.0-alpha.34-vcst-7068-agent-setup" />
     <!-- x-cms registers the builder page handler and type that Site Builder replaces -->
     <PackageReference Include="VirtoCommerce.XCMS.Data" Version="3.1009.0" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />

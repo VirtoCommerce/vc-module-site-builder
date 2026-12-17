@@ -70,10 +70,59 @@ The agent sees only the tools the user's permissions allow.
 
 ## Production setup
 
-**Roles.** Give the content author and the site designer roles with the permissions their work needs. Every tool needs `builder:read` in the store it works in. Store scopes limit the agent as they limit the designer ([Roles and permissions](admin/setup.md#roles-and-permissions)).
+**Roles.** Site Builder declares two roles, **Content author (AI agents)** and **Site designer (AI agents)**, each with the permissions its work needs. Every tool needs `builder:read` in the store it works in.
+
+<!-- SiteBuilderRoleReadmeTests compares the description and the json block under each role heading below with the role Site Builder declares (ContentAuthorRole, SiteDesignerRole). Keep each heading as the role's name. -->
+
+### Content author (AI agents)
+
+Works on the site's content through an AI agent: landing pages and content pages, their translations and SEO, the Shared Components they place, and who sees a page.
+
+```json
+[
+  "builder:access",
+  "builder:read",
+  "builder:update",
+  "builder:create",
+  "builder:publish",
+  "builder:shared-components:read",
+  "builder:shared-components:create",
+  "builder:shared-components:update",
+  "platform:asset:read",
+  "platform:asset:create",
+  "platform:setting:read",
+  "customer:read",
+  "mcp:audit:read"
+]
+```
+
+### Site designer (AI agents)
+
+Owns how the site looks, through an AI agent: product, category and page templates and the rules that choose them, the header, footer, brand, palette and styles, and the menus that the header and footer name.
+
+```json
+[
+  "builder:access",
+  "builder:read",
+  "builder:update",
+  "builder:publish",
+  "builder:templates",
+  "builder:theme",
+  "content:read",
+  "content:update",
+  "platform:asset:read",
+  "platform:asset:create",
+  "platform:setting:read",
+  "customer:read",
+  "mcp:audit:read"
+]
+```
+
+The MCP module's **Agent setup** screen (Admin Shell, **Configuration → AI agents (MCP) → Agent setup**) creates the missing roles with one action and shows what each opens; a role it creates holds its permissions for every store. `builder:read` and `builder:shared-components:read` may be limited to some stores in **Security → Roles**: store scopes limit the agent as they limit the designer ([Roles and permissions](admin/setup.md#roles-and-permissions)).
 
 | Permission | Gives |
 | --- | --- |
+| `builder:access` | Access to Site Builder: the module's access permission, which both roles hold |
 | `builder:read` | Every read tool, the prompts, and the schema and rule-condition resources, in the stores it covers |
 | `builder:update` | Editing page drafts, page settings, language links, translations, bulk changes, restoring versions and discarding drafts |
 | `builder:create` | `create_page`; with `builder:update`, `convert_page_to_multilanguage` |
@@ -86,11 +135,11 @@ The agent sees only the tools the user's permissions allow.
 | `content:read`, `content:update` | `search_link_lists`, `change_link_lists`: the store's link lists belong to the Content module |
 | `platform:setting:read` | The store settings and user groups resources |
 | `customer:read` | The organizations resource, granted for every organization |
-| `mcp:approve` | Approving publications and changes of published pages in **Agent approvals** |
+| `mcp:audit:read` | The MCP module's **Agent audit log**: what the agent did, and why it was refused |
 
-**Approvers.** Give `mcp:approve` to a different role than the people who ask for changes, and keep `MCP.Approval.AllowSelfApproval` off.
+**Approvers.** Approvers hold the MCP module's **Agent approver** role (`mcp:approve`) together with the role of the changes they approve, since an approved change runs as its approver. Keep `MCP.Approval.AllowSelfApproval` off, so that a second person approves every change.
 
-**Other agents.** ChatGPT, VS Code and other agents that don't register themselves need an OAuth application in **Security → OAuth applications**. The MCP module's [Set up the platform for agents](https://github.com/VirtoCommerce/vc-module-mcp#set-up-the-platform-for-agents) describes it, and their users enter its client id. [Connect an AI agent](https://github.com/VirtoCommerce/vc-module-mcp#connect-an-ai-agent) has the steps for each agent.
+**Other agents.** ChatGPT, VS Code and other agents that don't register themselves need an OAuth application, which the MCP module's **Agent setup** registers with one action, as its [Set up the platform for agents](https://github.com/VirtoCommerce/vc-module-mcp#set-up-the-platform-for-agents) describes. Their users enter its client id, and **How to connect** on the agent's row says where. [Connect an AI agent](https://github.com/VirtoCommerce/vc-module-mcp#connect-an-ai-agent) has the steps for each agent.
 
 ## Tools
 

@@ -22,6 +22,7 @@ namespace VirtoCommerce.SiteBuilder.MCP.Tools;
 
 [McpServerToolType]
 [McpScope(McpScopes.Admin)]
+[McpRequiresBackgroundJobs]
 public class TranslationTools(
     IAuthorizationService authorizationService,
     IGroupedPageService groupedPageService,

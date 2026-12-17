@@ -4,6 +4,8 @@ namespace VirtoCommerce.SiteBuilder.Core
 {
     public static class ModuleConstants
     {
+        public const string ModuleId = "VirtoCommerce.SiteBuilder";
+
         public const string DefaultPageContent = "{ \"settings\": {}, \"content\": [] }";
 
         public const string DraftSuffix = "-draft";
