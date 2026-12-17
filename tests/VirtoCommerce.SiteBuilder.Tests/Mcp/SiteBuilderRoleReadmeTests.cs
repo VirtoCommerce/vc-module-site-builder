@@ -23,7 +23,7 @@ public sealed class SiteBuilderRoleReadmeTests
 
     [Theory]
     [MemberData(nameof(DeclaredRoleIds))]
-    public void TheReadme_ListsTheDeclaredPermissions(string roleId)
+    public void TheGuide_ListsTheDeclaredPermissions(string roleId)
     {
         var role = DeclaredRoles().Single(x => x.Id == roleId);
 
@@ -32,7 +32,7 @@ public sealed class SiteBuilderRoleReadmeTests
 
     [Theory]
     [MemberData(nameof(DeclaredRoleIds))]
-    public void TheReadme_DescribesTheRoleAsDeclared(string roleId)
+    public void TheGuide_DescribesTheRoleAsDeclared(string roleId)
     {
         var role = DeclaredRoles().Single(x => x.Id == roleId);
 

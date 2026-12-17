@@ -7,8 +7,8 @@ using SiteBuilderPermissions = VirtoCommerce.SiteBuilder.Core.ModuleConstants.Se
 
 namespace VirtoCommerce.SiteBuilder.MCP.Roles;
 
-// The role of a site designer who works through an AI agent, for the MCP module's Agent setup. The README's Production
-// setup lists the same permissions, and a test compares the two.
+// The role of a site designer who works through an AI agent, for the MCP module's Agent setup. The AI agents guide's
+// Production setup (docs/ai-agents.md) lists the same permissions, and a test compares the two.
 public static class SiteDesignerRole
 {
     public const string Id = "site-designer";
