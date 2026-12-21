@@ -11,9 +11,6 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy) : ThemeContentReader, IThemeSnapshotBuilder
 {
     private const int SnapshotFormat = 1;
-
-    // a published design is a field older storefronts would ignore while dropping what replaces it, so it raises the format
-    private const int DesignSnapshotFormat = 2;
     private const int TemplateRulesVersion = 2;
     private const string MenuFieldType = "menu";
 
@@ -81,11 +78,8 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
         snapshot.CustomSections = GetCustomSections(source.CustomSections);
         snapshot.AssetsBaseUrl = customSectionUrlPolicy.GetAssetsBaseUrl();
         snapshot.Menus = GetMenus(catalog, snapshot.Header, snapshot.Footer);
+        // an optional field, as the others added to format 1: a storefront that does not know it applies the palette and styles as before
         snapshot.Design = GetDesign(source.Design);
-        if (snapshot.Design != null)
-        {
-            snapshot.Format = DesignSnapshotFormat;
-        }
 
         return snapshot;
     }

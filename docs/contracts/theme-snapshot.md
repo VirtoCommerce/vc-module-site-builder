@@ -261,11 +261,8 @@ logged as a warning.
 
 ```ts
 interface ThemeSnapshot {
-  /**
-   * the snapshot format; a storefront ignores a snapshot whose format it does not know. 2 when the theme publishes a
-   * [design](#design), 1 otherwise: the two differ only by `design`
-   */
-  format: 1 | 2;
+  /** the snapshot format; a storefront ignores a snapshot whose format it does not know */
+  format: 1;
   publication: number;
   /** ISO 8601 */
   publishedDate: string;
@@ -619,8 +616,7 @@ A token the generator has no rule for is left out and keeps the preset's color.
 
 A theme may carry a design: a folder of sources in the storefront's own design format, which the storefront's preview
 compiles into one CSS file. The server never compiles. It keeps the sources, checks the CSS the designer's preview
-built from them, and a publication serves that CSS to the storefront. A theme without a design publishes as before,
-in format 1.
+built from them, and a publication serves that CSS to the storefront. A theme without a design publishes as before.
 
 ### Design folder
 
@@ -719,9 +715,10 @@ interface ThemeDesign {
 - With a `design` the storefront ignores `palette` and `styles`, which stay in the snapshot for older storefronts.
 - A published design outranks the design of `config/settings_data.json`; white-labeling still wins over its preset,
   as it wins over the palette.
-- A storefront that knows only format 1 ignores the snapshot of a theme that publishes a design. The publication
-  refuses a design when the catalog it names has no `theme.frontendVersion`, so a design is published only from the
-  preview of a storefront that knows designs.
+- `design` is optional in format 1, as the other fields added to it: a storefront that does not know it reads the
+  rest of the snapshot and applies `palette` and `styles` as before. The publication refuses a design when the catalog
+  it names has no `theme.frontendVersion`, so a design is published only from the preview of a storefront that knows
+  designs.
 
 `GET api/site-builder/theme/css/{storeId}/{cssHash}.css` is anonymous, as the snapshot is. It serves only a file a
 publication wrote, and only when its content has that hash, as `text/css; charset=utf-8` with
