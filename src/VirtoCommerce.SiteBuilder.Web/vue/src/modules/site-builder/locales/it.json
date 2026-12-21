@@ -544,7 +544,18 @@
         "CONTRAST_OTHER_LIGHT": "Coppie sotto AA nei colori chiari: {count}",
         "CONTRAST_OTHER_DARK": "Coppie sotto AA nei colori scuri: {count}",
         "CONTRAST_UNCHECKED": "Coppie non verificate, i loro colori sono lasciati al preset dello storefront: {count}",
-        "CONTRAST_FAILED": "Impossibile verificare il contrasto."
+        "CONTRAST_FAILED": "Impossibile verificare il contrasto.",
+        "DESIGN": {
+          "TITLE": "Design",
+          "BUILDING": "L'anteprima sta generando il CSS del design.",
+          "BUILT": "Il CSS del design è generato dai suoi sorgenti attuali.",
+          "STALE": "Il CSS del design manca o è più vecchio dei suoi sorgenti. Rigeneralo prima di pubblicare il tema.",
+          "REBUILD_NEEDED": "Il CSS del design è stato generato dalla versione {built} dello storefront, mentre l'anteprima usa la {current}. Rigeneralo prima di pubblicare il tema.",
+          "UNSUPPORTED": "Lo storefront nell'anteprima non genera design, quindi qui non è possibile rigenerare il CSS del design.",
+          "FAILED": "Il CSS del design non è stato salvato. Correggi i problemi nei suoi sorgenti:",
+          "COMPILE_ERROR": "Impossibile compilare i sorgenti: {error}",
+          "REBUILD": "Rigenera"
+        }
       },
       "CLIPBOARD": {
         "COPY": "Copia",

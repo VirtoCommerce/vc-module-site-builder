@@ -544,7 +544,18 @@
         "CONTRAST_OTHER_LIGHT": "Paare unter AA in den hellen Farben: {count}",
         "CONTRAST_OTHER_DARK": "Paare unter AA in den dunklen Farben: {count}",
         "CONTRAST_UNCHECKED": "Nicht geprüfte Paare, ihre Farben kommen aus der Vorlage des Storefronts: {count}",
-        "CONTRAST_FAILED": "Der Kontrast konnte nicht geprüft werden."
+        "CONTRAST_FAILED": "Der Kontrast konnte nicht geprüft werden.",
+        "DESIGN": {
+          "TITLE": "Design",
+          "BUILDING": "Die Vorschau erstellt das CSS des Designs.",
+          "BUILT": "Das CSS des Designs ist aus seinen aktuellen Quellen erstellt.",
+          "STALE": "Das CSS des Designs fehlt oder ist älter als seine Quellen. Erstellen Sie es neu, bevor Sie das Theme veröffentlichen.",
+          "REBUILD_NEEDED": "Das CSS des Designs wurde von der Storefront-Version {built} erstellt, die Vorschau läuft mit {current}. Erstellen Sie es neu, bevor Sie das Theme veröffentlichen.",
+          "UNSUPPORTED": "Der Storefront in der Vorschau erstellt keine Designs, daher kann das CSS des Designs hier nicht neu erstellt werden.",
+          "FAILED": "Das CSS des Designs wurde nicht gespeichert. Beheben Sie die Probleme in seinen Quellen:",
+          "COMPILE_ERROR": "Die Quellen ließen sich nicht kompilieren: {error}",
+          "REBUILD": "Neu erstellen"
+        }
       },
       "CLIPBOARD": {
         "COPY": "Kopieren",

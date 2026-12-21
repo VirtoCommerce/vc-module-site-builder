@@ -86,6 +86,8 @@
           :palette-tokens="designer.handshake.value?.paletteTokens"
           :style-tokens="designer.handshake.value?.styleTokens"
           :overridden="whiteLabeled"
+          :design="themeDesign"
+          :preview-connected="bridge.connected.value"
         />
         <SharedPanel
           v-if="mode === 'shared'"
@@ -667,6 +669,8 @@ import {
   draftMessage,
   ensureCatalog,
   handshakeMessages,
+  buildsThemes,
+  catalogFrontendVersion,
   parseStoredCatalog,
   renderMessage,
   rulesPick,
@@ -766,6 +770,7 @@ import SharedPanel from "../designer/components/SharedPanel.vue";
 import { useSharedComponentDesigner } from "../site-builder/composables/usePageDesigner";
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
+import { useThemeDesign } from "../designer/useThemeDesign";
 import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, brandFile, tokenLabel, type BrandField } from "../designer/themeLook";
@@ -990,6 +995,23 @@ const previewAs = usePreviewUser({
   onFailed: (failedUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: failedUser?.name ?? "" })),
 });
 
+// A version shown keeps the published design: its sources have no history.
+const themeDesign = useThemeDesign({
+  builds: () => (bridge.loaded.value ? !versionView && buildsThemes(bridge.loaded.value.catalog) : undefined),
+  connected: () => bridge.connected.value,
+  send: (message) => bridge.send(message),
+  frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
+  maySave: mayEditTheme && hasAccess(PERMISSIONS.update),
+  onSaved: () => void designer.refreshThemeStatus(),
+});
+// The sources may change elsewhere, as by an agent: the theme's drafts tell.
+watch(
+  () => designer.themeStatus.value,
+  () => {
+    if (mayEditTheme && designer.storeId.value) void themeDesign.load(designer.storeId.value);
+  },
+);
+
 const bridge = usePreviewBridge({
   frame,
   url,
@@ -1012,14 +1034,16 @@ const bridge = usePreviewBridge({
     if (bridge.loaded.value === loaded && designer.handshake.value) designer.handshake.value = { ...designer.handshake.value, hash };
   },
   // A reloaded frame has lost everything; one whose catalog changed is still where the user scrolled it.
-  handshake: (newDocument) =>
-    handshakeMessages({
+  handshake: (newDocument) => [
+    ...handshakeMessages({
       auth: previewAs.message(),
       inspector: !versionView && inspector.value,
       colorScheme: colorScheme.value,
       draft: versionView?.draft ?? draft(),
       render: versionView?.render ?? render({ scroll: newDocument }),
     }),
+    ...themeDesign.handshake(),
+  ],
   onSelect: (event) => {
     if (designer.isLocked(event.sectionId)) return refuseLocked();
     const next = selectionFrom(designer.doc.value, event);
@@ -1030,6 +1054,9 @@ const bridge = usePreviewBridge({
   onHover: (id) => (designer.hovered.value = id),
   onResolved: (value) => (reported.value = value),
   onAuthRenew: (userId) => previewAs.renew(userId),
+  onThemeBuilt: (built) => {
+    if (!versionView) themeDesign.onBuilt(built);
+  },
   onEdit: ({ itemId, path, value, cultureName: language }) => {
     // A version shown is look-only: what is typed there is not the page's.
     if (versionView) return;
@@ -2121,6 +2148,7 @@ onMounted(async () => {
   if (!unmounted) releaseStore = useUrlParams().holdStoreId(storeId);
   void previewAs.load(storeId);
   void loadStoredCatalog(storeId);
+  if (mayEditTheme) void themeDesign.load(storeId);
   await Promise.all([
     open,
     storeTheme(storeId).then((name) => {

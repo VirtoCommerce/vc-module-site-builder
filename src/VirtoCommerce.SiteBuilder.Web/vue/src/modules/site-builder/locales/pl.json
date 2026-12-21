@@ -544,7 +544,18 @@
         "CONTRAST_OTHER_LIGHT": "Pary poniżej AA w jasnych kolorach: {count}",
         "CONTRAST_OTHER_DARK": "Pary poniżej AA w ciemnych kolorach: {count}",
         "CONTRAST_UNCHECKED": "Niesprawdzone pary, ich kolory pochodzą z ustawień sklepu: {count}",
-        "CONTRAST_FAILED": "Nie udało się sprawdzić kontrastu."
+        "CONTRAST_FAILED": "Nie udało się sprawdzić kontrastu.",
+        "DESIGN": {
+          "TITLE": "Projekt",
+          "BUILDING": "Podgląd buduje CSS projektu.",
+          "BUILT": "CSS projektu jest zbudowany z jego bieżących źródeł.",
+          "STALE": "Brakuje CSS projektu lub jest starszy niż jego źródła. Zbuduj go ponownie przed opublikowaniem motywu.",
+          "REBUILD_NEEDED": "CSS projektu zbudowała wersja sklepu {built}, a podgląd działa na wersji {current}. Zbuduj go ponownie przed opublikowaniem motywu.",
+          "UNSUPPORTED": "Sklep w podglądzie nie buduje projektów, więc nie można tu ponownie zbudować CSS projektu.",
+          "FAILED": "CSS projektu nie został zapisany. Popraw problemy w jego źródłach:",
+          "COMPILE_ERROR": "Nie udało się skompilować źródeł: {error}",
+          "REBUILD": "Zbuduj ponownie"
+        }
       },
       "CLIPBOARD": {
         "COPY": "Kopiuj",

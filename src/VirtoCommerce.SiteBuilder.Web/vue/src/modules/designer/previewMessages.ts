@@ -25,6 +25,40 @@ export interface PaletteTokens {
 
 export type Catalog = Schemas & { hash: string; paletteTokens: PaletteTokens; [key: string]: unknown };
 
+/** A storefront whose catalog describes its theme builds a design's CSS from its sources; an older one does not. */
+export const buildsThemes = (catalog: Catalog | undefined) => isRecord(catalog?.theme);
+
+/** The version of the storefront that builds a design, which a publication requires its CSS to be built with. */
+export function catalogFrontendVersion(catalog: Catalog | undefined): string | undefined {
+  const theme = catalog?.theme;
+  return isRecord(theme) && isText(theme.frontendVersion) ? theme.frontendVersion : undefined;
+}
+
+export interface ThemeSourcesMessage {
+  type: "themeSources";
+  theme: string;
+  /** The design's folder by path, as "designs/sb-acme/index.scss". */
+  files: Record<string, string>;
+}
+
+export interface ThemeViolation {
+  file: string;
+  line: number;
+  rule: string;
+  message: string;
+}
+
+/** The CSS the preview built from a design's sources, and applied to itself. */
+export interface ThemeBuilt {
+  theme: string;
+  /** Empty when the sources did not compile. */
+  css: string;
+  sourcesHash: string;
+  builtWith: string;
+  violations: ThemeViolation[];
+  error?: string;
+}
+
 export interface Handshake {
   /** The name the server stores the previewed catalog under, which saves and publications send; unset until `ensureCatalog` has it. */
   hash?: string;
@@ -95,7 +129,8 @@ export type DesignerMessage =
   | { type: "colorScheme"; scheme: ColorScheme }
   | DraftMessage
   | RenderMessage
-  | { type: "hover"; sectionId: string | null };
+  | { type: "hover"; sectionId: string | null }
+  | ThemeSourcesMessage;
 
 export interface TemplateChoice {
   template: string;
@@ -129,7 +164,8 @@ export type PreviewEvent =
   | { type: "hover"; sectionId: string | null }
   | ({ type: "edit" } & TextEdit)
   | { type: "resolved"; resolved: Resolved }
-  | { type: "authRenew"; userId: string };
+  | { type: "authRenew"; userId: string }
+  | { type: "themeBuilt"; built: ThemeBuilt };
 
 const isSchemas = (data: unknown): data is Schemas & Record<string, unknown> =>
   isRecord(data) && SCHEMA_KINDS.every((kind) => isRecord(data[kind])) && (data.templates === undefined || isRecord(data.templates));
@@ -191,6 +227,24 @@ function parseResolved(data: unknown): PreviewEvent | undefined {
     : undefined;
 }
 
+const isViolation = (value: unknown): value is ThemeViolation =>
+  isRecord(value) && typeof value.file === "string" && Number.isInteger(value.line) && typeof value.rule === "string" && typeof value.message === "string";
+
+function parseThemeBuilt(data: unknown): PreviewEvent | undefined {
+  if (!isRecord(data) || !isText(data.theme) || typeof data.css !== "string" || typeof data.sourcesHash !== "string" || typeof data.builtWith !== "string")
+    return undefined;
+  if (!Array.isArray(data.violations) || !data.violations.every(isViolation) || (data.error !== undefined && typeof data.error !== "string")) return undefined;
+  const built: ThemeBuilt = {
+    theme: data.theme,
+    css: data.css,
+    sourcesHash: data.sourcesHash,
+    builtWith: data.builtWith,
+    violations: data.violations.map(({ file, line, rule, message }) => ({ file, line, rule, message })),
+    ...(data.error ? { error: data.error } : {}),
+  };
+  return { type: "themeBuilt", built };
+}
+
 function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
   switch (type) {
     case "loaded": {
@@ -209,6 +263,8 @@ function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
       return parseResolved(data);
     case "authRenew":
       return isRecord(data) && isText(data.userId) ? { type, userId: data.userId } : undefined;
+    case "themeBuilt":
+      return parseThemeBuilt(data);
     default:
       return undefined;
   }

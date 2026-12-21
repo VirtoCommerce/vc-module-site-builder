@@ -544,7 +544,18 @@
         "CONTRAST_OTHER_LIGHT": "Paires sous AA dans les couleurs claires : {count}",
         "CONTRAST_OTHER_DARK": "Paires sous AA dans les couleurs sombres : {count}",
         "CONTRAST_UNCHECKED": "Paires non vérifiées, leurs couleurs sont laissées au préréglage de la boutique : {count}",
-        "CONTRAST_FAILED": "Le contraste n'a pas pu être vérifié."
+        "CONTRAST_FAILED": "Le contraste n'a pas pu être vérifié.",
+        "DESIGN": {
+          "TITLE": "Design",
+          "BUILDING": "L'aperçu génère le CSS du design.",
+          "BUILT": "Le CSS du design est généré à partir de ses sources actuelles.",
+          "STALE": "Le CSS du design est absent ou plus ancien que ses sources. Régénérez-le avant de publier le thème.",
+          "REBUILD_NEEDED": "Le CSS du design a été généré par la version {built} de la boutique, et l'aperçu utilise la {current}. Régénérez-le avant de publier le thème.",
+          "UNSUPPORTED": "La boutique de l'aperçu ne génère pas de designs : le CSS du design ne peut pas être régénéré ici.",
+          "FAILED": "Le CSS du design n'a pas été enregistré. Corrigez les problèmes de ses sources :",
+          "COMPILE_ERROR": "Les sources n'ont pas pu être compilées : {error}",
+          "REBUILD": "Régénérer"
+        }
       },
       "CLIPBOARD": {
         "COPY": "Copier",

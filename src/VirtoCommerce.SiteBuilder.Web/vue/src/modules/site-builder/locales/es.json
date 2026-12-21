@@ -544,7 +544,18 @@
         "CONTRAST_OTHER_LIGHT": "Pares por debajo de AA en los colores claros: {count}",
         "CONTRAST_OTHER_DARK": "Pares por debajo de AA en los colores oscuros: {count}",
         "CONTRAST_UNCHECKED": "Pares sin comprobar, sus colores quedan a cargo del preajuste de la tienda: {count}",
-        "CONTRAST_FAILED": "No se pudo comprobar el contraste."
+        "CONTRAST_FAILED": "No se pudo comprobar el contraste.",
+        "DESIGN": {
+          "TITLE": "Diseño",
+          "BUILDING": "La vista previa está generando el CSS del diseño.",
+          "BUILT": "El CSS del diseño está generado a partir de sus archivos fuente actuales.",
+          "STALE": "El CSS del diseño falta o es anterior a sus archivos fuente. Vuelva a generarlo antes de publicar el tema.",
+          "REBUILD_NEEDED": "El CSS del diseño se generó con la versión {built} de la tienda, y la vista previa usa la {current}. Vuelva a generarlo antes de publicar el tema.",
+          "UNSUPPORTED": "La tienda de la vista previa no genera diseños, así que aquí no se puede volver a generar el CSS del diseño.",
+          "FAILED": "El CSS del diseño no se guardó. Corrija los problemas de sus archivos fuente:",
+          "COMPILE_ERROR": "Los archivos fuente no se pudieron compilar: {error}",
+          "REBUILD": "Volver a generar"
+        }
       },
       "CLIPBOARD": {
         "COPY": "Copiar",

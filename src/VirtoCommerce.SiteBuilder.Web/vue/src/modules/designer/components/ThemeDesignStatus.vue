@@ -1,0 +1,130 @@
+<template>
+  <div
+    class="pd-design"
+    role="status"
+  >
+    <VcHint :class="{ 'pd-design__error': status === 'failed' }">{{ message }}</VcHint>
+    <p
+      v-if="design.error.value"
+      class="pd-design__error"
+    >
+      {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.COMPILE_ERROR", { error: design.error.value }) }}
+    </p>
+    <ul
+      v-if="problems.length"
+      class="pd-design__problems"
+    >
+      <li
+        v-for="(problem, index) in problems"
+        :key="index"
+        class="pd-design__problem"
+      >
+        <code
+          v-if="problem.place"
+          class="pd-design__place"
+          >{{ problem.place }}</code
+        >
+        <span>{{ problem.text }}</span>
+      </li>
+    </ul>
+    <div
+      v-if="design.maySave && status !== 'unsupported'"
+      class="pd-design__actions"
+    >
+      <VcButton
+        size="sm"
+        variant="secondary"
+        icon="lucide-refresh-cw"
+        :disabled="status === 'building' || !connected"
+        :loading="status === 'building'"
+        @click="design.rebuild()"
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.REBUILD") }}
+      </VcButton>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import { VcButton, VcHint } from "@vc-shell/framework/ui";
+import type { ThemeDesignState } from "../useThemeDesign";
+
+const props = defineProps<{
+  design: ThemeDesignState;
+  /** The preview is connected, so a rebuild reaches it. */
+  connected: boolean;
+}>();
+
+const { t } = useI18n({ useScope: "global" });
+
+const status = computed(() => props.design.status.value);
+
+const message = computed(() => {
+  switch (status.value) {
+    case "building":
+      return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILDING");
+    case "failed":
+      return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.FAILED");
+    case "stale":
+      return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.STALE");
+    case "rebuild":
+      return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.REBUILD_NEEDED", {
+        built: props.design.design.value?.build?.builtWith ?? "",
+        current: props.design.frontendVersion.value ?? "",
+      });
+    case "unsupported":
+      return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.UNSUPPORTED");
+    default:
+      return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT");
+  }
+});
+
+// The preview's violations name the source and its line; the server's refusals name the line of the CSS in their text.
+const problems = computed(() => [
+  ...props.design.violations.value.map((x) => ({ place: x.file ? `${x.file}:${x.line}` : "", text: x.message })),
+  ...(props.design.refused.value ?? []).map((text) => ({ place: "", text })),
+]);
+</script>
+
+<style lang="scss" scoped>
+.pd-design {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &__error {
+    margin: 0;
+    color: var(--danger-600);
+  }
+
+  &__problems {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__problem {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--danger-600);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  &__place {
+    color: var(--neutrals-600);
+    font-size: 12px;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 8px;
+  }
+}
+</style>

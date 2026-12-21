@@ -8,6 +8,7 @@ import {
   type Loaded,
   type Resolved,
   type TextEdit,
+  type ThemeBuilt,
 } from "./previewMessages";
 import { clone } from "./json";
 
@@ -22,6 +23,7 @@ export interface PreviewChannelOptions {
   onEdit?: (edit: TextEdit) => void;
   onResolved?: (resolved: Resolved) => void;
   onAuthRenew?: (userId: string) => void;
+  onThemeBuilt?: (built: ThemeBuilt) => void;
 }
 
 /**
@@ -86,6 +88,7 @@ export function createPreviewChannel(options: PreviewChannelOptions) {
       const { type: _type, ...edit } = event;
       if (can("inline-edit")) options.onEdit?.(edit);
     } else if (event.type === "authRenew") options.onAuthRenew?.(event.userId);
+    else if (event.type === "themeBuilt") options.onThemeBuilt?.(event.built);
     else options.onResolved?.(event.resolved);
   }
 

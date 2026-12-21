@@ -544,7 +544,18 @@
         "CONTRAST_OTHER_LIGHT": "Par under AA i de lyse fargene: {count}",
         "CONTRAST_OTHER_DARK": "Par under AA i de mørke fargene: {count}",
         "CONTRAST_UNCHECKED": "Par som ikke er kontrollert, fargene deres er overlatt til butikkens forhåndsinnstilling: {count}",
-        "CONTRAST_FAILED": "Kontrasten kunne ikke kontrolleres."
+        "CONTRAST_FAILED": "Kontrasten kunne ikke kontrolleres.",
+        "DESIGN": {
+          "TITLE": "Design",
+          "BUILDING": "Forhåndsvisningen bygger CSS-en for designet.",
+          "BUILT": "CSS-en for designet er bygget fra de gjeldende kildene.",
+          "STALE": "CSS-en for designet mangler eller er eldre enn kildene. Bygg den på nytt før du publiserer temaet.",
+          "REBUILD_NEEDED": "CSS-en for designet ble bygget av nettbutikkversjon {built}, og forhåndsvisningen kjører {current}. Bygg den på nytt før du publiserer temaet.",
+          "UNSUPPORTED": "Nettbutikken i forhåndsvisningen bygger ikke design, så CSS-en for designet kan ikke bygges på nytt her.",
+          "FAILED": "CSS-en for designet ble ikke lagret. Rett problemene i kildene:",
+          "COMPILE_ERROR": "Kildene kunne ikke kompileres: {error}",
+          "REBUILD": "Bygg på nytt"
+        }
       },
       "CLIPBOARD": {
         "COPY": "Kopier",

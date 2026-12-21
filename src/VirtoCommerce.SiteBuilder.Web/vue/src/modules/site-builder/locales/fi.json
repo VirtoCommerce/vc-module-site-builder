@@ -544,7 +544,18 @@
         "CONTRAST_OTHER_LIGHT": "AA-tason alittavia pareja vaaleissa väreissä: {count}",
         "CONTRAST_OTHER_DARK": "AA-tason alittavia pareja tummissa väreissä: {count}",
         "CONTRAST_UNCHECKED": "Tarkistamatta jääneitä pareja, niiden värit tulevat kaupan esiasetuksesta: {count}",
-        "CONTRAST_FAILED": "Kontrastia ei voitu tarkistaa."
+        "CONTRAST_FAILED": "Kontrastia ei voitu tarkistaa.",
+        "DESIGN": {
+          "TITLE": "Ulkoasu",
+          "BUILDING": "Esikatselu koostaa ulkoasun CSS:ää.",
+          "BUILT": "Ulkoasun CSS on koostettu sen nykyisistä lähdetiedostoista.",
+          "STALE": "Ulkoasun CSS puuttuu tai on lähdetiedostoja vanhempi. Koosta se uudelleen ennen kuin julkaiset teeman.",
+          "REBUILD_NEEDED": "Ulkoasun CSS on koostettu verkkokaupan versiolla {built}, ja esikatselussa on käytössä {current}. Koosta se uudelleen ennen kuin julkaiset teeman.",
+          "UNSUPPORTED": "Esikatselun verkkokauppa ei koosta ulkoasuja, joten ulkoasun CSS:ää ei voi koostaa uudelleen täällä.",
+          "FAILED": "Ulkoasun CSS:ää ei tallennettu. Korjaa sen lähdetiedostojen ongelmat:",
+          "COMPILE_ERROR": "Lähdetiedostojen kääntäminen epäonnistui: {error}",
+          "REBUILD": "Koosta uudelleen"
+        }
       },
       "CLIPBOARD": {
         "COPY": "Kopioi",

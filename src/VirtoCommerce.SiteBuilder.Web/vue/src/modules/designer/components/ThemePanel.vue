@@ -1,5 +1,30 @@
 <template>
   <div class="pd-theme">
+    <details
+      v-if="design && design.status.value"
+      class="pd-theme__group"
+      open
+    >
+      <summary>
+        <VcIcon
+          icon="lucide-paintbrush"
+          size="s"
+          class="pd-theme__icon"
+        />
+        <span>{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.TITLE") }}</span>
+        <VcIcon
+          icon="lucide-chevron-down"
+          size="s"
+          class="pd-theme__chevron"
+        />
+      </summary>
+      <ThemeDesignStatus
+        class="pd-theme__fields"
+        :design="design"
+        :connected="!!previewConnected"
+      />
+    </details>
+
   <details
       class="pd-theme__group"
       open
@@ -255,6 +280,8 @@ import { assetTypes } from "../assetTypes";
 import type { StyleTokens } from "../themeStyles";
 import ImageField from "./ImageField.vue";
 import StylesPanel from "./StylesPanel.vue";
+import ThemeDesignStatus from "./ThemeDesignStatus.vue";
+import type { ThemeDesignState } from "../useThemeDesign";
 
 const props = defineProps<{
   look: ThemeLookState;
@@ -262,6 +289,9 @@ const props = defineProps<{
   paletteTokens?: PaletteTokens;
   styleTokens?: StyleTokens;
   overridden?: string[];
+  /** The theme's design, whose CSS the preview builds; its block shows while the theme has one. */
+  design?: ThemeDesignState;
+  previewConnected?: boolean;
 }>();
 
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });

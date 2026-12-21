@@ -20,6 +20,7 @@ import { parseSaveConflict, SaveConflictError } from "./saveConflict";
 import { storeMenusUrl } from "./storeMenus";
 import { previewCodeBody, previewCodeUrl, previewUserIds, previewUsers, readPreviewCode, type PreviewUser } from "./previewUsers";
 import { parseThemeStatus, publishThemeUrl, type ThemeStatus } from "./themePublication";
+import { parseThemeDesign, parseThemeDesignBuild, themeDesignUrl, type ThemeDesign, type ThemeDesignBuild } from "./themeDesign";
 import { checkBody, checkPaletteUrl, generateBody, generatePaletteUrl, parseCheck, parseGenerated, type GeneratedPalettes, type PaletteCheck } from "./paletteContrast";
 import type { PaletteTokens } from "./previewMessages";
 import type { ThemeLook } from "./themeLook";
@@ -285,6 +286,20 @@ export async function deleteTemplate(storeId: string, key: string, eTag: string)
 
 export async function themeStatus(storeId: string): Promise<ThemeStatus> {
   return parseThemeStatus(await (await call(`/api/site-builder/theme/status?${new URLSearchParams({ storeId })}`)).json());
+}
+
+export async function loadThemeDesign(storeId: string): Promise<ThemeDesign> {
+  return parseThemeDesign(await jsonOf(await call(themeDesignUrl("sources", storeId))));
+}
+
+/** The server checks the CSS and that it was built from the sources it stores before it keeps it as the design's draft. */
+export async function saveThemeDesignCss(storeId: string, built: { css: string; sourcesHash: string; builtWith: string }): Promise<ThemeDesignBuild | undefined> {
+  const res = await call(themeDesignUrl("css", storeId), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ css: built.css, sourcesHash: built.sourcesHash, builtWith: built.builtWith }),
+  });
+  return parseThemeDesignBuild(await jsonOf(res));
 }
 
 export async function publishTheme(storeId: string, catalogHash?: string): Promise<number> {

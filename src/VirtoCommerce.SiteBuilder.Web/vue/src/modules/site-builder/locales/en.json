@@ -544,7 +544,18 @@
         "CONTRAST_OTHER_LIGHT": "Pairs below AA in the light colors: {count}",
         "CONTRAST_OTHER_DARK": "Pairs below AA in the dark colors: {count}",
         "CONTRAST_UNCHECKED": "Pairs not checked, their colors are left to the storefront preset: {count}",
-        "CONTRAST_FAILED": "The contrast couldn't be checked."
+        "CONTRAST_FAILED": "The contrast couldn't be checked.",
+        "DESIGN": {
+          "TITLE": "Design",
+          "BUILDING": "The preview is building the design's CSS.",
+          "BUILT": "The design's CSS is built from its current sources.",
+          "STALE": "The design's CSS is missing or older than its sources. Rebuild it before you publish the theme.",
+          "REBUILD_NEEDED": "The design's CSS was built by storefront version {built}, and the preview runs {current}. Rebuild it before you publish the theme.",
+          "UNSUPPORTED": "The storefront in the preview doesn't build designs, so the design's CSS can't be rebuilt here.",
+          "FAILED": "The design's CSS wasn't saved. Fix the problems in its sources:",
+          "COMPILE_ERROR": "The sources didn't compile: {error}",
+          "REBUILD": "Rebuild"
+        }
       },
       "CLIPBOARD": {
         "COPY": "Copy",
