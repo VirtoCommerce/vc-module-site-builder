@@ -553,6 +553,7 @@
           "REBUILD_NEEDED": "设计的 CSS 由店铺前端版本 {built} 构建，而预览运行的是 {current}。请在发布主题前重新构建。",
           "UNSUPPORTED": "预览中的店铺前端不构建设计，因此无法在此重新构建设计的 CSS。",
           "FAILED": "设计的 CSS 未保存。请修复其源文件中的问题：",
+          "SAVE_FAILED": "设计的 CSS 未保存。请重新构建以重试。",
           "COMPILE_ERROR": "源文件无法编译：{error}",
           "REBUILD": "重新构建"
         }

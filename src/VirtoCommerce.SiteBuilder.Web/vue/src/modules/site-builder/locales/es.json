@@ -553,6 +553,7 @@
           "REBUILD_NEEDED": "El CSS del diseño se generó con la versión {built} de la tienda, y la vista previa usa la {current}. Vuelva a generarlo antes de publicar el tema.",
           "UNSUPPORTED": "La tienda de la vista previa no genera diseños, así que aquí no se puede volver a generar el CSS del diseño.",
           "FAILED": "El CSS del diseño no se guardó. Corrija los problemas de sus archivos fuente:",
+          "SAVE_FAILED": "El CSS del diseño no se guardó. Vuelva a generarlo para intentarlo de nuevo.",
           "COMPILE_ERROR": "Los archivos fuente no se pudieron compilar: {error}",
           "REBUILD": "Volver a generar"
         }

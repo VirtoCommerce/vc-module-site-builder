@@ -553,6 +553,7 @@
           "REBUILD_NEEDED": "Le CSS du design a été généré par la version {built} de la boutique, et l'aperçu utilise la {current}. Régénérez-le avant de publier le thème.",
           "UNSUPPORTED": "La boutique de l'aperçu ne génère pas de designs : le CSS du design ne peut pas être régénéré ici.",
           "FAILED": "Le CSS du design n'a pas été enregistré. Corrigez les problèmes de ses sources :",
+          "SAVE_FAILED": "Le CSS du design n'a pas été enregistré. Régénérez-le pour réessayer.",
           "COMPILE_ERROR": "Les sources n'ont pas pu être compilées : {error}",
           "REBUILD": "Régénérer"
         }

@@ -35,8 +35,7 @@
         size="sm"
         variant="secondary"
         icon="lucide-refresh-cw"
-        :disabled="status === 'building' || !connected"
-        :loading="status === 'building'"
+        :disabled="!connected"
         @click="design.rebuild()"
       >
         {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.REBUILD") }}
@@ -61,12 +60,21 @@ const { t } = useI18n({ useScope: "global" });
 
 const status = computed(() => props.design.status.value);
 
+// The preview's violations name the source and its line; the server's refusals name the line of the CSS in their text.
+const problems = computed(() => [
+  ...props.design.violations.value.map((x) => ({ place: x.file ? `${x.file}:${x.line}` : "", text: x.message })),
+  ...(props.design.refused.value ?? []).map((text) => ({ place: "", text })),
+]);
+
+// A save refused for no reason given, or that never reached the server, has nothing in the sources to fix.
 const message = computed(() => {
   switch (status.value) {
     case "building":
       return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILDING");
     case "failed":
-      return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.FAILED");
+      return problems.value.length || props.design.error.value
+        ? t("SITE_BUILDER.DESIGNER.THEME.DESIGN.FAILED")
+        : t("SITE_BUILDER.DESIGNER.THEME.DESIGN.SAVE_FAILED");
     case "stale":
       return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.STALE");
     case "rebuild":
@@ -80,12 +88,6 @@ const message = computed(() => {
       return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT");
   }
 });
-
-// The preview's violations name the source and its line; the server's refusals name the line of the CSS in their text.
-const problems = computed(() => [
-  ...props.design.violations.value.map((x) => ({ place: x.file ? `${x.file}:${x.line}` : "", text: x.message })),
-  ...(props.design.refused.value ?? []).map((text) => ({ place: "", text })),
-]);
 </script>
 
 <style lang="scss" scoped>

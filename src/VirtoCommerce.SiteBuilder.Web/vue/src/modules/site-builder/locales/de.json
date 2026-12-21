@@ -553,6 +553,7 @@
           "REBUILD_NEEDED": "Das CSS des Designs wurde von der Storefront-Version {built} erstellt, die Vorschau läuft mit {current}. Erstellen Sie es neu, bevor Sie das Theme veröffentlichen.",
           "UNSUPPORTED": "Der Storefront in der Vorschau erstellt keine Designs, daher kann das CSS des Designs hier nicht neu erstellt werden.",
           "FAILED": "Das CSS des Designs wurde nicht gespeichert. Beheben Sie die Probleme in seinen Quellen:",
+          "SAVE_FAILED": "Das CSS des Designs wurde nicht gespeichert. Erstellen Sie es neu, um es noch einmal zu versuchen.",
           "COMPILE_ERROR": "Die Quellen ließen sich nicht kompilieren: {error}",
           "REBUILD": "Neu erstellen"
         }

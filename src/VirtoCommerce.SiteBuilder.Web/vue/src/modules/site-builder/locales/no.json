@@ -553,6 +553,7 @@
           "REBUILD_NEEDED": "CSS-en for designet ble bygget av nettbutikkversjon {built}, og forhåndsvisningen kjører {current}. Bygg den på nytt før du publiserer temaet.",
           "UNSUPPORTED": "Nettbutikken i forhåndsvisningen bygger ikke design, så CSS-en for designet kan ikke bygges på nytt her.",
           "FAILED": "CSS-en for designet ble ikke lagret. Rett problemene i kildene:",
+          "SAVE_FAILED": "CSS-en for designet ble ikke lagret. Bygg den på nytt for å prøve igjen.",
           "COMPILE_ERROR": "Kildene kunne ikke kompileres: {error}",
           "REBUILD": "Bygg på nytt"
         }

@@ -553,6 +553,7 @@
           "REBUILD_NEEDED": "Ulkoasun CSS on koostettu verkkokaupan versiolla {built}, ja esikatselussa on käytössä {current}. Koosta se uudelleen ennen kuin julkaiset teeman.",
           "UNSUPPORTED": "Esikatselun verkkokauppa ei koosta ulkoasuja, joten ulkoasun CSS:ää ei voi koostaa uudelleen täällä.",
           "FAILED": "Ulkoasun CSS:ää ei tallennettu. Korjaa sen lähdetiedostojen ongelmat:",
+          "SAVE_FAILED": "Ulkoasun CSS:ää ei tallennettu. Koosta se uudelleen ja yritä uudestaan.",
           "COMPILE_ERROR": "Lähdetiedostojen kääntäminen epäonnistui: {error}",
           "REBUILD": "Koosta uudelleen"
         }
