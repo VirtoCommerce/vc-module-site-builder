@@ -29,6 +29,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const refused = ref<string[]>();
   let storeId: string | undefined;
   let reads = 0;
+  // Only the latest save's answer is shown; the build it saves is not saved twice while it runs.
+  let saves = 0;
+  let savingBuild: ThemeBuilt | undefined;
   // A late answer for sources sent before is not taken for the current ones.
   let sent = new Set<string>();
 
@@ -68,6 +71,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       storeId = id;
       design.value = undefined;
       sent = new Set();
+      savingBuild = undefined;
       reset();
     }
     const next = await loadThemeDesign(id).catch(() => undefined);
@@ -91,26 +95,36 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     if (built.error || built.violations.length || !built.css || !options.maySave) return;
     const saved = current.build;
     if (!current.stale && saved?.sourcesHash === built.sourcesHash && saved.builtWith === built.builtWith) return;
+    if (savingBuild?.sourcesHash === built.sourcesHash && savingBuild.builtWith === built.builtWith) return;
     void save(built);
   }
 
   async function save(built: ThemeBuilt) {
     const id = storeId;
     if (!id) return;
+    const request = ++saves;
+    savingBuild = built;
     saving.value = true;
     try {
       const build = await saveThemeDesignCss(id, built);
       const current = design.value;
       if (id !== storeId || !current || current.sourcesHash !== built.sourcesHash) return;
-      design.value = { ...current, build: build ?? { sourcesHash: built.sourcesHash, builtWith: built.builtWith }, stale: false };
+      // a later save's answer is the one shown, but this one changed the drafts too
+      if (request === saves) {
+        refused.value = undefined;
+        design.value = { ...current, build: build ?? { sourcesHash: built.sourcesHash, builtWith: built.builtWith }, stale: false };
+      }
       options.onSaved?.();
     } catch (e) {
-      if (id !== storeId) return;
+      if (id !== storeId || request !== saves) return;
       refused.value = e instanceof ApiError ? cssRefusal(e.status, e.body) : [];
       // the sources changed since they were sent: those stored are built instead
       if (e instanceof ApiError && e.status === 409) void load(id);
     } finally {
-      saving.value = false;
+      if (request === saves) {
+        saving.value = false;
+        savingBuild = undefined;
+      }
     }
   }
 
