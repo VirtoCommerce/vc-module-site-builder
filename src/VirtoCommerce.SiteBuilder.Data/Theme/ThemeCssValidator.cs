@@ -147,7 +147,9 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
             errors.Add(new CssError(line, ForbiddenRule, "expression() runs script"));
         }
 
-        if (CustomSectionCssValidator.LateValueFunctions.Contains(name) && open.Any(CustomSectionCssValidator.ImageFunctions.Contains))
+        // a custom function, --x(), is resolved late too, as the custom sections' check takes it
+        if ((CustomSectionCssValidator.LateValueFunctions.Contains(name) || name.StartsWith("--", StringComparison.Ordinal)) &&
+            open.Any(CustomSectionCssValidator.ImageFunctions.Contains))
         {
             errors.Add(new CssError(line, UrlRule, $"{name}() inside an image function, whose URL is then not known on save"));
         }
