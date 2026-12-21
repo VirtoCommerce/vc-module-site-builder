@@ -389,6 +389,7 @@
       "ASSISTANT_CHANGED": "AI-assistenten endret denne siden. Endringene dine som ikke er lagret, beholdes: lagre for å slå dem sammen med assistentens endringer.",
       "CATALOG_PENDING": "Temaendringer lagres når forhåndsvisningen av nettbutikken er lastet inn: den angir skjemaene de kontrolleres mot.",
       "SAVE_FAILED": "Siden kunne ikke lagres.",
+      "HINTS": "Stiltips, som ikke hindrer at CSS-en lagres:",
       "SAVE_FORBIDDEN": "Du har ikke tilgang til å lagre: {parts}. Ingenting ble lagret.",
       "SAVE_FORBIDDEN_ANY": "Du har ikke tilgang til å lagre disse endringene. Ingenting ble lagret.",
       "PUBLISH_FAILED": "Siden kunne ikke publiseres.",

@@ -24,6 +24,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const building = ref(false);
   const saving = ref(false);
   const violations = ref<ThemeViolation[]>([]);
+  const hints = ref<ThemeViolation[]>([]);
   const error = ref<string>();
   /** The server's reasons for refusing the CSS; one with no reason given is an empty one. */
   const refused = ref<string[]>();
@@ -38,6 +39,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   function reset() {
     building.value = false;
     violations.value = [];
+    hints.value = [];
     error.value = undefined;
     refused.value = undefined;
   }
@@ -90,6 +92,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     if (built.sourcesHash !== current.sourcesHash && sent.has(built.sourcesHash)) return;
     building.value = false;
     violations.value = built.violations;
+    hints.value = built.hints;
     error.value = built.error;
     refused.value = undefined;
     if (built.error || built.violations.length || !built.css || !options.maySave) return;
@@ -142,7 +145,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   const frontendVersion = computed(() => options.frontendVersion());
 
-  return { design, status, violations, error, refused, frontendVersion, maySave: options.maySave, load, handshake, rebuild, onBuilt };
+  return { design, status, violations, hints, error, refused, frontendVersion, maySave: options.maySave, load, handshake, rebuild, onBuilt };
 }
 
 export type ThemeDesignState = ReturnType<typeof useThemeDesign>;

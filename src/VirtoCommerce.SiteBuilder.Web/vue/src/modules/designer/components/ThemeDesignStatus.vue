@@ -27,6 +27,23 @@
         <span>{{ problem.text }}</span>
       </li>
     </ul>
+    <template v-if="design.hints.value.length">
+      <p class="pd-design__hints-title">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.HINTS") }}</p>
+      <ul class="pd-design__problems">
+        <li
+          v-for="(hint, index) in design.hints.value"
+          :key="index"
+          class="pd-design__problem pd-design__problem--hint"
+        >
+          <code
+            v-if="hint.file"
+            class="pd-design__place"
+            >{{ hint.file }}:{{ hint.line }}</code
+          >
+          <span>{{ hint.message }}</span>
+        </li>
+      </ul>
+    </template>
     <div
       v-if="design.maySave && status !== 'unsupported'"
       class="pd-design__actions"
@@ -117,6 +134,16 @@ const message = computed(() => {
     color: var(--danger-600);
     font-size: 13px;
     overflow-wrap: anywhere;
+
+    &--hint {
+      color: var(--neutrals-700);
+    }
+  }
+
+  &__hints-title {
+    margin: 0;
+    color: var(--neutrals-600);
+    font-size: 13px;
   }
 
   &__place {

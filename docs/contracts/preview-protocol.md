@@ -362,6 +362,9 @@ interface ThemeBuilt {
     builtWith: string;
     /** what the storefront's own checks found, the server's rules among them */
     violations: { file: string; line: number; rule: string; message: string }[];
+    /** the style rules of the storefront's own designs (`style/…`) that the CSS breaks, in the same shape; never a
+     *  reason not to save it. A storefront before them sends none, read as []; a hint the designer cannot read is left out */
+    hints: { file: string; line: number; rule: string; message: string }[];
     /** a Sass or Tailwind error; a violation then names its file and line when they are known */
     error?: string;
   };
@@ -372,11 +375,11 @@ interface ThemeBuilt {
   theme has a design, again when the design's sources change, and when the editor asks for a rebuild. A version of the
   theme opened from the history sends none.
 - The storefront compiles the files and applies the CSS to itself at once, then answers `themeBuilt`.
-- The designer drops a `themeBuilt` of another design, or of sources older than the last it sent. It shows the error
-  and the violations; when there are none, it saves the CSS as the design's draft
-  (`PUT api/site-builder/theme/css`), unless the CSS kept was built from the same sources by the same version. The
-  server checks the CSS again ([CSS rules](theme-snapshot.md#css-rules)) and refuses one built from other sources than
-  it holds; the designer shows its errors. Only an editor with `builder:update` and `builder:theme` saves a build.
+- The designer drops a `themeBuilt` of another design, or of sources older than the last it sent. It shows the error,
+  the violations and, apart from them, the `hints`; when there is no error and no violation, it saves the CSS as the
+  design's draft whatever the hints (`PUT api/site-builder/theme/css`), unless the CSS kept was built from the same
+  sources by the same version. The server checks the CSS again ([CSS rules](theme-snapshot.md#css-rules)) and refuses
+  one built from other sources than it holds; the designer shows its errors. Only an editor with `builder:update` and `builder:theme` saves a build.
 - The Theme tab shows whether the CSS is built, being built, stale, built by another storefront version than the
   preview's (a publication then refuses it: rebuild needed), or failed, with a Rebuild button.
 

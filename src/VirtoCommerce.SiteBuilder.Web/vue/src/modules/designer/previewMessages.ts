@@ -56,6 +56,8 @@ export interface ThemeBuilt {
   sourcesHash: string;
   builtWith: string;
   violations: ThemeViolation[];
+  /** Style rules of the storefront's own designs that the CSS breaks: shown, never a reason not to save it. */
+  hints: ThemeViolation[];
   error?: string;
 }
 
@@ -240,6 +242,8 @@ function parseThemeBuilt(data: unknown): PreviewEvent | undefined {
     sourcesHash: data.sourcesHash,
     builtWith: data.builtWith,
     violations: data.violations.map(({ file, line, rule, message }) => ({ file, line, rule, message })),
+    // a storefront before hints sends none; a hint it cannot read is left out, as it blocks nothing
+    hints: (Array.isArray(data.hints) ? data.hints : []).filter(isViolation).map(({ file, line, rule, message }) => ({ file, line, rule, message })),
     ...(data.error ? { error: data.error } : {}),
   };
   return { type: "themeBuilt", built };

@@ -389,6 +389,7 @@
       "ASSISTANT_CHANGED": "The AI assistant changed this page. Your unsaved edits are kept: save to merge them with its changes.",
       "CATALOG_PENDING": "Theme changes are saved once the storefront preview has loaded: it names the schemas they are checked against.",
       "SAVE_FAILED": "The page couldn't be saved.",
+      "HINTS": "Style hints, which don't stop the CSS from being saved:",
       "SAVE_FORBIDDEN": "You don't have permission to save: {parts}. Nothing was saved.",
       "SAVE_FORBIDDEN_ANY": "You don't have permission to save these changes. Nothing was saved.",
       "PUBLISH_FAILED": "The page couldn't be published.",
