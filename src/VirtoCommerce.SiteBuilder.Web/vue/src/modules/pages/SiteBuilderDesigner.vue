@@ -86,7 +86,7 @@
           :palette-tokens="designer.handshake.value?.paletteTokens"
           :style-tokens="designer.handshake.value?.styleTokens"
           :overridden="whiteLabeled"
-          :design="themeDesign"
+          :design="previewing ? undefined : themeDesign"
           :preview-connected="bridge.connected.value"
         />
         <SharedPanel
@@ -995,9 +995,9 @@ const previewAs = usePreviewUser({
   onFailed: (failedUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: failedUser?.name ?? "" })),
 });
 
-// A version shown keeps the published design: its sources have no history.
+// A version shown keeps the published design: its sources have no history. `previewing` is set and cleared with `versionView`, and is reactive.
 const themeDesign = useThemeDesign({
-  builds: () => (bridge.loaded.value ? !versionView && buildsThemes(bridge.loaded.value.catalog) : undefined),
+  builds: () => (bridge.loaded.value ? !previewing.value && buildsThemes(bridge.loaded.value.catalog) : undefined),
   connected: () => bridge.connected.value,
   send: (message) => bridge.send(message),
   frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
