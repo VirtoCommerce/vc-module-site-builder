@@ -30,6 +30,8 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
             .Ignore(McpConventionRules.Safeguard, "edit_template", DraftOnly)
             .Ignore(McpConventionRules.Safeguard, "edit_template_rules", DraftOnly)
             .Ignore(McpConventionRules.Safeguard, "edit_theme_draft", DraftOnly)
+            .Ignore(McpConventionRules.Safeguard, "edit_theme_design",
+                "Changes a draft only: customers see it after a publication, which waits for approval; base_hash refuses a save over sources changed since they were read.")
             .Ignore(McpConventionRules.Safeguard, "change_section_type", DraftOnly)
             .Ignore(McpConventionRules.Safeguard, "set_translations", DraftOnly + " A background job saves the pages, after a dry run of every item.")
             .Ignore(McpConventionRules.Safeguard, "update_sections_bulk", DraftOnly + " A background job saves the pages, after a dry run of the first ones."));
@@ -41,6 +43,7 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
     [InlineData("edit_template")]
     [InlineData("edit_template_rules")]
     [InlineData("edit_theme_draft")]
+    [InlineData("edit_theme_design")]
     [InlineData("change_section_type")]
     [InlineData("set_translations")]
     [InlineData("change_page_settings")]
@@ -83,7 +86,7 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
         [
             "change_link_lists", "change_page_settings", "change_section_type", "change_shared_component", "convert_page_to_multilanguage", "create_page", "create_section_type",
             "create_shared_component", "delete_template", "discard_draft",
-            "edit_page_draft", "edit_template", "edit_template_rules", "edit_theme_draft", "link_page_language", "publish_page", "publish_theme",
+            "edit_page_draft", "edit_template", "edit_template_rules", "edit_theme_design", "edit_theme_draft", "link_page_language", "publish_page", "publish_theme",
             "reset_language_overrides", "restore_version", "set_translations", "unlink_page_language", "unpublish_page", "update_sections_bulk",
             "upload_asset",
         ];
@@ -137,9 +140,9 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
         var theme = McpTestUser.Create("theme").WithPermissions(Permissions.Read, Permissions.Update, Permissions.Theme);
         var withoutUpdate = McpTestUser.Create("no-update").WithPermissions(Permissions.Read, Permissions.Templates, Permissions.Theme);
 
-        string[] designTools = ["change_section_type", "create_section_type", "edit_template", "edit_template_rules", "edit_theme_draft", "publish_theme"];
+        string[] designTools = ["change_section_type", "create_section_type", "edit_template", "edit_template_rules", "edit_theme_design", "edit_theme_draft", "publish_theme"];
         Assert.Equal(["edit_template", "edit_template_rules"], _context.Harness.GetVisibleToolNames(templates).Intersect(designTools));
-        Assert.Equal(["change_section_type", "create_section_type", "edit_theme_draft"], _context.Harness.GetVisibleToolNames(theme).Intersect(designTools));
+        Assert.Equal(["change_section_type", "create_section_type", "edit_theme_design", "edit_theme_draft"], _context.Harness.GetVisibleToolNames(theme).Intersect(designTools));
         Assert.Empty(_context.Harness.GetVisibleToolNames(withoutUpdate).Intersect(designTools));
     }
 

@@ -3,6 +3,7 @@ using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants;
 using static VirtoCommerce.SiteBuilder.MCP.Services.PublishChecks;
@@ -83,6 +84,13 @@ public class ThemeDryRuns(
 
     private static McpFinding Refusal(string error)
     {
+        // only the designer's preview builds a design's CSS: an agent cannot
+        if (error.Contains(ThemeDesignFiles.OpenDesignerHint, StringComparison.Ordinal))
+        {
+            return Blocker("theme-design-build", "The theme's CSS must be built from its design's sources before the theme is published.", error,
+                "Open the store's theme in the designer: its preview builds the CSS from the sources and saves it. Then check again.", "design");
+        }
+
         if (error.Contains(ContrastMarker, StringComparison.OrdinalIgnoreCase))
         {
             return Blocker("palette-contrast", "A color pair of the palette is below the WCAG 2.2 AA contrast, so the theme cannot be published.",

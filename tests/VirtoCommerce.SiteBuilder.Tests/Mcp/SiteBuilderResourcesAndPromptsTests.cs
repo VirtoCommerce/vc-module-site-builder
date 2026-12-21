@@ -50,7 +50,7 @@ public sealed partial class SiteBuilderResourcesAndPromptsTests : IAsyncDisposab
     public void ThePrompts_OfBothRolesAndTheReviewer_AreListed_ForAReader()
     {
         Assert.Equal(
-            ["design_custom_section", "launch_landing_page", "rebrand_site", "review_site_change", "review_template_rules", "review_theme_release", "translate_site", "weekly_content_review"],
+            ["design_custom_section", "design_theme", "launch_landing_page", "rebrand_site", "review_site_change", "review_template_rules", "review_theme_release", "translate_site", "weekly_content_review"],
             VisiblePrompts(StoreAReader()));
         Assert.Empty(VisiblePrompts(McpTestUser.Create("none").WithPermissions(AssetRead)));
     }
