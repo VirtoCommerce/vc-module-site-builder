@@ -687,10 +687,10 @@ Besides the rest, a publication of a theme with a design checks that:
 - the store's id is one the CSS's address holds as it is: `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`, without `..`.
 
 A failure refuses the publication like any other, each error starting with `design:` or the path of the CSS. The
-publication then writes the CSS to `design/published/{cssHash}.css`, unless it is there already, and puts the design's
-drafts live with the rest. A published CSS file stays when a later step of the publication fails: it is named by its
-content and nothing names it. The history's version and the change events leave the design's files out, so a restore
-does not bring back a design. The snapshot of the live files (publication 0) has no design.
+publication then writes the CSS to `design/published/{cssHash}.css`, unless it is there already with that content,
+and puts the design's drafts live with the rest. A published CSS file stays when a later step of the publication
+fails: it is named by its content and nothing names it. The history's version and the change events leave the design's
+files out, so a restore does not bring back a design. The snapshot of the live files (publication 0) has no design.
 
 ### In the snapshot
 

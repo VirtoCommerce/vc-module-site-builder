@@ -196,7 +196,7 @@ public class ThemePublisher(
         var publication = await storage.GetNextPublicationAsync();
         var snapshots = themeSnapshotBuilder.Build(source, catalog, catalogHash, languages, defaultLanguage, publication, DateTime.UtcNow);
 
-        // named by its content, the file of a CSS published before is this CSS: no publication ever changes it
+        // named by its content, an intact file of a CSS published before is this CSS: no publication ever changes it
         await WritePublishedCssAsync(storage, source.Design, cancellationToken);
 
         var record = AbstractTypeFactory<ThemePublicationRecord>.TryCreateInstance();
@@ -755,7 +755,10 @@ public class ThemePublisher(
 
         var file = ThemeDesignFiles.GetPublishedCssFile(design.Build.CssHash);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!await storage.ExistsAsync(file))
+
+        // a file a failed write cut short is written again: the endpoint serves it only when its content has its hash
+        var published = await storage.ReadAsync(file);
+        if (published == null || !string.Equals(ThemeDesignFiles.ComputeHash(published), design.Build.CssHash, StringComparison.Ordinal))
         {
             await storage.WriteAsync(file, design.Css);
         }
