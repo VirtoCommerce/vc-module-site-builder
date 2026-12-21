@@ -684,7 +684,7 @@ Besides the rest, a publication of a theme with a design checks that:
 - the CSS passes the rules above;
 - the catalog the publication names has `theme.frontendVersion`, and it is the build's `builtWith`: a storefront of
   another version has other breakpoints and utilities, so the CSS needs a rebuild;
-- the asset library has a public address, whose origin the CSS is served on.
+- the store's id is one the CSS's address holds as it is: `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`, without `..`.
 
 A failure refuses the publication like any other, each error starting with `design:` or the path of the CSS. The
 publication then writes the CSS to `design/published/{cssHash}.css`, unless it is there already, and puts the design's
@@ -698,7 +698,7 @@ does not bring back a design. The snapshot of the live files (publication 0) has
 interface ThemeDesign {
   /** the value the storefront sets `html[data-design]` and `html[data-preset]` to */
   name: string;
-  /** `{origin of assetsBaseUrl}/api/site-builder/theme/css/{storeId}/{cssHash}.css` */
+  /** `/api/site-builder/theme/css/{storeId}/{cssHash}.css`: a path, which the storefront resolves against its own origin */
   cssUrl: string;
   sourcesHash: string;
   /** the version of the storefront that built the CSS */
@@ -710,8 +710,9 @@ interface ThemeDesign {
 }
 ```
 
-- The storefront loads `cssUrl` only when its origin is the origin of `assetsBaseUrl`, which is the platform's host;
-  otherwise it ignores `design`.
+- `cssUrl` is a path on the storefront's own origin, as `/graphql` and the platform's other endpoints are, never on
+  the host of `assetsBaseUrl`, which may be a CDN's or a blob store's. The storefront loads it only when it is such a
+  path (it starts with one `/`); otherwise it ignores `design`.
 - With a `design` the storefront ignores `palette` and `styles`, which stay in the snapshot for older storefronts.
 - A published design outranks the design of `config/settings_data.json`; white-labeling still wins over its preset,
   as it wins over the palette.

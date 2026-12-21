@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.Platform.Core.Common;
@@ -18,9 +17,6 @@ public class ThemeDesignService(
     IStoreService storeService,
     CustomSectionUrlPolicy urlPolicy) : IThemeDesignService
 {
-    // a store id in a public address: what the platform's store ids are made of, and never a path
-    private static readonly Regex StoreIdPattern = new("\\A[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\\z", RegexOptions.None, TimeSpan.FromSeconds(1));
-
     public virtual async Task<ThemeDesignSources> GetSourcesAsync(string storeId, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
@@ -127,8 +123,7 @@ public class ThemeDesignService(
 
     public virtual async Task<string> GetPublishedCssAsync(string storeId, string cssHash, CancellationToken cancellationToken = default)
     {
-        if (storeId == null || !StoreIdPattern.IsMatch(storeId) || storeId.Contains("..", StringComparison.Ordinal) || !ThemeDesignFiles.IsHash(cssHash) ||
-            await storeService.GetNoCloneAsync(storeId) == null)
+        if (!ThemeDesignFiles.IsCssStoreId(storeId) || !ThemeDesignFiles.IsHash(cssHash) || await storeService.GetNoCloneAsync(storeId) == null)
         {
             return null;
         }

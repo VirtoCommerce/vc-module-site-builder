@@ -45,6 +45,9 @@ public static class ThemeDesignFiles
     private const string GoogleFontsHost = "fonts.googleapis.com";
     private const string ByteOrderMark = "\uFEFF";
 
+    // the module's endpoint that serves the published CSS, as a path: the storefront resolves it against its own origin
+    private const string PublishedCssPath = "/api/site-builder/theme/css";
+
     // the content module marks a draft by this in its file name, so a name holding it would be read as the draft of another
     private const string DraftMarker = "-draft";
 
@@ -54,6 +57,9 @@ public static class ThemeDesignFiles
     private static readonly Regex NamePattern = new("\\Asb-[a-z0-9]+(?:-[a-z0-9]+)*\\z", RegexOptions.None, RegexTimeout);
     private static readonly Regex PartialPattern = new("\\A_?[a-z0-9]+(?:[-_][a-z0-9]+)*\\.scss\\z", RegexOptions.None, RegexTimeout);
     private static readonly Regex HashPattern = new("\\A[0-9a-f]{64}\\z", RegexOptions.None, RegexTimeout);
+
+    // a store id in a public address: what the platform's store ids are made of, and never a path; none of its characters needs escaping
+    private static readonly Regex StoreIdPattern = new("\\A[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\\z", RegexOptions.None, RegexTimeout);
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -157,19 +163,15 @@ public static class ThemeDesignFiles
     public static string ComputeHash(string content) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content ?? string.Empty)));
 
     /// <summary>
-    /// The address the storefront loads the published CSS from: the module's own endpoint, on the origin of the asset library's address, which
-    /// is the only origin the storefront loads a theme's CSS from.
+    /// The address the storefront loads the published CSS from: the module's own endpoint, as a path the storefront resolves against its own
+    /// origin, as it reaches the platform's other endpoints. Never on the asset library's host, which may be a CDN's or a blob store's.
     /// </summary>
-    /// <returns><c>null</c> when the asset library gives no address.</returns>
-    public static string GetCssUrl(string assetsBaseUrl, string storeId, string cssHash)
-    {
-        if (!Uri.TryCreate(assetsBaseUrl, UriKind.Absolute, out var assets) || assets.Scheme is not ("https" or "http"))
-        {
-            return null;
-        }
+    /// <returns><c>null</c> for a store id the endpoint does not serve.</returns>
+    public static string GetCssUrl(string storeId, string cssHash) => IsCssStoreId(storeId) ? $"{PublishedCssPath}/{storeId}/{cssHash}.css" : null;
 
-        return $"{assets.GetLeftPart(UriPartial.Authority)}/api/site-builder/theme/css/{Uri.EscapeDataString(storeId)}/{cssHash}.css";
-    }
+    /// <summary>A store id the address of the published CSS holds as it is, and the endpoint serves.</summary>
+    public static bool IsCssStoreId(string storeId) =>
+        storeId != null && StoreIdPattern.IsMatch(storeId) && !storeId.Contains("..", StringComparison.Ordinal);
 
     /// <summary>The name of the design the files are, taken from its entry, "designs/&lt;name&gt;/index.scss"; <c>null</c> when there is not exactly one.</summary>
     public static string GetName(IEnumerable<string> paths)

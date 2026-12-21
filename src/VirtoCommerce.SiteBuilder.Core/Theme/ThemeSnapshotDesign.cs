@@ -8,7 +8,7 @@ public class ThemeSnapshotDesign : ICloneable
     /// <summary>The value the storefront sets html[data-design] and html[data-preset] to.</summary>
     public string Name { get; set; }
 
-    /// <summary>The published CSS, named by its content's hash, on the origin of the snapshot's asset library.</summary>
+    /// <summary>The published CSS, named by its content's hash: a path, which the storefront resolves against its own origin.</summary>
     public string CssUrl { get; set; }
 
     public string SourcesHash { get; set; }

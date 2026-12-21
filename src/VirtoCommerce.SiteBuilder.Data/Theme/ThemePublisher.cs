@@ -735,10 +735,10 @@ public class ThemePublisher(
                        $"{ThemeDesignFiles.OpenDesignerHint} to build it again");
         }
 
-        design.CssUrl = ThemeDesignFiles.GetCssUrl(urlPolicy.GetAssetsBaseUrl(), storeId, design.Build.CssHash);
+        design.CssUrl = ThemeDesignFiles.GetCssUrl(storeId, design.Build.CssHash);
         if (design.CssUrl == null)
         {
-            errors.Add("design: the asset library gives no public address, which the storefront loads the theme's CSS from");
+            errors.Add($"design: the store id \"{storeId}\" cannot be in the address the storefront loads the theme's CSS from");
         }
 
         return errors;
