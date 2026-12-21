@@ -30,6 +30,9 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     public const string PublicationRecordFileName = "publication.json";
     public const string CatalogsFolder = "catalogs";
     public const string CurrentCatalogFile = CatalogsFolder + "/current.json";
+
+    /// <summary>The folder of the theme's design: its sources, the CSS built from them and the CSS published (<see cref="ThemeDesignFiles"/>).</summary>
+    public const string DesignFolder = "design";
     public const int CustomSectionTypeMaxLength = 64;
     public const string CustomSectionTypePrefix = "custom-";
     public const string CustomSectionTypePattern = $"^{CustomSectionTypeName}$";
@@ -59,7 +62,7 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     /// The folders the builder keeps under its own root. Of the templates folder, which the theme ships its own templates in, only the JSON files
     /// right in it are the builder's; of the config folder only <see cref="PartFiles"/>.
     /// </summary>
-    internal static IReadOnlyList<string> BuilderFolders { get; } = [TemplatesFolder, SectionsFolder, CustomSectionsFolder, SnapshotsFolder, CatalogsFolder];
+    internal static IReadOnlyList<string> BuilderFolders { get; } = [TemplatesFolder, SectionsFolder, CustomSectionsFolder, SnapshotsFolder, CatalogsFolder, DesignFolder];
 
     /// <summary>
     /// The templates the storefront has whatever the theme holds: a rule or a page that names one gets it with no theme file, and its built-in

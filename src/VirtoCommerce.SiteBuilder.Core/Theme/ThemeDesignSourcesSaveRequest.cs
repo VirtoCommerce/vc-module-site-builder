@@ -1,0 +1,14 @@
+namespace VirtoCommerce.SiteBuilder.Core.Theme;
+
+/// <summary>The whole folder of a theme's design: a file it leaves out is deleted, and no files delete the design.</summary>
+public class ThemeDesignSourcesSaveRequest
+{
+    /// <summary>The design's name, as "sb-acme".</summary>
+    public string Theme { get; set; }
+
+    /// <summary>The sources by their path in the design's folder, as "designs/sb-acme/index.scss".</summary>
+    public IDictionary<string, string> Files { get; set; }
+
+    /// <summary>The sources hash the files were read at; null saves them whatever the theme holds.</summary>
+    public string BaseHash { get; set; }
+}

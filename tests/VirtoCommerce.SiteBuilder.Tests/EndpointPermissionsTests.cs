@@ -103,6 +103,11 @@ public class EndpointPermissionsTests
         [(typeof(ThemeController), nameof(ThemeController.GetCatalog))] = NoPolicy,
         [(typeof(ThemeController), nameof(ThemeController.GeneratePalette))] = Permissions.Theme,
         [(typeof(ThemeController), nameof(ThemeController.CheckPalette))] = Permissions.Theme,
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetSources))] = Permissions.Theme,
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.SaveSources))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.SaveCss))] = $"{Permissions.Update} + {Permissions.Theme}",
+        // a storefront loads a published theme's CSS as it loads the snapshot that names it
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetPublishedCss))] = Anonymous,
     };
 
     private static readonly HashSet<(Type Controller, string Action)> AnonymousCallbacks =
@@ -110,6 +115,7 @@ public class EndpointPermissionsTests
         (typeof(GitContentSetupController), nameof(GitContentSetupController.AppNew)),
         (typeof(GitContentSetupController), nameof(GitContentSetupController.AppCreated)),
         (typeof(GitContentSetupController), nameof(GitContentSetupController.AppInstalled)),
+        (typeof(ThemeDesignController), nameof(ThemeDesignController.GetPublishedCss)),
     ];
 
     public static TheoryData<Type, string, string> ListedActions()
@@ -141,7 +147,7 @@ public class EndpointPermissionsTests
     }
 
     [Fact]
-    public void Controllers_OnlyTheGitHubAppCallbacks_AreOpenToAnonymousCallers()
+    public void Controllers_OnlyTheGitHubAppCallbacksAndPublishedThemeCss_AreOpenToAnonymousCallers()
     {
         Assert.All(Controllers, controller => Assert.True(controller.IsDefined(typeof(AuthorizeAttribute), inherit: true)));
         Assert.All(Controllers, controller => Assert.Empty(controller.GetCustomAttributes(inherit: true).OfType<IAllowAnonymous>()));
