@@ -661,19 +661,21 @@ saved elsewhere, as by an agent, are built the next time the designer opens the 
 ### CSS rules
 
 The server checks the CSS when it is saved and again when it is published. Each error reads `line N: rule: message`,
-at most 50, the rule one of these:
+at most 50, then `and N more`; the rule is one of these:
 
 - `size`: the CSS is at most 1 MiB of UTF-8.
 - `layer`: every style rule stands in an `@layer` block that names one of `theme`, `vc.design.app`, `vc.design.kit`
   and `vc.preset`; an `@layer a, b;` statement names only those. Outside a layer the CSS holds only `@charset` (first)
   and `@keyframes`; in a layer, style rules, `@media`, `@supports`, `@container`, `@keyframes` and `@font-face`. Every
   other at-rule is refused.
-- `selector`: each selector of a rule starts with the compound `html[data-design="{name}"]`, which may add `.dark`;
-  in `vc.preset`, `html[data-preset="{name}"]`. Keyframe steps are exempt.
+- `selector`: the first compound of each selector of a rule is `html` with `[data-design="{name}"]`; in `vc.preset`,
+  with `[data-preset="{name}"]`. The compound may hold more conditions on `html` (`.dark`, `:not()`, other attributes),
+  which only narrow it; the rest of the selector is not checked. Keyframe steps are exempt.
 - `syntax`: the rules are flat, as Sass writes them, and every block is closed.
 - `url`: `url()`, `src()` and the strings of image functions name a file of the store's asset library or a
   `data:image/` URL of `svg+xml`, `png`, `webp`, `gif` or `jpeg` without `#`.
-- `forbidden`: `expression(`, `behavior:`, `-moz-binding` and `javascript:` appear nowhere, comments included.
+- `forbidden`: `expression(`, `behavior:`, `-moz-binding` and `javascript:` appear nowhere, comments included, as a
+  name of their own; inside a longer name they are fine (`scroll-behavior:`).
 
 ### Publishing a design
 

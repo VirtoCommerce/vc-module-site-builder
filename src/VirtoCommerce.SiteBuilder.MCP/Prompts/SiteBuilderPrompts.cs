@@ -115,14 +115,16 @@ public static class SiteBuilderPrompts
             - designs/<theme>/index.scss: the entry, which imports the rest; design.json: "fonts", links to Google Fonts style sheets, if any;
               a font file of the asset library goes in an @font-face of the design instead.
             - designs/<theme>/_tokens.scss: the shape tokens; blocks/*.scss: how the blocks look; dark/*.scss: their dark values.
-            A file is at most 256 KB, the folder at most 2 MB.
+            A file is at most 256 KiB, the folder at most 2 MiB.
 
             The CSS the storefront builds from it must keep these rules, or the theme cannot be published:
             - Styles go in the layers theme, vc.design.app, vc.design.kit and vc.preset only; outside a layer only @charset and @keyframes.
               Inside a layer: @media, @supports, @container, @keyframes and @font-face.
-            - Every selector starts with html[data-design="<theme>"] (in vc.preset html[data-preset="<theme>"]); .dark may follow it for dark values.
+            - Every selector starts with html[data-design="<theme>"] (in vc.preset html[data-preset="<theme>"]). That first compound may hold more
+              conditions on html, such as .dark for dark values; only it is checked.
             - url(), image-set() and src name files of the store's asset library or data: images (svg+xml, png, webp, gif, jpeg) only.
-            - No expression(, behavior:, -moz-binding or javascript:, and at most 1 MB of CSS.
+            - No expression(, behavior:, -moz-binding or javascript:, comments included (inside a longer name, as scroll-behavior:, is fine),
+              and at most 1 MiB of CSS.
 
             1. Call get_theme_design{ArgumentClause(store_id)}. When the theme has no design, its example (sb-example) is the starting point:
                rename sb-example in its paths and its content to the new name. Use only the layers, blocks and tokens it lists: they are what the storefront takes.
