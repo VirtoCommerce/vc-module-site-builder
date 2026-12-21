@@ -653,7 +653,7 @@ not checked.
    CSS, the sources hash and its version.
 3. The designer saves a build that has no error and no violations (`PUT theme/css`). The server computes the hash of
    the sources it holds: a CSS built from other sources is refused with 409. It then checks the CSS (below) and keeps
-   it with `{ sourcesHash, builtWith, cssHash }`.
+   it, without a leading byte order mark, with `{ sourcesHash, builtWith, cssHash }`.
 
 The CSS is stale when it is missing or was built from other sources. Only the designer's preview builds it, so sources
 saved elsewhere, as by an agent, are built the next time the designer opens the theme.

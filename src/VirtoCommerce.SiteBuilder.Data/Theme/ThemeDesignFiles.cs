@@ -160,6 +160,10 @@ public static class ThemeDesignFiles
         return ComputeHash(text.ToString());
     }
 
+    /// <summary>The text without a leading byte order mark, which Sass may write and the storage reads back as the file's encoding, not as text.</summary>
+    public static string WithoutByteOrderMark(string content) =>
+        content != null && content.StartsWith(ByteOrderMark, StringComparison.Ordinal) ? content[1..] : content;
+
     public static string ComputeHash(string content) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content ?? string.Empty)));
 
     /// <summary>

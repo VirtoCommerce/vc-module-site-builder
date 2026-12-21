@@ -82,6 +82,8 @@ public class ThemeDesignService(
             throw new ThemeValidationException([.. requestErrors]);
         }
 
+        // kept with a byte order mark, the CSS would be read back without it and never match its hash
+        var css = ThemeDesignFiles.WithoutByteOrderMark(request.Css);
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         return await distributedLock.ExecuteAsync(
@@ -101,7 +103,7 @@ public class ThemeDesignService(
                         "The CSS was built from other sources than the theme holds now: build it again from the sources as they are.");
                 }
 
-                var errors = CreateCssValidator().Validate(request.Css, state.Name);
+                var errors = CreateCssValidator().Validate(css, state.Name);
                 if (errors.Count > 0)
                 {
                     throw new ThemeValidationException([.. errors]);
@@ -110,10 +112,10 @@ public class ThemeDesignService(
                 var build = AbstractTypeFactory<ThemeDesignBuild>.TryCreateInstance();
                 build.SourcesHash = state.SourcesHash;
                 build.BuiltWith = request.BuiltWith;
-                build.CssHash = ThemeDesignFiles.ComputeHash(request.Css);
+                build.CssHash = ThemeDesignFiles.ComputeHash(css);
 
                 lockToken.ThrowIfCancellationRequested();
-                await ThemeDesignState.WriteDraftAsync(storage, ThemeDesignFiles.BuildCssFile, request.Css);
+                await ThemeDesignState.WriteDraftAsync(storage, ThemeDesignFiles.BuildCssFile, css);
                 await ThemeDesignState.WriteDraftAsync(storage, ThemeDesignFiles.BuildInfoFile, ThemeDesignState.SerializeBuild(build));
 
                 return build;
@@ -144,7 +146,7 @@ public class ThemeDesignService(
     protected virtual IList<string> ValidateCssRequest(ThemeDesignCssSaveRequest request)
     {
         var errors = new List<string>();
-        if (string.IsNullOrEmpty(request.Css))
+        if (string.IsNullOrEmpty(ThemeDesignFiles.WithoutByteOrderMark(request.Css)))
         {
             errors.Add("css: empty.");
         }
