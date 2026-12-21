@@ -11,6 +11,9 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy) : ThemeContentReader, IThemeSnapshotBuilder
 {
     private const int SnapshotFormat = 1;
+
+    // a published design is a field older storefronts would ignore while dropping what replaces it, so it raises the format
+    private const int DesignSnapshotFormat = 2;
     private const int TemplateRulesVersion = 2;
     private const string MenuFieldType = "menu";
 
@@ -78,8 +81,36 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
         snapshot.CustomSections = GetCustomSections(source.CustomSections);
         snapshot.AssetsBaseUrl = customSectionUrlPolicy.GetAssetsBaseUrl();
         snapshot.Menus = GetMenus(catalog, snapshot.Header, snapshot.Footer);
+        snapshot.Design = GetDesign(source.Design);
+        if (snapshot.Design != null)
+        {
+            snapshot.Format = DesignSnapshotFormat;
+        }
 
         return snapshot;
+    }
+
+    /// <summary>The design the publication checked and gave an address; <c>null</c> for any other.</summary>
+    protected virtual ThemeSnapshotDesign GetDesign(ThemeDesignSource design)
+    {
+        if (design?.CssUrl == null || design.Build == null)
+        {
+            return null;
+        }
+
+        var preset = AbstractTypeFactory<ThemePalette>.TryCreateInstance();
+        preset.Light = ThemeDesignFiles.ReadPreset(design.Files, ThemeDesignFiles.GetLightPresetPath(design.Name));
+        preset.Dark = ThemeDesignFiles.ReadPreset(design.Files, ThemeDesignFiles.GetDarkPresetPath(design.Name));
+
+        var result = AbstractTypeFactory<ThemeSnapshotDesign>.TryCreateInstance();
+        result.Name = design.Name;
+        result.CssUrl = design.CssUrl;
+        result.SourcesHash = design.SourcesHash;
+        result.BuiltWith = design.Build.BuiltWith;
+        result.Fonts = ThemeDesignFiles.ReadFonts(design.Files, design.Name);
+        result.Preset = preset;
+
+        return result;
     }
 
     protected virtual IList<string> GetSnapshotLanguages(IList<string> languages, string defaultLanguage)

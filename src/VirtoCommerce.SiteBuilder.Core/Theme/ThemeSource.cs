@@ -38,4 +38,7 @@ public class ThemeSource
 
     /// <summary>The templates whose draft deletes them, by key: they are in <see cref="Drafts"/>, and not in <see cref="Templates"/>.</summary>
     public ISet<string> DeletedTemplates { get; set; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>The theme's design with its drafts, when the theme has one and drafts are read; its drafts are in <see cref="Drafts"/>.</summary>
+    public ThemeDesignSource Design { get; set; }
 }

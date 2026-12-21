@@ -118,6 +118,11 @@ public class SchemaCatalogService(IThemeStorageFactory themeStorageFactory) : IS
                 $"{ThemePaletteTokensValidator.MaxTokenLength} characters.", nameof(catalogJson));
         }
 
+        if (ThemeDesignFiles.GetCatalogThemeError(catalog[ThemeDesignFiles.CatalogThemeKey]) is { } themeError)
+        {
+            throw new ArgumentException($"The catalog's \"{ThemeDesignFiles.CatalogThemeKey}\" {themeError}.", nameof(catalogJson));
+        }
+
         if (FindLongLabeledSchema(catalog) is { } labeled)
         {
             throw new ArgumentException($"The catalog's schema \"{labeled.Name}\" has a key, a name or a label longer than {MaxLabelLength} characters.", nameof(catalogJson));
