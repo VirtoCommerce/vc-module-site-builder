@@ -137,9 +137,8 @@ public class ThemeDesignService(
         return css != null && string.Equals(ThemeDesignFiles.ComputeHash(css), cssHash, StringComparison.Ordinal) ? css : null;
     }
 
-    /// <summary>The checks of the sources, as <see cref="ThemeDesignFiles.Validate"/> with the store's asset library.</summary>
-    public virtual IList<string> ValidateSources(string name, IDictionary<string, string> files) =>
-        ThemeDesignFiles.Validate(name, files, urlPolicy.IsAssetUrl);
+    /// <summary>The checks of the sources, as <see cref="ThemeDesignFiles.Validate"/>.</summary>
+    public virtual IList<string> ValidateSources(string name, IDictionary<string, string> files) => ThemeDesignFiles.Validate(name, files);
 
     protected virtual ThemeCssValidator CreateCssValidator() => new(urlPolicy);
 

@@ -112,7 +112,8 @@ public static class SiteBuilderPrompts
 
             A design is one folder of sources in the storefront's format. Its name is "sb-" and lowercase letters, digits and hyphens, at most 40 characters:
             - assets/presets/<theme>.json and <theme>.dark.json: the light and dark colors; assets/presets/<theme>.scss: more preset styles, if any.
-            - designs/<theme>/index.scss: the entry, which imports the rest; design.json: "fonts", links to Google Fonts or asset library style sheets, if any.
+            - designs/<theme>/index.scss: the entry, which imports the rest; design.json: "fonts", links to Google Fonts style sheets, if any;
+              a font file of the asset library goes in an @font-face of the design instead.
             - designs/<theme>/_tokens.scss: the shape tokens; blocks/*.scss: how the blocks look; dark/*.scss: their dark values.
             A file is at most 256 KB, the folder at most 2 MB.
 

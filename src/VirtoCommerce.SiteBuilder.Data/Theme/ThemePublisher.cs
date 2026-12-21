@@ -705,7 +705,7 @@ public class ThemePublisher(
             return ["design: the server cannot check the theme's design here, so the publication would serve it unchecked"];
         }
 
-        var errors = ThemeDesignFiles.Validate(design.Name, design.Files, urlPolicy.IsAssetUrl).Select(x => $"design: {x}").ToList();
+        var errors = ThemeDesignFiles.Validate(design.Name, design.Files).Select(x => $"design: {x}").ToList();
         if (errors.Count > 0)
         {
             return errors;

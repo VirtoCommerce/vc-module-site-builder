@@ -191,8 +191,7 @@ public static class ThemeDesignFiles
     }
 
     /// <summary>The checks the sources of a design pass before they are saved, and again before they are published.</summary>
-    /// <param name="isAssetUrl">Whether a URL is of the store's asset library, which a font may be loaded from besides Google Fonts.</param>
-    public static IList<string> Validate(string name, IDictionary<string, string> files, Func<string, bool> isAssetUrl)
+    public static IList<string> Validate(string name, IDictionary<string, string> files)
     {
         var errors = new List<string>();
         if (!IsName(name))
@@ -261,7 +260,7 @@ public static class ThemeDesignFiles
 
         ValidatePreset(files, GetLightPresetPath(name), errors);
         ValidatePreset(files, GetDarkPresetPath(name), errors);
-        ValidateDesignFile(files, GetDesignFilePath(name), isAssetUrl, errors);
+        ValidateDesignFile(files, GetDesignFilePath(name), errors);
 
         return errors;
     }
@@ -309,22 +308,20 @@ public static class ThemeDesignFiles
         return null;
     }
 
-    /// <summary>A Google Fonts style sheet, or a file of the asset library.</summary>
-    public static bool IsFontUrl(string url, Func<string, bool> isAssetUrl)
+    /// <summary>
+    /// A Google Fonts style sheet. The storefront loads it as a style sheet, which no check of the design's CSS sees, so no other host is taken:
+    /// a font of the asset library is a file the design's CSS names in its @font-face, as the theme's styles name one.
+    /// </summary>
+    public static bool IsFontUrl(string url)
     {
         if (string.IsNullOrEmpty(url) || url.Any(char.IsControl) || url.Contains('\\'))
         {
             return false;
         }
 
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
-            string.Equals(uri.Host, GoogleFontsHost, StringComparison.OrdinalIgnoreCase) && uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo) &&
-            url.StartsWith($"https://{GoogleFontsHost}/", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return isAssetUrl != null && isAssetUrl(url);
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+               string.Equals(uri.Host, GoogleFontsHost, StringComparison.OrdinalIgnoreCase) && uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo) &&
+               url.StartsWith($"https://{GoogleFontsHost}/", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <returns>The UTF-8 size; -1 when the text cannot be written as UTF-8 (a lone surrogate).</returns>
@@ -363,7 +360,7 @@ public static class ThemeDesignFiles
         }
     }
 
-    private static void ValidateDesignFile(IDictionary<string, string> files, string path, Func<string, bool> isAssetUrl, List<string> errors)
+    private static void ValidateDesignFile(IDictionary<string, string> files, string path, List<string> errors)
     {
         if (!files.TryGetValue(path, out var content) || content == null)
         {
@@ -390,9 +387,10 @@ public static class ThemeDesignFiles
 
         foreach (var font in list)
         {
-            if (font is not JValue { Type: JTokenType.String } value || !IsFontUrl((string)value, isAssetUrl))
+            if (font is not JValue { Type: JTokenType.String } value || !IsFontUrl((string)value))
             {
-                errors.Add($"{path}: the font {font.ToString(Formatting.None)} is neither a https://{GoogleFontsHost}/ URL nor a file of the asset library.");
+                errors.Add($"{path}: the font {font.ToString(Formatting.None)} is not a https://{GoogleFontsHost}/ URL; " +
+                           "a font of the asset library goes in an @font-face of the design.");
             }
         }
     }

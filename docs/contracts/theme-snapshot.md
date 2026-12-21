@@ -627,7 +627,7 @@ Paths are relative to the design's folder, as the storefront keeps its own desig
 | `assets/presets/{name}.json`, `assets/presets/{name}.dark.json` | the light and the dark colors, `{ token: color }` as the storefront's presets; both required |
 | `assets/presets/{name}.scss` | the preset's styles, compiled into the layer `vc.preset`; optional |
 | `designs/{name}/index.scss` | the design's entry; required |
-| `designs/{name}/design.json` | `{ "fonts": string[] }`, the style sheets of its fonts: `https://fonts.googleapis.com/` URLs or files of the store's asset library; optional |
+| `designs/{name}/design.json` | `{ "fonts": string[] }`, the style sheets of its fonts: `https://fonts.googleapis.com/` URLs only, as no check sees a style sheet; a font file of the store's asset library goes in an `@font-face` of the design; optional |
 | `designs/{name}/_tokens.scss` | the shape tokens |
 | `designs/{name}/blocks/*.scss`, `designs/{name}/dark/*.scss` | the looks of the blocks and their dark values |
 
