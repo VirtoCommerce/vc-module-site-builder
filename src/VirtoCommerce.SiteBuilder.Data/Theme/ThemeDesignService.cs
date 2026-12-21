@@ -1,5 +1,8 @@
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.Platform.Core.Caching;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.StoreModule.Core.Services;
@@ -15,7 +18,9 @@ public class ThemeDesignService(
     IThemeStorageFactory themeStorageFactory,
     IDistributedLock distributedLock,
     IStoreService storeService,
-    CustomSectionUrlPolicy urlPolicy) : IThemeDesignService
+    CustomSectionUrlPolicy urlPolicy,
+    IPlatformMemoryCache platformMemoryCache,
+    IOptions<ThemeSnapshotOptions> options) : IThemeDesignService
 {
     public virtual async Task<ThemeDesignSources> GetSourcesAsync(string storeId, CancellationToken cancellationToken = default)
     {
@@ -130,11 +135,40 @@ public class ThemeDesignService(
             return null;
         }
 
+        // anonymous, and every public snapshot names it: the file is read and its hash checked once, not on each request
+        var cacheKey = CacheKey.With(GetType(), nameof(GetPublishedCssAsync), storeId, cssHash);
+        return await platformMemoryCache.GetOrCreateExclusiveAsync(cacheKey, async cacheOptions =>
+        {
+            var css = await GetPublishedCssNoCacheAsync(storeId, cssHash, cancellationToken);
+            ConfigureCssCache(cacheOptions, storeId, css != null);
+            return css;
+        });
+    }
+
+    protected virtual async Task<string> GetPublishedCssNoCacheAsync(string storeId, string cssHash, CancellationToken cancellationToken)
+    {
         var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
         var css = await storage.ReadAsync(ThemeDesignFiles.GetPublishedCssFile(cssHash));
 
         // a file named by its content's hash is that content, or it is not served
         return css != null && string.Equals(ThemeDesignFiles.ComputeHash(css), cssHash, StringComparison.Ordinal) ? css : null;
+    }
+
+    /// <summary>
+    /// Kept as the snapshot is: a publication resets it, and another node, which may not hear of that, drops it after the snapshot's lifetime.
+    /// A file not found is not kept, so made-up hashes fill no cache.
+    /// </summary>
+    protected virtual void ConfigureCssCache(MemoryCacheEntryOptions cacheOptions, string storeId, bool found)
+    {
+        // the cache takes only a positive lifetime: one tick turns it off in effect
+        var lifetime = found && options.Value.CacheAbsoluteExpiration > TimeSpan.Zero ? options.Value.CacheAbsoluteExpiration : TimeSpan.FromTicks(1);
+        cacheOptions.SlidingExpiration = null;
+        if (cacheOptions.AbsoluteExpirationRelativeToNow is not { } configured || configured > lifetime)
+        {
+            cacheOptions.AbsoluteExpirationRelativeToNow = lifetime;
+        }
+
+        cacheOptions.AddExpirationToken(ThemeSnapshotCacheRegion.CreateChangeTokenForKey(storeId));
     }
 
     /// <summary>The checks of the sources, as <see cref="ThemeDesignFiles.Validate"/>.</summary>
