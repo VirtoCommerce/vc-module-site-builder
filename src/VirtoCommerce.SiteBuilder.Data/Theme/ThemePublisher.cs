@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using VirtoCommerce.AssetsModule.Core.Services;
 using VirtoCommerce.ContentModule.Core;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Events;
@@ -40,7 +41,8 @@ public class ThemePublisher(
     IThemePaletteService themePaletteService,
     ICustomSectionValidator customSectionValidator,
     IThemeTemplatePageReferenceService templatePageReferenceService,
-    Func<CustomSectionUrlPolicy> urlPolicyFactory = null) : IThemePublisher
+    Func<CustomSectionUrlPolicy> urlPolicyFactory = null,
+    IFileExtensionService fileExtensionService = null) : IThemePublisher
 {
     private const string PaletteTokensKey = "paletteTokens";
 
@@ -195,6 +197,9 @@ public class ThemePublisher(
         var defaultLanguage = store.GetThemeDefaultLanguage();
         var publication = await storage.GetNextPublicationAsync();
         var snapshots = themeSnapshotBuilder.Build(source, catalog, catalogHash, languages, defaultLanguage, publication, DateTime.UtcNow);
+
+        // a file the platform refuses would fail the publication halfway
+        await CheckFileExtensionsAsync(source);
 
         // named by its content, an intact file of a CSS published before is this CSS: no publication ever changes it
         await WritePublishedCssAsync(storage, source.Design, cancellationToken);
@@ -673,6 +678,12 @@ public class ThemePublisher(
             source.Drafts[file] = draft;
         }
 
+        // sources a write cut short are not published, nor taken for the deletion of the design: they are saved again
+        foreach (var file in state.DamagedFiles.Where(x => x == ThemeDesignFiles.SourcesFile))
+        {
+            source.InvalidFiles.Add(file);
+        }
+
         if (!state.HasDesign)
         {
             return;
@@ -722,7 +733,7 @@ public class ThemePublisher(
             return [$"design: the theme's CSS was built from other sources: {ThemeDesignFiles.OpenDesignerHint} to build it again"];
         }
 
-        errors.AddRange(new ThemeCssValidator(urlPolicy).Validate(design.Css, design.Name).Select(x => $"{ThemeDesignFiles.BuildCssFile}: {x}"));
+        errors.AddRange(new ThemeCssValidator(urlPolicy).Validate(design.Css, design.Name).Select(x => $"design: the theme's CSS: {x}"));
 
         var frontendVersion = GetFrontendVersion(catalog);
         if (frontendVersion == null)
@@ -757,11 +768,24 @@ public class ThemePublisher(
         cancellationToken.ThrowIfCancellationRequested();
 
         // a file a failed write cut short is written again: the endpoint serves it only when its content has its hash
-        var published = await storage.ReadAsync(file);
+        var published = ThemeDesignState.ReadPublishedCss(await storage.ReadAsync(file));
         if (published == null || !string.Equals(ThemeDesignFiles.ComputeHash(published), design.Build.CssHash, StringComparison.Ordinal))
         {
-            await storage.WriteAsync(file, design.Css);
+            await ThemeFileExtensions.WriteAsync(storage, file, ThemeDesignState.SerializePublishedCss(design.Css));
         }
+    }
+
+    /// <summary>Every file the publication puts live, and the design's published CSS, must be of a type the platform stores.</summary>
+    /// <exception cref="ThemeValidationException">The platform refuses a file.</exception>
+    protected virtual Task CheckFileExtensionsAsync(ThemeSource source)
+    {
+        var files = source.Drafts.Where(x => !IsDeletion(x.Key, x.Value)).Select(x => x.Key).ToList();
+        if (source.Design?.CssUrl != null)
+        {
+            files.Add(ThemeDesignFiles.GetPublishedCssFile(source.Design.Build.CssHash));
+        }
+
+        return ThemeFileExtensions.CheckAsync(fileExtensionService, files);
     }
 
     /// <summary>A draft that deletes its live file: a template's, or a file of the design's.</summary>
@@ -922,7 +946,7 @@ public class ThemePublisher(
             }
             else
             {
-                await storage.WriteAsync(file, content);
+                await ThemeFileExtensions.WriteAsync(storage, file, content);
             }
         }
     }

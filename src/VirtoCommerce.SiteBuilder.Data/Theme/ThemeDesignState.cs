@@ -1,4 +1,5 @@
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.Platform.Core.Common;
@@ -6,26 +7,36 @@ using VirtoCommerce.Platform.Core.Common;
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
-/// The design of a theme as its storage holds it, read file by file: each file of <see cref="ThemeDesignFiles.SourcesFolder"/> and
-/// <see cref="ThemeDesignFiles.BuildFolder"/> is live, and its draft, the "-draft" sibling, replaces it until a publication puts it live; a
-/// draft that is <see cref="ThemeTemplateDeletion.Tombstone"/> deletes it.
+/// The design of a theme as its storage holds it, in two files: <see cref="ThemeDesignFiles.SourcesFile"/>, the whole folder, and
+/// <see cref="ThemeDesignFiles.BuildFile"/>, the CSS built from it. Each is live, and its draft, the "-draft" sibling, replaces it until a
+/// publication puts it live; a draft that is <see cref="ThemeTemplateDeletion.Tombstone"/> deletes it. A file that is not the JSON it should
+/// be, as a write cut short leaves it, reads as none: the sources are saved, or the CSS built, again.
 /// </summary>
 public sealed class ThemeDesignState
 {
+    private const string NameKey = "name";
+    private const string FilesKey = "files";
+    private const string CssKey = "css";
+
     private static readonly JsonSerializerSettings SerializerSettings = new()
     {
         ContractResolver = new DefaultContractResolver { NamingStrategy = new CamelCaseNamingStrategy() },
         NullValueHandling = NullValueHandling.Ignore,
+        // a version that looks like a date stays the text it is
+        DateParseHandling = DateParseHandling.None,
     };
 
     /// <summary>The design's name; null without a design.</summary>
     public string Name { get; private set; }
 
-    /// <summary>The sources as the designer edits them, by their path in the design's folder: the drafts over the live files, the deleted left out.</summary>
+    /// <summary>The sources as the designer edits them, by their path in the design's folder: the draft over the live folder.</summary>
     public IDictionary<string, string> Files { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>Each draft of the design, deletions included, by the path in the theme folder of the live file it replaces.</summary>
     public IDictionary<string, string> Drafts { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The design's files read that are not what they should be, by their path in the theme folder.</summary>
+    public IList<string> DamagedFiles { get; } = new List<string>();
 
     /// <summary>The CSS built from the sources, its draft over the live file; null before the designer builds it.</summary>
     public string Css { get; private set; }
@@ -48,17 +59,8 @@ public sealed class ThemeDesignState
         ArgumentNullException.ThrowIfNull(storage);
 
         var result = new ThemeDesignState();
-        foreach (var path in await ListSourcesAsync(storage))
-        {
-            if (await result.ReadFileAsync(storage, ThemeDesignFiles.GetStoragePath(path), includeDrafts) is { } content)
-            {
-                result.Files[path] = content;
-            }
-        }
-
-        result.Name = ThemeDesignFiles.GetName(result.Files.Keys);
-        result.Css = await result.ReadFileAsync(storage, ThemeDesignFiles.BuildCssFile, includeDrafts);
-        result.Build = ParseBuild(await result.ReadFileAsync(storage, ThemeDesignFiles.BuildInfoFile, includeDrafts));
+        result.ReadSources(await result.ReadFileAsync(storage, ThemeDesignFiles.SourcesFile, includeDrafts));
+        result.ReadBuild(await result.ReadFileAsync(storage, ThemeDesignFiles.BuildFile, includeDrafts));
 
         return result;
     }
@@ -68,6 +70,7 @@ public sealed class ThemeDesignState
     /// there is neither.
     /// </summary>
     /// <returns>Whether the draft changed.</returns>
+    /// <exception cref="ThemeValidationException">The storage refused the file.</exception>
     public static async Task<bool> WriteDraftAsync(IThemeStorage storage, string file, string content)
     {
         var draftFile = storage.GetDraftPath(file);
@@ -95,7 +98,7 @@ public sealed class ThemeDesignState
         }
         else
         {
-            await storage.WriteAsync(draftFile, expected);
+            await ThemeFileExtensions.WriteAsync(storage, draftFile, expected);
         }
 
         return true;
@@ -106,12 +109,8 @@ public sealed class ThemeDesignState
     {
         ArgumentNullException.ThrowIfNull(storage);
 
-        var files = (await ListSourcesAsync(storage))
-            .Select(ThemeDesignFiles.GetStoragePath)
-            .Concat([ThemeDesignFiles.BuildCssFile, ThemeDesignFiles.BuildInfoFile]);
-
         var result = new List<string>();
-        foreach (var file in files)
+        foreach (var file in new[] { ThemeDesignFiles.SourcesFile, ThemeDesignFiles.BuildFile })
         {
             if (await storage.ExistsAsync(storage.GetDraftPath(file)))
             {
@@ -122,44 +121,43 @@ public sealed class ThemeDesignState
         return result;
     }
 
-    public static string SerializeBuild(ThemeDesignBuild build) => JsonConvert.SerializeObject(build, SerializerSettings);
+    /// <summary>The content of <see cref="ThemeDesignFiles.SourcesFile"/>: the files in the ordinal order of their paths, so the same folder is the same text.</summary>
+    public static string SerializeSources(string name, IDictionary<string, string> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+
+        var content = new JObject
+        {
+            [NameKey] = name,
+            [FilesKey] = new JObject(files.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => new JProperty(x.Key, x.Value))),
+        };
+
+        return content.ToString(Formatting.None);
+    }
+
+    /// <summary>The content of <see cref="ThemeDesignFiles.BuildFile"/>: the CSS with what it was built from.</summary>
+    public static string SerializeBuild(string css, ThemeDesignBuild build)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        var content = JObject.FromObject(build, JsonSerializer.Create(SerializerSettings));
+        content.AddFirst(new JProperty(CssKey, css));
+
+        return content.ToString(Formatting.None);
+    }
+
+    /// <summary>The content of a file of <see cref="ThemeDesignFiles.PublishedFolder"/>.</summary>
+    public static string SerializePublishedCss(string css) => new JObject { [CssKey] = css }.ToString(Formatting.None);
+
+    /// <summary>The CSS of a file of <see cref="ThemeDesignFiles.PublishedFolder"/>; null for none, or one that is not what it should be.</summary>
+    public static string ReadPublishedCss(string content) => ParseObject(content) is { } published ? ThemeJson.GetString(published, CssKey) : null;
 
     /// <summary>A design file's draft that deletes it: the publication removes the live file.</summary>
     public static bool IsDeletion(string file, string content) =>
         ThemeDesignFiles.IsDesignFile(file) && ThemeTemplateDeletion.IsTombstone(content);
 
-    /// <summary>The sources the folder holds, live or as a draft, by their path in the design's folder; of every design the presets name.</summary>
-    private static async Task<IList<string>> ListSourcesAsync(IThemeStorage storage)
-    {
-        var presets = await storage.ListFilesAsync(ThemeDesignFiles.GetStoragePath(ThemeDesignFiles.PresetsFolder));
-        var names = presets
-            .Select(x => ThemeDesignFiles.GetPresetName(storage.GetLivePath(x)))
-            .Where(x => x != null)
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal)
-            .ToList();
-
-        var paths = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in names)
-        {
-            foreach (var folder in ThemeDesignFiles.GetSourceFolders(name))
-            {
-                foreach (var fileName in await storage.ListFilesAsync(ThemeDesignFiles.GetStoragePath(folder)))
-                {
-                    var path = $"{folder}/{storage.GetLivePath(fileName)}";
-                    if (ThemeDesignFiles.IsSourcePath(name, path))
-                    {
-                        paths.Add(path);
-                    }
-                }
-            }
-        }
-
-        return paths.ToList();
-    }
-
-    // the draft, when drafts are read and there is one, else the live file; null for none or a deletion
-    private async Task<string> ReadFileAsync(IThemeStorage storage, string file, bool includeDrafts)
+    // the draft, when drafts are read and there is one, else the live file; null for none, a deletion or a file that is not a JSON object
+    private async Task<JObject> ReadFileAsync(IThemeStorage storage, string file, bool includeDrafts)
     {
         var draft = includeDrafts ? await storage.ReadAsync(storage.GetDraftPath(file)) : null;
         if (draft != null)
@@ -168,25 +166,81 @@ public sealed class ThemeDesignState
         }
 
         var content = draft ?? await storage.ReadAsync(file);
-
-        return ThemeTemplateDeletion.IsTombstone(content) ? null : content;
-    }
-
-    private static ThemeDesignBuild ParseBuild(string content)
-    {
-        if (content == null)
+        if (content == null || ThemeTemplateDeletion.IsTombstone(content))
         {
             return null;
         }
 
+        var result = ParseObject(content);
+        if (result == null)
+        {
+            DamagedFiles.Add(file);
+        }
+
+        return result;
+    }
+
+    private void ReadSources(JObject sources)
+    {
+        if (sources == null)
+        {
+            return;
+        }
+
+        if (sources[FilesKey] is not JObject files || files.Properties().Any(x => x.Value.Type != JTokenType.String))
+        {
+            DamagedFiles.Add(ThemeDesignFiles.SourcesFile);
+            return;
+        }
+
+        Name = ThemeJson.GetString(sources, NameKey);
+        foreach (var file in files.Properties())
+        {
+            Files[file.Name] = (string)file.Value;
+        }
+
+        if (Files.Count == 0)
+        {
+            Name = null;
+        }
+    }
+
+    private void ReadBuild(JObject build)
+    {
+        if (build == null)
+        {
+            return;
+        }
+
+        var css = ThemeJson.GetString(build, CssKey);
+        var result = AbstractTypeFactory<ThemeDesignBuild>.TryCreateInstance();
         try
         {
-            var result = AbstractTypeFactory<ThemeDesignBuild>.TryCreateInstance();
-            JsonConvert.PopulateObject(content, result, SerializerSettings);
-
-            return result;
+            using var reader = build.CreateReader();
+            JsonSerializer.Create(SerializerSettings).Populate(reader, result);
         }
         catch (JsonException)
+        {
+            css = null;
+        }
+
+        if (css == null)
+        {
+            DamagedFiles.Add(ThemeDesignFiles.BuildFile);
+            return;
+        }
+
+        Css = css;
+        Build = result;
+    }
+
+    private static JObject ParseObject(string content)
+    {
+        try
+        {
+            return content == null ? null : ThemeJson.Parse(content) as JObject;
+        }
+        catch (JsonReaderException)
         {
             return null;
         }

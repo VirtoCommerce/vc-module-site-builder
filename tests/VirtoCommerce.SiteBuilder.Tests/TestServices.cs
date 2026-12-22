@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using VirtoCommerce.AssetsModule.Core.Assets;
+using VirtoCommerce.AssetsModule.Core.Services;
 using VirtoCommerce.ContentModule.Core.Services;
 using VirtoCommerce.CustomerModule.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.GitContent;
@@ -106,6 +107,16 @@ internal static class TestServices
 
     public static CustomSectionUrlPolicy CustomSectionUrlPolicy(string assetsUrl = AssetsUrl) =>
         new(new AssetUrls(assetsUrl), NullLogger<CustomSectionUrlPolicy>.Instance);
+
+    /// <summary>The platform's file extension whitelist: no extensions allow every file, as an empty whitelist does.</summary>
+    public static IFileExtensionService FileExtensions(params string[] allowed)
+    {
+        var service = new Mock<IFileExtensionService>();
+        service.Setup(x => x.IsExtensionAllowedAsync(It.IsAny<string>()))
+            .ReturnsAsync((string path) => allowed.Length == 0 || allowed.Contains(System.IO.Path.GetExtension(path), StringComparer.OrdinalIgnoreCase));
+
+        return service.Object;
+    }
 
     public static ThemeStorageMigration ThemeMigration() => new(new InProcessDistributedLock(), NullLogger<ThemeStorageMigration>.Instance);
 

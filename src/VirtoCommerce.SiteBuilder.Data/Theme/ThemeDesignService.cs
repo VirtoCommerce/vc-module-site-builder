@@ -1,5 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using VirtoCommerce.AssetsModule.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.Platform.Core.Caching;
@@ -12,15 +15,20 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 /// <summary>
 /// The design of a store's theme (<see cref="ThemeDesignFiles"/>): its sources, which the designer and the AI tools edit, and the CSS the
 /// storefront's preview builds from them. The server cannot build the CSS, so it checks what it is sent: the sources by their shape, the CSS by
-/// <see cref="ThemeCssValidator"/>, and that the CSS was built from the sources it holds.
+/// <see cref="ThemeCssValidator"/>, and that the CSS was built from the sources it holds. A save writes one file of
+/// <see cref="ThemeDesignState"/>, the deletion of a design two.
 /// </summary>
+[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
+    Justification = "The services come from dependency injection; a parameter object would only hide them and change the constructor that subclasses call.")]
 public class ThemeDesignService(
     IThemeStorageFactory themeStorageFactory,
     IDistributedLock distributedLock,
     IStoreService storeService,
     CustomSectionUrlPolicy urlPolicy,
     IPlatformMemoryCache platformMemoryCache,
-    IOptions<ThemeSnapshotOptions> options) : IThemeDesignService
+    IOptions<ThemeSnapshotOptions> options,
+    IFileExtensionService fileExtensionService,
+    ILogger<ThemeDesignService> logger) : IThemeDesignService
 {
     public virtual async Task<ThemeDesignSources> GetSourcesAsync(string storeId, CancellationToken cancellationToken = default)
     {
@@ -58,19 +66,11 @@ public class ThemeDesignService(
                         "The theme's sources were saved by someone else since they were read: read them again and apply the changes to them.");
                 }
 
-                var saved = new Dictionary<string, string>(files, StringComparer.Ordinal);
-                foreach (var path in state.Files.Keys.Union(saved.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
-                {
-                    lockToken.ThrowIfCancellationRequested();
-                    await ThemeDesignState.WriteDraftAsync(storage, ThemeDesignFiles.GetStoragePath(path), saved.GetValueOrDefault(path));
-                }
-
-                if (saved.Count == 0)
-                {
-                    // without a design its CSS is of nothing
-                    await ThemeDesignState.WriteDraftAsync(storage, ThemeDesignFiles.BuildCssFile, null);
-                    await ThemeDesignState.WriteDraftAsync(storage, ThemeDesignFiles.BuildInfoFile, null);
-                }
+                // the whole folder is one file, so a save is one write; without a design its CSS is of nothing
+                (string File, string Content)[] drafts = files.Count > 0
+                    ? [(ThemeDesignFiles.SourcesFile, ThemeDesignState.SerializeSources(request.Theme, files))]
+                    : [(ThemeDesignFiles.SourcesFile, null), (ThemeDesignFiles.BuildFile, null)];
+                await WriteDraftsAsync(storeId, storage, drafts, lockToken, cancellationToken);
 
                 return ToSources(await ThemeDesignState.ReadAsync(storage, includeDrafts: true));
             },
@@ -119,9 +119,8 @@ public class ThemeDesignService(
                 build.BuiltWith = request.BuiltWith;
                 build.CssHash = ThemeDesignFiles.ComputeHash(css);
 
-                lockToken.ThrowIfCancellationRequested();
-                await ThemeDesignState.WriteDraftAsync(storage, ThemeDesignFiles.BuildCssFile, css);
-                await ThemeDesignState.WriteDraftAsync(storage, ThemeDesignFiles.BuildInfoFile, ThemeDesignState.SerializeBuild(build));
+                await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.BuildFile, ThemeDesignState.SerializeBuild(css, build))], lockToken,
+                    cancellationToken);
 
                 return build;
             },
@@ -148,7 +147,7 @@ public class ThemeDesignService(
     protected virtual async Task<string> GetPublishedCssNoCacheAsync(string storeId, string cssHash, CancellationToken cancellationToken)
     {
         var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
-        var css = await storage.ReadAsync(ThemeDesignFiles.GetPublishedCssFile(cssHash));
+        var css = ThemeDesignState.ReadPublishedCss(await storage.ReadAsync(ThemeDesignFiles.GetPublishedCssFile(cssHash)));
 
         // a file named by its content's hash is that content, or it is not served
         return css != null && string.Equals(ThemeDesignFiles.ComputeHash(css), cssHash, StringComparison.Ordinal) ? css : null;
@@ -169,6 +168,64 @@ public class ThemeDesignService(
         }
 
         cacheOptions.AddExpirationToken(ThemeSnapshotCacheRegion.CreateChangeTokenForKey(storeId));
+    }
+
+    /// <summary>
+    /// Writes the drafts of design files, each as <see cref="ThemeDesignState.WriteDraftAsync"/> does, once the platform's whitelist allows
+    /// every one; a failure puts back the drafts written before it.
+    /// </summary>
+    /// <param name="cancellationToken">Cancelled when the theme lock is lost: another server may hold it, so nothing more is written.</param>
+    /// <param name="requestToken">The request's own token: cancelled with it the lock is still held, so the drafts go back.</param>
+    /// <exception cref="ThemeValidationException">The platform refuses a file.</exception>
+    protected virtual async Task WriteDraftsAsync(string storeId, IThemeStorage storage, IList<(string File, string Content)> drafts,
+        CancellationToken cancellationToken, CancellationToken requestToken)
+    {
+        await ThemeFileExtensions.CheckAsync(fileExtensionService, drafts.Select(x => storage.GetDraftPath(x.File)));
+
+        var previousDrafts = new List<(string File, string Content)>();
+        try
+        {
+            foreach (var (file, content) in drafts)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var draftFile = storage.GetDraftPath(file);
+                previousDrafts.Add((draftFile, await storage.ReadAsync(draftFile)));
+                await ThemeDesignState.WriteDraftAsync(storage, file, content);
+            }
+        }
+        catch
+        {
+            // with the lock lost the drafts may be another server's by now
+            if (!ThemeStorage.IsLockLost(cancellationToken, requestToken))
+            {
+                await RestoreDraftsAsync(storeId, storage, previousDrafts);
+            }
+
+            throw;
+        }
+    }
+
+    protected virtual async Task RestoreDraftsAsync(string storeId, IThemeStorage storage, IList<(string File, string Content)> drafts)
+    {
+        foreach (var (file, content) in drafts.Reverse())
+        {
+            try
+            {
+                if (content == null)
+                {
+                    await storage.RemoveAsync([file]);
+                }
+                else
+                {
+                    await storage.WriteAsync(file, content);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Could not put back the draft {File} of theme {Theme} (store {StoreId}) after a failed save of its design.",
+                    file, storage.ThemeName, storeId);
+            }
+        }
     }
 
     /// <summary>The checks of the sources, as <see cref="ThemeDesignFiles.Validate"/>.</summary>

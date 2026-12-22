@@ -146,7 +146,7 @@ public class ThemeDesignTools(
         }
         catch (ThemeValidationException ex)
         {
-            throw new McpException($"The design of store '{store_id}' was not saved: {string.Join("; ", ex.Errors)}. Fix the files and dry-run again.");
+            throw new McpException($"The design of store '{store_id}' was not saved: {string.Join("; ", ex.Errors)}. Do what each error says, then dry-run again.");
         }
         catch (SiteBuilderContentConflictException ex)
         {

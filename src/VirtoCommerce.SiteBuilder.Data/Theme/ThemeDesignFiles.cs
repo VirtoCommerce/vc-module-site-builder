@@ -7,16 +7,20 @@ using Newtonsoft.Json.Linq;
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
-/// The theme's design, kept as the storefront keeps its own designs: a folder of sources the storefront's preview compiles into one CSS file.
-/// The builder keeps the sources, the CSS built from them and the CSS it published under <see cref="ThemeStorage.DesignFolder"/>; a source's
-/// path is its path in the folder, as "designs/sb-acme/index.scss".
+/// The theme's design, kept as the storefront keeps its own designs: a folder of sources the storefront's preview compiles into one CSS file;
+/// a source's path is its path in the folder, as "designs/sb-acme/index.scss". The builder keeps it under <see cref="ThemeStorage.DesignFolder"/>
+/// in JSON files only, the one type a platform's file extension whitelist is set up for: the whole folder in <see cref="SourcesFile"/>, the CSS
+/// built from it in <see cref="BuildFile"/>, and each CSS it published in <see cref="PublishedFolder"/>.
 /// </summary>
 public static class ThemeDesignFiles
 {
-    public const string SourcesFolder = ThemeStorage.DesignFolder + "/sources";
-    public const string BuildFolder = ThemeStorage.DesignFolder + "/build";
-    public const string BuildCssFile = BuildFolder + "/theme.css";
-    public const string BuildInfoFile = BuildFolder + "/theme.json";
+    /// <summary>The folder: <c>{ "name": "sb-acme", "files": { "&lt;path&gt;": "&lt;content&gt;" } }</c>.</summary>
+    public const string SourcesFile = ThemeStorage.DesignFolder + "/sources.json";
+
+    /// <summary>The CSS built from the folder: <c>{ "css", "sourcesHash", "cssHash", "builtWith" }</c>.</summary>
+    public const string BuildFile = ThemeStorage.DesignFolder + "/build.json";
+
+    /// <summary>Each CSS a publication put live, as <c>{ "css" }</c>, in a file named by its hash.</summary>
     public const string PublishedFolder = ThemeStorage.DesignFolder + "/published";
 
     public const string PresetsFolder = "assets/presets";
@@ -62,9 +66,6 @@ public static class ThemeDesignFiles
     private static readonly Regex StoreIdPattern = new("\\A[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\\z", RegexOptions.None, RegexTimeout);
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-
-    // the longest first: "sb-acme.dark.json" also ends with ".json"
-    private static readonly string[] PresetExtensions = [".dark.json", ".json", ".scss"];
 
     /// <summary>The name of a theme's design: "sb-" keeps it apart from the designs the storefront ships.</summary>
     public static bool IsName(string name) =>
@@ -112,38 +113,11 @@ public static class ThemeDesignFiles
 
     public static string GetDesignFilePath(string name) => $"{DesignsFolder}/{name}/{DesignFile}";
 
-    /// <summary>The folders the files of <paramref name="name"/> are in, inside <see cref="SourcesFolder"/>.</summary>
-    public static IEnumerable<string> GetSourceFolders(string name) =>
-    [
-        PresetsFolder,
-        $"{DesignsFolder}/{name}",
-        $"{DesignsFolder}/{name}/{BlocksFolder}",
-        $"{DesignsFolder}/{name}/{DarkFolder}",
-    ];
-
-    /// <summary>Where a source is kept, by its path in the theme folder.</summary>
-    public static string GetStoragePath(string sourcePath) => $"{SourcesFolder}/{sourcePath}";
-
-    public static string GetPublishedCssFile(string cssHash) => $"{PublishedFolder}/{cssHash}.css";
+    public static string GetPublishedCssFile(string cssHash) => $"{PublishedFolder}/{cssHash}.json";
 
     /// <summary>A file of <see cref="ThemeStorage.DesignFolder"/>, by its path in the theme folder: the publication puts its draft live.</summary>
     public static bool IsDesignFile(string file) =>
         file != null && file.StartsWith(ThemeStorage.DesignFolder + "/", StringComparison.Ordinal);
-
-    /// <summary>The name a preset file of the folder is for, as "sb-acme" of "sb-acme.dark.json"; <c>null</c> for another file.</summary>
-    public static string GetPresetName(string fileName)
-    {
-        foreach (var extension in PresetExtensions)
-        {
-            if (fileName != null && fileName.EndsWith(extension, StringComparison.Ordinal))
-            {
-                var name = fileName[..^extension.Length];
-                return IsName(name) ? name : null;
-            }
-        }
-
-        return null;
-    }
 
     /// <summary>
     /// The sources hash the storefront's preview sends with the CSS it built: SHA-256, in lowercase hex, of the UTF-8 bytes of each file's
