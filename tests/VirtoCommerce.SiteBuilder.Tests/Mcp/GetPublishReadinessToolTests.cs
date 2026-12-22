@@ -224,7 +224,8 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         var readiness = await CheckAsync(Reader(), new { theme = true, store_id = StoreA });
 
         var finding = Assert.Single(readiness.Findings, x => x.Id == "nothing-to-publish");
-        Assert.Contains("create_section_type and change_section_type", finding.Fix, StringComparison.Ordinal);
+        Assert.Contains("edit_theme_draft, edit_theme_design, edit_template, edit_template_rules, create_section_type and change_section_type",
+            finding.Fix, StringComparison.Ordinal);
     }
 
     [Fact]

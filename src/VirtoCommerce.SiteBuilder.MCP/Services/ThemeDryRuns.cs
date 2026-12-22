@@ -68,8 +68,8 @@ public class ThemeDryRuns(
         if (readiness.Parts.Count == 0)
         {
             readiness.Findings.Add(Info("nothing-to-publish", "The theme has no drafts: a publication would put out the live files again.",
-                $"Store '{storeId}' has no theme drafts.", "Nothing to do; edit_theme_draft, edit_template, edit_template_rules, create_section_type and " +
-                "change_section_type make drafts.", "theme"));
+                $"Store '{storeId}' has no theme drafts.", "Nothing to do; edit_theme_draft, edit_theme_design, edit_template, edit_template_rules, " +
+                "create_section_type and change_section_type make drafts.", "theme"));
         }
     }
 
