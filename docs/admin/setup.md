@@ -17,7 +17,7 @@ Install Site Builder on a Virto Commerce platform, connect it to the storefront,
 1. In the back office, open **Modules** and install **Site Builder**.
 1. Restart the platform.
 1. Open **Settings › Platform › Security › File extensions whitelist**. If it is empty, skip this step. If it lists any extension, add:
-    * `.json-draft`. Site Builder saves theme drafts in such files, so every theme draft save fails without it.
+    * `.json-draft`. Site Builder saves theme drafts in such files, the theme design's included, so every theme draft save fails without it.
     * The image and font extensions the store uploads to the asset library, out of `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.ico`, `.woff2`, `.woff`, `.ttf` and `.otf`. Uploads of the extensions you leave out are refused, theme font files included.
 
 ## Set up the preview

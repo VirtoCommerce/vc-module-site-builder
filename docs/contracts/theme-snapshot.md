@@ -33,14 +33,17 @@ publication.
 | `snapshots/{publication}/publication.json` | the publication's record, `{ "defaultLanguage": "en-US" }`: the store default language it was written with |
 | `snapshots/current.json` | the pointer to the current publication: `{ "publication": 12 }` |
 | `catalogs/{hash}.json`, `catalogs/current.json` | the storefront schema catalogs, by hash, and the latest one's hash |
-| `design/sources/{path}` | the sources of the theme's [design](#design), by their path in the design's folder |
-| `design/build/theme.css`, `design/build/theme.json` | the CSS the designer's preview built from the sources, and `{ sourcesHash, builtWith, cssHash }`: what it was built from and with |
-| `design/published/{hash}.css` | a published design's CSS, named by the SHA-256 of its content, never changed after it is written |
+| `design/sources.json` | the sources of the theme's [design](#design), all in one file: `{ "name": "sb-acme", "files": { "{path}": "{content}" } }`, each by its path in the design's folder |
+| `design/build.json` | the CSS the designer's preview built from the sources, and what it was built from and with: `{ css, sourcesHash, cssHash, builtWith }` |
+| `design/published/{hash}.json` | a published design's CSS, `{ css }`, named by the SHA-256 of the CSS, never changed after it is written |
 
 Every file except the snapshots, the catalogs and the published CSS has a draft next to it, `{file}-draft`. Only a
 publication writes `snapshots/` and `design/published/`, and only a catalog upload writes `catalogs/`: a save or a
 restore naming one of them is refused with 400. The rest of `design/` is written through the
 [design endpoints](#design) only, so a save, a discard or a restore naming a file of it is refused with 400 too.
+The design is kept in JSON files, as the rest of the theme is, so the platform's file extensions whitelist needs no
+extension of its own for it ([Install](../admin/setup.md#install)). A save of the sources writes one file and a save of
+the CSS one; a design file that does not read as JSON reads as missing, so the designer saves or builds it again.
 The status and a publication read no file the table does not list, so a save, a discard or a restore naming one is
 refused with 400 as well.
 The designer and the agents write drafts only:
@@ -688,8 +691,8 @@ Besides the rest, a publication of a theme with a design checks that:
   another version has other breakpoints and utilities, so the CSS needs a rebuild;
 - the store's id is one the CSS's address holds as it is: `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`, without `..`.
 
-A failure refuses the publication like any other, each error starting with `design:` or the path of the CSS. The
-publication then writes the CSS to `design/published/{cssHash}.css`, unless it is there already with that content,
+A failure refuses the publication like any other, each error starting with `design:`. The
+publication then writes the CSS to `design/published/{cssHash}.json`, unless it is there already with that content,
 and puts the design's drafts live with the rest. A published CSS file stays when a later step of the publication
 fails: it is named by its content and nothing names it. The history's version and the change events leave the design's
 files out, so a restore does not bring back a design. The snapshot of the live files (publication 0) has no design.
@@ -724,7 +727,7 @@ interface ThemeDesign {
   designs.
 
 `GET api/site-builder/theme/css/{storeId}/{cssHash}.css` is anonymous, as the snapshot is. It serves only a file a
-publication wrote, and only when its content has that hash, as `text/css; charset=utf-8` with
+publication wrote, and only when the CSS it holds has that hash, as `text/css; charset=utf-8` with
 `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff` and
 `Access-Control-Allow-Origin: *`; 404 otherwise.
 
@@ -805,8 +808,8 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 | `POST api/site-builder/theme/palette?storeId`, `{ primary, secondary?, tokens: { light, dark } }` as the body | `builder:theme` | `{ light, dark, failures }`: the generated palettes and the pairs they still fail (none so far); 400 when a color is not `#rrggbb`/`#rgb` or no light tokens are named |
 | `POST api/site-builder/theme/palette/check?storeId`, `{ palette: { light, dark? }, tokens: { light, dark } }` as the body | `builder:theme` | `{ failures, unchecked }`: the pairs the palette fails and how many pairs could not be checked; 400 without a palette or tokens |
 | `GET api/site-builder/theme/sources?storeId` | `builder:theme` | `{ theme, files, sourcesHash, build, stale }`: the [design](#design)'s name and sources by path, drafts over live files, their hash, `{ sourcesHash, builtWith, cssHash }` of the CSS kept, and whether the CSS is missing or of other sources; `theme`, `sourcesHash` and `build` are null without a design |
-| `PUT api/site-builder/theme/sources?storeId`, `{ theme, files, baseHash }` as the body | `builder:update`, `builder:theme` | the same as the GET, after the save: the folder replaces the design's sources in the draft, and an empty one deletes the design and its CSS; 400 `{ error, errors }` when a file breaks a rule of the [folder](#design-folder); 409 `{ error }` when `baseHash` is not the hash of the sources held (`""` for none); without `baseHash` the folder replaces whatever is held |
-| `PUT api/site-builder/theme/css?storeId`, `{ css, sourcesHash, builtWith }` as the body | `builder:update`, `builder:theme` | `{ sourcesHash, builtWith, cssHash }`: the CSS is the design's draft; 400 `{ error, errors }` without a design or when the CSS breaks a [rule](#css-rules); 409 `{ error }` when `sourcesHash` is not the hash of the sources held |
+| `PUT api/site-builder/theme/sources?storeId`, `{ theme, files, baseHash }` as the body | `builder:update`, `builder:theme` | the same as the GET, after the save: the folder replaces the design's sources in the draft, and an empty one deletes the design and its CSS; 400 `{ error, errors }` when a file breaks a rule of the [folder](#design-folder), or the platform's file extensions whitelist refuses the draft's extension; 409 `{ error }` when `baseHash` is not the hash of the sources held (`""` for none); without `baseHash` the folder replaces whatever is held |
+| `PUT api/site-builder/theme/css?storeId`, `{ css, sourcesHash, builtWith }` as the body | `builder:update`, `builder:theme` | `{ sourcesHash, builtWith, cssHash }`: the CSS is the design's draft; 400 `{ error, errors }` without a design, when the CSS breaks a [rule](#css-rules), or when the whitelist refuses the draft's extension; 409 `{ error }` when `sourcesHash` is not the hash of the sources held |
 | `GET api/site-builder/theme/css/{storeId}/{cssHash}.css` | anonymous | a published design's CSS ([In the snapshot](#in-the-snapshot)); 404 for any other |
 
 A failure is `{ scheme, pair, text, background, textColor, backgroundColor, ratio, minimumRatio }`: `text` and
