@@ -321,6 +321,42 @@ public sealed class ThemeDesignStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAsync_FromBuiltIn_TakesTheThemesColorsOverThePresetsAndItsStyles()
+    {
+        await SaveCatalogAsync();
+        var storage = await OpenThemeAsync();
+        await storage.WriteAsync(storage.GetDraftPath(ThemeStorage.PaletteFile), """{ "color_primary_500": "#aa0000" }""");
+        await storage.WriteAsync(ThemeStorage.PaletteFile, """{ "color_primary_500": "#000000", "color_accent_500": "#00aa00" }""");
+        await storage.WriteAsync(ThemeStorage.StylesFile, """{ "tokens": { "vc_radius": "4px" }, "shadow": "none" }""");
+        var service = CreateService();
+
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+
+        // the draft is what the store shows: the live palette under it is not taken, and the dark preset without a dark palette stays
+        var light = JObject.Parse(created.Files["assets/presets/sb-acme.json"]);
+        Assert.Equal(("#112233", "#aa0000", (string)null), (light.Value<string>("primary"), light.Value<string>("color_primary_500"), light.Value<string>("color_accent_500")));
+        Assert.Equal("""{ "primary": "#445566" }""", created.Files["assets/presets/sb-acme.dark.json"]);
+        Assert.True(JToken.DeepEquals(JObject.Parse("""{ "tokens": { "vc_radius": "4px" }, "shadow": "none" }"""),
+            JObject.Parse(created.Files["designs/sb-acme/styles.json"])));
+    }
+
+    [Fact]
+    public void Validate_StylesFile_IsADesignFileOfTheThemesStylesShape()
+    {
+        var files = new Dictionary<string, string>(Sources) { ["designs/sb-acme/styles.json"] = """{ "tokens": { "vc_radius": "4px" }, "shadow": "none" }""" };
+        Assert.Empty(ThemeDesignFiles.Validate(Name, files));
+
+        files["designs/sb-acme/styles.json"] = """{ "shadow": "soft", "colors": {} }""";
+        var errors = ThemeDesignFiles.Validate(Name, files);
+        Assert.Equal(2, errors.Count);
+        Assert.All(errors, x => Assert.StartsWith("designs/sb-acme/styles.json: ", x, StringComparison.Ordinal));
+
+        files["designs/sb-acme/styles.json"] = "[]";
+        Assert.Contains("designs/sb-acme/styles.json: not a JSON object", Assert.Single(ThemeDesignFiles.Validate(Name, files)), StringComparison.Ordinal);
+        Assert.Null(ThemeDesignFiles.ReadStyles(files, Name));
+    }
+
+    [Fact]
     public async Task CreateAsync_AsManyDesignsAsTheStoreKeeps_IsRefused()
     {
         _store.Settings.Add(new ObjectSettingEntry(ModuleConstants.Settings.StoreLevelSettings.DesignLimit) { Value = 1 });

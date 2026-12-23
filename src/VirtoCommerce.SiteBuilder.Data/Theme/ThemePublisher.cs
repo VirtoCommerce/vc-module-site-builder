@@ -762,11 +762,17 @@ public class ThemePublisher(
             return ["design: the server cannot check the theme's design here, so the publication would serve it unchecked"];
         }
 
-        var errors = ThemeDesignFiles.Validate(design.Name, design.Files).Select(x => $"design: {x}").ToList();
+        var errors = ThemeDesignFiles.Validate(design.Name, design.Files, urlPolicy.IsAssetUrl).Select(x => $"design: {x}").ToList();
         if (errors.Count > 0)
         {
             return errors;
         }
+
+        // the styles stand for the theme's while the design is shown, so they pass the checks the theme's pass
+        var palette = GetPaletteTokens(catalog);
+        var paletteTokens = (palette.Light ?? []).Concat(palette.Dark ?? []).ToHashSet(StringComparer.Ordinal);
+        errors.AddRange(ThemeDesignFiles.ValidateStyles(design.Name, design.Files, catalog, paletteTokens.Count > 0 ? paletteTokens : null, urlPolicy.IsAssetUrl)
+            .Select(x => $"design: {x}"));
 
         if (design.Css == null || design.Build == null)
         {

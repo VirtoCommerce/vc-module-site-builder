@@ -49,6 +49,9 @@ public static class ThemeDesignFiles
     public const string IndexFile = "index.scss";
     public const string DesignFile = "design.json";
     public const string TokensFile = "_tokens.scss";
+
+    /// <summary>The design's fonts and basic styles, in the format of the theme's config/styles.json, which the designer's Theme tab edits.</summary>
+    public const string StylesFile = "styles.json";
     public const string FontsKey = "fonts";
 
     // the storefront's catalog: "theme" tells what its designs are built with, and holds the design a theme starts from
@@ -183,7 +186,7 @@ public static class ThemeDesignFiles
         }
 
         var file = path[design.Length..];
-        if (file is IndexFile or DesignFile or TokensFile)
+        if (file is IndexFile or DesignFile or TokensFile or StylesFile)
         {
             return true;
         }
@@ -200,6 +203,8 @@ public static class ThemeDesignFiles
     public static string GetIndexPath(string name) => $"{DesignsFolder}/{name}/{IndexFile}";
 
     public static string GetDesignFilePath(string name) => $"{DesignsFolder}/{name}/{DesignFile}";
+
+    public static string GetStylesPath(string name) => $"{DesignsFolder}/{name}/{StylesFile}";
 
     public static string GetPublishedCssFile(string cssHash) => $"{PublishedFolder}/{cssHash}.json";
 
@@ -273,7 +278,8 @@ public static class ThemeDesignFiles
     }
 
     /// <summary>The checks the sources of a design pass before they are saved, and again before they are published.</summary>
-    public static IList<string> Validate(string name, IDictionary<string, string> files)
+    /// <param name="isAssetUrl">Whether a font file of the styles is in the asset library; without it, no font file is taken.</param>
+    public static IList<string> Validate(string name, IDictionary<string, string> files, Func<string, bool> isAssetUrl = null)
     {
         var errors = new List<string>();
         if (!IsName(name))
@@ -294,7 +300,7 @@ public static class ThemeDesignFiles
             if (!IsSourcePath(name, path))
             {
                 errors.Add($"{path}: not a file of theme {name}. A theme holds {PresetsFolder}/{name}.json, .dark.json and .scss, and {DesignsFolder}/{name}/ " +
-                    $"{IndexFile}, {DesignFile}, {TokensFile}, {BlocksFolder}/*.scss and {DarkFolder}/*.scss.");
+                    $"{IndexFile}, {DesignFile}, {TokensFile}, {StylesFile}, {BlocksFolder}/*.scss and {DarkFolder}/*.scss.");
                 continue;
             }
 
@@ -343,9 +349,51 @@ public static class ThemeDesignFiles
         ValidatePreset(files, GetLightPresetPath(name), errors);
         ValidatePreset(files, GetDarkPresetPath(name), errors);
         ValidateDesignFile(files, GetDesignFilePath(name), errors);
+        errors.AddRange(ValidateStyles(name, files, null, null, isAssetUrl));
 
         return errors;
     }
+
+    /// <summary>
+    /// The checks of the design's <see cref="StylesFile"/>, as the theme's styles pass them: its shape only without the storefront's catalog, and
+    /// the tokens it announces and their values with it.
+    /// </summary>
+    public static IList<string> ValidateStyles(string name, IDictionary<string, string> files, JObject catalog, ISet<string> paletteTokens,
+        Func<string, bool> isAssetUrl)
+    {
+        var path = GetStylesPath(name);
+        if (files == null || !files.TryGetValue(path, out var content) || content == null)
+        {
+            return [];
+        }
+
+        return TryParse(content) is JObject styles
+            ? ThemeStyles.Validate(styles, path, catalog, paletteTokens, isAssetUrl ?? (_ => false))
+            : [$"{path}: not a JSON object: {{ \"fonts\": [...], \"tokens\": {{...}}, \"shadow\": ... }}, as the theme's styles."];
+    }
+
+    /// <summary>
+    /// A new design's folder that looks as the store does: the theme's colors, the content of its palette files, over the design's presets, and
+    /// the theme's styles as the design's own. A file without a value leaves the folder as it is.
+    /// </summary>
+    public static Dictionary<string, string> WithLook(IDictionary<string, string> files, string name, string palette, string darkPalette, string styles)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+
+        var result = new Dictionary<string, string>(files, StringComparer.Ordinal);
+        SetColors(result, GetLightPresetPath(name), palette);
+        SetColors(result, GetDarkPresetPath(name), darkPalette);
+        if (ThemeStyles.Read(TryParse(styles)) is { } look)
+        {
+            result[GetStylesPath(name)] = look.ToString(Formatting.Indented);
+        }
+
+        return result;
+    }
+
+    /// <summary>The design's styles as the snapshot carries them, as the theme's are; <c>null</c> without the file or a value in it.</summary>
+    public static JObject ReadStyles(IDictionary<string, string> files, string name) =>
+        files != null && files.TryGetValue(GetStylesPath(name), out var content) ? ThemeStyles.Read(TryParse(content)) : null;
 
     /// <summary>The fonts of design.json, which the storefront loads as style sheets; none without the file.</summary>
     public static IList<string> ReadFonts(IDictionary<string, string> files, string name) =>
@@ -520,6 +568,22 @@ public static class ThemeDesignFiles
                            "a font of the asset library goes in an @font-face of the design.");
             }
         }
+    }
+
+    private static void SetColors(Dictionary<string, string> files, string path, string palette)
+    {
+        if (ThemePaletteValues.ReadColors(TryParse(palette)) is not { } colors)
+        {
+            return;
+        }
+
+        var preset = files.TryGetValue(path, out var content) && TryParse(content) is JObject value ? value : new JObject();
+        foreach (var (token, color) in colors)
+        {
+            preset[token] = color;
+        }
+
+        files[path] = preset.ToString(Formatting.Indented);
     }
 
     private static JToken TryParse(string content)

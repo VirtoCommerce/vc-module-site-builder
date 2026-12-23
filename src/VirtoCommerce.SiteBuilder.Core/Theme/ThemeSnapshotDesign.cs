@@ -1,4 +1,5 @@
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Core.Theme;
@@ -29,12 +30,20 @@ public class ThemeSnapshotDesign : ICloneable
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public ThemePalette Preset { get; set; }
 
+    /// <summary>
+    /// The fonts, style tokens and text shadow of the design's styles.json, in the format of the snapshot's styles, which they stand for while
+    /// the design is shown; left out when it sets none.
+    /// </summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public JObject Styles { get; set; }
+
     public virtual object Clone()
     {
         var result = (ThemeSnapshotDesign)MemberwiseClone();
 
         result.Fonts = Fonts?.ToList();
         result.Preset = Preset?.CloneTyped();
+        result.Styles = (JObject)Styles?.DeepClone();
 
         return result;
     }

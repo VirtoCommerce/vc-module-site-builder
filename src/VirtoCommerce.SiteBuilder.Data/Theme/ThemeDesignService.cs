@@ -240,7 +240,17 @@ public class ThemeDesignService(
 
             // a name is the design's for good, deleted or not, as its CSS is scoped to it
             var name = ThemeDesignFiles.GetFreeName(title, designs.Designs.Select(x => x.Name).ToHashSet(StringComparer.Ordinal));
-            var files = ThemeDesignFiles.RenameExample(example, name);
+
+            // it starts as the built-in design looks in the store: the theme's colors and styles are the new design's own
+            var files = ThemeDesignFiles.WithLook(ThemeDesignFiles.RenameExample(example, name), name,
+                await ReadDraftOrLiveAsync(storage, ThemeStorage.PaletteFile),
+                await ReadDraftOrLiveAsync(storage, ThemeStorage.DarkPaletteFile),
+                await ReadDraftOrLiveAsync(storage, ThemeStorage.StylesFile));
+            var lookErrors = ValidateSources(name, files);
+            if (lookErrors.Count > 0)
+            {
+                throw new ThemeValidationException([.. lookErrors.Select(x => $"the theme's colors or styles: {x}")]);
+            }
 
             // a new design has no CSS until the designer's preview builds it, and is the one the store is to show
             await WriteDraftsAsync(storeId, storage,
@@ -708,7 +718,11 @@ public class ThemeDesignService(
     }
 
     /// <summary>The checks of the sources, as <see cref="ThemeDesignFiles.Validate"/>.</summary>
-    public virtual IList<string> ValidateSources(string name, IDictionary<string, string> files) => ThemeDesignFiles.Validate(name, files);
+    private static async Task<string> ReadDraftOrLiveAsync(IThemeStorage storage, string file) =>
+        await storage.ReadAsync(storage.GetDraftPath(file)) ?? await storage.ReadAsync(file);
+
+    public virtual IList<string> ValidateSources(string name, IDictionary<string, string> files) =>
+        ThemeDesignFiles.Validate(name, files, url => urlPolicy?.IsAssetUrl(url) == true);
 
     protected virtual ThemeCssValidator CreateCssValidator() => new(urlPolicy);
 

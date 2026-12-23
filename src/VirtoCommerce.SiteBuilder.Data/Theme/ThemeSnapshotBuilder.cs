@@ -117,6 +117,7 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
         result.BuiltWith = design.Build.BuiltWith;
         result.Fonts = ThemeDesignFiles.ReadFonts(design.Files, design.Name);
         result.Preset = preset;
+        result.Styles = ThemeDesignFiles.ReadStyles(design.Files, design.Name);
 
         return result;
     }

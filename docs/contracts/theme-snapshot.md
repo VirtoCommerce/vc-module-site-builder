@@ -637,6 +637,7 @@ Paths are relative to the design's folder, as the storefront keeps its own desig
 | `designs/{name}/index.scss` | the design's entry; required |
 | `designs/{name}/design.json` | `{ "fonts": string[] }`, the style sheets of its fonts: `https://fonts.googleapis.com/` URLs only, as no check sees a style sheet; a font file of the store's asset library goes in an `@font-face` of the design; optional |
 | `designs/{name}/_tokens.scss` | the shape tokens |
+| `designs/{name}/styles.json` | the design's fonts and basic styles, `{ "fonts": [...], "tokens": {...}, "shadow": ... }` as the theme's `config/styles.json`, which the designer's Theme tab edits for this design; optional |
 | `designs/{name}/blocks/*.scss`, `designs/{name}/dark/*.scss` | the looks of the blocks and their dark values |
 
 - The name is `sb-`, then lowercase letters, digits and single hyphens (`^sb-[a-z0-9]+(-[a-z0-9]+)*$`), at most 40
@@ -756,6 +757,8 @@ interface ThemeDesign {
   fonts: string[];
   /** the colors of `{name}.json` and `{name}.dark.json` */
   preset: { light: Record<string, string>; dark: Record<string, string> };
+  /** the fonts, style tokens and text shadow of `styles.json`, in the format of `styles`; left out when it sets none */
+  styles?: ThemeStyles;
 }
 ```
 
@@ -764,7 +767,9 @@ interface ThemeDesign {
 - `cssUrl` is a path on the storefront's own origin, as `/graphql` and the platform's other endpoints are, never on
   the host of `assetsBaseUrl`, which may be a CDN's or a blob store's. The storefront loads it only when it is such a
   path (it starts with one `/`); otherwise it ignores `design`.
-- With a `design` the storefront ignores `palette` and `styles`, which stay in the snapshot for older storefronts.
+- With a `design` the storefront ignores `palette` and `styles`, which stay in the snapshot for older storefronts. An
+  own design's `preset` and `styles` stand for them while it is shown; a built-in design shows the theme's `palette`
+  and `styles`, which Classic and Soft share.
 - A published design outranks the design of `config/settings_data.json`; white-labeling still wins over its preset,
   as it wins over the palette.
 - `design` is optional in format 1, as the other fields added to it: a storefront that does not know it reads the

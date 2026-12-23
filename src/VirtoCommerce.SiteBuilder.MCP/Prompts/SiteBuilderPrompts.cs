@@ -115,6 +115,8 @@ public static class SiteBuilderPrompts
             - designs/<theme>/index.scss: the entry, which imports the rest; design.json: "fonts", links to Google Fonts style sheets, if any;
               a font file of the asset library goes in an @font-face of the design instead.
             - designs/<theme>/_tokens.scss: the shape tokens; blocks/*.scss: how the blocks look; dark/*.scss: their dark values.
+            - designs/<theme>/styles.json: the fonts, style tokens and text shadow the designer's Theme tab edits for this design, in the format of
+              the theme's config/styles.json; keep what the owner set there, and the presets' tokens the panel shows, unless asked to change them.
             A file is at most 256 KiB, the folder at most 2 MiB.
 
             The CSS the storefront builds from it must keep these rules, or the theme cannot be published:
