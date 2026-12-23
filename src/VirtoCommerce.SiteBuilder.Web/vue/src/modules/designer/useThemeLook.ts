@@ -1,20 +1,73 @@
-import { computed, readonly, ref } from "vue";
+import { computed, readonly, ref, shallowRef } from "vue";
 import * as api from "./api";
 import type { PendingThemeFile } from "./designerSave";
 import { THEME_FILES } from "./history";
 import { clone, isRecord } from "./json";
-import { addFont, readStyles, removeFont, setShadow, setStyleToken, type StyleTokens, type ThemeFont, type ThemeStyles } from "./themeStyles";
+import { addFont, readStyles, removeFont, setShadow, setStyleToken, stylesFile, type StyleTokens, type ThemeFont, type ThemeStyles } from "./themeStyles";
 import type { ColorScheme } from "./previewMessages";
 import { LOOK_FILES, brandFile, lookDraft, lookFileContent, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
+import { designLookPaths, type ThemeDesign } from "./themeDesign";
 import type { EditsSource } from "./useKeptEdits";
 import { undoStep, withGenerated, withStep, type GeneratedPalettes, type PaletteStep } from "./paletteContrast";
 
 const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {}, styles: {} });
 
-export function useThemeLook() {
+/** What an own design's folder holds of the look the Theme tab edits: its presets and its styles; the brand stays the store's. */
+type DesignLook = Pick<ThemeLook, "light" | "dark" | "styles">;
+
+const SCHEMES: ColorScheme[] = ["light", "dark"];
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// Without the storefront's tokens, the panel's are the palette's: the kit's own (color_vc_*) are the design's to keep.
+const PANEL_TOKEN = /^color_(?!vc_)/;
+
+/** The own design whose look the tab edits, as it was read; `hidden` holds the keys of its presets the panel does not show. */
+interface DesignScope {
+  theme: string;
+  title?: string;
+  isLive: boolean;
+  files: Record<string, string>;
+  sourcesHash: string;
+  hidden: Record<ColorScheme, Record<string, unknown>>;
+  saved: DesignLook;
+}
+
+/** A save of the own design's look: its folder with the edits, over the sources it was read at. */
+export interface PendingDesignLook {
+  theme: string;
+  files: Record<string, string>;
+  baseHash: string;
+  /** The sources as the save left them, which the edits made since are kept over. */
+  saved: (next: ThemeDesign) => void;
+}
+
+export interface ThemeLookOptions {
+  /** The palette tokens the panel shows, by the storefront previewed; a preset's other keys are kept as they are. */
+  paletteTokens?: () => Partial<Record<ColorScheme, string[]>> | undefined;
+}
+
+function parseJson(content: string | undefined): unknown {
+  try {
+    return content === undefined ? undefined : JSON.parse(content);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The theme's look as the Theme tab edits it: the brand is the store's; the colors and styles are those of the design the store shows, the
+ * store's palette and styles for the built-in ones, which share them, and an own design's presets and styles.json for it.
+ */
+export function useThemeLook(options: ThemeLookOptions = {}) {
   let at: { storeId: string; theme: string } | undefined;
-  const look = ref<ThemeLook>(emptyLook());
+  /** The store's look files as edited, and as saved. */
+  const store = ref<ThemeLook>(emptyLook());
   const saved = ref<ThemeLook>(emptyLook());
+  const scope = shallowRef<DesignScope>();
+  const designLook = ref<DesignLook>({ light: {}, dark: {}, styles: {} });
+  // Kept edits of an own design, given back once its sources are read at the hash they were made over.
+  let keptDesign: { theme: string; sourcesHash: string; look: DesignLook } | undefined;
+  // The design last given, whose sources the edits may not have taken for their base yet.
+  let latest: ThemeDesign | undefined;
   const loaded = ref(false);
   const loadError = ref<unknown>();
   let eTags: Record<string, string> = {};
@@ -22,12 +75,23 @@ export function useThemeLook() {
   const canUndoColors = computed(() => steps.value.length > 0);
   // Typing a color edits one token many times, which is one step to undo.
   let lastEdited: string | undefined;
-  const dirty = computed(() => loaded.value && !!at && lookFiles(at.theme, look.value, saved.value).length > 0);
+
+  const look = computed<ThemeLook>(() => (scope.value ? { brand: store.value.brand, ...designLook.value } : store.value));
+  const designDirty = computed(() => !!scope.value && !same(designLook.value, scope.value.saved));
+  const dirty = computed(() => (loaded.value && !!at && lookFiles(at.theme, store.value, saved.value).length > 0) || designDirty.value);
   /** An empty brand in a brand file means no logos, so the published ones must not show. */
   const hasBrandFile = ref(false);
+  // The store's look: an own design's colors and styles reach the preview with its rebuilt CSS.
   const draft = computed(() =>
-    loaded.value ? lookDraft(look.value, hasBrandFile.value || JSON.stringify(brandFile(look.value.brand)) !== JSON.stringify(brandFile(saved.value.brand))) : undefined,
+    loaded.value ? lookDraft(store.value, hasBrandFile.value || JSON.stringify(brandFile(store.value.brand)) !== JSON.stringify(brandFile(saved.value.brand))) : undefined,
   );
+  /** The own design whose look the tab edits; none while the store shows a built-in design. */
+  const design = computed(() => (scope.value ? { theme: scope.value.theme, title: scope.value.title, isLive: scope.value.isLive } : undefined));
+
+  function forgetSteps() {
+    steps.value = [];
+    lastEdited = undefined;
+  }
 
   async function load(storeId: string, theme: string) {
     at = { storeId, theme };
@@ -36,36 +100,94 @@ export function useThemeLook() {
     try {
       const paths = [LOOK_FILES.brand, LOOK_FILES.light, LOOK_FILES.dark, LOOK_FILES.styles].map((part) => THEME_FILES[part](theme));
       const files = await Promise.all(paths.map((path) => api.loadThemeFile(storeId, path)));
-      const [brand, light, dark, stylesFile] = files.map((x) => x.content);
+      const [brand, light, dark, styles] = files.map((x) => x.content);
       hasBrandFile.value = isRecord(brand);
       const settingsData = hasBrandFile.value ? undefined : (await api.loadThemeFile(storeId, THEME_FILES.settingsData(theme))).content;
       eTags = Object.fromEntries(paths.map((path, i) => [path, files[i].eTag]));
-      saved.value = { brand: readBrand(brand, settingsData), light: readColors(light), dark: readColors(dark), styles: readStyles(stylesFile) };
-      look.value = clone(saved.value);
-      steps.value = [];
-      lastEdited = undefined;
+      saved.value = { brand: readBrand(brand, settingsData), light: readColors(light), dark: readColors(dark), styles: readStyles(styles) };
+      store.value = clone(saved.value);
+      forgetSteps();
       loaded.value = true;
     } catch (e) {
       loadError.value = e;
     }
   }
 
+  const shownToken = (scheme: ColorScheme, token: string) => {
+    const tokens = options.paletteTokens?.()?.[scheme];
+    return tokens?.length ? tokens.includes(token) : PANEL_TOKEN.test(token);
+  };
+
+  function readDesign(next: ThemeDesign & { theme: string }) {
+    const paths = designLookPaths(next.theme);
+    const hidden = { light: {}, dark: {} } as DesignScope["hidden"];
+    const colors = { light: {}, dark: {} } as Record<ColorScheme, Record<string, string>>;
+    for (const scheme of SCHEMES) {
+      const preset = parseJson(next.files[paths[scheme]]);
+      const shown = readColors(preset);
+      colors[scheme] = Object.fromEntries(Object.entries(shown).filter(([token]) => shownToken(scheme, token)));
+      hidden[scheme] = isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([token]) => !(token in colors[scheme]))) : {};
+    }
+    const designSaved: DesignLook = { ...colors, styles: readStyles(parseJson(next.files[paths.styles])) };
+    scope.value = { theme: next.theme, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, hidden, saved: designSaved };
+    const kept = keptDesign?.theme === next.theme && keptDesign.sourcesHash === next.sourcesHash ? keptDesign.look : undefined;
+    keptDesign = undefined;
+    designLook.value = clone(kept ?? designSaved);
+  }
+
+  /**
+   * The own design the store shows, whose look the tab then edits, or none. Its edits stay while other sources of it are read, as an agent's
+   * edit, so that their save is refused rather than written over those.
+   */
+  function setDesign(next: ThemeDesign | undefined) {
+    latest = next;
+    const current = scope.value;
+    if (!next?.theme) {
+      if (current) {
+        scope.value = undefined;
+        forgetSteps();
+      }
+      return;
+    }
+    if (current?.theme === next.theme) {
+      if (current.sourcesHash === next.sourcesHash) {
+        if (current.title !== next.title || current.isLive !== !!next.isLive) scope.value = { ...current, title: next.title, isLive: !!next.isLive };
+        return;
+      }
+      if (designDirty.value) return;
+    } else {
+      forgetSteps();
+    }
+    readDesign({ ...next, theme: next.theme });
+  }
+
+  /** The look as edited: the brand is the store's, the colors and styles the scope's. */
+  function put(next: ThemeLook) {
+    if (!scope.value) {
+      store.value = next;
+      return;
+    }
+    if (next.brand !== store.value.brand) store.value = { ...store.value, brand: next.brand };
+    designLook.value = { light: next.light, dark: next.dark, styles: next.styles };
+  }
+
   function setBrand(field: BrandField, url: string | null) {
-    look.value = { ...look.value, brand: { ...look.value.brand, [field]: url || undefined } };
+    store.value = { ...store.value, brand: { ...store.value.brand, [field]: url || undefined } };
   }
 
   function setColor(scheme: ColorScheme, token: string, color: string | null) {
-    if ((look.value[scheme][token] ?? null) === (color || null)) return;
-    if (lastEdited !== `${scheme}:${token}`) steps.value = withStep(steps.value, look.value);
+    const current = look.value;
+    if ((current[scheme][token] ?? null) === (color || null)) return;
+    if (lastEdited !== `${scheme}:${token}`) steps.value = withStep(steps.value, current);
     lastEdited = `${scheme}:${token}`;
-    const colors = { ...look.value[scheme] };
+    const colors = { ...current[scheme] };
     if (color) colors[token] = color;
     else delete colors[token];
-    look.value = { ...look.value, [scheme]: colors };
+    put({ ...current, [scheme]: colors });
   }
 
   function setStyles(change: (styles: ThemeStyles) => ThemeStyles) {
-    look.value = { ...look.value, styles: change(look.value.styles) };
+    put({ ...look.value, styles: change(look.value.styles) });
   }
 
   // The label of a style field whose typed value is out of range; the designer saves nothing while it is set.
@@ -84,7 +206,7 @@ export function useThemeLook() {
 
   function applyGenerated(generated: GeneratedPalettes) {
     const next = withGenerated(look.value, steps.value, generated);
-    look.value = next.look;
+    put(next.look);
     steps.value = next.steps;
     lastEdited = undefined;
   }
@@ -92,20 +214,29 @@ export function useThemeLook() {
   function undoColors() {
     const previous = undoStep(look.value, steps.value);
     if (!previous) return;
-    look.value = previous.look;
+    put(previous.look);
     steps.value = previous.steps;
     lastEdited = undefined;
   }
 
   function revert() {
-    look.value = clone(saved.value);
-    steps.value = [];
-    lastEdited = undefined;
+    store.value = clone(saved.value);
+    dropDesignEdits();
+    forgetSteps();
   }
 
+  // The edits kept their base while other sources of the design came: those are read once the edits are gone.
+  function dropDesignEdits() {
+    const current = scope.value;
+    if (!current) return;
+    if (latest?.theme === current.theme && latest.sourcesHash !== current.sourcesHash) readDesign({ ...latest, theme: current.theme });
+    else designLook.value = clone(current.saved);
+  }
+
+  /** The store's look files to save: the brand, and the colors and styles while the store shows a built-in design or they were edited for one. */
   function pending(): PendingThemeFile[] {
     if (!at || !loaded.value) return [];
-    const sent = clone(look.value);
+    const sent = clone(store.value);
     return lookFiles(at.theme, sent, saved.value).map(({ part, file }) => ({
       part: LOOK_FILES[part],
       file: { ...file, eTag: eTags[file.path] ?? "", base: lookFileContent(saved.value, part) },
@@ -118,20 +249,98 @@ export function useThemeLook() {
     }));
   }
 
-  const unsavedEdits: EditsSource<{ look: ThemeLook; eTags: Record<string, string> }> = {
+  /** The own design's folder with its look as edited: only the files whose part changed are written again, keeping the keys not shown. */
+  function designFiles(current: DesignScope, edited: DesignLook): Record<string, string> {
+    const paths = designLookPaths(current.theme);
+    const files = { ...current.files };
+    for (const scheme of SCHEMES) {
+      if (!same(edited[scheme], current.saved[scheme])) files[paths[scheme]] = JSON.stringify({ ...current.hidden[scheme], ...edited[scheme] }, null, 2);
+    }
+    if (!same(edited.styles, current.saved.styles)) files[paths.styles] = JSON.stringify(stylesFile(edited.styles), null, 2);
+    return files;
+  }
+
+  /** The own design's folder as edited, for the preview to build; none while nothing of its look changed. */
+  const designPreview = computed(() => (scope.value && designDirty.value ? designFiles(scope.value, designLook.value) : undefined));
+
+  function pendingDesign(): PendingDesignLook | undefined {
+    const current = scope.value;
+    if (!current || !designDirty.value) return undefined;
+    const sent = clone(designLook.value);
+    return {
+      theme: current.theme,
+      files: designFiles(current, sent),
+      baseHash: current.sourcesHash,
+      saved: (next) => {
+        if (scope.value?.theme !== current.theme || !next.theme) return;
+        const edited = designLook.value;
+        readDesign({ ...next, theme: next.theme });
+        if (!same(edited, sent)) designLook.value = edited;
+      },
+    };
+  }
+
+  /** Drops the own design's unsaved edits, and reads its sources as they came last. */
+  function revertDesign() {
+    dropDesignEdits();
+    forgetSteps();
+  }
+
+  /**
+   * Takes the design's sources as they are now for the base of its unsaved edits, which stay: their save was refused because the sources had
+   * changed elsewhere, and saved again they are put over that change.
+   */
+  function rebaseDesign(next: ThemeDesign) {
+    const current = scope.value;
+    if (!current || next.theme !== current.theme) return;
+    const edited = designLook.value;
+    readDesign({ ...next, theme: current.theme });
+    designLook.value = edited;
+  }
+
+  type Kept = { look: ThemeLook; eTags: Record<string, string>; design?: { theme: string; sourcesHash: string; look: DesignLook } };
+  const unsavedEdits: EditsSource<Kept> = {
     key: () => (loaded.value && at ? `${at.storeId}/${at.theme}/look` : undefined),
     dirty: () => dirty.value,
-    take: () => ({ look: clone(look.value), eTags: { ...eTags } }),
+    take: () => ({
+      look: clone(store.value),
+      eTags: { ...eTags },
+      ...(scope.value && designDirty.value ? { design: { theme: scope.value.theme, sourcesHash: scope.value.sourcesHash, look: clone(designLook.value) } } : {}),
+    }),
     give: (kept) => {
       // A part the kept look lacks, such as one an earlier build did not have, stays as loaded.
-      look.value = { ...clone(saved.value), ...clone(kept.look) };
+      store.value = { ...clone(saved.value), ...clone(kept.look) };
       eTags = { ...eTags, ...kept.eTags };
-      steps.value = [];
-      lastEdited = undefined;
+      const current = scope.value;
+      if (kept.design && current?.theme === kept.design.theme && current.sourcesHash === kept.design.sourcesHash) designLook.value = clone(kept.design.look);
+      else keptDesign = kept.design;
+      forgetSteps();
     },
   };
 
-  return { look, loaded, loadError, dirty, draft, unsavedEdits, load, setBrand, setColor, styles, applyGenerated, canUndoColors, undoColors, revert, pending };
+  return {
+    look,
+    loaded,
+    loadError,
+    dirty,
+    draft,
+    design,
+    designPreview,
+    unsavedEdits,
+    load,
+    setDesign,
+    setBrand,
+    setColor,
+    styles,
+    applyGenerated,
+    canUndoColors,
+    undoColors,
+    revert,
+    revertDesign,
+    rebaseDesign,
+    pending,
+    pendingDesign,
+  };
 }
 
 export type ThemeLookState = ReturnType<typeof useThemeLook>;

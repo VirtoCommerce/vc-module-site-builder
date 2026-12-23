@@ -572,10 +572,16 @@
           "NAME": "Name",
           "NAME_PLACEHOLDER": "Frühjahrsaktion",
           "CREATE": "Erstellen",
-          "ACTION_FAILED": "Das Design wurde nicht geändert. Versuchen Sie es erneut."
+          "ACTION_FAILED": "Das Design wurde nicht geändert. Versuchen Sie es erneut.",
+          "RESET_LOOK": "Zum veröffentlichten Aussehen zurück",
+          "CONFIRM_RESET_LOOK": "Farben, Schriften und Stile des Designs „{name}“ auf den veröffentlichten Stand zurücksetzen? Ihre gespeicherten und nicht gespeicherten Änderungen werden verworfen.",
+          "LOOK_CONFLICT": "Das Design wurde an anderer Stelle geändert, etwa von einem KI-Agenten, daher wurden Ihre Farben, Schriften und Stile nicht gespeichert. Sie bleiben über dem aktuellen Design erhalten: Speichern Sie erneut, um sie über diese Änderung zu legen, oder verwerfen Sie sie.",
+          "LOOK_SAVE_FAILED": "Farben, Schriften und Stile des Designs wurden nicht gespeichert."
         },
         "SCOPE": "Diese Einstellungen gelten für den ganzen Shop: Jede Seite zeigt sie, nicht nur diese.",
-        "SET_BY_DESIGN": "Vom Design „{name}“ festgelegt."
+        "SCOPE_SHARED": "Gemeinsam für die integrierten Designs: {names}.",
+        "SCOPE_DESIGN_COLORS": "Farben des Designs „{name}“: Nur dieses Design zeigt sie.",
+        "SCOPE_DESIGN_STYLES": "Schriften und Stile des Designs „{name}“: Nur dieses Design zeigt sie."
       },
       "CLIPBOARD": {
         "COPY": "Kopieren",

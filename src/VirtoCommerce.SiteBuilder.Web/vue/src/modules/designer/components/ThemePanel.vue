@@ -137,13 +137,28 @@
         >
           {{ $t("SITE_BUILDER.DESIGNER.WHITE_LABELING") }}
         </VcHint>
-        <VcHint
-          v-if="ownDesign"
-          class="pd-theme__overridden"
-          data-set-by-design
+        <div
+          v-if="ownDesign || sharedBy"
+          class="pd-theme__look-scope"
+          data-look-scope
         >
-          {{ $t("SITE_BUILDER.DESIGNER.THEME.SET_BY_DESIGN", { name: ownDesign }) }}
-        </VcHint>
+          <VcHint>
+            {{
+              ownDesign
+                ? $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_DESIGN_COLORS", { name: ownDesign })
+                : $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_SHARED", { names: sharedBy })
+            }}
+          </VcHint>
+          <VcButton
+            v-if="resettable"
+            size="sm"
+            variant="secondary"
+            data-reset-design-look
+            @click="emit('resetDesignLook')"
+          >
+            {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.RESET_LOOK") }}
+          </VcButton>
+        </div>
         <VcHint v-if="!tokens.length">{{ $t("SITE_BUILDER.DESIGNER.THEME.TOKENS_PENDING") }}</VcHint>
         <VcHint v-else-if="scheme === 'dark' && !hasColors('dark')">{{ $t("SITE_BUILDER.DESIGNER.THEME.NO_DARK") }}</VcHint>
         <VcHint v-else-if="scheme === 'dark' && !hasColors('light')">{{ $t("SITE_BUILDER.DESIGNER.THEME.DARK_NEEDS_LIGHT") }}</VcHint>
@@ -282,11 +297,15 @@
         />
       </summary>
       <VcHint
-        v-if="ownDesign"
-        class="pd-theme__overridden pd-theme__set-by-design"
-        data-set-by-design
+        v-if="ownDesign || sharedBy"
+        class="pd-theme__styles-scope"
+        data-look-scope
       >
-        {{ $t("SITE_BUILDER.DESIGNER.THEME.SET_BY_DESIGN", { name: ownDesign }) }}
+        {{
+          ownDesign
+            ? $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_DESIGN_STYLES", { name: ownDesign })
+            : $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_SHARED", { names: sharedBy })
+        }}
       </VcHint>
       <StylesPanel
         v-if="!look.loadError.value"
@@ -310,7 +329,7 @@ import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel } from "../them
 import { brandField, isOverridden } from "../whiteLabeling";
 import { assetTypes } from "../assetTypes";
 import type { StyleTokens } from "../themeStyles";
-import { designLabel, effectiveDesign, isOwnDesign } from "../themeDesign";
+import { designLabel } from "../themeDesign";
 import ImageField from "./ImageField.vue";
 import StylesPanel from "./StylesPanel.vue";
 import ThemeDesignChoice from "./ThemeDesignChoice.vue";
@@ -330,12 +349,22 @@ const props = defineProps<{
 
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
 
-// The own design the store is to show sets the colors and the fonts: the storefront applies its presets in place of the theme's.
+const emit = defineEmits<{
+  /** Take the own design's colors and styles back to the published ones. */
+  resetDesignLook: [];
+}>();
+
+// The colors and styles edited are the own design's while the store shows it, else the theme's, which its built-in designs share.
 const ownDesign = computed(() => {
-  const current = props.design?.design.value;
-  const name = effectiveDesign(current);
-  return name && isOwnDesign(name) ? designLabel(name, current) : undefined;
+  const edited = props.look.design.value;
+  return edited ? edited.title || designLabel(edited.theme) : undefined;
 });
+const sharedBy = computed(() => {
+  const names = props.design?.designs.value ?? [];
+  return names.length ? names.map((x) => designLabel(x)).join(", ") : undefined;
+});
+// Only a published design has a look to go back to, and only one who may change the design takes it back.
+const resettable = computed(() => !!props.look.design.value?.isLive && !!props.design?.maySave);
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);
@@ -433,7 +462,14 @@ async function generate() {
     font-size: 13px;
   }
 
-  &__set-by-design {
+  &__look-scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__styles-scope {
     padding: 0 8px;
   }
 

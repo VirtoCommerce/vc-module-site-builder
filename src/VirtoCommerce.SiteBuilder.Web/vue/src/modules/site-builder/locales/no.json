@@ -572,10 +572,16 @@
           "NAME": "Navn",
           "NAME_PLACEHOLDER": "Vårsalg",
           "CREATE": "Lag",
-          "ACTION_FAILED": "Designet ble ikke endret. Prøv igjen."
+          "ACTION_FAILED": "Designet ble ikke endret. Prøv igjen.",
+          "RESET_LOOK": "Tilbake til publisert utseende",
+          "CONFIRM_RESET_LOOK": "Sette farger, skrifter og stiler for designet «{name}» tilbake til slik de ble publisert? Lagrede og ulagrede endringer i dem forkastes.",
+          "LOOK_CONFLICT": "Designet ble endret et annet sted, for eksempel av en KI-agent, så fargene, skriftene og stilene dine ble ikke lagret. De beholdes over designet slik det er nå: lagre igjen for å legge dem over den endringen, eller forkast dem.",
+          "LOOK_SAVE_FAILED": "Designets farger, skrifter og stiler ble ikke lagret."
         },
         "SCOPE": "Disse innstillingene gjelder hele butikken: alle sider viser dem, ikke bare denne.",
-        "SET_BY_DESIGN": "Bestemt av designet «{name}»."
+        "SCOPE_SHARED": "Felles for de innebygde designene: {names}.",
+        "SCOPE_DESIGN_COLORS": "Fargene til designet «{name}»: bare det viser dem.",
+        "SCOPE_DESIGN_STYLES": "Skrifter og stiler til designet «{name}»: bare det viser dem."
       },
       "CLIPBOARD": {
         "COPY": "Kopier",

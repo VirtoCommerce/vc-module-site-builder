@@ -391,6 +391,31 @@ public static class ThemeDesignFiles
         return result;
     }
 
+    /// <summary>
+    /// The folder with the look of another version of it, as the live one: its presets and styles.json as they are there, and none of them where
+    /// that version has none. Its other files stay as they are.
+    /// </summary>
+    public static Dictionary<string, string> WithLookOf(IDictionary<string, string> files, IDictionary<string, string> other, string name)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(other);
+
+        var result = new Dictionary<string, string>(files, StringComparer.Ordinal);
+        foreach (var path in new[] { GetLightPresetPath(name), GetDarkPresetPath(name), GetStylesPath(name) })
+        {
+            if (other.TryGetValue(path, out var content))
+            {
+                result[path] = content;
+            }
+            else
+            {
+                result.Remove(path);
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>The design's styles as the snapshot carries them, as the theme's are; <c>null</c> without the file or a value in it.</summary>
     public static JObject ReadStyles(IDictionary<string, string> files, string name) =>
         files != null && files.TryGetValue(GetStylesPath(name), out var content) ? ThemeStyles.Read(TryParse(content)) : null;

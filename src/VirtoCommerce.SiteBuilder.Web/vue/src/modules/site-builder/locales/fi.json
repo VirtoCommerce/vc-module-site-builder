@@ -572,10 +572,16 @@
           "NAME": "Nimi",
           "NAME_PLACEHOLDER": "Kevätale",
           "CREATE": "Luo",
-          "ACTION_FAILED": "Designia ei muutettu. Yritä uudelleen."
+          "ACTION_FAILED": "Designia ei muutettu. Yritä uudelleen.",
+          "RESET_LOOK": "Palauta julkaistu ulkoasu",
+          "CONFIRM_RESET_LOOK": "Palautetaanko mallin ”{name}” värit, fontit ja tyylit julkaistuiksi? Niiden tallennetut ja tallentamattomat muutokset hylätään.",
+          "LOOK_CONFLICT": "Mallia muutettiin muualla, esimerkiksi tekoälyagentin toimesta, joten värejäsi, fonttejasi ja tyylejäsi ei tallennettu. Ne säilyvät nykyisen mallin päällä: tallenna uudelleen, niin ne korvaavat sen muutoksen, tai hylkää ne.",
+          "LOOK_SAVE_FAILED": "Mallin värejä, fontteja ja tyylejä ei tallennettu."
         },
         "SCOPE": "Nämä asetukset koskevat koko kauppaa: jokainen sivu näyttää ne, ei vain tämä.",
-        "SET_BY_DESIGN": "Määritetty designissa \"{name}\"."
+        "SCOPE_SHARED": "Yhteinen sisäänrakennetuille malleille: {names}.",
+        "SCOPE_DESIGN_COLORS": "Mallin ”{name}” värit: vain se näyttää ne.",
+        "SCOPE_DESIGN_STYLES": "Mallin ”{name}” fontit ja tyylit: vain se näyttää ne."
       },
       "CLIPBOARD": {
         "COPY": "Kopioi",

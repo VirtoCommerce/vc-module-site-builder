@@ -4,11 +4,13 @@ import {
   createThemeDesign,
   deleteThemeDesign,
   loadThemeDesign,
+  resetThemeDesignLook,
   restoreThemeDesign,
   saveThemeDesignChoice,
   saveThemeDesignCss,
+  saveThemeDesignSources,
 } from "./api";
-import { cssRefusal, themeSourcesMessage, type ThemeDesign, type ThemeDesignStatus } from "./themeDesign";
+import { cssRefusal, designSourcesHash, themeSourcesMessage, type ThemeDesign, type ThemeDesignStatus } from "./themeDesign";
 import { themeErrors } from "./themePublication";
 import type { ThemeBuilt, ThemeSourcesMessage, ThemeViolation } from "./previewMessages";
 
@@ -51,6 +53,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   let savingBuild: ThemeBuilt | undefined;
   // A late answer for sources sent before is not taken for the current ones.
   let sent = new Set<string>();
+  // The hash of the folder last sent as edited and not saved: its build is shown, never saved.
+  let previewHash: string | undefined;
+  let previews = 0;
 
   function reset() {
     building.value = false;
@@ -65,6 +70,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     const message = options.builds() ? themeSourcesMessage(design.value) : undefined;
     if (!message) return undefined;
     reset();
+    previewHash = undefined;
+    previews++;
     sent.add(design.value!.sourcesHash);
     building.value = true;
     return message;
@@ -82,8 +89,28 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     if (message) options.send(message);
   }
 
-  /** Reads the sources, and has the preview build them when they changed. */
-  async function load(id: string) {
+  /**
+   * Has the preview build the design as edited in the Theme tab and not saved, so that the edit shows; its violations show too, but its CSS
+   * is not saved, as the server keeps only CSS built from the sources it stores. Without files, the stored sources are built again.
+   */
+  async function preview(files: Record<string, string> | undefined) {
+    const current = design.value;
+    if (!current?.theme || !options.connected() || !options.builds()) return;
+    if (!files) {
+      if (previewHash) rebuild();
+      return;
+    }
+    const request = ++previews;
+    const hash = await designSourcesHash(files);
+    if (request !== previews || design.value?.theme !== current.theme || hash === previewHash) return;
+    reset();
+    previewHash = hash;
+    building.value = true;
+    options.send({ type: "themeSources", theme: current.theme, files });
+  }
+
+  /** Reads the sources, and has the preview build them when they changed; the answer is those sources, unless a later read took over. */
+  async function load(id: string): Promise<ThemeDesign | undefined> {
     const read = ++reads;
     if (id !== storeId) {
       storeId = id;
@@ -94,8 +121,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       reset();
     }
     const next = await loadThemeDesign(id).catch(() => undefined);
-    if (read !== reads || !next) return;
+    if (read !== reads || !next) return undefined;
     show(next);
+    return next;
   }
 
   function show(next: ThemeDesign) {
@@ -138,18 +166,39 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const create = (base: string, title: string) => act((id) => createThemeDesign(id, base, title, options.catalogHash()));
   const remove = () => act((id) => deleteThemeDesign(id, design.value?.sourcesHash ?? ""));
   const restore = () => act((id) => restoreThemeDesign(id));
+  /** Takes the own design's presets and styles back to the published ones, dropping what was saved of them since. */
+  const resetLook = () => act((id) => resetThemeDesignLook(id, design.value?.theme ?? "", design.value?.sourcesHash ?? ""));
+
+  /**
+   * Saves the own design's folder as the Theme tab edited its look; the answer is the sources as they are now, whose CSS is then built and
+   * saved. Throws the server's refusal, a 409 when the sources changed since `baseHash`, as by an agent.
+   */
+  async function saveSources(save: { theme: string; files: Record<string, string>; baseHash: string }): Promise<ThemeDesign | undefined> {
+    const id = storeId;
+    if (!id || !options.maySave) return undefined;
+    const next = await saveThemeDesignSources(id, save.theme, save.files, save.baseHash);
+    if (id !== storeId) return undefined;
+    // a read on its way has the sources of before
+    reads++;
+    show(next);
+    options.onSaved?.();
+    return next;
+  }
+
   const designs = computed(() => options.designs());
 
   function onBuilt(built: ThemeBuilt) {
     const current = design.value;
     if (!current?.theme || built.theme !== current.theme) return;
-    if (built.sourcesHash !== current.sourcesHash && sent.has(built.sourcesHash)) return;
+    // a late answer for sources sent before, or for edits sent before the last ones; a build that failed has no hash and shows its error
+    const edited = built.sourcesHash !== current.sourcesHash;
+    if (edited && built.sourcesHash && (sent.has(built.sourcesHash) || built.sourcesHash !== previewHash)) return;
     building.value = false;
     violations.value = built.violations;
     hints.value = built.hints;
     error.value = built.error;
     refused.value = undefined;
-    if (built.error || built.violations.length || !built.css || !options.maySave) return;
+    if (edited || built.error || built.violations.length || !built.css || !options.maySave) return;
     const saved = current.build;
     if (!current.stale && saved?.sourcesHash === built.sourcesHash && saved.builtWith === built.builtWith) return;
     if (savingBuild?.sourcesHash === built.sourcesHash && savingBuild.builtWith === built.builtWith) return;
@@ -219,6 +268,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     create,
     remove,
     restore,
+    resetLook,
+    saveSources,
+    preview,
   };
 }
 

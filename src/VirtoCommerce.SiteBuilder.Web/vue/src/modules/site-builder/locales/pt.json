@@ -572,10 +572,16 @@
           "NAME": "Nome",
           "NAME_PLACEHOLDER": "Promoção de primavera",
           "CREATE": "Criar",
-          "ACTION_FAILED": "O design não foi alterado. Tente novamente."
+          "ACTION_FAILED": "O design não foi alterado. Tente novamente.",
+          "RESET_LOOK": "Voltar à aparência publicada",
+          "CONFIRM_RESET_LOOK": "Voltar as cores, fontes e estilos do design \"{name}\" ao que foi publicado? As alterações salvas e não salvas deles são descartadas.",
+          "LOOK_CONFLICT": "O design foi alterado em outro lugar, por exemplo por um agente de IA, então suas cores, fontes e estilos não foram salvos. Eles ficam sobre o design atual: salve de novo para aplicá-los sobre essa alteração ou descarte-os.",
+          "LOOK_SAVE_FAILED": "As cores, fontes e estilos do design não foram salvos."
         },
         "SCOPE": "Estas definições são da loja inteira: todas as páginas as mostram, não só esta.",
-        "SET_BY_DESIGN": "Definido pelo design \"{name}\"."
+        "SCOPE_SHARED": "Compartilhado pelos designs integrados: {names}.",
+        "SCOPE_DESIGN_COLORS": "Cores do design \"{name}\": só ele as mostra.",
+        "SCOPE_DESIGN_STYLES": "Fontes e estilos do design \"{name}\": só ele os mostra."
       },
       "CLIPBOARD": {
         "COPY": "Copiar",

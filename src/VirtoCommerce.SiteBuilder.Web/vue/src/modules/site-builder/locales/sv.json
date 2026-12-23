@@ -572,10 +572,16 @@
           "NAME": "Namn",
           "NAME_PLACEHOLDER": "Vårrea",
           "CREATE": "Skapa",
-          "ACTION_FAILED": "Designen ändrades inte. Försök igen."
+          "ACTION_FAILED": "Designen ändrades inte. Försök igen.",
+          "RESET_LOOK": "Tillbaka till publicerat utseende",
+          "CONFIRM_RESET_LOOK": "Återställa färger, typsnitt och stilar för designen ”{name}” till hur de publicerades? Sparade och osparade ändringar i dem tas bort.",
+          "LOOK_CONFLICT": "Designen ändrades någon annanstans, till exempel av en AI-agent, så dina färger, typsnitt och stilar sparades inte. De behålls ovanpå designen som den är nu: spara igen för att lägga dem över den ändringen, eller ta bort dem.",
+          "LOOK_SAVE_FAILED": "Designens färger, typsnitt och stilar sparades inte."
         },
         "SCOPE": "De här inställningarna gäller hela butiken: alla sidor visar dem, inte bara den här.",
-        "SET_BY_DESIGN": "Bestäms av designen \"{name}\"."
+        "SCOPE_SHARED": "Delas av de inbyggda designerna: {names}.",
+        "SCOPE_DESIGN_COLORS": "Färger för designen ”{name}”: bara den visar dem.",
+        "SCOPE_DESIGN_STYLES": "Typsnitt och stilar för designen ”{name}”: bara den visar dem."
       },
       "CLIPBOARD": {
         "COPY": "Kopiera",

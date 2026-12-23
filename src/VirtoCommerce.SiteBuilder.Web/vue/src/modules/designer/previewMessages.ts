@@ -421,7 +421,7 @@ export interface CatalogApi {
 /** Of each store, the storefront's hash of a catalog and the server's name for it. */
 const knownCatalogs = new Map<string, Map<string, string>>();
 
-async function sha256(text: string): Promise<string> {
+export async function sha256(text: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return Array.from(digest, (x) => x.toString(16).padStart(2, "0")).join("");
 }

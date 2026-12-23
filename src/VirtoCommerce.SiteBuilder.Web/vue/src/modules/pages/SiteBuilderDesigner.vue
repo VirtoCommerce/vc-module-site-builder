@@ -88,6 +88,7 @@
           :overridden="whiteLabeled"
           :design="previewing ? undefined : themeDesign"
           :preview-connected="bridge.connected.value"
+          @reset-design-look="resetDesignLook"
         />
         <SharedPanel
           v-if="mode === 'shared'"
@@ -771,7 +772,7 @@ import { useSharedComponentDesigner } from "../site-builder/composables/usePageD
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
 import { useThemeDesign } from "../designer/useThemeDesign";
-import { builtInDesign, catalogDesigns, designLabel } from "../designer/themeDesign";
+import { builtInDesign, catalogDesigns, designLabel, shownOwnDesign } from "../designer/themeDesign";
 import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, brandFile, tokenLabel, type BrandField } from "../designer/themeLook";
@@ -797,7 +798,8 @@ const { hasAccess } = usePermissions();
 const mayEditTheme = hasAccess(PERMISSIONS.theme);
 const mayEditTemplates = hasAccess(PERMISSIONS.templates);
 designer.groupsEditable.value = mayEditTheme;
-const look = useThemeLook();
+// The tokens the storefront's panel shows are those the tab edits of an own design's presets; the rest of them it keeps.
+const look = useThemeLook({ paletteTokens: () => designer.handshake.value?.paletteTokens });
 const modes = [
   { id: "sections", icon: "lucide-layout-list", label: "SITE_BUILDER.DESIGNER.SECTIONS" },
   { id: "theme", icon: "lucide-palette", label: "SITE_BUILDER.DESIGNER.THEME.TITLE" },
@@ -1025,6 +1027,16 @@ watch(
     if (mayEditTheme && designer.storeId.value) void themeDesign.load(designer.storeId.value);
   },
 );
+// While the store shows an own design, the Theme tab edits its colors and styles.
+watch(
+  () => themeDesign.design.value,
+  (design) => look.setDesign(shownOwnDesign(design)),
+  { immediate: true },
+);
+// Its colors and styles as edited show once the preview has built the design with them: not on every keystroke.
+const previewDesignLook = debounce((files: Record<string, string> | undefined) => void themeDesign.preview(files), 400);
+watch(() => look.designPreview.value, previewDesignLook);
+onBeforeUnmount(() => previewDesignLook.cancel());
 
 const bridge = usePreviewBridge({
   frame,
@@ -1293,8 +1305,43 @@ function notifyFailure(heading: string, e: unknown) {
   else notification.error(h("div", [h("p", heading), h("ul", { style: ERROR_LIST_STYLE }, errors.map((x) => h("li", x)))]), { timeout: false });
 }
 
+/**
+ * Saves the own design's colors and styles as edited, with the sources they were made over; false when that was refused. Refused because
+ * the sources changed elsewhere, as by an agent, the edits stay over the sources as they are now, for a save that puts them over that.
+ */
+async function saveDesignLook(): Promise<boolean> {
+  const pending = look.pendingDesign();
+  if (!pending) return true;
+  try {
+    const next = await themeDesign.saveSources(pending);
+    if (next) pending.saved(next);
+    keptEdits.flush();
+    return true;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409) {
+      const storeId = designer.storeId.value;
+      const next = storeId ? await themeDesign.load(storeId) : undefined;
+      if (next) look.rebaseDesign(next);
+      notification.error(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.LOOK_CONFLICT"), { timeout: false });
+    } else if (e instanceof ApiError && e.status === 403) notifyForbidden(["styles"]);
+    else notifyFailure(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.LOOK_SAVE_FAILED"), e);
+    return false;
+  }
+}
+
+/** Takes the own design's colors and styles back to the published ones, its unsaved edits of them included. */
+async function resetDesignLook() {
+  const edited = look.design.value;
+  if (!edited) return;
+  const name = edited.title || designLabel(edited.theme, themeDesign.design.value);
+  if (!(await showConfirmation(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_RESET_LOOK", { name })))) return;
+  look.revertDesign();
+  await themeDesign.resetLook();
+}
+
 /** `told`: the conflict a merge without asking answers, so that the editor learns what the other side changed. */
 async function saveChanges(options: SaveOptions = {}, told?: SaveConflict) {
+  if (!(await saveDesignLook())) return;
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
   keptEdits.flush();

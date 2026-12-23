@@ -14,6 +14,7 @@ using VirtoCommerce.AssetsModule.Core.Services;
 using VirtoCommerce.Platform.Core.Exceptions;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SiteBuilder.Core;
+using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Data.Validation;
@@ -558,6 +559,33 @@ public sealed class ThemeDesignStorageTests : IDisposable
         Assert.Equal((Name, "sb-other"), (restored.Theme, restored.Choice));
         Assert.Null(restored.Deleted);
         Assert.All((await service.ListAsync(StoreId, Ct)).Designs, x => Assert.False(x.Deleted));
+    }
+
+    [Fact]
+    public async Task ResetLookAsync_LiveDesign_TakesBackItsPresetsAndStylesAndKeepsItsOtherFiles()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var edited = SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;");
+        edited.Files["assets/presets/sb-acme.json"] = """{ "primary": "#ff0000" }""";
+        edited.Files["designs/sb-acme/styles.json"] = """{ "shadow": "none" }""";
+        var saved = await service.SaveSourcesAsync(StoreId, edited, Ct);
+
+        await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() => service.ResetLookAsync(StoreId, Name, "other", Ct));
+        var reset = await service.ResetLookAsync(StoreId, Name, saved.SourcesHash, Ct);
+
+        Assert.Equal(Sources["assets/presets/sb-acme.json"], reset.Files["assets/presets/sb-acme.json"]);
+        Assert.False(reset.Files.ContainsKey("designs/sb-acme/styles.json"));
+        Assert.Equal("$a: 1;", reset.Files["designs/sb-acme/_tokens.scss"]);
+    }
+
+    [Fact]
+    public async Task ResetLookAsync_DesignNeverPublished_IsRefused()
+    {
+        var service = CreateService();
+        var saved = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+
+        await Assert.ThrowsAsync<ThemeValidationException>(() => service.ResetLookAsync(StoreId, Name, saved.SourcesHash, Ct));
     }
 
     [Fact]

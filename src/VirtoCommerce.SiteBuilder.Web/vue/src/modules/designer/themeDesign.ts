@@ -1,6 +1,6 @@
-import { isRecord, isText } from "./json";
+import { byCodeUnit, isRecord, isText } from "./json";
 import { themeErrors } from "./themePublication";
-import type { ThemeSourcesMessage } from "./previewMessages";
+import { sha256, type ThemeSourcesMessage } from "./previewMessages";
 
 /** What the design's CSS was built from and with, as the server keeps it beside the CSS. */
 export interface ThemeDesignBuild {
@@ -31,6 +31,8 @@ export interface ThemeDesign {
   build?: ThemeDesignBuild;
   /** The CSS is missing or was built from other sources. */
   stale: boolean;
+  /** A publication put the design live, so its look can go back to the published one. */
+  isLive?: boolean;
 }
 
 /**
@@ -68,7 +70,7 @@ export interface ThemeDesignList {
 }
 
 export const themeDesignUrl = (
-  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "designs",
+  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "design/reset" | "designs",
   storeId: string,
   query: Record<string, string> = {},
 ) => `/api/site-builder/theme/${part}?${new URLSearchParams({ storeId, ...query })}`;
@@ -88,6 +90,28 @@ export function effectiveDesign(design: ThemeDesign | undefined): string | undef
   if (choice && !isOwnDesign(choice)) return choice;
   return design?.theme;
 }
+
+/** The own design the store shows by the drafts, whose presets and styles the Theme tab edits; none while it shows a built-in one. */
+export function shownOwnDesign(design: ThemeDesign | undefined): ThemeDesign | undefined {
+  const name = effectiveDesign(design);
+  return name && isOwnDesign(name) && name === design?.theme ? design : undefined;
+}
+
+/** The files of an own design's folder that hold its look: its light and dark presets and its fonts and basic styles. */
+export const designLookPaths = (theme: string) => ({
+  light: `assets/presets/${theme}.json`,
+  dark: `assets/presets/${theme}.dark.json`,
+  styles: `designs/${theme}/styles.json`,
+});
+
+/** The hash of a folder as the server and the preview take it: SHA-256 of each path and content, ordered by path, so a build answers it. */
+export const designSourcesHash = (files: Record<string, string>): Promise<string> =>
+  sha256(
+    Object.keys(files)
+      .sort(byCodeUnit)
+      .map((path) => `${path}\0${files[path]}\0`)
+      .join(""),
+  );
 
 /** The built-in design the store shows by the drafts, for the preview's draft theme; undefined for the own design or the default. */
 export function builtInDesign(design: ThemeDesign | undefined): string | undefined {
@@ -132,6 +156,7 @@ export function parseThemeDesign(body: unknown): ThemeDesign {
     sourcesHash: typeof value.sourcesHash === "string" ? value.sourcesHash : "",
     ...(build ? { build } : {}),
     stale: value.stale === true,
+    ...(value.isLive === true ? { isLive: true } : {}),
   };
 }
 

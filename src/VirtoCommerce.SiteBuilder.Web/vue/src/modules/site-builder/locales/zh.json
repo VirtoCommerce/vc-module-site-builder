@@ -572,10 +572,16 @@
           "NAME": "名称",
           "NAME_PLACEHOLDER": "春季促销",
           "CREATE": "创建",
-          "ACTION_FAILED": "设计未更改。请重试。"
+          "ACTION_FAILED": "设计未更改。请重试。",
+          "RESET_LOOK": "恢复为已发布的外观",
+          "CONFIRM_RESET_LOOK": "将设计“{name}”的颜色、字体和样式恢复为发布时的状态？其已保存和未保存的更改都将被丢弃。",
+          "LOOK_CONFLICT": "该设计已在其他地方被更改（例如由 AI 代理），因此您的颜色、字体和样式未保存。它们保留在当前设计之上：再次保存即可覆盖那次更改，或将其丢弃。",
+          "LOOK_SAVE_FAILED": "设计的颜色、字体和样式未保存。"
         },
         "SCOPE": "这些设置作用于整个商店：每个页面都会显示，而不仅是此页面。",
-        "SET_BY_DESIGN": "由设计“{name}”设定。"
+        "SCOPE_SHARED": "由内置设计共享：{names}。",
+        "SCOPE_DESIGN_COLORS": "设计“{name}”的颜色：仅此设计显示。",
+        "SCOPE_DESIGN_STYLES": "设计“{name}”的字体和样式：仅此设计显示。"
       },
       "CLIPBOARD": {
         "COPY": "复制",

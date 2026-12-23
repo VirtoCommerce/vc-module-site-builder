@@ -32,4 +32,7 @@ public class ThemeDesignSources
 
     /// <summary>The theme has a design, and its CSS is missing or was built from other sources: the designer builds it again.</summary>
     public bool Stale { get; set; }
+
+    /// <summary>A publication put the design live, so its look can go back to the published one.</summary>
+    public bool IsLive { get; set; }
 }

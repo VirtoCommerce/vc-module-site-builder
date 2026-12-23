@@ -572,10 +572,16 @@
           "NAME": "Name",
           "NAME_PLACEHOLDER": "Spring sale",
           "CREATE": "Create",
-          "ACTION_FAILED": "The design wasn't changed. Try again."
+          "ACTION_FAILED": "The design wasn't changed. Try again.",
+          "RESET_LOOK": "Back to the published look",
+          "CONFIRM_RESET_LOOK": "Take the colors, fonts and styles of the design \"{name}\" back to how they were published? Their saved and unsaved changes are dropped.",
+          "LOOK_CONFLICT": "The design changed elsewhere, for example by an AI agent, so your colors, fonts and styles weren't saved. They are kept over the design as it is now: save again to put them over that change, or discard them.",
+          "LOOK_SAVE_FAILED": "The design's colors, fonts and styles weren't saved."
         },
         "SCOPE": "These settings are the whole store's: every page shows them, not only this one.",
-        "SET_BY_DESIGN": "Set by the design \"{name}\"."
+        "SCOPE_SHARED": "Shared by the built-in designs: {names}.",
+        "SCOPE_DESIGN_COLORS": "Colors of the design \"{name}\": only it shows them.",
+        "SCOPE_DESIGN_STYLES": "Fonts and styles of the design \"{name}\": only it shows them."
       },
       "CLIPBOARD": {
         "COPY": "Copy",

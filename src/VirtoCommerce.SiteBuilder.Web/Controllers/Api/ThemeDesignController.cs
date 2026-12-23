@@ -260,6 +260,23 @@ public class ThemeDesignController(
     }
 
     /// <summary>
+    /// Takes back the look of an own design changed since the last theme publication: its presets and styles.json go back to the live ones as a
+    /// draft. Answers 409 when its sources changed since <paramref name="baseHash"/>.
+    /// </summary>
+    [HttpPost("theme/design/reset")]
+    [Authorize(ModuleConstants.Security.Permissions.Update)]
+    [Authorize(ModuleConstants.Security.Permissions.Theme)]
+    [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<ActionResult<ThemeDesignSources>> ResetDesignLook([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string theme = null,
+        CancellationToken cancellationToken = default)
+    {
+        return RefuseOrAsync(storeId, () => themeDesignService.ResetLookAsync(storeId, GetTheme(theme), baseHash, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
     /// Anonymous: the storefront loads a published theme's CSS as a style sheet, and a publication's snapshot, which names it, is public too. Only
     /// a file a publication wrote is served, by the hash of its content, so a draft never is.
     /// </summary>

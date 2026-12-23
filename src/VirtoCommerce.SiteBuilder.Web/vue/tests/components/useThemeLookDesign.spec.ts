@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { effectScope } from "vue";
+import { designSourcesHash, shownOwnDesign, type ThemeDesign } from "../../src/modules/designer/themeDesign";
+import { useThemeLook } from "../../src/modules/designer/useThemeLook";
+
+const LIGHT = "assets/presets/sb-acme.json";
+const DARK = "assets/presets/sb-acme.dark.json";
+const TOKENS = "designs/sb-acme/_tokens.scss";
+
+function acme(light: Record<string, string>, hash = "h1"): ThemeDesign {
+  return {
+    theme: "sb-acme",
+    title: "Acme",
+    choice: "sb-acme",
+    files: { [LIGHT]: JSON.stringify(light), [DARK]: JSON.stringify({ color_primary_500: "#111111" }), [TOKENS]: "$a: 1;" },
+    sourcesHash: hash,
+    stale: false,
+    isLive: true,
+  };
+}
+
+function lookOf(design: ThemeDesign | undefined) {
+  const look = effectScope().run(() => useThemeLook({ paletteTokens: () => ({ light: ["color_primary_500"], dark: ["color_primary_500"] }) }))!;
+  look.setDesign(design);
+  return look;
+}
+
+describe("the Theme tab over an own design", () => {
+  it("edits the design's presets and keeps the keys the panel does not show", () => {
+    const look = lookOf(acme({ color_primary_500: "#000000", color_vc_focus: "#123456" }));
+
+    expect(look.design.value).toEqual({ theme: "sb-acme", title: "Acme", isLive: true });
+    expect(look.look.value.light).toEqual({ color_primary_500: "#000000" });
+
+    look.setColor("light", "color_primary_500", "#ff0000");
+    const pending = look.pendingDesign()!;
+
+    expect(look.dirty.value).toBe(true);
+    expect(look.pending()).toEqual([]);
+    expect(pending.baseHash).toBe("h1");
+    expect(JSON.parse(pending.files[LIGHT])).toEqual({ color_primary_500: "#ff0000", color_vc_focus: "#123456" });
+    expect(pending.files[DARK]).toBe(acme({}).files[DARK]);
+    expect(pending.files[TOKENS]).toBe("$a: 1;");
+  });
+
+  it("keeps the edits over the sources they were made at while others come, and reads those once the edits are dropped", () => {
+    const look = lookOf(acme({ color_primary_500: "#000000" }));
+    look.setColor("light", "color_primary_500", "#ff0000");
+
+    look.setDesign(acme({ color_primary_500: "#00ff00" }, "h2"));
+    expect(look.pendingDesign()!.baseHash).toBe("h1");
+
+    look.revert();
+    expect(look.dirty.value).toBe(false);
+    expect(look.look.value.light).toEqual({ color_primary_500: "#00ff00" });
+  });
+
+  it("puts the edits over the sources as they are now after a refused save", () => {
+    const look = lookOf(acme({ color_primary_500: "#000000" }));
+    look.setColor("light", "color_primary_500", "#ff0000");
+
+    look.rebaseDesign(acme({ color_primary_500: "#00ff00" }, "h2"));
+
+    expect(look.pendingDesign()!.baseHash).toBe("h2");
+    expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000" });
+  });
+
+  it("edits the store's colors again once the store shows a built-in design", () => {
+    const look = lookOf(acme({ color_primary_500: "#000000" }));
+
+    look.setDesign(shownOwnDesign({ ...acme({}), choice: "soft" }));
+
+    expect(look.design.value).toBeUndefined();
+    expect(look.pendingDesign()).toBeUndefined();
+  });
+
+  it("hashes a folder as the server and the storefront do: by path in code-unit order", async () => {
+    const a = await designSourcesHash({ b: "2", a: "1" });
+    const b = await designSourcesHash({ a: "1", b: "2" });
+
+    expect(a).toBe(b);
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(await designSourcesHash({ a: "1", b: "3" })).not.toBe(a);
+  });
+});

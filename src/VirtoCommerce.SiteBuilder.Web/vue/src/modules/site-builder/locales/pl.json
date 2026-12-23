@@ -572,10 +572,16 @@
           "NAME": "Nazwa",
           "NAME_PLACEHOLDER": "Wiosenna wyprzedaż",
           "CREATE": "Utwórz",
-          "ACTION_FAILED": "Projekt nie został zmieniony. Spróbuj ponownie."
+          "ACTION_FAILED": "Projekt nie został zmieniony. Spróbuj ponownie.",
+          "RESET_LOOK": "Przywróć opublikowany wygląd",
+          "CONFIRM_RESET_LOOK": "Przywrócić kolory, czcionki i style projektu „{name}” do opublikowanej wersji? Ich zapisane i niezapisane zmiany zostaną odrzucone.",
+          "LOOK_CONFLICT": "Projekt zmieniono gdzie indziej, na przykład agent AI, więc twoje kolory, czcionki i style nie zostały zapisane. Zostają nałożone na obecny projekt: zapisz ponownie, aby nadpisać tamtą zmianę, albo je odrzuć.",
+          "LOOK_SAVE_FAILED": "Kolory, czcionki i style projektu nie zostały zapisane."
         },
         "SCOPE": "Te ustawienia dotyczą całego sklepu: pokazuje je każda strona, nie tylko ta.",
-        "SET_BY_DESIGN": "Ustawione przez projekt „{name}”."
+        "SCOPE_SHARED": "Wspólne dla wbudowanych projektów: {names}.",
+        "SCOPE_DESIGN_COLORS": "Kolory projektu „{name}”: pokazuje je tylko ten projekt.",
+        "SCOPE_DESIGN_STYLES": "Czcionki i style projektu „{name}”: pokazuje je tylko ten projekt."
       },
       "CLIPBOARD": {
         "COPY": "Kopiuj",

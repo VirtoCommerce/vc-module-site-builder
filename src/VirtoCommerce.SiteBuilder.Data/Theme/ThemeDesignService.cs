@@ -360,6 +360,44 @@ public class ThemeDesignService(
         });
     }
 
+    public virtual async Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, CancellationToken cancellationToken = default)
+    {
+        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        {
+            var design = theme == null ? designs.Default : designs.Find(theme);
+            if (design is not { HasDesign: true })
+            {
+                throw new ThemeValidationException([$"The theme has no design \"{theme}\"."]);
+            }
+
+            if (baseHash != null && !string.Equals(baseHash, design.SourcesHash, StringComparison.Ordinal))
+            {
+                throw new SiteBuilderContentConflictException(ConflictMessage);
+            }
+
+            if (design.IsDeleted)
+            {
+                throw new ThemeValidationException([$"The design \"{design.Title ?? design.Name}\" is deleted: bring it back first to change it."]);
+            }
+
+            var live = (await ThemeDesigns.ReadAsync(storage, includeDrafts: false)).Find(design.Name);
+            if (live is not { HasDesign: true })
+            {
+                throw new ThemeValidationException([$"The design \"{design.Title ?? design.Name}\" was never published, so it has no published look to go back to."]);
+            }
+
+            var files = ThemeDesignFiles.WithLookOf(design.Files, live.Files, design.Name);
+            if (ThemeDesignFiles.ComputeSourcesHash(files) != design.SourcesHash)
+            {
+                await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.GetSourcesFile(design.Name), ThemeDesignState.SerializeSources(files))], lockToken,
+                    cancellationToken);
+            }
+
+            var result = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+            return ToSources(result, result.Find(design.Name));
+        });
+    }
+
     public virtual async Task<ThemeDesignBuild> SaveCssAsync(string storeId, ThemeDesignCssSaveRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -768,6 +806,7 @@ public class ThemeDesignService(
             result.SourcesHash = design.SourcesHash;
             result.Build = design.Css == null ? null : design.Build;
             result.Stale = !design.IsBuilt;
+            result.IsLive = design.IsLive;
         }
 
         // the deleted design read, else the deleted one chosen, else the last one deleted

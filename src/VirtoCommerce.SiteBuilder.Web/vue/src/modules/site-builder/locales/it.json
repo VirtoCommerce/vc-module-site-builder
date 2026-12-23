@@ -572,10 +572,16 @@
           "NAME": "Nome",
           "NAME_PLACEHOLDER": "Saldi di primavera",
           "CREATE": "Crea",
-          "ACTION_FAILED": "Il design non è stato modificato. Riprova."
+          "ACTION_FAILED": "Il design non è stato modificato. Riprova.",
+          "RESET_LOOK": "Torna all'aspetto pubblicato",
+          "CONFIRM_RESET_LOOK": "Riportare colori, caratteri e stili del design \"{name}\" a come sono stati pubblicati? Le loro modifiche salvate e non salvate vengono scartate.",
+          "LOOK_CONFLICT": "Il design è stato modificato altrove, ad esempio da un agente IA, quindi i tuoi colori, caratteri e stili non sono stati salvati. Restano sopra il design attuale: salva di nuovo per applicarli sopra quella modifica, oppure scartali.",
+          "LOOK_SAVE_FAILED": "Colori, caratteri e stili del design non sono stati salvati."
         },
         "SCOPE": "Queste impostazioni valgono per tutto il negozio: ogni pagina le mostra, non solo questa.",
-        "SET_BY_DESIGN": "Impostato dal design \"{name}\"."
+        "SCOPE_SHARED": "Condiviso dai design integrati: {names}.",
+        "SCOPE_DESIGN_COLORS": "Colori del design \"{name}\": solo questo design li mostra.",
+        "SCOPE_DESIGN_STYLES": "Caratteri e stili del design \"{name}\": solo questo design li mostra."
       },
       "CLIPBOARD": {
         "COPY": "Copia",
