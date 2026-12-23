@@ -55,6 +55,9 @@ public class ThemeDesignTools(
         {
             StoreId = store_id,
             Theme = sources.Theme,
+            Title = sources.Title,
+            Choice = sources.Choice,
+            Designs = ReadDesigns(storefront),
             Files = sources.Files,
             SourcesHash = sources.SourcesHash ?? string.Empty,
             BuiltWith = sources.Build?.BuiltWith,
@@ -197,6 +200,18 @@ public class ThemeDesignTools(
         }
     }
 
+    private static List<string> ReadDesigns(JsonObject storefront)
+    {
+        if (storefront?[ThemeDesignFiles.CatalogDesignsKey] is not JsonArray designs)
+        {
+            return null;
+        }
+
+        var result = designs.Select(GetString).Where(ThemeDesignFiles.IsBuiltInName).Distinct(StringComparer.Ordinal).ToList();
+
+        return result.Count > 0 ? result : null;
+    }
+
     private static Dictionary<string, string> ReadExample(JsonObject storefront)
     {
         if (storefront?[ThemeDesignFiles.CatalogExampleKey] is not JsonObject example)
@@ -266,6 +281,22 @@ public sealed class ThemeDesignView
     // null when the theme has no design
     [JsonPropertyName("theme")]
     public string Theme { get; set; }
+
+    // the name the owner gave the design in the designer, when it made the design
+    [JsonPropertyName("title")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string Title { get; set; }
+
+    // the design the store is to show: a built-in one of the storefront, as "soft", or the theme's own by its name; none shows the own
+    // design when there is one, else the storefront's default
+    [JsonPropertyName("choice")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string Choice { get; set; }
+
+    // the storefront's built-in designs, in its order
+    [JsonPropertyName("designs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IList<string> Designs { get; set; }
 
     [JsonPropertyName("files")]
     public IDictionary<string, string> Files { get; set; }

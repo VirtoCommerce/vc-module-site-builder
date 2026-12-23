@@ -240,6 +240,10 @@ public class ThemePublisher(
 
         ThemeSnapshotCacheRegion.ExpireTokenForKey(storeId, propagate: true);
         await RemoveDraftsAsync(storeId, storage, source.Drafts.Keys);
+        if (includeDrafts)
+        {
+            await RemoveDeletedDesignAsync(storeId, storage);
+        }
 
         var result = AbstractTypeFactory<ThemePublishResult>.TryCreateInstance();
         result.Publication = publication;
@@ -267,6 +271,7 @@ public class ThemePublisher(
         if (catalogHash == null)
         {
             source.Design = null;
+            source.BuiltInDesign = null;
         }
 
         var errors = ValidateThemeSource(source, validationCatalog, includeDrafts)
@@ -684,6 +689,13 @@ public class ThemePublisher(
             source.InvalidFiles.Add(file);
         }
 
+        // a built-in design chosen leaves the own one out of the snapshot: it is neither shown nor checked, though its drafts go live
+        if (state.BuiltInChoice != null)
+        {
+            source.BuiltInDesign = state.BuiltInChoice;
+            return;
+        }
+
         if (!state.HasDesign)
         {
             return;
@@ -704,6 +716,13 @@ public class ThemePublisher(
     /// </summary>
     protected virtual IList<string> ValidateDesign(string storeId, ThemeSource source, JObject catalog)
     {
+        if (source.BuiltInDesign != null)
+        {
+            return ThemeDesignFiles.GetDesigns(catalog)?.Contains(source.BuiltInDesign, StringComparer.Ordinal) == true
+                ? []
+                : [$"design: the storefront has no built-in design \"{source.BuiltInDesign}\": update it, or choose another design"];
+        }
+
         var design = source.Design;
         if (design == null)
         {
@@ -989,6 +1008,23 @@ public class ThemePublisher(
     }
 
     /// <summary>A draft left behind changes nothing when it is published again, so a failure does not fail the publication.</summary>
+    /// <summary>A design deleted before the publication is gone with it: there is nothing to bring back.</summary>
+    protected virtual async Task RemoveDeletedDesignAsync(string storeId, IThemeStorage storage)
+    {
+        try
+        {
+            if (await storage.ExistsAsync(ThemeDesignFiles.DeletedFile))
+            {
+                await storage.RemoveAsync([ThemeDesignFiles.DeletedFile]);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not remove the deleted design of theme {Theme} (store {StoreId}); it can be brought back.",
+                storage.ThemeName, storeId);
+        }
+    }
+
     protected virtual async Task RemoveDraftsAsync(string storeId, IThemeStorage storage, ICollection<string> files)
     {
         if (files.Count == 0)

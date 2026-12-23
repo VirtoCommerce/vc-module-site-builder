@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentValidation;
@@ -125,6 +126,77 @@ public class ThemeDesignController(
     }
 
     /// <summary>
+    /// Chooses the design the store shows, as a draft the next theme publication puts live: a built-in design of the storefront the catalog names,
+    /// as "soft", or the theme's own design by its name. Answers 400 for a design there is not.
+    /// </summary>
+    [HttpPut("theme/design/choice")]
+    [Authorize(ModuleConstants.Security.Permissions.Update)]
+    [Authorize(ModuleConstants.Security.Permissions.Theme)]
+    [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ThemeDesignSources>> SaveChoice([FromQuery] string storeId, [FromBody] ThemeDesignChoiceSaveRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request == null)
+        {
+            return await RefuseOrAsync(storeId, () => Task.FromResult<ThemeDesignSources>(null), cancellationToken);
+        }
+
+        return await RefuseOrAsync(storeId, () => themeDesignService.SaveChoiceAsync(storeId, request, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates the theme's own design from the storefront's example of a built-in design, named after the title, and chooses it. Answers 400 when
+    /// the theme has a design already or the storefront has no example for the base.
+    /// </summary>
+    [HttpPost("theme/design")]
+    [Authorize(ModuleConstants.Security.Permissions.Update)]
+    [Authorize(ModuleConstants.Security.Permissions.Theme)]
+    [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ThemeDesignSources>> CreateDesign([FromQuery] string storeId, [FromBody] ThemeDesignCreateRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request == null)
+        {
+            return await RefuseOrAsync(storeId, () => Task.FromResult<ThemeDesignSources>(null), cancellationToken);
+        }
+
+        return await RefuseOrAsync(storeId, () => themeDesignService.CreateAsync(storeId, request, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Deletes the theme's own design as a draft, which can be brought back until the next theme publication. Answers 409 when the sources changed
+    /// since <paramref name="baseHash"/>.
+    /// </summary>
+    [HttpDelete("theme/design")]
+    [Authorize(ModuleConstants.Security.Permissions.Update)]
+    [Authorize(ModuleConstants.Security.Permissions.Theme)]
+    [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<ActionResult<ThemeDesignSources>> DeleteDesign([FromQuery] string storeId, [FromQuery] string baseHash,
+        CancellationToken cancellationToken = default)
+    {
+        return RefuseOrAsync(storeId, () => themeDesignService.DeleteAsync(storeId, baseHash, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Brings back the design deleted since the last theme publication, and chooses it.</summary>
+    [HttpPost("theme/design/restore")]
+    [Authorize(ModuleConstants.Security.Permissions.Update)]
+    [Authorize(ModuleConstants.Security.Permissions.Theme)]
+    [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<ActionResult<ThemeDesignSources>> RestoreDesign([FromQuery] string storeId, CancellationToken cancellationToken = default)
+    {
+        return RefuseOrAsync(storeId, () => themeDesignService.RestoreAsync(storeId, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
     /// Anonymous: the storefront loads a published theme's CSS as a style sheet, and a publication's snapshot, which names it, is public too. Only
     /// a file a publication wrote is served, by the hash of its content, so a draft never is.
     /// </summary>
@@ -145,6 +217,35 @@ public class ThemeDesignController(
         Response.Headers.AccessControlAllowOrigin = "*";
 
         return Content(css, CssContentType);
+    }
+
+    /// <summary>A write of the design, refused as the others are: a <c>null</c> from <paramref name="write"/> is a request without a body.</summary>
+    private async Task<ActionResult<ThemeDesignSources>> RefuseOrAsync(string storeId, Func<Task<ThemeDesignSources>> write,
+        CancellationToken cancellationToken)
+    {
+        if (await CheckRequestAsync(storeId, write: true, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        try
+        {
+            var result = await write();
+            if (result == null)
+            {
+                return BadRequest(new { error = "The request has no body." });
+            }
+
+            return Ok(result);
+        }
+        catch (ThemeValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message, errors = ex.Errors });
+        }
+        catch (SiteBuilderContentConflictException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 
     private async Task<ActionResult> CheckRequestAsync(string storeId, bool write, CancellationToken cancellationToken)

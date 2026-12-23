@@ -41,4 +41,10 @@ public class ThemeSource
 
     /// <summary>The theme's design with its drafts, when the theme has one and drafts are read; its drafts are in <see cref="Drafts"/>.</summary>
     public ThemeDesignSource Design { get; set; }
+
+    /// <summary>
+    /// The storefront's built-in design the store is to show, as "soft", when drafts are read and one is chosen: then <see cref="Design"/> is
+    /// null, as the own design is not shown, though its drafts go live with the rest.
+    /// </summary>
+    public string BuiltInDesign { get; set; }
 }

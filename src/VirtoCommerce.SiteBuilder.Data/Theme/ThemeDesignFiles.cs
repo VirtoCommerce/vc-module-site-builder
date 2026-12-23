@@ -23,6 +23,18 @@ public static class ThemeDesignFiles
     /// <summary>Each CSS a publication put live, as <c>{ "css" }</c>, in a file named by its hash.</summary>
     public const string PublishedFolder = ThemeStorage.DesignFolder + "/published";
 
+    /// <summary>
+    /// The design the store shows: <c>{ "name": "soft" }</c>, a built-in design of the storefront's catalog, or the name of the theme's own design.
+    /// None shows the own design when there is one, else the storefront's default.
+    /// </summary>
+    public const string ChoiceFile = ThemeStorage.DesignFolder + "/choice.json";
+
+    /// <summary>
+    /// The own design deleted since the last publication: <c>{ "sources", "build" }</c>, the content of the two files as they were, so the
+    /// designer can bring it back. Not a draft: no publication puts it live, and each removes it.
+    /// </summary>
+    public const string DeletedFile = ThemeStorage.DesignFolder + "/deleted.json";
+
     public const string PresetsFolder = "assets/presets";
     public const string DesignsFolder = "designs";
     public const string BlocksFolder = "blocks";
@@ -36,6 +48,18 @@ public static class ThemeDesignFiles
     public const string CatalogThemeKey = "theme";
     public const string CatalogFrontendVersionKey = "frontendVersion";
     public const string CatalogExampleKey = "example";
+
+    // the built-in designs a store may pick, in their order, and the folder an own design based on each starts from
+    public const string CatalogDesignsKey = "designs";
+    public const string CatalogExamplesKey = "examples";
+
+    /// <summary>The name of the example folder, which a new design renames to its own.</summary>
+    public const string ExampleName = "sb-example";
+
+    // a catalog of before "examples" has one example: the copy of this built-in design
+    public const string LegacyExampleBase = "soft";
+
+    public const int TitleMaxLength = 60;
 
     /// <summary>What a refusal of a design that needs building says to do: only the designer's preview builds the CSS.</summary>
     public const string OpenDesignerHint = "open the theme in the designer";
@@ -61,6 +85,8 @@ public static class ThemeDesignFiles
     private static readonly Regex NamePattern = new("\\Asb-[a-z0-9]+(?:-[a-z0-9]+)*\\z", RegexOptions.None, RegexTimeout);
     private static readonly Regex PartialPattern = new("\\A_?[a-z0-9]+(?:[-_][a-z0-9]+)*\\.scss\\z", RegexOptions.None, RegexTimeout);
     private static readonly Regex HashPattern = new("\\A[0-9a-f]{64}\\z", RegexOptions.None, RegexTimeout);
+    private static readonly Regex BuiltInNamePattern = new("\\A[a-z0-9]+(?:-[a-z0-9]+)*\\z", RegexOptions.None, RegexTimeout);
+    private static readonly Regex NotSlugPattern = new("[^a-z0-9]+", RegexOptions.None, RegexTimeout);
 
     // a store id in a public address: what the platform's store ids are made of, and never a path; none of its characters needs escaping
     private static readonly Regex StoreIdPattern = new("\\A[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\\z", RegexOptions.None, RegexTimeout);
@@ -70,6 +96,36 @@ public static class ThemeDesignFiles
     /// <summary>The name of a theme's design: "sb-" keeps it apart from the designs the storefront ships.</summary>
     public static bool IsName(string name) =>
         name != null && name.Length <= NameMaxLength && NamePattern.IsMatch(name) && !name.Contains(DraftMarker, StringComparison.Ordinal);
+
+    /// <summary>The name of a design the storefront ships, as "classic": what an own design's name is not.</summary>
+    public static bool IsBuiltInName(string name) =>
+        name != null && name.Length <= NameMaxLength && BuiltInNamePattern.IsMatch(name) && !name.StartsWith("sb-", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The name of a new own design from its title: "sb-" and the title's letters and digits; a title of none of them, as one in another script,
+    /// gives "sb-design".
+    /// </summary>
+    public static string GetNameFromTitle(string title)
+    {
+        var slug = NotSlugPattern.Replace((title ?? string.Empty).ToLowerInvariant(), "-").Trim('-');
+        slug = slug.Length > NameMaxLength - 3 ? slug[..(NameMaxLength - 3)].TrimEnd('-') : slug;
+
+        // a name holding the draft marker would be read as a draft: the marker loses a letter
+        return slug.Length == 0 ? "sb-design" : $"sb-{slug}".Replace(DraftMarker, "-drft", StringComparison.Ordinal);
+    }
+
+    /// <summary>What is wrong with a design's title; <c>null</c> when nothing is.</summary>
+    public static string GetTitleError(string title) =>
+        string.IsNullOrWhiteSpace(title) || title.Trim().Length > TitleMaxLength || title.Any(char.IsControl)
+            ? $"title: the design's name, at most {TitleMaxLength} characters"
+            : null;
+
+    /// <summary>The example folder renamed: <see cref="ExampleName"/> becomes the design's name in each path and file.</summary>
+    public static Dictionary<string, string> RenameExample(IDictionary<string, string> example, string name) =>
+        example.ToDictionary(
+            x => x.Key.Replace(ExampleName, name, StringComparison.Ordinal),
+            x => x.Value.Replace(ExampleName, name, StringComparison.Ordinal),
+            StringComparer.Ordinal);
 
     /// <summary>A SHA-256 in lowercase hex, as a sources hash and the name of a published CSS file are.</summary>
     public static bool IsHash(string hash) => hash != null && HashPattern.IsMatch(hash);
@@ -253,6 +309,38 @@ public static class ThemeDesignFiles
     public static string GetFrontendVersion(JObject catalog) =>
         catalog?[CatalogThemeKey] is JObject theme && theme[CatalogFrontendVersionKey] is JValue { Type: JTokenType.String } version ? (string)version : null;
 
+    /// <summary>The built-in designs the catalog's storefront offers, in their order; <c>null</c> when it names none.</summary>
+    public static IList<string> GetDesigns(JObject catalog)
+    {
+        if (catalog?[CatalogThemeKey] is not JObject theme || theme[CatalogDesignsKey] is not JArray designs)
+        {
+            return null;
+        }
+
+        var result = designs.OfType<JValue>().Where(x => x.Type == JTokenType.String).Select(x => (string)x).Where(IsBuiltInName).Distinct(StringComparer.Ordinal).ToList();
+
+        return result.Count > 0 ? result : null;
+    }
+
+    /// <summary>
+    /// The folder an own design based on the built-in one starts from, named <see cref="ExampleName"/>; the catalog's "example", of before
+    /// "examples", is the copy of <see cref="LegacyExampleBase"/>. <c>null</c> when the catalog has none.
+    /// </summary>
+    public static Dictionary<string, string> GetExample(JObject catalog, string builtInName)
+    {
+        if (catalog?[CatalogThemeKey] is not JObject theme)
+        {
+            return null;
+        }
+
+        var example = (theme[CatalogExamplesKey] as JObject)?[builtInName]
+            ?? (string.Equals(builtInName, LegacyExampleBase, StringComparison.Ordinal) ? theme[CatalogExampleKey] : null);
+
+        return example is JObject files && files.Properties().All(x => x.Value.Type == JTokenType.String)
+            ? files.Properties().ToDictionary(x => x.Name, x => (string)x.Value, StringComparer.Ordinal)
+            : null;
+    }
+
     /// <summary>What is wrong with the catalog's "theme", which is optional; <c>null</c> when nothing is.</summary>
     public static string GetCatalogThemeError(JToken theme)
     {
@@ -277,6 +365,19 @@ public static class ThemeDesignFiles
             (example is not JObject files || files.Properties().Any(x => x.Value.Type != JTokenType.String)))
         {
             return $"\"{CatalogExampleKey}\" is not the content of each file by its path";
+        }
+
+        if (value[CatalogDesignsKey] is { Type: not JTokenType.Null } designs &&
+            (designs is not JArray names || names.Any(x => x.Type != JTokenType.String || !IsBuiltInName((string)x))))
+        {
+            return $"\"{CatalogDesignsKey}\" is not a list of the names of the storefront's designs, as \"classic\"";
+        }
+
+        if (value[CatalogExamplesKey] is { Type: not JTokenType.Null } examples &&
+            (examples is not JObject folders ||
+             folders.Properties().Any(x => x.Value is not JObject files || files.Properties().Any(y => y.Value.Type != JTokenType.String))))
+        {
+            return $"\"{CatalogExamplesKey}\" is not a folder, the content of each file by its path, by the name of each design";
         }
 
         return null;

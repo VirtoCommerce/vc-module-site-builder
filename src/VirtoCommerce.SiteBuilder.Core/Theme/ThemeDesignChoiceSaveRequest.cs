@@ -1,0 +1,11 @@
+namespace VirtoCommerce.SiteBuilder.Core.Theme;
+
+/// <summary>The design the store is to show, saved as a draft that a publication puts live.</summary>
+public class ThemeDesignChoiceSaveRequest
+{
+    /// <summary>A built-in design of the storefront's catalog, as "classic", or the name of the theme's own design.</summary>
+    public string Name { get; set; }
+
+    /// <summary>The catalog of the storefront previewed, which names its built-in designs; null for the store's current one.</summary>
+    public string CatalogHash { get; set; }
+}
