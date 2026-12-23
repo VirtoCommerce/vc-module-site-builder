@@ -23,6 +23,12 @@
         </span>
       </button>
     </div>
+    <VcHint
+      v-if="current && !shown"
+      data-design-default
+    >
+      {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DEFAULT") }}
+    </VcHint>
     <VcHint v-if="!design.maySave">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_ONLY") }}</VcHint>
 
     <div
@@ -134,8 +140,8 @@ const { showConfirmation } = usePopup();
 
 const current = computed(() => props.design.design.value);
 const designs = computed(() => props.design.designs.value);
-// none chosen and no own design: the storefront's default, its first design
-const shown = computed(() => effectiveDesign(current.value) ?? designs.value[0]);
+// none: the storefront's default shows, which may be any of its designs
+const shown = computed(() => effectiveDesign(current.value));
 
 const options = computed(() => [
   ...designs.value.map((name) => ({ name, label: designLabel(name), own: false })),

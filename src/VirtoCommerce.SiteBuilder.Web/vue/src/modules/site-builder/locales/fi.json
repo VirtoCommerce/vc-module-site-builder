@@ -560,6 +560,7 @@
           "CHOICE": "Kaupan design",
           "BUILT_IN": "Sisäänrakennettu",
           "OWN": "Oma",
+          "DEFAULT": "Kaupan oletusdesign näkyy, kunnes valitset designin.",
           "READ_ONLY": "Sinulla ei ole oikeutta muuttaa kaupan designia.",
           "DELETE": "Poista design",
           "CONFIRM_DELETE": "Poistetaanko design \"{name}\"? Voit palauttaa sen, kunnes julkaiset teeman.",

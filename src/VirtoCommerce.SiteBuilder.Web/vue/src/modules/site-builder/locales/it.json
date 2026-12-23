@@ -560,6 +560,7 @@
           "CHOICE": "Design del negozio",
           "BUILT_IN": "Integrato",
           "OWN": "Personalizzato",
+          "DEFAULT": "Viene mostrato il design predefinito del negozio finché non ne scegli uno.",
           "READ_ONLY": "Non hai l'autorizzazione per cambiare il design del negozio.",
           "DELETE": "Elimina design",
           "CONFIRM_DELETE": "Eliminare il design \"{name}\"? Puoi ripristinarlo finché non pubblichi il tema.",

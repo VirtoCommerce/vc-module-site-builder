@@ -98,8 +98,11 @@ export interface ThemeDraft {
   customSections?: Record<string, CustomSectionType>;
   /** The asset library's base, which the storefront takes while its published snapshot has none. */
   assetsBaseUrl?: string;
-  /** The built-in design the drafts choose, as the published snapshot's `design`; it outranks the own design built and the published one. */
-  design?: { name: string; fonts: string[] };
+  /**
+   * The built-in design the drafts choose, as the published snapshot's `design`; null: the storefront's default. Either outranks the own design
+   * built and the published one; left out, those show.
+   */
+  design?: { name: string; fonts: string[] } | null;
 }
 
 export interface DraftMessage {
@@ -347,8 +350,8 @@ export interface DraftInput {
   look?: { brand?: Brand; palette?: Palette | null; styles?: ThemeStyles | null };
   customSections?: Record<string, CustomSectionType>;
   assetsBaseUrl?: string;
-  /** The built-in design the drafts choose, by its name. */
-  design?: string;
+  /** The built-in design the drafts choose, by its name; null: the storefront's default. */
+  design?: string | null;
   capabilities: string[];
 }
 
@@ -367,7 +370,7 @@ export function draftMessage(input: DraftInput): DraftMessage {
       ...(input.look?.styles !== undefined ? { styles: input.look.styles } : {}),
       ...(input.customSections ? { customSections: input.customSections } : {}),
       ...(input.assetsBaseUrl ? { assetsBaseUrl: input.assetsBaseUrl } : {}),
-      ...(input.design ? { design: { name: input.design, fonts: [] } } : {}),
+      ...(input.design !== undefined ? { design: input.design === null ? null : { name: input.design, fonts: [] } } : {}),
     },
   };
 }

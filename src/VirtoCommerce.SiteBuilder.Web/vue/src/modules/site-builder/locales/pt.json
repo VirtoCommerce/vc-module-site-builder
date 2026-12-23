@@ -560,6 +560,7 @@
           "CHOICE": "Design da loja",
           "BUILT_IN": "Integrado",
           "OWN": "Próprio",
+          "DEFAULT": "O design padrão da loja aparece até você escolher um.",
           "READ_ONLY": "Você não tem permissão para alterar o design da loja.",
           "DELETE": "Excluir design",
           "CONFIRM_DELETE": "Excluir o design \"{name}\"? Você pode recuperá-lo até publicar o tema.",

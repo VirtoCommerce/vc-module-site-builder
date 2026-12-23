@@ -560,6 +560,7 @@
           "CHOICE": "Diseño de la tienda",
           "BUILT_IN": "Integrado",
           "OWN": "Propio",
+          "DEFAULT": "Se muestra el diseño predeterminado de la tienda hasta que elijas uno.",
           "READ_ONLY": "No tiene permiso para cambiar el diseño de la tienda.",
           "DELETE": "Eliminar diseño",
           "CONFIRM_DELETE": "¿Eliminar el diseño «{name}»? Puede recuperarlo hasta que publique el tema.",

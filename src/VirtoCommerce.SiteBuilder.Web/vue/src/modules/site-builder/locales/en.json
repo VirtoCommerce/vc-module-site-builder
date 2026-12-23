@@ -560,6 +560,7 @@
           "CHOICE": "Store design",
           "BUILT_IN": "Built-in",
           "OWN": "Own",
+          "DEFAULT": "The storefront's default design shows until you choose one.",
           "READ_ONLY": "You don't have permission to change the store's design.",
           "DELETE": "Delete design",
           "CONFIRM_DELETE": "Delete the design \"{name}\"? You can bring it back until you publish the theme.",

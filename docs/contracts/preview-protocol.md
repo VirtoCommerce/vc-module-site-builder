@@ -184,20 +184,20 @@ interface Draft {
      */
     assetsBaseUrl?: string;
     /**
-     * the built-in design the theme's drafts choose, the snapshot's `design` without CSS; it outranks the own design the
-     * preview built from `themeSources` and the published design
+     * the built-in design the theme's drafts choose, the snapshot's `design` without CSS; null: the storefront's default.
+     * Either outranks the own design the preview built from `themeSources` and the published design
      */
-    design?: { name: string; fonts: [] };
+    design?: { name: string; fonts: [] } | null;
   };
 }
 ```
 
 `design` names a built-in design of the storefront, one of the catalog's `theme.designs`
 ([Choosing a design](theme-snapshot.md#choosing-a-design)). The designer sends it while the drafts choose a built-in
-design, and while they choose none and the theme has no own design: then it names the storefront's default, the first
-of `designs`, so a preview that showed another design switches back. It leaves `design` out while the own design is
-chosen (the preview shows what it built from `themeSources`), for a catalog without `designs`, and until it has read
-the theme's design.
+design, and `null` while they choose none and the theme has no own design, so a preview that showed another design
+switches back to the storefront's default, as the published snapshot without `design` shows it. It leaves `design`
+out while the own design is chosen (the preview shows what it built from `themeSources`), for a catalog without
+`designs`, and until it has read the theme's design.
 
 The designer reads the base from `GET /api/site-builder/designer/storefront`, whose answer it already reads for the
 storefront's address, and sends it in every draft once it is known.

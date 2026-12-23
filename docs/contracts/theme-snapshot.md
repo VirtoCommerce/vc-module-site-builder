@@ -646,7 +646,7 @@ Paths are relative to the design's folder, as the storefront keeps its own desig
 
 The storefront's catalog says what its designs are built with in the optional `theme`:
 `{ frontendVersion, layers, blocks, tokens, designs, examples, example }`. `designs` names the storefront's built-in
-designs a store may show, in the order the designer offers them, its default first (`["classic", "soft"]`).
+designs a store may show, in the order the designer offers them (`["classic", "soft"]`).
 `examples` holds, by built-in design, a design in this format, by path, named `sb-example`, that a new design based on
 it starts from; `example` is the one of `soft`, which older modules read, and the one the module takes for `soft` when
 `examples` has none. The catalog upload refuses a `theme` that is not an object, a `frontendVersion` that is not text of

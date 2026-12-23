@@ -560,6 +560,7 @@
           "CHOICE": "Butikkens design",
           "BUILT_IN": "Innebygd",
           "OWN": "Eget",
+          "DEFAULT": "Butikkens standarddesign vises til du velger et design.",
           "READ_ONLY": "Du har ikke tillatelse til å endre butikkens design.",
           "DELETE": "Slett design",
           "CONFIRM_DELETE": "Slette designet «{name}»? Du kan hente det tilbake til du publiserer temaet.",

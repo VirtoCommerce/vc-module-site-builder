@@ -560,6 +560,7 @@
           "CHOICE": "Shop-Design",
           "BUILT_IN": "Integriert",
           "OWN": "Eigenes",
+          "DEFAULT": "Bis Sie ein Design wählen, zeigt der Shop das Standard-Design der Storefront.",
           "READ_ONLY": "Sie haben keine Berechtigung, das Design des Shops zu ändern.",
           "DELETE": "Design löschen",
           "CONFIRM_DELETE": "Das Design „{name}“ löschen? Bis Sie das Theme veröffentlichen, können Sie es wiederherstellen.",

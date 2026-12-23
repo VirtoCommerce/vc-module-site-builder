@@ -560,6 +560,7 @@
           "CHOICE": "Design de la boutique",
           "BUILT_IN": "Intégré",
           "OWN": "Personnalisé",
+          "DEFAULT": "Le design par défaut de la boutique s'affiche jusqu'à ce que vous en choisissiez un.",
           "READ_ONLY": "Vous n'avez pas l'autorisation de modifier le design de la boutique.",
           "DELETE": "Supprimer le design",
           "CONFIRM_DELETE": "Supprimer le design « {name} » ? Vous pouvez le récupérer jusqu'à la publication du thème.",

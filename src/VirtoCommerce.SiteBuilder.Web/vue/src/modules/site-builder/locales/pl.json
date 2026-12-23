@@ -560,6 +560,7 @@
           "CHOICE": "Projekt sklepu",
           "BUILT_IN": "Wbudowany",
           "OWN": "Własny",
+          "DEFAULT": "Dopóki nie wybierzesz projektu, sklep pokazuje swój domyślny projekt.",
           "READ_ONLY": "Nie masz uprawnień do zmiany projektu sklepu.",
           "DELETE": "Usuń projekt",
           "CONFIRM_DELETE": "Usunąć projekt „{name}”? Możesz go przywrócić, dopóki nie opublikujesz motywu.",

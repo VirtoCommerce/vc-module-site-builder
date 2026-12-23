@@ -560,6 +560,7 @@
           "CHOICE": "Butikens design",
           "BUILT_IN": "Inbyggd",
           "OWN": "Egen",
+          "DEFAULT": "Butikens standarddesign visas tills du väljer en design.",
           "READ_ONLY": "Du har inte behörighet att ändra butikens design.",
           "DELETE": "Ta bort design",
           "CONFIRM_DELETE": "Ta bort designen \"{name}\"? Du kan återställa den tills du publicerar temat.",
