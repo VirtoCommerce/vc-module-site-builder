@@ -556,8 +556,25 @@
           "FAILED": "El CSS del diseño no se guardó. Corrija los problemas de sus archivos fuente:",
           "SAVE_FAILED": "El CSS del diseño no se guardó. Vuelva a generarlo para intentarlo de nuevo.",
           "COMPILE_ERROR": "Los archivos fuente no se pudieron compilar: {error}",
-          "REBUILD": "Volver a generar"
-        }
+          "REBUILD": "Volver a generar",
+          "CHOICE": "Diseño de la tienda",
+          "BUILT_IN": "Integrado",
+          "OWN": "Propio",
+          "READ_ONLY": "No tiene permiso para cambiar el diseño de la tienda.",
+          "DELETE": "Eliminar diseño",
+          "CONFIRM_DELETE": "¿Eliminar el diseño «{name}»? Puede recuperarlo hasta que publique el tema.",
+          "DELETED": "El diseño «{name}» está eliminado. Puede recuperarlo hasta que publique el tema.",
+          "BRING_BACK": "Recuperar",
+          "CREATE_TITLE": "Crear un diseño",
+          "CREATE_HINT": "Empieza como copia de un diseño integrado, que luego cambia, y la tienda pasa a usarlo.",
+          "BASE": "Basado en",
+          "NAME": "Nombre",
+          "NAME_PLACEHOLDER": "Rebajas de primavera",
+          "CREATE": "Crear",
+          "ACTION_FAILED": "El diseño no se ha cambiado. Inténtelo de nuevo."
+        },
+        "SCOPE": "Estos ajustes son de toda la tienda: todas las páginas los muestran, no solo esta.",
+        "SET_BY_DESIGN": "Definido por el diseño «{name}»."
       },
       "CLIPBOARD": {
         "COPY": "Copiar",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "Visitante anónimo",
         "FAILED": "No se pudo mostrar la vista previa como {name}: muestra un visitante anónimo.",
         "CLICKS_BLOCKED": "Vista previa como cliente: la vista previa no acepta clics, ni siquiera con el inspector desactivado."
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "¿Publicar el tema de la tienda? Se aplica en todas las páginas de la tienda: {parts}.",
+        "DESIGN": "Diseño: {name}",
+        "DESIGN_DEFAULT": "Diseño: el predeterminado de la tienda",
+        "OWN_DESIGN": "Cambios en el diseño «{name}»",
+        "OWN_DESIGN_DELETED": "Diseño propio eliminado",
+        "TEMPLATES": "Plantillas: {count}",
+        "OTHER": "Otros archivos: {count}"
       }
     },
     "WIDGETS": {

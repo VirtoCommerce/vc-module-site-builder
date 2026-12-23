@@ -556,8 +556,25 @@
           "FAILED": "Il CSS del design non è stato salvato. Correggi i problemi nei suoi sorgenti:",
           "SAVE_FAILED": "Il CSS del design non è stato salvato. Rigeneralo per riprovare.",
           "COMPILE_ERROR": "Impossibile compilare i sorgenti: {error}",
-          "REBUILD": "Rigenera"
-        }
+          "REBUILD": "Rigenera",
+          "CHOICE": "Design del negozio",
+          "BUILT_IN": "Integrato",
+          "OWN": "Personalizzato",
+          "READ_ONLY": "Non hai l'autorizzazione per cambiare il design del negozio.",
+          "DELETE": "Elimina design",
+          "CONFIRM_DELETE": "Eliminare il design \"{name}\"? Puoi ripristinarlo finché non pubblichi il tema.",
+          "DELETED": "Il design \"{name}\" è eliminato. Puoi ripristinarlo finché non pubblichi il tema.",
+          "BRING_BACK": "Ripristina",
+          "CREATE_TITLE": "Crea un design",
+          "CREATE_HINT": "Parte come copia di un design integrato, che poi modifichi, e il negozio passa a usarlo.",
+          "BASE": "Basato su",
+          "NAME": "Nome",
+          "NAME_PLACEHOLDER": "Saldi di primavera",
+          "CREATE": "Crea",
+          "ACTION_FAILED": "Il design non è stato modificato. Riprova."
+        },
+        "SCOPE": "Queste impostazioni valgono per tutto il negozio: ogni pagina le mostra, non solo questa.",
+        "SET_BY_DESIGN": "Impostato dal design \"{name}\"."
       },
       "CLIPBOARD": {
         "COPY": "Copia",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "Visitatore anonimo",
         "FAILED": "Impossibile mostrare l'anteprima come {name}: mostra un visitatore anonimo.",
         "CLICKS_BLOCKED": "Anteprima come cliente: l'anteprima non accetta clic, nemmeno con l'ispettore disattivato."
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "Pubblicare il tema del negozio? Si applica a ogni pagina del negozio: {parts}.",
+        "DESIGN": "Design: {name}",
+        "DESIGN_DEFAULT": "Design: quello predefinito del negozio",
+        "OWN_DESIGN": "Modifiche al design \"{name}\"",
+        "OWN_DESIGN_DELETED": "Design personalizzato eliminato",
+        "TEMPLATES": "Modelli: {count}",
+        "OTHER": "Altri file: {count}"
       }
     },
     "WIDGETS": {

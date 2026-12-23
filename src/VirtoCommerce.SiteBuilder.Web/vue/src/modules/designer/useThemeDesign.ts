@@ -1,6 +1,15 @@
 import { computed, ref, shallowRef } from "vue";
-import { ApiError, loadThemeDesign, saveThemeDesignCss } from "./api";
+import {
+  ApiError,
+  createThemeDesign,
+  deleteThemeDesign,
+  loadThemeDesign,
+  restoreThemeDesign,
+  saveThemeDesignChoice,
+  saveThemeDesignCss,
+} from "./api";
 import { cssRefusal, themeSourcesMessage, type ThemeDesign, type ThemeDesignStatus } from "./themeDesign";
+import { themeErrors } from "./themePublication";
 import type { ThemeBuilt, ThemeSourcesMessage, ThemeViolation } from "./previewMessages";
 
 export interface ThemeDesignOptions {
@@ -10,6 +19,10 @@ export interface ThemeDesignOptions {
   send: (message: ThemeSourcesMessage) => void;
   /** The version of the storefront previewed, which a publication requires the CSS to be built with. */
   frontendVersion: () => string | undefined;
+  /** The storefront's built-in designs in their order, by the catalog previewed; empty: it offers no choice. */
+  designs: () => string[];
+  /** The hash of the catalog previewed, which the server checks a choice and a new design against. */
+  catalogHash: () => string | undefined;
   maySave: boolean;
   /** The CSS was saved as the design's draft, so the theme's drafts changed. */
   onSaved?: () => void;
@@ -28,6 +41,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const error = ref<string>();
   /** The server's reasons for refusing the CSS; one with no reason given is an empty one. */
   const refused = ref<string[]>();
+  /** A choice, a new design, a deletion or a bring-back on its way, and the server's reasons for refusing the last one. */
+  const acting = ref(false);
+  const actionErrors = ref<string[]>();
   let storeId: string | undefined;
   let reads = 0;
   // Only the latest save's answer is shown; the build it saves is not saved twice while it runs.
@@ -74,10 +90,15 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       design.value = undefined;
       sent = new Set();
       savingBuild = undefined;
+      actionErrors.value = undefined;
       reset();
     }
     const next = await loadThemeDesign(id).catch(() => undefined);
     if (read !== reads || !next) return;
+    show(next);
+  }
+
+  function show(next: ThemeDesign) {
     const changed = next.theme !== design.value?.theme || next.sourcesHash !== design.value?.sourcesHash;
     design.value = next;
     if (changed) {
@@ -85,6 +106,39 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       rebuild();
     }
   }
+
+  /** A write of the design's drafts; the answer is the sources as they are now. */
+  async function act(write: (id: string) => Promise<ThemeDesign>): Promise<boolean> {
+    const id = storeId;
+    if (!id || acting.value || !options.maySave) return false;
+    acting.value = true;
+    actionErrors.value = undefined;
+    try {
+      const next = await write(id);
+      if (id !== storeId) return false;
+      // a read on its way has the sources of before
+      reads++;
+      show(next);
+      options.onSaved?.();
+      return true;
+    } catch (e) {
+      if (id !== storeId) return false;
+      actionErrors.value = e instanceof ApiError ? themeErrors(e.status, e.body) : [];
+      // the sources changed since they were read: those stored are shown instead
+      if (e instanceof ApiError && e.status === 409) void load(id);
+      return false;
+    } finally {
+      acting.value = false;
+    }
+  }
+
+  /** Chooses the design the store shows: a built-in one, as "soft", or the own design by its name. */
+  const choose = (name: string) => act((id) => saveThemeDesignChoice(id, name, options.catalogHash()));
+  /** Creates the own design from the storefront's example of a built-in one, and chooses it. */
+  const create = (base: string, title: string) => act((id) => createThemeDesign(id, base, title, options.catalogHash()));
+  const remove = () => act((id) => deleteThemeDesign(id, design.value?.sourcesHash ?? ""));
+  const restore = () => act((id) => restoreThemeDesign(id));
+  const designs = computed(() => options.designs());
 
   function onBuilt(built: ThemeBuilt) {
     const current = design.value;
@@ -145,7 +199,27 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   const frontendVersion = computed(() => options.frontendVersion());
 
-  return { design, status, violations, hints, error, refused, frontendVersion, maySave: options.maySave, load, handshake, rebuild, onBuilt };
+  return {
+    design,
+    status,
+    violations,
+    hints,
+    error,
+    refused,
+    frontendVersion,
+    designs,
+    acting,
+    actionErrors,
+    maySave: options.maySave,
+    load,
+    handshake,
+    rebuild,
+    onBuilt,
+    choose,
+    create,
+    remove,
+    restore,
+  };
 }
 
 export type ThemeDesignState = ReturnType<typeof useThemeDesign>;

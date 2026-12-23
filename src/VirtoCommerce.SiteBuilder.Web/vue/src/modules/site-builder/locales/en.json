@@ -556,8 +556,25 @@
           "FAILED": "The design's CSS wasn't saved. Fix the problems in its sources:",
           "SAVE_FAILED": "The design's CSS wasn't saved. Rebuild it to try again.",
           "COMPILE_ERROR": "The sources didn't compile: {error}",
-          "REBUILD": "Rebuild"
-        }
+          "REBUILD": "Rebuild",
+          "CHOICE": "Store design",
+          "BUILT_IN": "Built-in",
+          "OWN": "Own",
+          "READ_ONLY": "You don't have permission to change the store's design.",
+          "DELETE": "Delete design",
+          "CONFIRM_DELETE": "Delete the design \"{name}\"? You can bring it back until you publish the theme.",
+          "DELETED": "The design \"{name}\" is deleted. You can bring it back until you publish the theme.",
+          "BRING_BACK": "Bring back",
+          "CREATE_TITLE": "Create a design",
+          "CREATE_HINT": "It starts as a copy of a built-in design, which you then change, and the store switches to it.",
+          "BASE": "Based on",
+          "NAME": "Name",
+          "NAME_PLACEHOLDER": "Spring sale",
+          "CREATE": "Create",
+          "ACTION_FAILED": "The design wasn't changed. Try again."
+        },
+        "SCOPE": "These settings are the whole store's: every page shows them, not only this one.",
+        "SET_BY_DESIGN": "Set by the design \"{name}\"."
       },
       "CLIPBOARD": {
         "COPY": "Copy",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "Anonymous visitor",
         "FAILED": "The preview couldn't be shown as {name}: it shows an anonymous visitor.",
         "CLICKS_BLOCKED": "Previewing as a customer: the preview takes no clicks, even with the inspector off."
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "Publish the store theme? It goes live on every page of the store: {parts}.",
+        "DESIGN": "Design: {name}",
+        "DESIGN_DEFAULT": "Design: the storefront's default",
+        "OWN_DESIGN": "Changes to the design \"{name}\"",
+        "OWN_DESIGN_DELETED": "Own design deleted",
+        "TEMPLATES": "Templates: {count}",
+        "OTHER": "Other files: {count}"
       }
     },
     "WIDGETS": {

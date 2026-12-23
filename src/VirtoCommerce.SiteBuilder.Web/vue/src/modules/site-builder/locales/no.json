@@ -556,8 +556,25 @@
           "FAILED": "CSS-en for designet ble ikke lagret. Rett problemene i kildene:",
           "SAVE_FAILED": "CSS-en for designet ble ikke lagret. Bygg den på nytt for å prøve igjen.",
           "COMPILE_ERROR": "Kildene kunne ikke kompileres: {error}",
-          "REBUILD": "Bygg på nytt"
-        }
+          "REBUILD": "Bygg på nytt",
+          "CHOICE": "Butikkens design",
+          "BUILT_IN": "Innebygd",
+          "OWN": "Eget",
+          "READ_ONLY": "Du har ikke tillatelse til å endre butikkens design.",
+          "DELETE": "Slett design",
+          "CONFIRM_DELETE": "Slette designet «{name}»? Du kan hente det tilbake til du publiserer temaet.",
+          "DELETED": "Designet «{name}» er slettet. Du kan hente det tilbake til du publiserer temaet.",
+          "BRING_BACK": "Hent tilbake",
+          "CREATE_TITLE": "Lag et design",
+          "CREATE_HINT": "Det starter som en kopi av et innebygd design, som du så endrer, og butikken bytter til det.",
+          "BASE": "Basert på",
+          "NAME": "Navn",
+          "NAME_PLACEHOLDER": "Vårsalg",
+          "CREATE": "Lag",
+          "ACTION_FAILED": "Designet ble ikke endret. Prøv igjen."
+        },
+        "SCOPE": "Disse innstillingene gjelder hele butikken: alle sider viser dem, ikke bare denne.",
+        "SET_BY_DESIGN": "Bestemt av designet «{name}»."
       },
       "CLIPBOARD": {
         "COPY": "Kopier",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "Anonym besøkende",
         "FAILED": "Forhåndsvisningen kunne ikke vises som {name}: den viser en anonym besøkende.",
         "CLICKS_BLOCKED": "Forhåndsvisning som kunde: forhåndsvisningen tar ikke imot klikk, heller ikke med inspektøren slått av."
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "Publisere butikkens tema? Det gjelder alle sider i butikken: {parts}.",
+        "DESIGN": "Design: {name}",
+        "DESIGN_DEFAULT": "Design: butikkens standard",
+        "OWN_DESIGN": "Endringer i designet «{name}»",
+        "OWN_DESIGN_DELETED": "Eget design slettet",
+        "TEMPLATES": "Maler: {count}",
+        "OTHER": "Andre filer: {count}"
       }
     },
     "WIDGETS": {

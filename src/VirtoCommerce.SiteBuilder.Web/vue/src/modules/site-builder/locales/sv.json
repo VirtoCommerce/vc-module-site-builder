@@ -556,8 +556,25 @@
           "FAILED": "Designens CSS sparades inte. Åtgärda problemen i dess källor:",
           "SAVE_FAILED": "Designens CSS sparades inte. Bygg om den för att försöka igen.",
           "COMPILE_ERROR": "Källorna kunde inte kompileras: {error}",
-          "REBUILD": "Bygg om"
-        }
+          "REBUILD": "Bygg om",
+          "CHOICE": "Butikens design",
+          "BUILT_IN": "Inbyggd",
+          "OWN": "Egen",
+          "READ_ONLY": "Du har inte behörighet att ändra butikens design.",
+          "DELETE": "Ta bort design",
+          "CONFIRM_DELETE": "Ta bort designen \"{name}\"? Du kan återställa den tills du publicerar temat.",
+          "DELETED": "Designen \"{name}\" är borttagen. Du kan återställa den tills du publicerar temat.",
+          "BRING_BACK": "Återställ",
+          "CREATE_TITLE": "Skapa en design",
+          "CREATE_HINT": "Den börjar som en kopia av en inbyggd design, som du sedan ändrar, och butiken byter till den.",
+          "BASE": "Baserad på",
+          "NAME": "Namn",
+          "NAME_PLACEHOLDER": "Vårrea",
+          "CREATE": "Skapa",
+          "ACTION_FAILED": "Designen ändrades inte. Försök igen."
+        },
+        "SCOPE": "De här inställningarna gäller hela butiken: alla sidor visar dem, inte bara den här.",
+        "SET_BY_DESIGN": "Bestäms av designen \"{name}\"."
       },
       "CLIPBOARD": {
         "COPY": "Kopiera",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "Anonym besökare",
         "FAILED": "Förhandsgranskningen kunde inte visas som {name}: den visar en anonym besökare.",
         "CLICKS_BLOCKED": "Förhandsgranskning som kund: förhandsgranskningen tar inte emot klick, inte ens med inspektören avstängd."
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "Publicera butikens tema? Det gäller alla sidor i butiken: {parts}.",
+        "DESIGN": "Design: {name}",
+        "DESIGN_DEFAULT": "Design: butikens standard",
+        "OWN_DESIGN": "Ändringar i designen \"{name}\"",
+        "OWN_DESIGN_DELETED": "Egen design borttagen",
+        "TEMPLATES": "Mallar: {count}",
+        "OTHER": "Andra filer: {count}"
       }
     },
     "WIDGETS": {

@@ -556,8 +556,25 @@
           "FAILED": "Le CSS du design n'a pas été enregistré. Corrigez les problèmes de ses sources :",
           "SAVE_FAILED": "Le CSS du design n'a pas été enregistré. Régénérez-le pour réessayer.",
           "COMPILE_ERROR": "Les sources n'ont pas pu être compilées : {error}",
-          "REBUILD": "Régénérer"
-        }
+          "REBUILD": "Régénérer",
+          "CHOICE": "Design de la boutique",
+          "BUILT_IN": "Intégré",
+          "OWN": "Personnalisé",
+          "READ_ONLY": "Vous n'avez pas l'autorisation de modifier le design de la boutique.",
+          "DELETE": "Supprimer le design",
+          "CONFIRM_DELETE": "Supprimer le design « {name} » ? Vous pouvez le récupérer jusqu'à la publication du thème.",
+          "DELETED": "Le design « {name} » est supprimé. Vous pouvez le récupérer jusqu'à la publication du thème.",
+          "BRING_BACK": "Récupérer",
+          "CREATE_TITLE": "Créer un design",
+          "CREATE_HINT": "Il part d'une copie d'un design intégré, que vous modifiez ensuite, et la boutique passe à ce design.",
+          "BASE": "Basé sur",
+          "NAME": "Nom",
+          "NAME_PLACEHOLDER": "Soldes de printemps",
+          "CREATE": "Créer",
+          "ACTION_FAILED": "Le design n'a pas été modifié. Réessayez."
+        },
+        "SCOPE": "Ces réglages concernent toute la boutique : chaque page les affiche, pas seulement celle-ci.",
+        "SET_BY_DESIGN": "Défini par le design « {name} »."
       },
       "CLIPBOARD": {
         "COPY": "Copier",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "Visiteur anonyme",
         "FAILED": "L'aperçu n'a pas pu s'afficher en tant que {name} : il montre un visiteur anonyme.",
         "CLICKS_BLOCKED": "Aperçu en tant que client : l'aperçu n'accepte aucun clic, même avec l'inspecteur désactivé."
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "Publier le thème de la boutique ? Il s'applique à toutes les pages de la boutique : {parts}.",
+        "DESIGN": "Design : {name}",
+        "DESIGN_DEFAULT": "Design : celui par défaut de la boutique",
+        "OWN_DESIGN": "Modifications du design « {name} »",
+        "OWN_DESIGN_DELETED": "Design personnalisé supprimé",
+        "TEMPLATES": "Modèles : {count}",
+        "OTHER": "Autres fichiers : {count}"
       }
     },
     "WIDGETS": {

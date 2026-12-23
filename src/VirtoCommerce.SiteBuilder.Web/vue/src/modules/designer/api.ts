@@ -302,6 +302,28 @@ export async function saveThemeDesignCss(storeId: string, built: { css: string; 
   return parseThemeDesignBuild(await jsonOf(res));
 }
 
+async function writeThemeDesign(url: string, method: string, body?: unknown): Promise<ThemeDesign> {
+  const res = await call(url, {
+    method,
+    ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  return parseThemeDesign(await jsonOf(res));
+}
+
+/** Chooses the design the store shows, as a draft: a built-in design of the catalog's storefront, or the own design by its name. */
+export const saveThemeDesignChoice = (storeId: string, name: string, catalogHash?: string) =>
+  writeThemeDesign(themeDesignUrl("design/choice", storeId), "PUT", { name, catalogHash });
+
+/** Creates the own design from the storefront's example of a built-in one, named after the title, and chooses it. */
+export const createThemeDesign = (storeId: string, base: string, title: string, catalogHash?: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "POST", { base, title, catalogHash });
+
+/** Deletes the own design as a draft; the next theme publication makes it final. */
+export const deleteThemeDesign = (storeId: string, baseHash: string) => writeThemeDesign(themeDesignUrl("design", storeId, { baseHash }), "DELETE");
+
+/** Brings back the own design deleted since the last theme publication. */
+export const restoreThemeDesign = (storeId: string) => writeThemeDesign(themeDesignUrl("design/restore", storeId), "POST");
+
 export async function publishTheme(storeId: string, catalogHash?: string): Promise<number> {
   const res = await call(publishThemeUrl(storeId, catalogHash), { method: "POST" });
   return ((await res.json()) as { publication: number }).publication;

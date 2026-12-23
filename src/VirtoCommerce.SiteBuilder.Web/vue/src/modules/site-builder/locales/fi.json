@@ -556,8 +556,25 @@
           "FAILED": "Ulkoasun CSS:ää ei tallennettu. Korjaa sen lähdetiedostojen ongelmat:",
           "SAVE_FAILED": "Ulkoasun CSS:ää ei tallennettu. Koosta se uudelleen ja yritä uudestaan.",
           "COMPILE_ERROR": "Lähdetiedostojen kääntäminen epäonnistui: {error}",
-          "REBUILD": "Koosta uudelleen"
-        }
+          "REBUILD": "Koosta uudelleen",
+          "CHOICE": "Kaupan design",
+          "BUILT_IN": "Sisäänrakennettu",
+          "OWN": "Oma",
+          "READ_ONLY": "Sinulla ei ole oikeutta muuttaa kaupan designia.",
+          "DELETE": "Poista design",
+          "CONFIRM_DELETE": "Poistetaanko design \"{name}\"? Voit palauttaa sen, kunnes julkaiset teeman.",
+          "DELETED": "Design \"{name}\" on poistettu. Voit palauttaa sen, kunnes julkaiset teeman.",
+          "BRING_BACK": "Palauta",
+          "CREATE_TITLE": "Luo design",
+          "CREATE_HINT": "Se alkaa sisäänrakennetun designin kopiona, jota sitten muutat, ja kauppa vaihtaa siihen.",
+          "BASE": "Pohjana",
+          "NAME": "Nimi",
+          "NAME_PLACEHOLDER": "Kevätale",
+          "CREATE": "Luo",
+          "ACTION_FAILED": "Designia ei muutettu. Yritä uudelleen."
+        },
+        "SCOPE": "Nämä asetukset koskevat koko kauppaa: jokainen sivu näyttää ne, ei vain tämä.",
+        "SET_BY_DESIGN": "Määritetty designissa \"{name}\"."
       },
       "CLIPBOARD": {
         "COPY": "Kopioi",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "Anonyymi kävijä",
         "FAILED": "Esikatselua ei voitu näyttää käyttäjänä {name}: se näyttää anonyymin kävijän.",
         "CLICKS_BLOCKED": "Esikatselu asiakkaana: esikatselu ei ota vastaan napsautuksia, ei edes tarkastimen ollessa pois päältä."
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "Julkaistaanko kaupan teema? Se tulee voimaan kaupan jokaisella sivulla: {parts}.",
+        "DESIGN": "Design: {name}",
+        "DESIGN_DEFAULT": "Design: kaupan oletus",
+        "OWN_DESIGN": "Muutokset designiin \"{name}\"",
+        "OWN_DESIGN_DELETED": "Oma design poistettu",
+        "TEMPLATES": "Mallipohjat: {count}",
+        "OTHER": "Muut tiedostot: {count}"
       }
     },
     "WIDGETS": {

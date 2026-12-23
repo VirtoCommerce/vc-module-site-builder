@@ -753,7 +753,7 @@ import {
   type HistoryVersion,
   type ThemePart,
 } from "../designer/history";
-import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
+import { publishActions, themeErrors, themePublishButton, themePublishLines } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "../designer/types";
 import { deletedTemplateKeys, draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted } from "../designer/templateDrafts";
@@ -771,6 +771,7 @@ import { useSharedComponentDesigner } from "../site-builder/composables/usePageD
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
 import { useThemeDesign } from "../designer/useThemeDesign";
+import { builtInDesign, catalogDesigns, designLabel } from "../designer/themeDesign";
 import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, brandFile, tokenLabel, type BrandField } from "../designer/themeLook";
@@ -971,8 +972,20 @@ function draft(groups = designer.groupsPreview.value): DraftMessage {
     look: look.draft.value,
     customSections: savedCustomSections.value,
     assetsBaseUrl: storefront.value?.assetsBaseUrl,
+    design: draftDesign(),
     capabilities: designer.handshake.value?.capabilities ?? [],
   });
+}
+
+/**
+ * The built-in design the drafts choose, which the preview shows in place of the published one; none for the own design, whose sources it
+ * builds. With neither, the storefront's default shows: its first design, so a preview that showed another switches back.
+ */
+function draftDesign(): string | undefined {
+  const current = themeDesign.design.value;
+  const designs = themeDesign.designs.value;
+  if (!current || !designs.length) return undefined;
+  return builtInDesign(current) ?? (current.theme ? undefined : designs[0]);
 }
 
 // Every template as read: the preview takes them while one has a draft.
@@ -1003,6 +1016,8 @@ const themeDesign = useThemeDesign({
   frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
   maySave: mayEditTheme && hasAccess(PERMISSIONS.update),
   onSaved: () => void designer.refreshThemeStatus(),
+  designs: () => catalogDesigns(bridge.loaded.value?.catalog),
+  catalogHash: () => designer.handshake.value?.hash,
 });
 // The sources may change elsewhere, as by an agent: the theme's drafts tell.
 watch(
@@ -1485,7 +1500,20 @@ function notifyForbidden(changed: HistoryFile[]) {
   else notification.error(t("SITE_BUILDER.DESIGNER.SAVE_FORBIDDEN", { parts: refused.map((part) => t(partLabel(part, template))).join(", ") }));
 }
 
+// What goes live, by the theme's drafts, for the owner to confirm: the store's design is the whole store's.
+function confirmThemePublication() {
+  const current = themeDesign.design.value;
+  const shown = builtInDesign(current) ?? current?.theme ?? themeDesign.designs.value[0];
+  const lines = themePublishLines(designer.themeStatus.value, {
+    shown: shown ? designLabel(shown, current) : undefined,
+    own: current?.theme ? designLabel(current.theme, current) : undefined,
+  });
+  const parts = lines.map((line) => t(line.key, line.params ?? {})).join("; ");
+  return showConfirmation(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.QUESTION", { parts }));
+}
+
 async function publishTheme() {
+  if (!(await confirmThemePublication())) return;
   try {
     const publication = await designer.publishTheme();
     if (publication !== undefined) notification.success(t("SITE_BUILDER.DESIGNER.THEME_PUBLISHED", { publication }));

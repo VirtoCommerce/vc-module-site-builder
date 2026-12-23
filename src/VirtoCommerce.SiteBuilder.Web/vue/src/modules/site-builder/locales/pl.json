@@ -556,8 +556,25 @@
           "FAILED": "CSS projektu nie został zapisany. Popraw problemy w jego źródłach:",
           "SAVE_FAILED": "CSS projektu nie został zapisany. Zbuduj go ponownie, aby spróbować jeszcze raz.",
           "COMPILE_ERROR": "Nie udało się skompilować źródeł: {error}",
-          "REBUILD": "Zbuduj ponownie"
-        }
+          "REBUILD": "Zbuduj ponownie",
+          "CHOICE": "Projekt sklepu",
+          "BUILT_IN": "Wbudowany",
+          "OWN": "Własny",
+          "READ_ONLY": "Nie masz uprawnień do zmiany projektu sklepu.",
+          "DELETE": "Usuń projekt",
+          "CONFIRM_DELETE": "Usunąć projekt „{name}”? Możesz go przywrócić, dopóki nie opublikujesz motywu.",
+          "DELETED": "Projekt „{name}” jest usunięty. Możesz go przywrócić, dopóki nie opublikujesz motywu.",
+          "BRING_BACK": "Przywróć",
+          "CREATE_TITLE": "Utwórz projekt",
+          "CREATE_HINT": "Zaczyna się jako kopia wbudowanego projektu, którą potem zmieniasz, a sklep przełącza się na niego.",
+          "BASE": "Na podstawie",
+          "NAME": "Nazwa",
+          "NAME_PLACEHOLDER": "Wiosenna wyprzedaż",
+          "CREATE": "Utwórz",
+          "ACTION_FAILED": "Projekt nie został zmieniony. Spróbuj ponownie."
+        },
+        "SCOPE": "Te ustawienia dotyczą całego sklepu: pokazuje je każda strona, nie tylko ta.",
+        "SET_BY_DESIGN": "Ustawione przez projekt „{name}”."
       },
       "CLIPBOARD": {
         "COPY": "Kopiuj",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "Anonimowy odwiedzający",
         "FAILED": "Nie udało się pokazać podglądu jako {name}: podgląd pokazuje anonimowego odwiedzającego.",
         "CLICKS_BLOCKED": "Podgląd jako klient: podgląd nie przyjmuje kliknięć, nawet przy wyłączonym inspektorze."
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "Opublikować motyw sklepu? Obowiązuje na każdej stronie sklepu: {parts}.",
+        "DESIGN": "Projekt: {name}",
+        "DESIGN_DEFAULT": "Projekt: domyślny sklepu",
+        "OWN_DESIGN": "Zmiany w projekcie „{name}”",
+        "OWN_DESIGN_DELETED": "Usunięty własny projekt",
+        "TEMPLATES": "Szablony: {count}",
+        "OTHER": "Inne pliki: {count}"
       }
     },
     "WIDGETS": {

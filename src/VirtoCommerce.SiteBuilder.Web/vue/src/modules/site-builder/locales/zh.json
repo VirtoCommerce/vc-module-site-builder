@@ -556,8 +556,25 @@
           "FAILED": "设计的 CSS 未保存。请修复其源文件中的问题：",
           "SAVE_FAILED": "设计的 CSS 未保存。请重新构建以重试。",
           "COMPILE_ERROR": "源文件无法编译：{error}",
-          "REBUILD": "重新构建"
-        }
+          "REBUILD": "重新构建",
+          "CHOICE": "商店设计",
+          "BUILT_IN": "内置",
+          "OWN": "自有",
+          "READ_ONLY": "你没有更改商店设计的权限。",
+          "DELETE": "删除设计",
+          "CONFIRM_DELETE": "删除设计“{name}”？在发布主题之前，你可以将其恢复。",
+          "DELETED": "设计“{name}”已删除。在发布主题之前，你可以将其恢复。",
+          "BRING_BACK": "恢复",
+          "CREATE_TITLE": "创建设计",
+          "CREATE_HINT": "它以一个内置设计的副本开始，你随后对其进行修改，商店会切换到该设计。",
+          "BASE": "基于",
+          "NAME": "名称",
+          "NAME_PLACEHOLDER": "春季促销",
+          "CREATE": "创建",
+          "ACTION_FAILED": "设计未更改。请重试。"
+        },
+        "SCOPE": "这些设置作用于整个商店：每个页面都会显示，而不仅是此页面。",
+        "SET_BY_DESIGN": "由设计“{name}”设定。"
       },
       "CLIPBOARD": {
         "COPY": "复制",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "匿名访客",
         "FAILED": "无法以 {name} 的身份预览：当前显示匿名访客。",
         "CLICKS_BLOCKED": "正在以客户身份预览：即使关闭检查器，预览也不接受点击。"
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "发布商店主题？它将应用于商店的每个页面：{parts}。",
+        "DESIGN": "设计：{name}",
+        "DESIGN_DEFAULT": "设计：商店默认",
+        "OWN_DESIGN": "对设计“{name}”的更改",
+        "OWN_DESIGN_DELETED": "已删除自有设计",
+        "TEMPLATES": "模板：{count}",
+        "OTHER": "其他文件：{count}"
       }
     },
     "WIDGETS": {

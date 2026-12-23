@@ -1,7 +1,19 @@
 <template>
   <div class="pd-theme">
+    <p
+      class="pd-theme__scope"
+      data-theme-scope
+    >
+      <VcIcon
+        icon="lucide-store"
+        size="s"
+        class="pd-theme__icon"
+      />
+      <span>{{ $t("SITE_BUILDER.DESIGNER.THEME.SCOPE") }}</span>
+    </p>
+
     <details
-      v-if="design && design.status.value"
+      v-if="design && (design.status.value || design.designs.value.length)"
       class="pd-theme__group"
       open
     >
@@ -18,11 +30,17 @@
           class="pd-theme__chevron"
         />
       </summary>
-      <ThemeDesignStatus
-        class="pd-theme__fields"
-        :design="design"
-        :connected="!!previewConnected"
-      />
+      <div class="pd-theme__fields">
+        <ThemeDesignChoice
+          v-if="design.designs.value.length"
+          :design="design"
+        />
+        <ThemeDesignStatus
+          v-if="design.status.value"
+          :design="design"
+          :connected="!!previewConnected"
+        />
+      </div>
     </details>
 
   <details
@@ -118,6 +136,13 @@
           class="pd-theme__overridden"
         >
           {{ $t("SITE_BUILDER.DESIGNER.WHITE_LABELING") }}
+        </VcHint>
+        <VcHint
+          v-if="ownDesign"
+          class="pd-theme__overridden"
+          data-set-by-design
+        >
+          {{ $t("SITE_BUILDER.DESIGNER.THEME.SET_BY_DESIGN", { name: ownDesign }) }}
         </VcHint>
         <VcHint v-if="!tokens.length">{{ $t("SITE_BUILDER.DESIGNER.THEME.TOKENS_PENDING") }}</VcHint>
         <VcHint v-else-if="scheme === 'dark' && !hasColors('dark')">{{ $t("SITE_BUILDER.DESIGNER.THEME.NO_DARK") }}</VcHint>
@@ -256,6 +281,13 @@
           class="pd-theme__chevron"
         />
       </summary>
+      <VcHint
+        v-if="ownDesign"
+        class="pd-theme__overridden pd-theme__set-by-design"
+        data-set-by-design
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.SET_BY_DESIGN", { name: ownDesign }) }}
+      </VcHint>
       <StylesPanel
         v-if="!look.loadError.value"
         class="pd-theme__fields"
@@ -278,8 +310,10 @@ import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel } from "../them
 import { brandField, isOverridden } from "../whiteLabeling";
 import { assetTypes } from "../assetTypes";
 import type { StyleTokens } from "../themeStyles";
+import { designLabel, effectiveDesign, isOwnDesign } from "../themeDesign";
 import ImageField from "./ImageField.vue";
 import StylesPanel from "./StylesPanel.vue";
+import ThemeDesignChoice from "./ThemeDesignChoice.vue";
 import ThemeDesignStatus from "./ThemeDesignStatus.vue";
 import type { ThemeDesignState } from "../useThemeDesign";
 
@@ -295,6 +329,13 @@ const props = defineProps<{
 }>();
 
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
+
+// The own design the store is to show sets the colors and the fonts: the storefront applies its presets in place of the theme's.
+const ownDesign = computed(() => {
+  const current = props.design?.design.value;
+  const name = effectiveDesign(current);
+  return name && isOwnDesign(name) ? designLabel(name, current) : undefined;
+});
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);
@@ -379,6 +420,22 @@ async function generate() {
   flex-direction: column;
   gap: 8px;
   padding: 8px;
+
+  &__scope {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--neutrals-100);
+    color: var(--neutrals-700);
+    font-size: 13px;
+  }
+
+  &__set-by-design {
+    padding: 0 8px;
+  }
 
   &__empty {
     margin: 0;

@@ -1,3 +1,5 @@
+import { PART_LABELS, THEME_FILES, THEME_PARTS } from "./history";
+
 export interface ThemeStatus {
   publication?: number;
   drafts: string[];
@@ -62,4 +64,38 @@ export function themeErrors(status: number, body: string): string[] {
   } catch {
     return [];
   }
+}
+
+/** A line of what a theme publication puts live: a translation key and its values. */
+export interface ThemePublishLine {
+  key: string;
+  params?: Record<string, string | number>;
+}
+
+const DESIGN_FILES = { choice: "design/choice.json", sources: "design/sources.json", build: "design/build.json" };
+
+/**
+ * What the theme's drafts put live, for the confirmation of a publication: the design the store shows, the own design, each part of the look,
+ * and the templates and other files by their count.
+ * @param design The design the drafts show and the own one, by the names the designer gives them; none: the storefront's default.
+ */
+export function themePublishLines(status: ThemeStatus | undefined, design: { shown?: string; own?: string }): ThemePublishLine[] {
+  const drafts = new Set(status?.drafts ?? []);
+  const lines: ThemePublishLine[] = [];
+  if (drafts.delete(DESIGN_FILES.choice)) {
+    lines.push(design.shown ? { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN", params: { name: design.shown } } : { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN_DEFAULT" });
+  }
+  const sources = drafts.delete(DESIGN_FILES.sources);
+  if (drafts.delete(DESIGN_FILES.build) || sources) {
+    lines.push(design.own ? { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN", params: { name: design.own } } : { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN_DELETED" });
+  }
+  for (const part of THEME_PARTS) {
+    // the parts' paths are the theme's, as "<theme>/config/palette.json"; the drafts' are in it
+    if (drafts.delete(THEME_FILES[part]("").slice(1))) lines.push({ key: PART_LABELS[part] });
+  }
+  const templates = [...drafts].filter((x) => x.startsWith("templates/"));
+  templates.forEach((x) => drafts.delete(x));
+  if (templates.length) lines.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.TEMPLATES", params: { count: templates.length } });
+  if (drafts.size) lines.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OTHER", params: { count: drafts.size } });
+  return lines;
 }

@@ -556,8 +556,25 @@
           "FAILED": "Das CSS des Designs wurde nicht gespeichert. Beheben Sie die Probleme in seinen Quellen:",
           "SAVE_FAILED": "Das CSS des Designs wurde nicht gespeichert. Erstellen Sie es neu, um es noch einmal zu versuchen.",
           "COMPILE_ERROR": "Die Quellen ließen sich nicht kompilieren: {error}",
-          "REBUILD": "Neu erstellen"
-        }
+          "REBUILD": "Neu erstellen",
+          "CHOICE": "Shop-Design",
+          "BUILT_IN": "Integriert",
+          "OWN": "Eigenes",
+          "READ_ONLY": "Sie haben keine Berechtigung, das Design des Shops zu ändern.",
+          "DELETE": "Design löschen",
+          "CONFIRM_DELETE": "Das Design „{name}“ löschen? Bis Sie das Theme veröffentlichen, können Sie es wiederherstellen.",
+          "DELETED": "Das Design „{name}“ ist gelöscht. Bis Sie das Theme veröffentlichen, können Sie es wiederherstellen.",
+          "BRING_BACK": "Wiederherstellen",
+          "CREATE_TITLE": "Design erstellen",
+          "CREATE_HINT": "Es beginnt als Kopie eines integrierten Designs, die Sie dann ändern, und der Shop wechselt zu ihm.",
+          "BASE": "Basiert auf",
+          "NAME": "Name",
+          "NAME_PLACEHOLDER": "Frühjahrsaktion",
+          "CREATE": "Erstellen",
+          "ACTION_FAILED": "Das Design wurde nicht geändert. Versuchen Sie es erneut."
+        },
+        "SCOPE": "Diese Einstellungen gelten für den ganzen Shop: Jede Seite zeigt sie, nicht nur diese.",
+        "SET_BY_DESIGN": "Vom Design „{name}“ festgelegt."
       },
       "CLIPBOARD": {
         "COPY": "Kopieren",
@@ -778,6 +795,15 @@
         "ANONYMOUS": "Anonymer Besucher",
         "FAILED": "Die Vorschau konnte nicht als {name} angezeigt werden: Sie zeigt einen anonymen Besucher.",
         "CLICKS_BLOCKED": "Vorschau als Kunde: Die Vorschau nimmt keine Klicks an, auch nicht bei ausgeschaltetem Inspektor."
+      },
+      "PUBLISH_CONFIRM": {
+        "QUESTION": "Das Shop-Theme veröffentlichen? Es gilt dann auf jeder Seite des Shops: {parts}.",
+        "DESIGN": "Design: {name}",
+        "DESIGN_DEFAULT": "Design: Standard der Storefront",
+        "OWN_DESIGN": "Änderungen am Design „{name}“",
+        "OWN_DESIGN_DELETED": "Eigenes Design gelöscht",
+        "TEMPLATES": "Vorlagen: {count}",
+        "OTHER": "Weitere Dateien: {count}"
       }
     },
     "WIDGETS": {
