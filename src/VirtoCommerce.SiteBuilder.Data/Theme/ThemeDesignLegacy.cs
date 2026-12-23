@@ -228,7 +228,7 @@ public sealed class ThemeDesignLegacy
     {
         foreach (var (file, content) in Drafts.ToList())
         {
-            var live = Live.GetValueOrDefault(file);
+            var live = Live.TryGetValue(file, out var liveContent) ? liveContent : null;
             if (folders.Contains(ThemeDesignFiles.GetNameOfFile(file)) || ThemeDesignState.GetDraft(live, ThemeTemplateDeletion.IsTombstone(content) ? null : content) == null)
             {
                 Drafts.Remove(file);

@@ -76,7 +76,6 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
     [InlineData("create_shared_component")]
     [InlineData("create_section_type")]
     [InlineData("create_theme_design")]
-    [InlineData("restore_theme_design")]
     public void AToolThatOnlyAdds_IsNotDestructive(string name)
     {
         var annotations = _context.Harness.GetTool(name).ProtocolTool.Annotations;
@@ -84,6 +83,17 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
         Assert.False(annotations.ReadOnlyHint);
         Assert.False(annotations.DestructiveHint);
         Assert.False(annotations.IdempotentHint);
+    }
+
+    // a deleted design comes back as it was, and a second call finds nothing deleted: it adds nothing more
+    [Fact]
+    public void RestoreThemeDesign_IsNotDestructiveAndIdempotent()
+    {
+        var annotations = _context.Harness.GetTool("restore_theme_design").ProtocolTool.Annotations;
+
+        Assert.False(annotations.ReadOnlyHint);
+        Assert.False(annotations.DestructiveHint);
+        Assert.True(annotations.IdempotentHint);
     }
 
     [Fact]

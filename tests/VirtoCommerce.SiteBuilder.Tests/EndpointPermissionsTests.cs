@@ -112,6 +112,8 @@ public class EndpointPermissionsTests
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.RenameDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.DeleteDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.RestoreDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.ResetDesignLook))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetDesignCss))] = Permissions.Theme,
         // a storefront loads a published theme's CSS as it loads the snapshot that names it
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetPublishedCss))] = Anonymous,
     };
