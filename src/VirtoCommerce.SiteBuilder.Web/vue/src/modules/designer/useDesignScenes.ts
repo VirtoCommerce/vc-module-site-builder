@@ -1,8 +1,8 @@
 import { shallowRef, watch } from "vue";
 import { loadThemeDesign, loadThemeDesignCss } from "./api";
-import { sceneDocument, sceneLookFiles } from "./designScene";
+import { basePreset, ownDesignLook, sceneDocument, sceneLookRequest } from "./designScene";
 import { isOwnDesign } from "./themeDesign";
-import type { DesignerMessage, SceneKit, SceneLook, SceneLookMessage } from "./previewMessages";
+import type { DesignerMessage, SceneKit, SceneLook, SceneLookMessage, StorefrontPresets } from "./previewMessages";
 import type { Palette } from "./themeLook";
 import type { ThemeStyles } from "./themeStyles";
 
@@ -27,6 +27,8 @@ export interface DesignScenesOptions {
   send: (message: DesignerMessage) => void;
   /** The store's palette and styles, unsaved edits included, which the built-in designs show. */
   storeLook: () => { palette: Palette | null; styles: ThemeStyles | null };
+  /** The previewed storefront's presets, whose active one every design's palette goes over; the designer asks for them. */
+  presets: () => StorefrontPresets | undefined;
   /** The folder of the own design the designer has open, unsaved look edits included; undefined for any other design. */
   openFolder?: (theme: string) => Record<string, string> | undefined;
   /** What an own design's scene is drawn from as of now: changes with its look or its CSS; undefined when that is not known. */
@@ -75,20 +77,26 @@ export function useDesignScenes(options: DesignScenesOptions) {
     looks.get(look.id)?.(look);
   }
 
-  function waitForKit(): Promise<SceneKit | undefined> {
-    if (kitIsCurrent()) return Promise.resolve(kit.value);
-    askKit();
+  /** What `read` gives once it gives something, or undefined when the preview has not answered in time. */
+  function waitFor<T>(read: () => T | undefined): Promise<T | undefined> {
+    const now = read();
+    if (now !== undefined) return Promise.resolve(now);
     return new Promise((resolve) => {
-      const stop = watch(kit, () => {
-        if (kitIsCurrent()) answer(kit.value);
+      const stop = watch(read, (value) => {
+        if (value !== undefined) answer(value);
       });
       const timer = setTimeout(() => answer(undefined), SCENE_ANSWER_MS);
-      function answer(value: SceneKit | undefined) {
+      function answer(value: T | undefined) {
         clearTimeout(timer);
         stop();
         resolve(value);
       }
     });
+  }
+
+  function waitForKit(): Promise<SceneKit | undefined> {
+    askKit();
+    return waitFor(() => (kitIsCurrent() ? kit.value : undefined));
   }
 
   function askLook(request: Omit<SceneLookMessage, "type" | "id">): Promise<SceneLook | undefined> {
@@ -133,19 +141,25 @@ export function useDesignScenes(options: DesignScenesOptions) {
     if (!storeId || !draws) return { unavailable: "unsupported" };
     const own = isOwnDesign(design) ? await ownDesign(storeId, design) : undefined;
     if (own && own.css === undefined) return { unavailable: "unbuilt" };
-    const [current, look] = await Promise.all([
-      waitForKit(),
-      askLook(own ? { design, files: sceneLookFiles(design, own.files) } : { design, ...options.storeLook() }),
-    ]);
+    const presets = await waitFor(options.presets);
+    if (!presets) return { unavailable: "unsupported" };
+    const ownLook = own && ownDesignLook(design, own.files);
+    const { palette, styles } = ownLook ?? options.storeLook();
+    const [current, look] = await Promise.all([waitForKit(), askLook(sceneLookRequest(basePreset(presets), palette, styles))]);
     if (!current || !look) return { unavailable: "unsupported" };
     return {
-      srcdoc: sceneDocument({ kit: current, design, designCss: own?.css, look, base: options.storefrontUrl(), dark: options.dark?.() }),
+      srcdoc: sceneDocument({ kit: current, design, designCss: own?.css, look, fonts: ownLook?.fonts, base: options.storefrontUrl(), dark: options.dark?.() }),
     };
   }
 
   /** Changes when the design's scene would look different or the preview could draw it now, so a shown one is drawn again. */
   const revision = (design: string): string =>
-    JSON.stringify([isOwnDesign(design) ? (options.ownRevision?.(design) ?? "") : options.storeLook(), !!options.dark?.(), options.draws() ?? null]);
+    JSON.stringify([
+      isOwnDesign(design) ? (options.ownRevision?.(design) ?? "") : options.storeLook(),
+      basePreset(options.presets())?.name ?? null,
+      !!options.dark?.(),
+      options.draws() ?? null,
+    ]);
 
   return { kit, onKit, onLook, scene, revision };
 }

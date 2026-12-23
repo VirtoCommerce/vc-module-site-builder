@@ -83,3 +83,33 @@ describe("the Theme tab over an own design", () => {
     expect(await designSourcesHash({ a: "1", b: "3" })).not.toBe(a);
   });
 });
+
+describe("starting the colors from a storefront preset", () => {
+  const COFFEE = { name: "coffee", light: { color_primary_500: "#6f4e37" }, dark: { color_primary_500: "#c8a27a" } };
+
+  it("makes the preset the store's palette while a built-in design is open, as one step to undo", () => {
+    const look = lookOf(undefined);
+    expect(look.hasPreset(COFFEE, "coffee")).toBe(true);
+
+    look.setColor("light", "color_primary_500", "#ff0000");
+    look.applyPreset(COFFEE);
+
+    expect(look.look.value.light).toEqual({ color_primary_500: "#6f4e37" });
+    expect(look.look.value.dark).toEqual({ color_primary_500: "#c8a27a" });
+    expect(look.hasPreset(COFFEE, "default")).toBe(true);
+
+    look.undoColors();
+    expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000" });
+  });
+
+  it("takes the preset's colors into an own design's presets and keeps those it does not set", () => {
+    const look = lookOf(acme({ color_primary_500: "#000000", color_vc_focus: "#123456" }));
+
+    look.applyPreset({ name: "plain", light: { color_primary_500: "#6f4e37", color_unknown: "#abcdef" } });
+    const pending = look.pendingDesign()!;
+
+    expect(JSON.parse(pending.files[LIGHT])).toEqual({ color_primary_500: "#6f4e37", color_vc_focus: "#123456" });
+    expect(look.look.value.dark).toEqual({ color_primary_500: "#111111" });
+    expect(look.pending()).toEqual([]);
+  });
+});

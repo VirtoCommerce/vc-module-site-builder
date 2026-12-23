@@ -9,6 +9,7 @@ import {
   type Resolved,
   type SceneKit,
   type SceneLook,
+  type StorefrontPresets,
   type TextEdit,
   type ThemeBuilt,
 } from "./previewMessages";
@@ -28,6 +29,7 @@ export interface PreviewChannelOptions {
   onThemeBuilt?: (built: ThemeBuilt) => void;
   onSceneKit?: (kit: SceneKit) => void;
   onSceneLook?: (look: SceneLook) => void;
+  onPresets?: (presets: StorefrontPresets) => void;
 }
 
 /**
@@ -95,6 +97,7 @@ export function createPreviewChannel(options: PreviewChannelOptions) {
     else if (event.type === "themeBuilt") options.onThemeBuilt?.(event.built);
     else if (event.type === "sceneKit") options.onSceneKit?.(event.kit);
     else if (event.type === "sceneLook") options.onSceneLook?.(event.look);
+    else if (event.type === "presets") options.onPresets?.(event.presets);
     else options.onResolved?.(event.resolved);
   }
 

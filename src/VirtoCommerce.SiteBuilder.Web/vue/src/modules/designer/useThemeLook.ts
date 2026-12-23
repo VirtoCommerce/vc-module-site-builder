@@ -2,9 +2,9 @@ import { computed, readonly, ref, shallowRef } from "vue";
 import * as api from "./api";
 import type { PendingThemeFile } from "./designerSave";
 import { THEME_FILES } from "./history";
-import { clone, isRecord } from "./json";
+import { clone, isRecord, parseJson } from "./json";
 import { addFont, readStyles, removeFont, setShadow, setStyleToken, stylesFile, type StyleTokens, type ThemeFont, type ThemeStyles } from "./themeStyles";
-import type { ColorScheme } from "./previewMessages";
+import type { ColorScheme, StorefrontPreset } from "./previewMessages";
 import { LOOK_FILES, brandFile, lookDraft, lookFileContent, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
 import { designLookPaths, type ThemeDesign } from "./themeDesign";
 import type { EditsSource } from "./useKeptEdits";
@@ -43,14 +43,6 @@ export interface PendingDesignLook {
 export interface ThemeLookOptions {
   /** The palette tokens the panel shows, by the storefront previewed; a preset's other keys are kept as they are. */
   paletteTokens?: () => Partial<Record<ColorScheme, string[]>> | undefined;
-}
-
-function parseJson(content: string | undefined): unknown {
-  try {
-    return content === undefined ? undefined : JSON.parse(content);
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -211,6 +203,32 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     lastEdited = undefined;
   }
 
+  const presetColors = (scheme: ColorScheme, colors: Record<string, string> | undefined) =>
+    Object.fromEntries(Object.entries(colors ?? {}).filter(([token]) => shownToken(scheme, token)));
+
+  /**
+   * Starts the colors from a storefront preset, light and dark, as one step to undo: they become the store's palette while a built-in design is
+   * open; an own design takes them into its presets and keeps the colors the preset does not set.
+   */
+  function applyPreset(preset: StorefrontPreset) {
+    const current = look.value;
+    const light = presetColors("light", preset.light);
+    const dark = presetColors("dark", preset.dark);
+    steps.value = withStep(steps.value, current);
+    lastEdited = undefined;
+    put(scope.value ? { ...current, light: { ...current.light, ...light }, dark: { ...current.dark, ...dark } } : { ...current, light, dark });
+  }
+
+  /** Whether the colors are the preset's, as far as it sets them; a built-in design without a palette shows the store's own preset. */
+  function hasPreset(preset: StorefrontPreset, active?: string): boolean {
+    const current = look.value;
+    if (!scope.value && !Object.keys(current.light).length && !Object.keys(current.dark).length) return preset.name === active;
+    const matches = (scheme: ColorScheme, colors: Record<string, string>) =>
+      Object.entries(colors).every(([token, color]) => current[scheme][token]?.toLowerCase() === color.toLowerCase());
+    const light = presetColors("light", preset.light);
+    return Object.keys(light).length > 0 && matches("light", light) && matches("dark", presetColors("dark", preset.dark));
+  }
+
   function undoColors() {
     const previous = undoStep(look.value, steps.value);
     if (!previous) return;
@@ -333,6 +351,8 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     setColor,
     styles,
     applyGenerated,
+    applyPreset,
+    hasPreset,
     canUndoColors,
     undoColors,
     revert,

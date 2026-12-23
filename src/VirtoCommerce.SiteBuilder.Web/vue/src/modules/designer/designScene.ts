@@ -1,5 +1,8 @@
+import { isRecord, isTextList, parseJson } from "./json";
 import { isOwnDesign, designLookPaths } from "./themeDesign";
-import type { SceneKit, SceneLook } from "./previewMessages";
+import { readColors, type Palette } from "./themeLook";
+import { readStyles, type ThemeStyles } from "./themeStyles";
+import type { SceneKit, SceneLook, SceneLookMessage, StorefrontPreset, StorefrontPresets } from "./previewMessages";
 
 /** The size the scene is laid out at, so it shows the storefront's layout for that width however small the card draws it. */
 export const SCENE_WIDTH = 480;
@@ -42,13 +45,15 @@ export interface SceneParts {
   /** The own design's CSS as last built; a built-in design's comes with the kit. */
   designCss?: string;
   look: SceneLook;
+  /** An own design's fonts, from its design.json; a built-in one's come with the kit. */
+  fonts?: string[];
   /** The storefront's address, which the kit's relative URLs resolve against. */
   base?: string;
   dark?: boolean;
 }
 
 /** The scene's document: the kit's markup, styled by the storefront's CSS, the design's own and its look, as the storefront would. */
-export function sceneDocument({ kit, design, designCss, look, base, dark }: SceneParts): string {
+export function sceneDocument({ kit, design, designCss, look, fonts, base, dark }: SceneParts): string {
   const css = isOwnDesign(design) ? (designCss ?? "") : (kit.designs[design] ?? "");
   return [
     "<!DOCTYPE html>",
@@ -58,7 +63,7 @@ export function sceneDocument({ kit, design, designCss, look, base, dark }: Scen
     base && isWebUrl(base) ? `<base href="${attribute(base)}">` : "",
     // The document has the platform page's cross-origin embedder policy: a style sheet of another origin loads over CORS; one that fails
     // leaves the scene in fallback fonts.
-    ...[...kit.cssHrefs, ...look.fonts].filter(isWebUrl).map((href) => `<link rel="stylesheet" crossorigin="anonymous" href="${attribute(href)}">`),
+    ...[...kit.cssHrefs, ...(isOwnDesign(design) ? (fonts ?? []) : (kit.designFonts[design] ?? [])), ...look.fonts].filter(isWebUrl).map((href) => `<link rel="stylesheet" crossorigin="anonymous" href="${attribute(href)}">`),
     styleElement(kit.css),
     styleElement(css),
     styleElement(look.css),
@@ -71,8 +76,39 @@ export function sceneDocument({ kit, design, designCss, look, base, dark }: Scen
     .join("\n");
 }
 
+/** An own design's design.json, which names its fonts. */
+const designFile = (theme: string) => `designs/${theme}/design.json`;
+
 /** The files of an own design's folder that make its look in a scene: its presets, fonts and basic styles. */
 export function sceneLookFiles(theme: string, files: Record<string, string>): Record<string, string> {
-  const paths = [...Object.values(designLookPaths(theme)), `designs/${theme}/design.json`];
+  const paths = [...Object.values(designLookPaths(theme)), designFile(theme)];
   return Object.fromEntries(paths.filter((path) => path in files).map((path) => [path, files[path]]));
+}
+
+/** The preset the store's palette goes over: the storefront's active one, else its default. */
+export function basePreset(presets: StorefrontPresets | undefined): StorefrontPreset | undefined {
+  const list = presets?.presets ?? [];
+  return list.find((x) => x.name === presets?.active) ?? list.find((x) => x.name === "default") ?? list[0];
+}
+
+/** A design's look as the storefront makes it: its palette over the base preset; a palette without dark colors has no dark scheme. */
+export function sceneLookRequest(
+  base: StorefrontPreset | undefined,
+  palette: Palette | null | undefined,
+  styles: ThemeStyles | null | undefined,
+): Omit<SceneLookMessage, "type" | "id"> {
+  const dark = palette ? palette.dark && { ...base?.dark, ...palette.dark } : base?.dark;
+  return { preset: { ...base?.light, ...palette?.light }, ...(dark ? { darkPreset: dark } : {}), ...(styles ? { styles } : {}) };
+}
+
+/** An own design's look from its folder: its presets, its styles.json and the fonts of its design.json. */
+export function ownDesignLook(theme: string, files: Record<string, string>): { palette: Palette; styles: ThemeStyles; fonts: string[] } {
+  const paths = designLookPaths(theme);
+  const dark = parseJson(files[paths.dark]);
+  const fonts = parseJson(files[designFile(theme)]);
+  return {
+    palette: { light: readColors(parseJson(files[paths.light])), ...(isRecord(dark) ? { dark: readColors(dark) } : {}) },
+    styles: readStyles(parseJson(files[paths.styles])),
+    fonts: isRecord(fonts) && isTextList(fonts.fonts) ? fonts.fonts : [],
+  };
 }

@@ -299,3 +299,35 @@ describe("ThemePanel: styles", () => {
     expect(look.look.value.styles.fonts).toEqual([{ source: "file", family: "Acme", files: [{ url: "https://cdn.test/acme.woff2", weight: 400 }] }]);
   });
 });
+
+describe("ThemePanel: presets", () => {
+  it("offers the storefront's presets with the store's one pressed, and a click puts another's colors in the palette", async () => {
+    const look = scope.run(() => useThemeLook())!;
+    await look.load(STORE, "default");
+    const presets = {
+      presets: [
+        { name: "default", light: { color_primary_500: "#F99E24" } },
+        { name: "black-gold", light: { color_primary_500: "#c9a227", color_neutral_50: "#fafafa" }, dark: { color_primary_500: "#e0c068" } },
+      ],
+      active: "default",
+    };
+    const wrapper = mount(ThemePanel, { props: { look, storeId: STORE, paletteTokens: TOKENS, presets } });
+    await settle();
+    const pressed = () => wrapper.findAll("[data-preset]").map((x) => [x.text(), x.attributes("aria-pressed")]);
+
+    expect(wrapper.text()).toContain("Start from a preset");
+    expect(pressed()).toEqual([
+      ["Default", "true"],
+      ["Black gold", "false"],
+    ]);
+
+    await wrapper.find('[data-preset="black-gold"]').trigger("click");
+
+    expect(look.look.value.light).toEqual({ color_primary_500: "#c9a227", color_neutral_50: "#fafafa" });
+    expect(look.look.value.dark).toEqual({ color_primary_500: "#e0c068" });
+    expect(pressed()).toEqual([
+      ["Default", "false"],
+      ["Black gold", "true"],
+    ]);
+  });
+});

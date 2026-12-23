@@ -7,6 +7,15 @@ export const byCodeUnit = (a: string, b: string) => Number(a > b) - Number(a < b
 
 export const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.every((x) => typeof x === "string");
 
+/** A file's JSON, or undefined for a missing or malformed file. */
+export function parseJson(content: string | undefined): unknown {
+  try {
+    return content === undefined ? undefined : JSON.parse(content);
+  } catch {
+    return undefined;
+  }
+}
+
 /** structuredClone refuses reactive proxies. */
 export const clone = <T>(value: T): T => (value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T));
 

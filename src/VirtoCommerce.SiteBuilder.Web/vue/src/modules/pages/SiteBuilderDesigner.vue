@@ -89,6 +89,7 @@
           :design="previewing ? undefined : themeDesign"
           :preview-connected="bridge.connected.value"
           :scenes="scenes"
+          :presets="storefrontPresets"
           @reset-design-look="resetDesignLook"
           @open-design="openDesign"
         />
@@ -703,6 +704,7 @@ import {
   type RenderMessage,
   type Resolved,
   type RulesPick,
+  type StorefrontPresets,
 } from "../designer/previewMessages";
 import {
   loadStorefront,
@@ -1079,6 +1081,9 @@ const previewDesignLook = debounce((files: Record<string, string> | undefined) =
 watch(() => look.designPreview.value, previewDesignLook);
 onBeforeUnmount(() => previewDesignLook.cancel());
 
+// The storefront's color presets, which the Theme tab's colors start from; a storefront without them never answers.
+const storefrontPresets = shallowRef<StorefrontPresets>();
+
 const bridge = usePreviewBridge({
   frame,
   url,
@@ -1110,6 +1115,8 @@ const bridge = usePreviewBridge({
       render: versionView?.render ?? render({ scroll: newDocument }),
     }),
     ...themeDesign.handshake(),
+    // a new document may be another storefront, with other presets
+    ...(newDocument || !storefrontPresets.value ? [{ type: "presets" as const }] : []),
   ],
   onSelect: (event) => {
     if (designer.isLocked(event.sectionId)) return refuseLocked();
@@ -1126,6 +1133,7 @@ const bridge = usePreviewBridge({
   },
   onSceneKit: (kit) => scenes.onKit(kit),
   onSceneLook: (answer) => scenes.onLook(answer),
+  onPresets: (presets) => (storefrontPresets.value = presets),
   onEdit: ({ itemId, path, value, cultureName: language }) => {
     // A version shown is look-only: what is typed there is not the page's.
     if (versionView) return;
@@ -1153,6 +1161,7 @@ const scenes = useDesignScenes({
   frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
   send: (message) => bridge.send(message),
   storeLook: () => ({ palette: look.draft.value?.palette ?? null, styles: look.draft.value?.styles ?? null }),
+  presets: () => storefrontPresets.value,
   openFolder: openDesignFolder,
   ownRevision: (theme) => {
     const folder = openDesignFolder(theme);

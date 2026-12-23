@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref } from "vue";
-import { sceneDocument, sceneLookFiles, sceneMarkup } from "../../src/modules/designer/designScene";
-import { parsePreviewMessage, type DesignerMessage, type SceneKit } from "../../src/modules/designer/previewMessages";
+import { basePreset, ownDesignLook, sceneDocument, sceneLookFiles, sceneLookRequest, sceneMarkup } from "../../src/modules/designer/designScene";
+import { parsePreviewMessage, type DesignerMessage, type SceneKit, type StorefrontPresets } from "../../src/modules/designer/previewMessages";
 import { useDesignScenes } from "../../src/modules/designer/useDesignScenes";
 
 const KIT: SceneKit = {
@@ -10,9 +10,17 @@ const KIT: SceneKit = {
   css: ".vc-button { color: var(--color-primary-500); }",
   cssHrefs: [],
   designs: { soft: 'html[data-design="soft"] .vc-button { border-radius: 99px; }' },
+  designFonts: { soft: ["https://fonts.googleapis.com/css2?family=Manrope"] },
 };
 afterEach(() => vi.restoreAllMocks());
 
+const PRESETS: StorefrontPresets = {
+  presets: [
+    { name: "default", light: { color_primary_500: "#000000", color_secondary_500: "#111111" }, dark: { color_primary_500: "#ffffff" } },
+    { name: "coffee", light: { color_primary_500: "#6f4e37" } },
+  ],
+  active: "default",
+};
 const LOOK = { id: "scene-1", css: ":root { --color-primary-500: #f00; }", fonts: ["https://fonts.googleapis.com/css2?family=Inter"] };
 
 describe("the scene's document", () => {
@@ -35,6 +43,21 @@ describe("the scene's document", () => {
     expect(doc).toContain('<link rel="stylesheet" crossorigin="anonymous" href="https://cdn.example/kit.css">');
     expect(doc).not.toContain("javascript:");
     expect(doc.indexOf("https://cdn.example/kit.css")).toBeLessThan(doc.indexOf(KIT.css));
+  });
+
+  it("links a built-in design's fonts in its own scene only", () => {
+    const soft = sceneDocument({ kit: KIT, design: "soft", look: LOOK });
+    const classic = sceneDocument({ kit: KIT, design: "classic", look: LOOK });
+
+    expect(soft).toContain('href="https://fonts.googleapis.com/css2?family=Manrope"');
+    expect(classic).not.toContain("Manrope");
+  });
+
+  it("links an own design's fonts and no built-in design's", () => {
+    const doc = sceneDocument({ kit: KIT, design: "sb-acme", designCss: "", look: LOOK, fonts: ["https://fonts.googleapis.com/css2?family=Lora"] });
+
+    expect(doc).toContain('href="https://fonts.googleapis.com/css2?family=Lora"');
+    expect(doc).not.toContain("Manrope");
   });
 
   it("takes an own design's CSS as built, not a built-in one's, and marks the dark scheme", () => {
@@ -81,10 +104,50 @@ describe("the scene's document", () => {
   });
 });
 
+describe("a scene's look", () => {
+  const [DEFAULT, COFFEE] = PRESETS.presets;
+
+  it("puts a palette over the active preset, as the storefront does, and has no dark scheme without dark colors of its own", () => {
+    expect(basePreset(PRESETS)).toBe(DEFAULT);
+    expect(basePreset({ ...PRESETS, active: "coffee" })).toBe(COFFEE);
+    expect(basePreset({ ...PRESETS, active: "gone" })).toBe(DEFAULT);
+
+    expect(sceneLookRequest(DEFAULT, null, null)).toEqual({ preset: DEFAULT.light, darkPreset: DEFAULT.dark });
+    expect(sceneLookRequest(DEFAULT, { light: { color_primary_500: "#f00" } }, { tokens: { a: "1" } })).toEqual({
+      preset: { color_primary_500: "#f00", color_secondary_500: "#111111" },
+      styles: { tokens: { a: "1" } },
+    });
+    expect(sceneLookRequest(DEFAULT, { light: {}, dark: { color_secondary_500: "#222222" } }, null)).toEqual({
+      preset: DEFAULT.light,
+      darkPreset: { color_primary_500: "#ffffff", color_secondary_500: "#222222" },
+    });
+  });
+
+  it("reads an own design's presets, styles and fonts from its folder", () => {
+    const files = {
+      "assets/presets/sb-acme.json": '{"color_primary_500":"#0f0","x":1}',
+      "assets/presets/sb-acme.dark.json": "not json",
+      "designs/sb-acme/styles.json": '{"shadow":"none"}',
+      "designs/sb-acme/design.json": '{"fonts":["https://fonts.googleapis.com/css2?family=Lora"]}',
+    };
+
+    expect(ownDesignLook("sb-acme", files)).toEqual({
+      palette: { light: { color_primary_500: "#0f0" } },
+      styles: { shadow: "none" },
+      fonts: ["https://fonts.googleapis.com/css2?family=Lora"],
+    });
+  });
+});
+
 describe("the preview's scene messages", () => {
   it("reads the kit and a look, and drops a malformed one", () => {
-    const { cssHrefs: _cssHrefs, ...older } = KIT;
-    expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: older })).toEqual({ type: "sceneKit", kit: KIT });
+    const { cssHrefs: _cssHrefs, designFonts: _designFonts, ...older } = KIT;
+    expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: older })).toEqual({
+      type: "sceneKit",
+      kit: { ...KIT, cssHrefs: [], designFonts: {} },
+    });
+    expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: KIT })).toEqual({ type: "sceneKit", kit: KIT });
+    expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: { ...KIT, designFonts: { soft: "x" } } })).toBeUndefined();
     expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: { ...KIT, cssHrefs: ["https://cdn.example/kit.css"] } })).toEqual({
       type: "sceneKit",
       kit: { ...KIT, cssHrefs: ["https://cdn.example/kit.css"] },
@@ -102,6 +165,7 @@ describe("the scenes", () => {
   function setup() {
     const sent: DesignerMessage[] = [];
     const draws = ref(false);
+    const presets = ref<StorefrontPresets | undefined>(PRESETS);
     const scope = effectScope();
     const scenes = scope.run(() =>
       useDesignScenes({
@@ -110,10 +174,11 @@ describe("the scenes", () => {
         frontendVersion: () => "2.40.0",
         send: (message) => sent.push(message),
         storeLook: () => ({ palette: { light: { color_primary_500: "#f00" } }, styles: null }),
+        presets: () => presets.value,
         storefrontUrl: () => "https://shop.example/",
       }),
     )!;
-    return { sent, draws, scenes, scope };
+    return { sent, draws, presets, scenes, scope };
   }
 
   it("asks for the kit once the preview draws scenes, and not again from a reloaded preview of the same storefront", async () => {
@@ -132,16 +197,21 @@ describe("the scenes", () => {
     scope.stop();
   });
 
-  it("draws a built-in design with the store's palette and styles, as the preview answers", async () => {
-    const { sent, draws, scenes, scope } = setup();
+  it("draws a built-in design with the store's palette over the active preset, once the preview has given its presets", async () => {
+    const { sent, draws, presets, scenes, scope } = setup();
+    presets.value = undefined;
     draws.value = true;
     await nextTick();
     scenes.onKit(KIT);
 
     const drawn = scenes.scene("soft");
     await nextTick();
+    expect(sent.some((x) => x.type === "sceneLook")).toBe(false);
+    presets.value = PRESETS;
+    await nextTick();
+    await nextTick();
     const request = sent.find((x) => x.type === "sceneLook");
-    expect(request).toEqual({ type: "sceneLook", id: expect.any(String), design: "soft", palette: { light: { color_primary_500: "#f00" } }, styles: null });
+    expect(request).toEqual({ type: "sceneLook", id: expect.any(String), preset: { color_primary_500: "#f00", color_secondary_500: "#111111" } });
     scenes.onLook({ ...LOOK, id: request?.type === "sceneLook" ? request.id : "" });
 
     const scene = await drawn;
@@ -184,6 +254,7 @@ describe("the scenes", () => {
         frontendVersion: () => undefined,
         send: () => undefined,
         storeLook: () => ({ palette: null, styles: null }),
+        presets: () => undefined,
         storefrontUrl: () => undefined,
       }),
     )!;
@@ -191,11 +262,32 @@ describe("the scenes", () => {
     waiting.stop();
   });
 
-  it("draws a scene again when the store's look, the scheme or the preview's support changes", () => {
+  it("draws a scene again when the store's look, the active preset, the scheme or the preview's support changes", () => {
     const { scenes, scope } = setup();
 
-    expect(scenes.revision("soft")).toBe(JSON.stringify([{ palette: { light: { color_primary_500: "#f00" } }, styles: null }, false, false]));
-    expect(scenes.revision("sb-acme")).toBe(JSON.stringify(["", false, false]));
+    expect(scenes.revision("soft")).toBe(JSON.stringify([{ palette: { light: { color_primary_500: "#f00" } }, styles: null }, "default", false, false]));
+    expect(scenes.revision("sb-acme")).toBe(JSON.stringify(["", "default", false, false]));
     scope.stop();
+  });
+});
+
+describe("the preview's presets", () => {
+  it("reads the storefront's presets and the active one, leaving out a preset it cannot read", () => {
+    const data = {
+      presets: [{ name: "default", light: { color_primary_500: "#000" }, dark: { color_primary_500: "#fff" } }, { name: "broken", light: "x" }, { name: "coffee", light: {} }],
+      active: "default",
+    };
+
+    expect(parsePreviewMessage({ source: "preview", type: "presets", data })).toEqual({
+      type: "presets",
+      presets: {
+        presets: [
+          { name: "default", light: { color_primary_500: "#000" }, dark: { color_primary_500: "#fff" } },
+          { name: "coffee", light: {} },
+        ],
+        active: "default",
+      },
+    });
+    expect(parsePreviewMessage({ source: "preview", type: "presets", data: { presets: "x" } })).toBeUndefined();
   });
 });

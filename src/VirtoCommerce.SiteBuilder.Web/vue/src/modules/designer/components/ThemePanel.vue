@@ -166,6 +166,51 @@
         <VcHint v-else-if="scheme === 'dark' && !hasColors('light')">{{ $t("SITE_BUILDER.DESIGNER.THEME.DARK_NEEDS_LIGHT") }}</VcHint>
         <VcHint v-else>{{ $t("SITE_BUILDER.DESIGNER.THEME.PALETTE_HINT") }}</VcHint>
         <div
+          v-if="tokens.length && presets?.presets.length"
+          class="pd-theme__presets"
+          data-presets
+        >
+          <span class="pd-theme__subtitle">{{ $t("SITE_BUILDER.DESIGNER.THEME.PRESETS_TITLE") }}</span>
+          <VcHint>
+            {{
+              ownDesign
+                ? $t("SITE_BUILDER.DESIGNER.THEME.PRESETS_HINT_DESIGN", { name: ownDesign })
+                : $t("SITE_BUILDER.DESIGNER.THEME.PRESETS_HINT_STORE")
+            }}
+          </VcHint>
+          <ul
+            class="pd-theme__preset-list"
+            :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.PRESETS_TITLE')"
+          >
+            <li
+              v-for="preset in presets.presets"
+              :key="preset.name"
+            >
+              <button
+                type="button"
+                class="pd-theme__preset"
+                :class="{ 'pd-theme__preset--on': look.hasPreset(preset, presets.active) }"
+                :aria-pressed="look.hasPreset(preset, presets.active)"
+                :data-preset="preset.name"
+                @click="look.applyPreset(preset)"
+              >
+                <span
+                  class="pd-theme__preset-colors"
+                  aria-hidden="true"
+                >
+                  <span
+                    v-for="color in presetSwatches(preset)"
+                    :key="color.token"
+                    class="pd-theme__chip"
+                    :style="{ background: color.value }"
+                  />
+                </span>
+                <span class="pd-theme__preset-name">{{ humanize(preset.name) }}</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+        <div
           v-if="tokens.length"
           class="pd-theme__generate"
         >
@@ -326,12 +371,13 @@ import { VcButton, VcColorInput, VcHint, VcIcon } from "@vc-shell/framework/ui";
 import * as api from "../api";
 import { PALETTE_CHECK_DEBOUNCE_MS, failureCount, failureRows, type PaletteCheck } from "../paletteContrast";
 import type { ThemeLookState } from "../useThemeLook";
-import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens } from "../previewMessages";
+import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens, type StorefrontPreset, type StorefrontPresets } from "../previewMessages";
 import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel } from "../themeLook";
 import { brandField, isOverridden } from "../whiteLabeling";
 import { assetTypes } from "../assetTypes";
 import type { StyleTokens } from "../themeStyles";
 import { designLabel } from "../themeDesign";
+import { humanize } from "../schema";
 import ImageField from "./ImageField.vue";
 import StylesPanel from "./StylesPanel.vue";
 import ThemeDesignChoice from "./ThemeDesignChoice.vue";
@@ -350,6 +396,8 @@ const props = defineProps<{
   previewConnected?: boolean;
   /** Draws each design's small scene. */
   scenes?: DesignScenes;
+  /** The storefront's color presets, which the colors can start from; none until the preview gives them. */
+  presets?: StorefrontPresets;
 }>();
 
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
@@ -374,6 +422,12 @@ const sharedBy = computed(() => {
 const resettable = computed(() => !!props.look.design.value?.isLive && !!props.design?.maySave);
 
 const scheme = ref<ColorScheme>("light");
+const PRESET_SWATCHES = ["color_primary_500", "color_secondary_500", "color_accent_500", "color_neutral_500"];
+// A preset's main colors in the scheme shown; one without a dark theme shows its light ones.
+const presetSwatches = (preset: StorefrontPreset) => {
+  const colors = (scheme.value === "dark" && preset.dark) || preset.light;
+  return PRESET_SWATCHES.filter((token) => colors[token]).map((token) => ({ token, value: colors[token] }));
+};
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);
 const families = computed(() => (tokens.value.length ? paletteFamilies(tokens.value, props.look.look.value[scheme.value]) : []));
 const hasColors = (part: ColorScheme) => Object.keys(props.look.look.value[part]).length > 0;
@@ -590,6 +644,7 @@ async function generate() {
     color: var(--neutrals-900);
   }
 
+  &__presets,
   &__generate,
   &__contrast {
     display: flex;
@@ -603,6 +658,45 @@ async function generate() {
   &__generate-actions {
     display: flex;
     gap: 8px;
+  }
+
+  &__preset-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__preset {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--neutrals-200);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--neutrals-900);
+    font-size: 13px;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--primary-200);
+    }
+
+    &--on {
+      border-color: var(--primary-500);
+      box-shadow: inset 0 0 0 1px var(--primary-500);
+    }
+  }
+
+  &__preset-colors {
+    display: flex;
+    gap: 2px;
   }
 
   &__subtitle {

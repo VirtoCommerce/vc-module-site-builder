@@ -73,25 +73,40 @@ export interface SceneKit {
   cssHrefs: string[];
   /** Each built-in design's CSS by its name. */
   designs: Record<string, string>;
+  /** The style sheets of a built-in design's fonts, by its name, which its CSS does not load. */
+  designFonts: Record<string, string[]>;
 }
 
-/** A design's colors, fonts and basic styles as the storefront writes them over its own preset. */
+/** A color preset the storefront bundles, which the Theme tab starts the colors from. */
+export interface StorefrontPreset {
+  name: string;
+  light: Record<string, string>;
+  /** Without it, the preset has no dark theme. */
+  dark?: Record<string, string>;
+}
+
+export interface StorefrontPresets {
+  presets: StorefrontPreset[];
+  /** The preset the store's palette goes over. */
+  active?: string;
+}
+
+/** A design's colors, fonts and basic styles as CSS, as the storefront writes them. */
 export interface SceneLook {
   id: string;
   css: string;
-  /** The style sheets of its fonts. */
+  /** The style sheets of its fonts, which a storefront may give apart from the CSS. */
   fonts: string[];
 }
 
-/** Asks for a design's look: a built-in one's with the store's palette and styles, an own one's from its folder. */
+/** Asks for a design's look as CSS: its palette over the storefront's active preset, the dark one, and its styles. */
 export interface SceneLookMessage {
   type: "sceneLook";
   id: string;
-  design: string;
-  palette?: Palette | null;
-  styles?: ThemeStyles | null;
-  /** An own design's folder, whose presets, styles and fonts it reads. */
-  files?: Record<string, string>;
+  preset: Record<string, string>;
+  /** Without it, the design has no dark scheme. */
+  darkPreset?: Record<string, string>;
+  styles?: ThemeStyles;
 }
 
 export interface Handshake {
@@ -172,7 +187,8 @@ export type DesignerMessage =
   | { type: "hover"; sectionId: string | null }
   | ThemeSourcesMessage
   | { type: "sceneKit" }
-  | SceneLookMessage;
+  | SceneLookMessage
+  | { type: "presets" };
 
 export interface TemplateChoice {
   template: string;
@@ -209,7 +225,8 @@ export type PreviewEvent =
   | { type: "authRenew"; userId: string }
   | { type: "themeBuilt"; built: ThemeBuilt }
   | { type: "sceneKit"; kit: SceneKit }
-  | { type: "sceneLook"; look: SceneLook };
+  | { type: "sceneLook"; look: SceneLook }
+  | { type: "presets"; presets: StorefrontPresets };
 
 const isSchemas = (data: unknown): data is Schemas & Record<string, unknown> =>
   isRecord(data) && SCHEMA_KINDS.every((kind) => isRecord(data[kind])) && (data.templates === undefined || isRecord(data.templates));
@@ -293,6 +310,8 @@ function parseThemeBuilt(data: unknown): PreviewEvent | undefined {
 
 const isTextRecord = (value: unknown): value is Record<string, string> => isRecord(value) && Object.values(value).every((x) => typeof x === "string");
 
+const isTextListRecord = (value: unknown): value is Record<string, string[]> => isRecord(value) && Object.values(value).every(isTextList);
+
 function parseSceneKit(data: unknown): PreviewEvent | undefined {
   if (
     !isRecord(data) ||
@@ -300,18 +319,37 @@ function parseSceneKit(data: unknown): PreviewEvent | undefined {
     typeof data.html !== "string" ||
     typeof data.css !== "string" ||
     !isTextRecord(data.designs) ||
-    (data.cssHrefs !== undefined && !isTextList(data.cssHrefs))
+    (data.cssHrefs !== undefined && !isTextList(data.cssHrefs)) ||
+    (data.designFonts !== undefined && !isTextListRecord(data.designFonts))
   )
     return undefined;
+  const designFonts = Object.fromEntries(Object.entries(data.designFonts ?? {}).map(([name, hrefs]) => [name, [...hrefs]]));
   return {
     type: "sceneKit",
-    kit: { builtWith: data.builtWith, html: data.html, css: data.css, cssHrefs: [...(data.cssHrefs ?? [])], designs: { ...data.designs } },
+    kit: {
+      builtWith: data.builtWith,
+      html: data.html,
+      css: data.css,
+      cssHrefs: [...(data.cssHrefs ?? [])],
+      designs: { ...data.designs },
+      designFonts,
+    },
   };
 }
 
 function parseSceneLook(data: unknown): PreviewEvent | undefined {
   if (!isRecord(data) || !isText(data.id) || typeof data.css !== "string" || (data.fonts !== undefined && !isTextList(data.fonts))) return undefined;
   return { type: "sceneLook", look: { id: data.id, css: data.css, fonts: data.fonts ?? [] } };
+}
+
+const isPreset = (value: unknown): value is StorefrontPreset =>
+  isRecord(value) && isText(value.name) && isTextRecord(value.light) && (value.dark === undefined || isTextRecord(value.dark));
+
+function parsePresets(data: unknown): PreviewEvent | undefined {
+  if (!isRecord(data) || !Array.isArray(data.presets) || (data.active !== undefined && typeof data.active !== "string")) return undefined;
+  // a preset the designer cannot read is left out
+  const presets = data.presets.filter(isPreset).map(({ name, light, dark }) => ({ name, light: { ...light }, ...(dark ? { dark: { ...dark } } : {}) }));
+  return { type: "presets", presets: { presets, ...(data.active ? { active: data.active } : {}) } };
 }
 
 function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
@@ -338,6 +376,8 @@ function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
       return parseSceneKit(data);
     case "sceneLook":
       return parseSceneLook(data);
+    case "presets":
+      return parsePresets(data);
     default:
       return undefined;
   }
