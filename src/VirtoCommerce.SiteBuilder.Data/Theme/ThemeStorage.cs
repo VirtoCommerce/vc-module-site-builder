@@ -281,7 +281,7 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
 
     protected virtual string GetPublicationRecordPath(int publication) => $"{GetPublicationFolder(publication)}/{PublicationRecordFileName}";
 
-    protected virtual async Task<IList<string>> ListFoldersAsync(string folder)
+    public virtual async Task<IList<string>> ListFoldersAsync(string folder)
     {
         var result = await provider.SearchAsync(GetPath(folder), null);
 

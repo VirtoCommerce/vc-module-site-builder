@@ -1,0 +1,153 @@
+using VirtoCommerce.SiteBuilder.Core.Theme;
+
+namespace VirtoCommerce.SiteBuilder.Data.Theme;
+
+/// <summary>
+/// The designs of a theme as its storage holds them: each own design in its folder (<see cref="ThemeDesignState"/>), and the design the store
+/// shows in <see cref="ThemeDesignFiles.ChoiceFile"/>, its draft over the live file. A theme of before its several designs is read from its
+/// legacy files (<see cref="ThemeDesignLegacy"/>) until a write moves them.
+/// </summary>
+public sealed class ThemeDesigns
+{
+    private ThemeDesigns()
+    {
+    }
+
+    /// <summary>The design the store is to show, its draft over the live file: a built-in design, as "soft", or an own one; null for none.</summary>
+    public string Choice { get; private set; }
+
+    /// <summary>The theme's own designs, deleted ones too, the oldest first.</summary>
+    public IList<ThemeDesignState> Designs { get; } = new List<ThemeDesignState>();
+
+    /// <summary>The drafts of the choice and of every own design, by the path in the theme folder of the live file each replaces.</summary>
+    public IDictionary<string, string> Drafts { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The choice when it is not what it should be, by its path in the theme folder.</summary>
+    public IList<string> DamagedFiles { get; } = new List<string>();
+
+    /// <summary>The legacy files, which a write under the theme lock moves to the design's folder.</summary>
+    public ThemeDesignLegacy Legacy { get; private set; }
+
+    /// <summary>The own designs the store can show and the designer edit.</summary>
+    public IList<ThemeDesignState> Active => Designs.Where(x => x.IsActive).ToList();
+
+    /// <summary>The own design the store shows; null when it shows a built-in one or the storefront's default.</summary>
+    public ThemeDesignState Shown
+    {
+        get
+        {
+            if (Choice == null)
+            {
+                // none chosen shows the theme's own design when it has one only
+                return Only;
+            }
+
+            return Find(Choice) is { IsActive: true } chosen ? chosen : null;
+        }
+    }
+
+    /// <summary>
+    /// The built-in design the store shows; null when it shows an own one or the storefront's default. A deleted design chosen shows its base
+    /// until another is chosen.
+    /// </summary>
+    public string ShownBuiltIn
+    {
+        get
+        {
+            if (ThemeDesignFiles.IsBuiltInName(Choice))
+            {
+                return Choice;
+            }
+
+            return Choice != null && Find(Choice) is { IsActive: false } chosen && ThemeDesignFiles.IsBuiltInName(chosen.Base) ? chosen.Base : null;
+        }
+    }
+
+    /// <summary>The own design a request that names none is of: the one the store shows, else the only one there is; null for neither.</summary>
+    public ThemeDesignState Default => Shown ?? Only;
+
+    /// <summary>The theme's own design when it has one only; null for none or several.</summary>
+    public ThemeDesignState Only
+    {
+        get
+        {
+            var active = Active;
+
+            return active.Count == 1 ? active[0] : null;
+        }
+    }
+
+    public ThemeDesignState Find(string name) => name == null ? null : Designs.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.Ordinal));
+
+    /// <param name="includeDrafts">False reads the live files only, as a storefront gets them.</param>
+    public static async Task<ThemeDesigns> ReadAsync(IThemeStorage storage, bool includeDrafts)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+
+        var result = new ThemeDesigns();
+        result.ReadChoice(includeDrafts ? await storage.ReadAsync(storage.GetDraftPath(ThemeDesignFiles.ChoiceFile)) : null,
+            await storage.ReadAsync(ThemeDesignFiles.ChoiceFile));
+
+        var folders = (await storage.ListFoldersAsync(ThemeStorage.DesignFolder)).Where(ThemeDesignFiles.IsName).ToHashSet(StringComparer.Ordinal);
+        result.Legacy = await ThemeDesignLegacy.ReadAsync(storage, folders, includeDrafts);
+
+        // each design is a few reads: the designs are read at once
+        var designs = await Task.WhenAll(folders.Union(result.Legacy.Names, StringComparer.Ordinal).Select(name => folders.Contains(name)
+            ? ThemeDesignState.ReadAsync(storage, name, includeDrafts)
+            : ThemeDesignState.ReadAsync(name, includeDrafts, result.Legacy.ReadAsync)));
+
+        // a folder a publication emptied, as a file system keeps it, holds no design
+        foreach (var design in designs.Where(x => x.StoredFiles.Any())
+                     .OrderBy(x => x.Created ?? string.Empty, StringComparer.Ordinal).ThenBy(x => x.Name, StringComparer.Ordinal))
+        {
+            result.Designs.Add(design);
+            foreach (var (file, draft) in design.Drafts)
+            {
+                result.Drafts[file] = draft;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>The design files that have a draft, by the path in the theme folder of the live file each replaces, reading as few as it can.</summary>
+    public static async Task<IList<string>> ListDraftsAsync(IThemeStorage storage)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+
+        var result = new List<string>();
+        var files = (await storage.ListFilesAsync(ThemeStorage.DesignFolder)).ToHashSet(StringComparer.Ordinal);
+        if (files.Contains(GetFileName(storage.GetDraftPath(ThemeDesignFiles.ChoiceFile))))
+        {
+            result.Add(ThemeDesignFiles.ChoiceFile);
+        }
+
+        var folders = (await storage.ListFoldersAsync(ThemeStorage.DesignFolder)).Where(ThemeDesignFiles.IsName).ToHashSet(StringComparer.Ordinal);
+        foreach (var name in folders.Order(StringComparer.Ordinal))
+        {
+            var folderFiles = (await storage.ListFilesAsync(ThemeDesignFiles.GetFolder(name))).ToHashSet(StringComparer.Ordinal);
+            result.AddRange(ThemeDesignFiles.GetFolderFiles(name).Where(x => folderFiles.Contains(GetFileName(storage.GetDraftPath(x)))));
+        }
+
+        var legacy = await ThemeDesignLegacy.ReadAsync(storage, folders, includeDrafts: true);
+        result.AddRange(legacy.Drafts.Keys.Order(StringComparer.Ordinal));
+
+        return result;
+    }
+
+    private static string GetFileName(string path) => path[(path.LastIndexOf('/') + 1)..];
+
+    private void ReadChoice(string draft, string live)
+    {
+        if (draft != null)
+        {
+            Drafts[ThemeDesignFiles.ChoiceFile] = draft;
+        }
+
+        Choice = ThemeDesignState.ReadChoice(draft ?? live, out var damaged);
+        if (damaged)
+        {
+            DamagedFiles.Add(ThemeDesignFiles.ChoiceFile);
+        }
+    }
+}

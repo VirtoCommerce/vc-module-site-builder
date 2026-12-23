@@ -335,6 +335,18 @@ namespace VirtoCommerce.SiteBuilder.Core
                     DefaultValue = "",
                 };
 
+                /// <summary>
+                /// How many own designs a store's theme keeps, deleted ones counted until the publication removes them: a design made past it
+                /// is refused.
+                /// </summary>
+                public static SettingDescriptor DesignLimit { get; } = new()
+                {
+                    Name = "SiteBuilder.Store.DesignLimit",
+                    GroupName = "CMS|Site builder",
+                    ValueType = SettingValueType.Integer,
+                    DefaultValue = 50,
+                };
+
                 public static IEnumerable<SettingDescriptor> AllStoreLevelSettings
                 {
                     get
@@ -342,6 +354,7 @@ namespace VirtoCommerce.SiteBuilder.Core
                         yield return PreviewUserIds;
                         yield return GitContentEnabled;
                         yield return GitContentRepository;
+                        yield return DesignLimit;
                     }
                 }
             }

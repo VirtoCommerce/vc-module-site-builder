@@ -72,7 +72,9 @@ export interface ThemePublishLine {
   params?: Record<string, string | number>;
 }
 
-const DESIGN_FILES = { choice: "design/choice.json", sources: "design/sources.json", build: "design/build.json" };
+const DESIGN_CHOICE_FILE = "design/choice.json";
+/** A file of an own design's folder: its title, its sources or its build. */
+const DESIGN_FILE = /^design\/sb-[a-z0-9]+(?:-[a-z0-9]+)*\/(?:meta|sources|build)\.json$/;
 
 /**
  * What the theme's drafts put live, for the confirmation of a publication: the design the store shows, the own design, each part of the look,
@@ -82,11 +84,12 @@ const DESIGN_FILES = { choice: "design/choice.json", sources: "design/sources.js
 export function themePublishLines(status: ThemeStatus | undefined, design: { shown?: string; own?: string }): ThemePublishLine[] {
   const drafts = new Set(status?.drafts ?? []);
   const lines: ThemePublishLine[] = [];
-  if (drafts.delete(DESIGN_FILES.choice)) {
+  if (drafts.delete(DESIGN_CHOICE_FILE)) {
     lines.push(design.shown ? { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN", params: { name: design.shown } } : { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN_DEFAULT" });
   }
-  const sources = drafts.delete(DESIGN_FILES.sources);
-  if (drafts.delete(DESIGN_FILES.build) || sources) {
+  const designFiles = [...drafts].filter((x) => DESIGN_FILE.test(x));
+  designFiles.forEach((x) => drafts.delete(x));
+  if (designFiles.length) {
     lines.push(design.own ? { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN", params: { name: design.own } } : { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN_DELETED" });
   }
   for (const part of THEME_PARTS) {

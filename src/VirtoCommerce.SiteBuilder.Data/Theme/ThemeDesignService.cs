@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,16 +11,19 @@ using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.Platform.Core.Caching;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.DistributedLock;
+using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.StoreModule.Core.Services;
+
+using StoreLevelSettings = VirtoCommerce.SiteBuilder.Core.ModuleConstants.Settings.StoreLevelSettings;
 
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
-/// The design of a store's theme (<see cref="ThemeDesignFiles"/>): its sources, which the designer and the AI tools edit, and the CSS the
-/// storefront's preview builds from them. The server cannot build the CSS, so it checks what it is sent: the sources by their shape, the CSS by
-/// <see cref="ThemeCssValidator"/>, and that the CSS was built from the sources it holds. A save writes one file of
-/// <see cref="ThemeDesignState"/>, the deletion of a design two, and the design the store shows is a third: a built-in design of the storefront,
-/// or the theme's own one.
+/// The designs of a store's theme (<see cref="ThemeDesignFiles"/>): the sources of each own design, which the designer and the AI tools edit,
+/// and the CSS the storefront's preview builds from them. The server cannot build the CSS, so it checks what it is sent: the sources by their
+/// shape, the CSS by <see cref="ThemeCssValidator"/>, and that the CSS was built from the sources it holds. Each write is a draft of a file of a
+/// design's folder (<see cref="ThemeDesignState"/>) or of the design the store shows, a built-in design of the storefront or an own one; a
+/// request that names no design is of the one the store shows, or the only one there is (<see cref="ThemeDesigns.Default"/>).
 /// </summary>
 [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
     Justification = "The services come from dependency injection; a parameter object would only hide them and change the constructor that subclasses call.")]
@@ -34,11 +38,15 @@ public class ThemeDesignService(
     ILogger<ThemeDesignService> logger,
     ISchemaCatalogService schemaCatalogService = null) : IThemeDesignService
 {
+    private const string ConflictMessage =
+        "The theme's sources were saved by someone else since they were read: read them again and apply the changes to them.";
+
     public virtual async Task<ThemeDesignSources> GetSourcesAsync(string storeId, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
+        var designs = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
 
-        return ToSources(await ThemeDesignState.ReadAsync(storage, includeDrafts: true));
+        return ToSources(designs, designs.Default);
     }
 
     public virtual async Task<ThemeDesignSources> SaveSourcesAsync(string storeId, ThemeDesignSourcesSaveRequest request,
@@ -56,43 +64,57 @@ public class ThemeDesignService(
             }
         }
 
-        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
-
         // the publication takes the same lock: the sources it checks are those it puts live
-        return await distributedLock.ExecuteAsync(
-            ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
+        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        {
+            var design = request.Theme == null ? designs.Default : designs.Find(request.Theme);
+            if (request.BaseHash != null && !string.Equals(request.BaseHash, design?.SourcesHash ?? string.Empty, StringComparison.Ordinal))
             {
-                var state = await ThemeDesignState.ReadAsync(storage, includeDrafts: true);
-                if (request.BaseHash != null && !string.Equals(request.BaseHash, state.SourcesHash ?? string.Empty, StringComparison.Ordinal))
+                throw new SiteBuilderContentConflictException(ConflictMessage);
+            }
+
+            if (files.Count == 0)
+            {
+                if (design is { IsActive: true })
                 {
-                    throw new SiteBuilderContentConflictException(
-                        "The theme's sources were saved by someone else since they were read: read them again and apply the changes to them.");
+                    await WriteDeletionAsync(storeId, storage, designs, design, lockToken, cancellationToken);
                 }
 
-                if (files.Count == 0)
+                var deleted = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+                return ToSources(deleted, deleted.Default);
+            }
+
+            if (design is { IsDeleted: true, HasDesign: true })
+            {
+                throw new ThemeValidationException([$"The design \"{design.Title ?? design.Name}\" is deleted: bring it back first to change it."]);
+            }
+
+            // the whole folder is one file, so a save of a design is one write; a new one is made with what the owner calls it
+            var drafts = new List<(string File, string Content)>
+            {
+                (ThemeDesignFiles.GetSourcesFile(request.Theme), ThemeDesignState.SerializeSources(files)),
+            };
+
+            if (design is not { HasDesign: true })
+            {
+                if (design == null)
                 {
-                    await WriteDeletionAsync(storeId, storage, state, lockToken, cancellationToken);
-                    return ToSources(await ThemeDesignState.ReadAsync(storage, includeDrafts: true));
+                    await CheckLimitAsync(storeId, designs);
                 }
 
-                // the whole folder is one file, so a save is one write; the name the owner gave the design stays
-                var drafts = new List<(string File, string Content)>
+                drafts.Insert(0, (ThemeDesignFiles.GetMetaFile(request.Theme),
+                    ThemeDesignState.SerializeMeta(design?.Title, design?.Base, design?.Created ?? GetCreated())));
+                if (GetChoiceForNewDesign(designs, request.Theme) is { } choice)
                 {
-                    (ThemeDesignFiles.SourcesFile, ThemeDesignState.SerializeSources(request.Theme, files, state.Title, state.Base)),
-                };
-
-                // a new design is the one the store is to show, as one the designer creates is
-                if (!state.HasDesign && state.BuiltInChoice != null)
-                {
-                    drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(request.Theme)));
+                    drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(choice)));
                 }
+            }
 
-                await WriteDraftsAsync(storeId, storage, drafts, lockToken, cancellationToken);
+            await WriteDraftsAsync(storeId, storage, drafts, lockToken, cancellationToken);
 
-                return ToSources(await ThemeDesignState.ReadAsync(storage, includeDrafts: true));
-            },
-            cancellationToken: cancellationToken);
+            var result = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+            return ToSources(result, result.Find(request.Theme));
+        });
     }
 
     public virtual async Task<ThemeDesignSources> SaveChoiceAsync(string storeId, ThemeDesignChoiceSaveRequest request,
@@ -103,36 +125,33 @@ public class ThemeDesignService(
         var name = request.Name?.Trim();
         if (!ThemeDesignFiles.IsBuiltInName(name) && !ThemeDesignFiles.IsName(name))
         {
-            throw new ThemeValidationException(["name: a built-in design of the storefront, as \"classic\", or the name of the theme's own design."]);
+            throw new ThemeValidationException(["name: a built-in design of the storefront, as \"classic\", or the name of one of the theme's own designs."]);
         }
 
         if (ThemeDesignFiles.IsBuiltInName(name))
         {
-            var designs = ThemeDesignFiles.GetDesigns(await GetCatalogAsync(storeId, request.CatalogHash, cancellationToken));
-            if (designs == null || !designs.Contains(name, StringComparer.Ordinal))
+            var catalogDesigns = ThemeDesignFiles.GetDesigns(await GetCatalogAsync(storeId, request.CatalogHash, cancellationToken));
+            if (catalogDesigns == null || !catalogDesigns.Contains(name, StringComparer.Ordinal))
             {
                 throw new ThemeValidationException([$"name: the storefront has no built-in design \"{name}\"."]);
             }
         }
 
-        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
-
-        return await distributedLock.ExecuteAsync(
-            ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
+        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        {
+            var design = designs.Find(name);
+            if (ThemeDesignFiles.IsName(name) && design is not { IsActive: true })
             {
-                var state = await ThemeDesignState.ReadAsync(storage, includeDrafts: true);
-                if (ThemeDesignFiles.IsName(name) && !string.Equals(name, state.Name, StringComparison.Ordinal))
-                {
-                    throw new ThemeValidationException([$"name: the theme has no design \"{name}\"."]);
-                }
+                throw new ThemeValidationException([design is { IsDeleted: true }
+                    ? $"name: the design \"{design.Title ?? name}\" is deleted: bring it back first to show it."
+                    : $"name: the theme has no design \"{name}\"."]);
+            }
 
-                await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(name))], lockToken,
-                    cancellationToken);
+            await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(name))], lockToken, cancellationToken);
 
-                return ToSources(await ThemeDesignState.ReadAsync(storage, includeDrafts: true));
-            },
-            cancellationToken: cancellationToken);
+            var result = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+            return ToSources(result, design == null ? result.Default : result.Find(name));
+        });
     }
 
     public virtual async Task<ThemeDesignSources> CreateAsync(string storeId, ThemeDesignCreateRequest request, CancellationToken cancellationToken = default)
@@ -158,108 +177,88 @@ public class ThemeDesignService(
         }
 
         var catalog = await GetCatalogAsync(storeId, request.CatalogHash, cancellationToken);
-        if (ThemeDesignFiles.GetDesigns(catalog) is not { } designs || !designs.Contains(baseDesign, StringComparer.Ordinal))
+        if (ThemeDesignFiles.GetDesigns(catalog) is not { } catalogDesigns || !catalogDesigns.Contains(baseDesign, StringComparer.Ordinal))
         {
             throw new ThemeValidationException([$"base: the storefront has no built-in design \"{baseDesign}\"."]);
         }
 
         var example = ThemeDesignFiles.GetExample(catalog, baseDesign)
             ?? throw new ThemeValidationException([$"base: the storefront has no example to start a design from \"{baseDesign}\": update it."]);
-        var name = ThemeDesignFiles.GetNameFromTitle(title);
-        var files = ThemeDesignFiles.RenameExample(example, name);
-        var sourceErrors = ValidateSources(name, files);
-        if (sourceErrors.Count > 0)
+        var exampleErrors = ValidateSources(ThemeDesignFiles.ExampleName, example);
+        if (exampleErrors.Count > 0)
         {
-            throw new ThemeValidationException([.. sourceErrors.Select(x => $"the storefront's example: {x}")]);
+            throw new ThemeValidationException([.. exampleErrors.Select(x => $"the storefront's example: {x}")]);
         }
 
-        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
+        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        {
+            await CheckLimitAsync(storeId, designs);
 
-        return await distributedLock.ExecuteAsync(
-            ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
-            {
-                var state = await ThemeDesignState.ReadAsync(storage, includeDrafts: true);
-                if (state.HasDesign)
-                {
-                    throw new ThemeValidationException([$"The theme has its own design \"{state.Title ?? state.Name}\" already: delete it first."]);
-                }
+            // a name is the design's for good, deleted or not, as its CSS is scoped to it
+            var name = ThemeDesignFiles.GetFreeName(title, designs.Designs.Select(x => x.Name).ToHashSet(StringComparer.Ordinal));
+            var files = ThemeDesignFiles.RenameExample(example, name);
 
-                await WriteDraftsAsync(storeId, storage,
-                    [
-                        (ThemeDesignFiles.SourcesFile, ThemeDesignState.SerializeSources(name, files, title, baseDesign)),
-                        // a new design has no CSS until the designer's preview builds it
-                        (ThemeDesignFiles.BuildFile, null),
-                        (ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(name)),
-                    ],
-                    lockToken, cancellationToken);
+            // a new design has no CSS until the designer's preview builds it, and is the one the store is to show
+            await WriteDraftsAsync(storeId, storage,
+                [
+                    (ThemeDesignFiles.GetMetaFile(name), ThemeDesignState.SerializeMeta(title, baseDesign, GetCreated())),
+                    (ThemeDesignFiles.GetSourcesFile(name), ThemeDesignState.SerializeSources(files)),
+                    (ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(name)),
+                ],
+                lockToken, cancellationToken);
 
-                return ToSources(await ThemeDesignState.ReadAsync(storage, includeDrafts: true));
-            },
-            cancellationToken: cancellationToken);
+            var result = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+            return ToSources(result, result.Find(name));
+        });
     }
 
     public virtual async Task<ThemeDesignSources> DeleteAsync(string storeId, string baseHash, CancellationToken cancellationToken = default)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
-
-        return await distributedLock.ExecuteAsync(
-            ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
+        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        {
+            var design = designs.Default;
+            if (design == null)
             {
-                var state = await ThemeDesignState.ReadAsync(storage, includeDrafts: true);
-                if (!state.HasDesign)
-                {
-                    throw new ThemeValidationException(["The theme has no design of its own to delete."]);
-                }
+                throw new ThemeValidationException(["The theme has no design of its own to delete."]);
+            }
 
-                if (baseHash != null && !string.Equals(baseHash, state.SourcesHash, StringComparison.Ordinal))
-                {
-                    throw new SiteBuilderContentConflictException(
-                        "The theme's sources were saved by someone else since they were read: read them again before deleting the design.");
-                }
+            if (baseHash != null && !string.Equals(baseHash, design.SourcesHash, StringComparison.Ordinal))
+            {
+                throw new SiteBuilderContentConflictException(
+                    "The theme's sources were saved by someone else since they were read: read them again before deleting the design.");
+            }
 
-                await WriteDeletionAsync(storeId, storage, state, lockToken, cancellationToken);
+            await WriteDeletionAsync(storeId, storage, designs, design, lockToken, cancellationToken);
 
-                return ToSources(await ThemeDesignState.ReadAsync(storage, includeDrafts: true));
-            },
-            cancellationToken: cancellationToken);
+            var result = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+            return ToSources(result, result.Default);
+        });
     }
 
     public virtual async Task<ThemeDesignSources> RestoreAsync(string storeId, CancellationToken cancellationToken = default)
     {
-        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
-
-        return await distributedLock.ExecuteAsync(
-            ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
+        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        {
+            var deleted = designs.Designs.Where(x => x.IsDeleted && x.HasDesign).ToList();
+            if (deleted.Count == 0)
             {
-                var state = await ThemeDesignState.ReadAsync(storage, includeDrafts: true);
-                if (state.Deleted == null)
-                {
-                    throw new ThemeValidationException(["No design was deleted since the theme was published: there is nothing to bring back."]);
-                }
+                throw new ThemeValidationException(["No design was deleted since the theme was published: there is nothing to bring back."]);
+            }
 
-                if (state.HasDesign)
-                {
-                    throw new ThemeValidationException([$"The theme has its own design \"{state.Title ?? state.Name}\": delete it first to bring the other back."]);
-                }
+            if (deleted.Count > 1)
+            {
+                throw new ThemeValidationException([
+                    $"Several designs were deleted since the theme was published: name the one to bring back, one of {string.Join(", ", deleted.Select(x => x.Name))}.",
+                ]);
+            }
 
-                var (sources, build) = ThemeDesignState.ReadDeletedFiles(state.DeletedContent);
-                await WriteDraftsAsync(storeId, storage,
-                    [
-                        (ThemeDesignFiles.SourcesFile, sources),
-                        (ThemeDesignFiles.BuildFile, build),
-                        (ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(state.Deleted.Name)),
-                    ],
-                    lockToken, cancellationToken);
+            var design = deleted[0];
+            await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(deleted: false))], lockToken,
+                cancellationToken);
 
-                // brought back, it is no more to bring back; a failure here leaves a file that a design in place keeps from use
-                await storage.RemoveAsync([ThemeDesignFiles.DeletedFile]);
-
-                return ToSources(await ThemeDesignState.ReadAsync(storage, includeDrafts: true));
-            },
-            cancellationToken: cancellationToken);
+            var result = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+            return ToSources(result, result.Find(design.Name));
+        });
     }
 
     public virtual async Task<ThemeDesignBuild> SaveCssAsync(string storeId, ThemeDesignCssSaveRequest request, CancellationToken cancellationToken = default)
@@ -274,42 +273,38 @@ public class ThemeDesignService(
 
         // kept with a byte order mark, the CSS would be read back without it and never match its hash
         var css = ThemeDesignFiles.WithoutByteOrderMark(request.Css);
-        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
-        return await distributedLock.ExecuteAsync(
-            ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
+        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        {
+            var design = designs.Default;
+            if (design == null)
             {
-                var state = await ThemeDesignState.ReadAsync(storage, includeDrafts: true);
-                if (!state.HasDesign || state.Name == null)
-                {
-                    throw new ThemeValidationException(["The theme has no design to build: save its sources first."]);
-                }
+                throw new ThemeValidationException(["The theme has no design to build: save its sources first."]);
+            }
 
-                // the hash sent is not trusted: the one of the stored sources must be it
-                if (!string.Equals(request.SourcesHash, state.SourcesHash, StringComparison.Ordinal))
-                {
-                    throw new SiteBuilderContentConflictException(
-                        "The CSS was built from other sources than the theme holds now: build it again from the sources as they are.");
-                }
+            // the hash sent is not trusted: the one of the stored sources must be it
+            if (!string.Equals(request.SourcesHash, design.SourcesHash, StringComparison.Ordinal))
+            {
+                throw new SiteBuilderContentConflictException(
+                    "The CSS was built from other sources than the theme holds now: build it again from the sources as they are.");
+            }
 
-                var errors = CreateCssValidator().Validate(css, state.Name);
-                if (errors.Count > 0)
-                {
-                    throw new ThemeValidationException([.. errors]);
-                }
+            var errors = CreateCssValidator().Validate(css, design.Name);
+            if (errors.Count > 0)
+            {
+                throw new ThemeValidationException([.. errors]);
+            }
 
-                var build = AbstractTypeFactory<ThemeDesignBuild>.TryCreateInstance();
-                build.SourcesHash = state.SourcesHash;
-                build.BuiltWith = request.BuiltWith;
-                build.CssHash = ThemeDesignFiles.ComputeHash(css);
+            var build = AbstractTypeFactory<ThemeDesignBuild>.TryCreateInstance();
+            build.SourcesHash = design.SourcesHash;
+            build.BuiltWith = request.BuiltWith;
+            build.CssHash = ThemeDesignFiles.ComputeHash(css);
 
-                await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.BuildFile, ThemeDesignState.SerializeBuild(css, build))], lockToken,
-                    cancellationToken);
+            await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.GetBuildFile(design.Name), ThemeDesignState.SerializeBuild(css, build))], lockToken,
+                cancellationToken);
 
-                return build;
-            },
-            cancellationToken: cancellationToken);
+            return build;
+        });
     }
 
     public virtual async Task<string> GetPublishedCssAsync(string storeId, string cssHash, CancellationToken cancellationToken = default)
@@ -391,46 +386,82 @@ public class ThemeDesignService(
     }
 
     /// <summary>
-    /// Deletes the own design as drafts, and keeps it in <see cref="ThemeDesignFiles.DeletedFile"/> first, which a failure puts back as it was. The
-    /// store then shows the design's base, or the storefront's default, unless it shows a built-in design already.
+    /// Deletes an own design as the draft of its <see cref="ThemeDesignFiles.MetaFileName"/>, which keeps its files until the next publication
+    /// removes them. The design the store shows stays chosen: a deleted one shows its base, or the storefront's default.
     /// </summary>
-    protected virtual async Task WriteDeletionAsync(string storeId, IThemeStorage storage, ThemeDesignState state, CancellationToken cancellationToken,
-        CancellationToken requestToken)
+    protected virtual Task WriteDeletionAsync(string storeId, IThemeStorage storage, ThemeDesigns designs, ThemeDesignState design,
+        CancellationToken cancellationToken, CancellationToken requestToken)
     {
-        // without a design its CSS is of nothing
-        var drafts = new List<(string File, string Content)> { (ThemeDesignFiles.SourcesFile, null), (ThemeDesignFiles.BuildFile, null) };
-        if (state.BuiltInChoice == null && ThemeDesignFiles.IsBuiltInName(state.Base))
+        var drafts = new List<(string File, string Content)> { (ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(deleted: true)) };
+
+        // shown as the only one, it is chosen, so the store shows its base and not another design that becomes the only one
+        if (designs.Choice == null && designs.Shown == design)
         {
-            drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(state.Base)));
-        }
-        else if (state.BuiltInChoice == null && state.Choice != null)
-        {
-            drafts.Add((ThemeDesignFiles.ChoiceFile, null));
+            drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(design.Name)));
         }
 
-        if (!state.HasDesign)
-        {
-            await WriteDraftsAsync(storeId, storage, drafts, cancellationToken, requestToken);
-            return;
-        }
+        return WriteDraftsAsync(storeId, storage, drafts, cancellationToken, requestToken);
+    }
 
-        await ThemeFileExtensions.CheckAsync(fileExtensionService, [ThemeDesignFiles.DeletedFile]);
-        var previous = await storage.ReadAsync(ThemeDesignFiles.DeletedFile);
-        await ThemeFileExtensions.WriteAsync(storage, ThemeDesignFiles.DeletedFile, ThemeDesignState.SerializeDeleted(state.SourcesContent, state.BuildContent));
-        try
-        {
-            await WriteDraftsAsync(storeId, storage, drafts, cancellationToken, requestToken);
-        }
-        catch
-        {
-            if (!ThemeStorage.IsLockLost(cancellationToken, requestToken))
+    /// <summary>
+    /// Under the store's theme lock, with the legacy files of the theme's design moved to its folder: <paramref name="action"/> gets the designs
+    /// read with their drafts and the lock's token.
+    /// </summary>
+    protected virtual async Task<T> ExecuteLockedAsync<T>(string storeId, CancellationToken cancellationToken,
+        Func<IThemeStorage, ThemeDesigns, CancellationToken, Task<T>> action)
+    {
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
+
+        return await distributedLock.ExecuteAsync(
+            ThemeStorage.GetLockResource(storeId),
+            async lockToken =>
             {
-                await RestoreDraftsAsync(storeId, storage, [(ThemeDesignFiles.DeletedFile, previous)]);
-            }
+                await ThemeDesignLegacy.MoveAsync(storage, fileExtensionService);
 
-            throw;
+                return await action(storage, await ThemeDesigns.ReadAsync(storage, includeDrafts: true), lockToken);
+            },
+            cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// The design to choose with a new one saved by its sources: the new one when the theme had none to show of its own, the one it showed as the
+    /// only one so the new one does not take its place; null to leave the choice.
+    /// </summary>
+    protected virtual string GetChoiceForNewDesign(ThemeDesigns designs, string name)
+    {
+        if (designs.Active.Count == 0)
+        {
+            return ThemeDesignFiles.IsBuiltInName(designs.Choice) ? name : null;
+        }
+
+        return designs.Choice == null ? designs.Only?.Name : null;
+    }
+
+    /// <summary>A new design past the store's limit is refused: deleted ones count until the publication removes them.</summary>
+    /// <exception cref="ThemeValidationException">The theme has as many designs as the limit.</exception>
+    protected virtual async Task CheckLimitAsync(string storeId, ThemeDesigns designs)
+    {
+        var limit = await GetDesignLimitAsync(storeId);
+        if (designs.Designs.Count >= limit)
+        {
+            throw new ThemeValidationException([
+                $"The theme keeps {limit} designs at most, deleted ones counted until the next publication: delete one and publish, " +
+                $"or raise the store's \"{StoreLevelSettings.DesignLimit.Name}\" setting.",
+            ]);
         }
     }
+
+    /// <summary>The store's <see cref="StoreLevelSettings.DesignLimit"/>; its default when the store has none, or one below 1.</summary>
+    protected virtual async Task<int> GetDesignLimitAsync(string storeId)
+    {
+        var store = await storeService.GetNoCloneAsync(storeId);
+        var limit = store?.Settings?.GetValue<int>(StoreLevelSettings.DesignLimit) ?? 0;
+
+        return limit > 0 ? limit : Convert.ToInt32(StoreLevelSettings.DesignLimit.DefaultValue, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>When a design is made, as its <see cref="ThemeDesignFiles.MetaFileName"/> keeps it: ISO 8601 UTC, which sorts as it reads.</summary>
+    protected virtual string GetCreated() => DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     /// <summary>The storefront's catalog, which names its built-in designs and holds the folders an own design starts from.</summary>
     /// <exception cref="ThemeValidationException">There is no such catalog.</exception>
@@ -501,22 +532,33 @@ public class ThemeDesignService(
         return errors;
     }
 
-    protected virtual ThemeDesignSources ToSources(ThemeDesignState state)
+    /// <param name="design">The design whose sources the result holds; null for none.</param>
+    protected virtual ThemeDesignSources ToSources(ThemeDesigns designs, ThemeDesignState design)
     {
+        ArgumentNullException.ThrowIfNull(designs);
+
         var result = AbstractTypeFactory<ThemeDesignSources>.TryCreateInstance();
-        result.Theme = state.Name;
-        result.Title = state.Title;
-        result.Base = state.Base;
-        result.Choice = state.Choice;
-        result.Files = new Dictionary<string, string>(state.Files, StringComparer.Ordinal);
-        result.SourcesHash = state.SourcesHash;
-        result.Build = state.Css == null ? null : state.Build;
-        result.Stale = state.HasDesign && !state.IsBuilt;
-        if (state.Deleted != null)
+        result.Choice = designs.ShownBuiltIn ?? designs.Shown?.Name;
+        if (design is { HasDesign: true })
+        {
+            result.Theme = design.Name;
+            result.Title = design.Title;
+            result.Base = design.Base;
+            result.Files = new Dictionary<string, string>(design.Files, StringComparer.Ordinal);
+            result.SourcesHash = design.SourcesHash;
+            result.Build = design.Css == null ? null : design.Build;
+            result.Stale = !design.IsBuilt;
+        }
+
+        // the one a restore with no name brings back: the deleted design chosen, else the last one deleted
+        var deleted = designs.Find(designs.Choice) is { IsDeleted: true, HasDesign: true } chosen
+            ? chosen
+            : designs.Designs.LastOrDefault(x => x.IsDeleted && x.HasDesign);
+        if (deleted != null)
         {
             result.Deleted = AbstractTypeFactory<ThemeDesignDeleted>.TryCreateInstance();
-            result.Deleted.Theme = state.Deleted.Name;
-            result.Deleted.Title = state.Deleted.Title;
+            result.Deleted.Theme = deleted.Name;
+            result.Deleted.Title = deleted.Title;
         }
 
         return result;

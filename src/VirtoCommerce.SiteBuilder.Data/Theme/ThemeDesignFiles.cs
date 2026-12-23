@@ -7,33 +7,40 @@ using Newtonsoft.Json.Linq;
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
-/// The theme's design, kept as the storefront keeps its own designs: a folder of sources the storefront's preview compiles into one CSS file;
-/// a source's path is its path in the folder, as "designs/sb-acme/index.scss". The builder keeps it under <see cref="ThemeStorage.DesignFolder"/>
-/// in JSON files only, the one type a platform's file extension whitelist is set up for: the whole folder in <see cref="SourcesFile"/>, the CSS
-/// built from it in <see cref="BuildFile"/>, and each CSS it published in <see cref="PublishedFolder"/>.
+/// The theme's designs, each kept as the storefront keeps its own designs: a folder of sources the storefront's preview compiles into one CSS
+/// file; a source's path is its path in the folder, as "designs/sb-acme/index.scss". The builder keeps each design under
+/// <see cref="ThemeStorage.DesignFolder"/> in a folder of its name, in JSON files only, the one type a platform's file extension whitelist is set
+/// up for: what the owner calls it in <see cref="MetaFileName"/>, the whole folder in <see cref="SourcesFileName"/> and the CSS built from it in
+/// <see cref="BuildFileName"/>. Each CSS a publication put live is in <see cref="PublishedFolder"/>, and the design the store shows in
+/// <see cref="ChoiceFile"/>.
 /// </summary>
 public static class ThemeDesignFiles
 {
-    /// <summary>The folder: <c>{ "name": "sb-acme", "files": { "&lt;path&gt;": "&lt;content&gt;" } }</c>.</summary>
-    public const string SourcesFile = ThemeStorage.DesignFolder + "/sources.json";
+    /// <summary>
+    /// A design's own file: <c>{ "title", "base", "created", "deleted" }</c>, each only when the design has it; "deleted" marks a design deleted
+    /// since the last publication, which removes its folder.
+    /// </summary>
+    public const string MetaFileName = "meta.json";
 
-    /// <summary>The CSS built from the folder: <c>{ "css", "sourcesHash", "cssHash", "builtWith" }</c>.</summary>
-    public const string BuildFile = ThemeStorage.DesignFolder + "/build.json";
+    /// <summary>A design's sources: <c>{ "files": { "&lt;path&gt;": "&lt;content&gt;" } }</c>.</summary>
+    public const string SourcesFileName = "sources.json";
+
+    /// <summary>The CSS built from a design's sources: <c>{ "css", "sourcesHash", "cssHash", "builtWith" }</c>.</summary>
+    public const string BuildFileName = "build.json";
 
     /// <summary>Each CSS a publication put live, as <c>{ "css" }</c>, in a file named by its hash.</summary>
     public const string PublishedFolder = ThemeStorage.DesignFolder + "/published";
 
     /// <summary>
-    /// The design the store shows: <c>{ "name": "soft" }</c>, a built-in design of the storefront's catalog, or the name of the theme's own design.
-    /// None shows the own design when there is one, else the storefront's default.
+    /// The design the store shows: <c>{ "name": "soft" }</c>, a built-in design of the storefront's catalog, or the name of an own design. None
+    /// shows the own design when the theme has exactly one, else the storefront's default.
     /// </summary>
     public const string ChoiceFile = ThemeStorage.DesignFolder + "/choice.json";
 
-    /// <summary>
-    /// The own design deleted since the last publication: <c>{ "sources", "build" }</c>, the content of the two files as they were, so the
-    /// designer can bring it back. Not a draft: no publication puts it live, and each removes it.
-    /// </summary>
-    public const string DeletedFile = ThemeStorage.DesignFolder + "/deleted.json";
+    // a theme of before its several designs kept its one design in these: the first write moves them to the design's folder
+    public const string LegacySourcesFile = ThemeStorage.DesignFolder + "/sources.json";
+    public const string LegacyBuildFile = ThemeStorage.DesignFolder + "/build.json";
+    public const string LegacyDeletedFile = ThemeStorage.DesignFolder + "/deleted.json";
 
     public const string PresetsFolder = "assets/presets";
     public const string DesignsFolder = "designs";
@@ -121,11 +128,36 @@ public static class ThemeDesignFiles
             : null;
 
     /// <summary>The example folder renamed: <see cref="ExampleName"/> becomes the design's name in each path and file.</summary>
-    public static Dictionary<string, string> RenameExample(IDictionary<string, string> example, string name) =>
-        example.ToDictionary(
-            x => x.Key.Replace(ExampleName, name, StringComparison.Ordinal),
-            x => x.Value.Replace(ExampleName, name, StringComparison.Ordinal),
-            StringComparer.Ordinal);
+    public static Dictionary<string, string> RenameExample(IDictionary<string, string> example, string name) => RenameDesign(example, ExampleName, name);
+
+    /// <summary>
+    /// A design's folder under another name: <paramref name="from"/> becomes <paramref name="to"/> in each path and file where it is the whole
+    /// name, so "sb-a" leaves "sb-ab" and "sb-a-dark" as they are.
+    /// </summary>
+    public static Dictionary<string, string> RenameDesign(IDictionary<string, string> files, string from, string to)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+
+        var pattern = new Regex($"(?<![A-Za-z0-9_-]){Regex.Escape(from)}(?![A-Za-z0-9_-])", RegexOptions.None, RegexTimeout);
+
+        return files.ToDictionary(x => pattern.Replace(x.Key, to), x => pattern.Replace(x.Value, to), StringComparer.Ordinal);
+    }
+
+    /// <summary>A name for a new design from its title that none of <paramref name="taken"/> is: "-2", "-3" and on after a name in use.</summary>
+    public static string GetFreeName(string title, ICollection<string> taken)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+
+        var stem = GetNameFromTitle(title);
+        var name = stem;
+        for (var number = 2; taken.Contains(name); number++)
+        {
+            var suffix = $"-{number}";
+            name = (stem.Length + suffix.Length > NameMaxLength ? stem[..(NameMaxLength - suffix.Length)].TrimEnd('-') : stem) + suffix;
+        }
+
+        return name;
+    }
 
     /// <summary>A SHA-256 in lowercase hex, as a sources hash and the name of a published CSS file are.</summary>
     public static bool IsHash(string hash) => hash != null && HashPattern.IsMatch(hash);
@@ -170,6 +202,26 @@ public static class ThemeDesignFiles
     public static string GetDesignFilePath(string name) => $"{DesignsFolder}/{name}/{DesignFile}";
 
     public static string GetPublishedCssFile(string cssHash) => $"{PublishedFolder}/{cssHash}.json";
+
+    /// <summary>The folder a design is kept in, by its path in the theme folder.</summary>
+    public static string GetFolder(string name) => $"{ThemeStorage.DesignFolder}/{name}";
+
+    public static string GetMetaFile(string name) => $"{GetFolder(name)}/{MetaFileName}";
+
+    public static string GetSourcesFile(string name) => $"{GetFolder(name)}/{SourcesFileName}";
+
+    public static string GetBuildFile(string name) => $"{GetFolder(name)}/{BuildFileName}";
+
+    /// <summary>The files a design is kept in, by their path in the theme folder.</summary>
+    public static IList<string> GetFolderFiles(string name) => [GetMetaFile(name), GetSourcesFile(name), GetBuildFile(name)];
+
+    /// <summary>The design whose folder holds <paramref name="file"/>, by its path in the theme folder; null for any other file.</summary>
+    public static string GetNameOfFile(string file)
+    {
+        var parts = file?.Split('/');
+
+        return parts is { Length: 3 } && parts[0] == ThemeStorage.DesignFolder && IsName(parts[1]) ? parts[1] : null;
+    }
 
     /// <summary>A file of <see cref="ThemeStorage.DesignFolder"/>, by its path in the theme folder: the publication puts its draft live.</summary>
     public static bool IsDesignFile(string file) =>

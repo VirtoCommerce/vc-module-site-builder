@@ -188,6 +188,11 @@ public class ThemePublisher(
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
+        if (includeDrafts)
+        {
+            await MoveLegacyDesignAsync(storage);
+        }
+
         var source = await GetThemeSourceAsync(storage, includeDrafts);
         // before the drafts are sanitized: a version is of the draft as it is stored
         CheckDraftVersions(expectedVersions, GetDraftVersions(storeId, storage, source));
@@ -240,10 +245,6 @@ public class ThemePublisher(
 
         ThemeSnapshotCacheRegion.ExpireTokenForKey(storeId, propagate: true);
         await RemoveDraftsAsync(storeId, storage, source.Drafts.Keys);
-        if (includeDrafts)
-        {
-            await RemoveDeletedDesignAsync(storeId, storage);
-        }
 
         var result = AbstractTypeFactory<ThemePublishResult>.TryCreateInstance();
         result.Publication = publication;
@@ -674,29 +675,52 @@ public class ThemePublisher(
         return source;
     }
 
-    /// <summary>The design's drafts join the source's, so the publication checks their versions and puts them live with the rest.</summary>
+    /// <summary>
+    /// The drafts of the designs join the source's, so the publication checks their versions and puts them live with the rest: a deleted
+    /// design's files go, and the store stops choosing it. Only the design the store shows is checked and put in the snapshot; the others' drafts
+    /// go live as they are, once they read as JSON.
+    /// </summary>
     protected virtual async Task AddDesignAsync(IThemeStorage storage, ThemeSource source)
     {
-        var state = await ThemeDesignState.ReadAsync(storage, includeDrafts: true);
-        foreach (var (file, draft) in state.Drafts)
+        var designs = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+        foreach (var (file, draft) in designs.Drafts)
         {
             source.Drafts[file] = draft;
         }
 
-        // sources a write cut short are not published, nor taken for the deletion of the design: they are saved again
-        foreach (var file in state.DamagedFiles.Where(x => x == ThemeDesignFiles.SourcesFile))
+        // sources or a title a write cut short are not published, nor taken for the deletion of the design: they are saved again; a build cut
+        // short reads as none, which the design the store shows is refused for below
+        var damaged = designs.Designs.Where(x => !x.IsDeleted)
+            .SelectMany(x => x.DamagedFiles.Where(file => file == ThemeDesignFiles.GetSourcesFile(x.Name) || file == ThemeDesignFiles.GetMetaFile(x.Name)));
+        foreach (var file in designs.DamagedFiles.Concat(damaged))
         {
             source.InvalidFiles.Add(file);
         }
 
-        // a built-in design chosen leaves the own one out of the snapshot: it is neither shown nor checked, though its drafts go live
-        if (state.BuiltInChoice != null)
+        foreach (var deleted in designs.Designs.Where(x => x.IsDeleted))
         {
-            source.BuiltInDesign = state.BuiltInChoice;
+            foreach (var file in deleted.StoredFiles)
+            {
+                source.Drafts[file] = ThemeTemplateDeletion.Tombstone;
+            }
+        }
+
+        // a deleted design chosen leaves the choice to the design it shows meanwhile: its base, or the storefront's default
+        if (designs.Find(designs.Choice) is { IsActive: false })
+        {
+            source.Drafts[ThemeDesignFiles.ChoiceFile] = designs.ShownBuiltIn is { } shown
+                ? ThemeDesignState.SerializeChoice(shown)
+                : ThemeTemplateDeletion.Tombstone;
+        }
+
+        // a built-in design shown leaves the own ones out of the snapshot: they are neither shown nor checked, though their drafts go live
+        if (designs.ShownBuiltIn != null)
+        {
+            source.BuiltInDesign = designs.ShownBuiltIn;
             return;
         }
 
-        if (!state.HasDesign)
+        if (designs.Shown is not { } state)
         {
             return;
         }
@@ -709,6 +733,9 @@ public class ThemePublisher(
         design.Build = state.Build;
         source.Design = design;
     }
+
+    /// <summary>The design of a theme of before its several designs moves to its folder before a publication reads the drafts.</summary>
+    protected virtual Task MoveLegacyDesignAsync(IThemeStorage storage) => ThemeDesignLegacy.MoveAsync(storage, fileExtensionService);
 
     /// <summary>
     /// The design must be the sources' and built from them, by the storefront the catalog is of: the server cannot build its CSS, so it checks
@@ -873,8 +900,8 @@ public class ThemePublisher(
             }
         }
 
-        // the design's drafts are published with the rest
-        drafts.AddRange(await ThemeDesignState.ListDraftsAsync(storage));
+        // the designs' drafts are published with the rest
+        drafts.AddRange(await ThemeDesigns.ListDraftsAsync(storage));
 
         return drafts;
     }
@@ -1008,23 +1035,6 @@ public class ThemePublisher(
     }
 
     /// <summary>A draft left behind changes nothing when it is published again, so a failure does not fail the publication.</summary>
-    /// <summary>A design deleted before the publication is gone with it: there is nothing to bring back.</summary>
-    protected virtual async Task RemoveDeletedDesignAsync(string storeId, IThemeStorage storage)
-    {
-        try
-        {
-            if (await storage.ExistsAsync(ThemeDesignFiles.DeletedFile))
-            {
-                await storage.RemoveAsync([ThemeDesignFiles.DeletedFile]);
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not remove the deleted design of theme {Theme} (store {StoreId}); it can be brought back.",
-                storage.ThemeName, storeId);
-        }
-    }
-
     protected virtual async Task RemoveDraftsAsync(string storeId, IThemeStorage storage, ICollection<string> files)
     {
         if (files.Count == 0)

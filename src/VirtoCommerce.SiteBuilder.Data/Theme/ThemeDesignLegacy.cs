@@ -1,0 +1,238 @@
+using VirtoCommerce.AssetsModule.Core.Services;
+using VirtoCommerce.SiteBuilder.Core.Theme;
+
+namespace VirtoCommerce.SiteBuilder.Data.Theme;
+
+/// <summary>
+/// The one design a theme of before its several designs kept in <see cref="ThemeDesignFiles.LegacySourcesFile"/>,
+/// <see cref="ThemeDesignFiles.LegacyBuildFile"/>, their drafts and <see cref="ThemeDesignFiles.LegacyDeletedFile"/>, as the files of the design's
+/// own folder: what <see cref="ThemeDesigns"/> reads until a write under the theme lock moves them there. A folder of the design's name wins.
+/// </summary>
+public sealed class ThemeDesignLegacy
+{
+    // the designs the legacy files hold as deleted since the last publication
+    private readonly HashSet<string> _deleted = new(StringComparer.Ordinal);
+
+    private ThemeDesignLegacy()
+    {
+    }
+
+    /// <summary>The live files of the design's folder, by their path in the theme folder.</summary>
+    public IDictionary<string, string> Live { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The drafts of the design's folder, by the path in the theme folder of the live file each replaces.</summary>
+    public IDictionary<string, string> Drafts { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The legacy files there are, drafts by their own path, as a move removes them.</summary>
+    public IList<string> Files { get; } = new List<string>();
+
+    public bool IsEmpty => Files.Count == 0;
+
+    /// <summary>The designs the legacy files hold.</summary>
+    public IEnumerable<string> Names => Live.Keys.Union(Drafts.Keys, StringComparer.Ordinal)
+        .Select(ThemeDesignFiles.GetNameOfFile)
+        .Where(x => x != null)
+        .Distinct(StringComparer.Ordinal);
+
+    /// <summary>A file of a design's folder as the legacy files hold it, as <see cref="ThemeDesignState.ReadAsync(string, bool, Func{string, bool, Task{string}})"/> reads it.</summary>
+    public Task<string> ReadAsync(string file, bool draft) => Task.FromResult((draft ? Drafts : Live).TryGetValue(file, out var content) ? content : null);
+
+    /// <param name="folders">The designs that have a folder: the legacy files of one of them are left out.</param>
+    /// <param name="includeDrafts">False reads the live files only.</param>
+    public static async Task<ThemeDesignLegacy> ReadAsync(IThemeStorage storage, ICollection<string> folders, bool includeDrafts)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(folders);
+
+        var result = new ThemeDesignLegacy();
+
+        // one listing tells a theme of today, which has none of the files, without reading them
+        var present = (await storage.ListFilesAsync(ThemeStorage.DesignFolder)).ToHashSet(StringComparer.Ordinal);
+        async Task<string> ReadLegacyAsync(string file)
+        {
+            if (!present.Contains(file[(file.LastIndexOf('/') + 1)..]))
+            {
+                return null;
+            }
+
+            var content = await storage.ReadAsync(file);
+            if (content != null)
+            {
+                result.Files.Add(file);
+            }
+
+            return content;
+        }
+
+        var sources = await ReadLegacyAsync(ThemeDesignFiles.LegacySourcesFile);
+        var build = await ReadLegacyAsync(ThemeDesignFiles.LegacyBuildFile);
+        var sourcesDraft = await ReadLegacyAsync(storage.GetDraftPath(ThemeDesignFiles.LegacySourcesFile));
+        var buildDraft = await ReadLegacyAsync(storage.GetDraftPath(ThemeDesignFiles.LegacyBuildFile));
+        var deleted = await ReadLegacyAsync(ThemeDesignFiles.LegacyDeletedFile);
+        if (result.IsEmpty)
+        {
+            return result;
+        }
+
+        var live = ThemeDesignState.ReadLegacySources(sources);
+        var name = live?.Name;
+        if (live is { } liveSources && !folders.Contains(liveSources.Name))
+        {
+            result.Live[ThemeDesignFiles.GetMetaFile(name)] = ThemeDesignState.SerializeMeta(liveSources.Title, liveSources.Base, created: null);
+            result.Live[ThemeDesignFiles.GetSourcesFile(name)] = ThemeDesignState.SerializeSources(liveSources.Files);
+            if (build != null)
+            {
+                result.Live[ThemeDesignFiles.GetBuildFile(name)] = build;
+            }
+        }
+
+        if (includeDrafts)
+        {
+            result.ReadDrafts(live, sourcesDraft, buildDraft);
+            result.ReadDeleted(deleted);
+        }
+
+        result.RemoveDraftsOf(folders);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Writes the files of each design's folder, its drafts included, and removes the legacy files then; a failure removes what was written, so
+    /// the legacy files hold the design still.
+    /// </summary>
+    /// <returns>Whether there was anything to move.</returns>
+    /// <exception cref="ThemeValidationException">The platform refuses a file.</exception>
+    public static async Task<bool> MoveAsync(IThemeStorage storage, IFileExtensionService fileExtensionService)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+
+        var folders = (await storage.ListFoldersAsync(ThemeStorage.DesignFolder)).Where(ThemeDesignFiles.IsName).ToHashSet(StringComparer.Ordinal);
+        var legacy = await ReadAsync(storage, folders, includeDrafts: true);
+        if (legacy.IsEmpty)
+        {
+            return false;
+        }
+
+        var files = legacy.Live.Select(x => (File: x.Key, Content: x.Value))
+            .Concat(legacy.Drafts.Select(x => (File: storage.GetDraftPath(x.Key), Content: x.Value)))
+            .ToList();
+        await ThemeFileExtensions.CheckAsync(fileExtensionService, files.Select(x => x.File));
+
+        var written = new List<string>();
+        try
+        {
+            foreach (var (file, content) in files)
+            {
+                written.Add(file);
+                await ThemeFileExtensions.WriteAsync(storage, file, content);
+            }
+        }
+        catch
+        {
+            await storage.RemoveAsync(written);
+            throw;
+        }
+
+        await storage.RemoveAsync(legacy.Files);
+
+        return true;
+    }
+
+    // a draft of the legacy sources is the design as the designer left it: another name is another design, the one of the live sources deleted
+    private void ReadDrafts((string Name, string Title, string Base, IDictionary<string, string> Files)? live, string sourcesDraft, string buildDraft)
+    {
+        var name = live?.Name;
+        if (sourcesDraft == null)
+        {
+            if (name != null && buildDraft != null)
+            {
+                Drafts[ThemeDesignFiles.GetBuildFile(name)] = buildDraft;
+            }
+
+            return;
+        }
+
+        if (ThemeTemplateDeletion.IsTombstone(sourcesDraft))
+        {
+            if (live is { } deletedSources)
+            {
+                MarkDeleted(deletedSources.Name, deletedSources.Title, deletedSources.Base);
+            }
+
+            return;
+        }
+
+        if (ThemeDesignState.ReadLegacySources(sourcesDraft) is not { } draft)
+        {
+            // kept as it is, the publication refuses it as it did: the designer saves the sources again
+            if (name != null)
+            {
+                Drafts[ThemeDesignFiles.GetSourcesFile(name)] = sourcesDraft;
+            }
+
+            return;
+        }
+
+        if (live is { } replaced && replaced.Name != draft.Name)
+        {
+            MarkDeleted(replaced.Name, replaced.Title, replaced.Base);
+        }
+
+        Drafts[ThemeDesignFiles.GetMetaFile(draft.Name)] = ThemeDesignState.SerializeMeta(draft.Title, draft.Base, created: null);
+        Drafts[ThemeDesignFiles.GetSourcesFile(draft.Name)] = ThemeDesignState.SerializeSources(draft.Files);
+
+        // the deletion of a build is of the live one, which is another design's under another name
+        if (buildDraft != null && (!ThemeTemplateDeletion.IsTombstone(buildDraft) || draft.Name == name))
+        {
+            Drafts[ThemeDesignFiles.GetBuildFile(draft.Name)] = buildDraft;
+        }
+    }
+
+    private void MarkDeleted(string name, string title, string baseDesign)
+    {
+        Drafts[ThemeDesignFiles.GetMetaFile(name)] = ThemeDesignState.SerializeMeta(title, baseDesign, created: null, deleted: true);
+        _deleted.Add(name);
+    }
+
+    // the design deleted since the last publication: deleted still, with its files as they were, so it can be brought back
+    private void ReadDeleted(string deleted)
+    {
+        var (sources, build) = ThemeDesignState.ReadLegacyDeleted(deleted);
+        if (ThemeDesignState.ReadLegacySources(sources) is not { } design)
+        {
+            return;
+        }
+
+        // a design there and not deleted was brought back since
+        var meta = ThemeDesignFiles.GetMetaFile(design.Name);
+        if ((Live.ContainsKey(meta) || Drafts.ContainsKey(meta)) && !_deleted.Contains(design.Name))
+        {
+            return;
+        }
+
+        if (!_deleted.Contains(design.Name))
+        {
+            MarkDeleted(design.Name, design.Title, design.Base);
+        }
+
+        Drafts[ThemeDesignFiles.GetSourcesFile(design.Name)] = ThemeDesignState.SerializeSources(design.Files);
+        if (build != null)
+        {
+            Drafts[ThemeDesignFiles.GetBuildFile(design.Name)] = build;
+        }
+    }
+
+    // a draft as live is none, and a design with a folder is read from it
+    private void RemoveDraftsOf(ICollection<string> folders)
+    {
+        foreach (var (file, content) in Drafts.ToList())
+        {
+            var live = Live.GetValueOrDefault(file);
+            if (folders.Contains(ThemeDesignFiles.GetNameOfFile(file)) || ThemeDesignState.GetDraft(live, ThemeTemplateDeletion.IsTombstone(content) ? null : content) == null)
+            {
+                Drafts.Remove(file);
+            }
+        }
+    }
+}

@@ -33,19 +33,22 @@ publication.
 | `snapshots/{publication}/publication.json` | the publication's record, `{ "defaultLanguage": "en-US" }`: the store default language it was written with |
 | `snapshots/current.json` | the pointer to the current publication: `{ "publication": 12 }` |
 | `catalogs/{hash}.json`, `catalogs/current.json` | the storefront schema catalogs, by hash, and the latest one's hash |
-| `design/sources.json` | the sources of the theme's [design](#design), all in one file: `{ "name": "sb-acme", "files": { "{path}": "{content}" } }`, each by its path in the design's folder |
-| `design/build.json` | the CSS the designer's preview built from the sources, and what it was built from and with: `{ css, sourcesHash, cssHash, builtWith }` |
+| `design/{name}/meta.json` | an own [design](#design) of the theme by its name: `{ title, base, created, deleted }`, the name the owner gave it, the built-in design it started from, when it was made (ISO 8601, UTC), and `deleted: true` once it is deleted |
+| `design/{name}/sources.json` | the design's sources, all in one file: `{ "files": { "{path}": "{content}" } }`, each by its path in the design's folder |
+| `design/{name}/build.json` | the CSS the designer's preview built from the sources, and what it was built from and with: `{ css, sourcesHash, cssHash, builtWith }` |
 | `design/published/{hash}.json` | a published design's CSS, `{ css }`, named by the SHA-256 of the CSS, never changed after it is written |
-| `design/choice.json` | the design the store shows, `{ "name": "soft" }`: a built-in design of the storefront, or the theme's own one by its name; see [Choosing a design](#choosing-a-design) |
-| `design/deleted.json` | the own design deleted since the last publication, `{ sources, build }` as the two files held them, which Bring back puts back; no draft of its own, and a publication removes it |
+| `design/choice.json` | the design the store shows, `{ "name": "soft" }`: a built-in design of the storefront, or one of the theme's own by its name; see [Choosing a design](#choosing-a-design) |
 
-Every file except the snapshots, the catalogs, the published CSS and the deleted design has a draft next to it, `{file}-draft`. Only a
+Every file except the snapshots, the catalogs and the published CSS has a draft next to it, `{file}-draft`. Only a
 publication writes `snapshots/` and `design/published/`, and only a catalog upload writes `catalogs/`: a save or a
 restore naming one of them is refused with 400. The rest of `design/` is written through the
 [design endpoints](#design) only, so a save, a discard or a restore naming a file of it is refused with 400 too.
 The design is kept in JSON files, as the rest of the theme is, so the platform's file extensions whitelist needs no
 extension of its own for it ([Install](../admin/setup.md#install)). A save of the sources writes one file and a save of
 the CSS one; a design file that does not read as JSON reads as missing, so the designer saves or builds it again.
+A theme of before its several designs kept its one design in `design/sources.json` (with the name in it),
+`design/build.json` and, deleted, `design/deleted.json`: the server reads them as that design, and the first write to a
+design or the next publication moves them to the design's folder.
 The status and a publication read no file the table does not list, so a save, a discard or a restore naming one is
 refused with 400 as well.
 The designer and the agents write drafts only:
@@ -637,8 +640,11 @@ Paths are relative to the design's folder, as the storefront keeps its own desig
 | `designs/{name}/blocks/*.scss`, `designs/{name}/dark/*.scss` | the looks of the blocks and their dark values |
 
 - The name is `sb-`, then lowercase letters, digits and single hyphens (`^sb-[a-z0-9]+(-[a-z0-9]+)*$`), at most 40
-  characters, without `-draft`; `sb-` keeps it apart from the designs the storefront ships. A theme has at most one
-  design, named by the folder of its one `designs/{name}/index.scss`.
+  characters, without `-draft`; `sb-` keeps it apart from the designs the storefront ships. The name is the slug of the
+  title the owner gives the design, made unique with `-2`, `-3`… and never changed after: a rename changes the title.
+  The sources of a design hold that one design, named by the folder of its one `designs/{name}/index.scss`.
+- A theme keeps as many own designs as the store's `SiteBuilder.Store.DesignLimit` setting allows, 50 by default;
+  deleted ones count until the next publication removes them. A new design past it is refused with 400.
 - Only the paths above, with `/`; a file of `blocks/` or `dark/` is named `_?[a-z0-9]+([-_][a-z0-9]+)*.scss`.
 - Each file is UTF-8 text without a byte order mark or a NUL, at most 256 KiB; the folder at most 2 MiB.
 - The sources hash is the SHA-256, in lowercase hex, of the UTF-8 bytes of `path + "\0" + content + "\0"` over the
@@ -694,22 +700,23 @@ at most 50, then `and N more`; the rule is one of these:
   though its drafts go live with the rest;
 - the theme's own design, by its `sb-` name: the snapshot's `design` is the own design, as without a choice.
 
-Without the file, or naming an own design the theme no longer has, a theme with an own design shows it, and one
-without shows the storefront's default (no `design`). A choice and an own design are exclusive in what is published.
+Without the file a theme with exactly one own design shows it, and any other theme the storefront's default (no
+`design`). Naming an own design that is deleted, the store shows the design's base, or the default when the base is
+not a built-in design; a publication then writes that base as the choice, or removes the file.
 
 - `PUT theme/design/choice` writes the choice; a built-in name the catalog does not offer, or an own name that is not
-  the theme's, is refused with 400.
-- `POST theme/design` creates the own design from `examples[base]` of the catalog: its name is `sb-` and the slug of
-  the name the owner gave it, which `sources.json` keeps as `title`, with the base as `base`; the example's
-  `sb-example` is renamed in every path and every file. It is chosen at once and has no CSS until the designer's
-  preview builds it. A theme with an own design already is refused with 400.
-- `DELETE theme/design` deletes the own design as drafts and keeps it in `design/deleted.json`; a store that showed
-  it then shows its base. `POST theme/design/restore` brings it back, as drafts, and chooses it again. A publication
-  removes `design/deleted.json`, so a design is restorable until the theme is published.
+  one of the theme's designs or is deleted, is refused with 400.
+- `POST theme/design` creates an own design from `examples[base]` of the catalog: its name is `sb-` and the slug of
+  the title the owner gave it, which `meta.json` keeps with the base; the example's `sb-example` is renamed in every
+  path and every file where it stands as a whole name. It is chosen at once and has no CSS until the designer's
+  preview builds it.
+- `DELETE theme/design` deletes a design as the draft of its `meta.json` (`deleted: true`), which keeps its files; a
+  store that showed it then shows its base. `POST theme/design/restore` brings it back as it was. A publication removes
+  the folders of the deleted designs, so a design is restorable until the theme is published.
 
 ### Publishing a design
 
-Besides the rest, a publication of a theme with a design checks that:
+Besides the rest, a publication of a theme that shows an own design checks that the design:
 
 - the sources pass the checks of a save;
 - the CSS is there and was built from these sources;
@@ -721,7 +728,8 @@ Besides the rest, a publication of a theme with a design checks that:
 With a built-in design chosen, the publication checks only that the catalog it names offers that design.
 A failure refuses the publication like any other, each error starting with `design:`. The
 publication then writes the CSS to `design/published/{cssHash}.json`, unless it is there already with that content,
-and puts the design's drafts live with the rest. A published CSS file stays when a later step of the publication
+and puts the drafts of every design live with the rest: those of the designs the store does not show are not checked
+beyond reading as JSON, and the folders of the deleted designs are removed. A published CSS file stays when a later step of the publication
 fails: it is named by its content and nothing names it. The history's version and the change events leave the design's
 files out, so a restore does not bring back a design. The snapshot of the live files (publication 0) has no design.
 

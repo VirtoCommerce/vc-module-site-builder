@@ -126,6 +126,10 @@
         "GitContentRepository": {
           "title": "Git repository",
           "description": "An existing GitHub repository (owner/name) for this store's pages. Leave empty to use the store's own repository, which Site Builder creates in the configured organization."
+        },
+        "DesignLimit": {
+          "title": "Own designs per store",
+          "description": "How many own designs the site builder keeps for this store, deleted ones counted until the next publication. Creating, duplicating or adding a design past it is refused."
         }
       }
     },
