@@ -319,7 +319,7 @@ public class ThemeDesignTools(
     [Authorize(Theme)]
     [Description("Choose the design a store shows, as a draft the next publication puts live: a built-in design of the storefront, as soft, or " +
         "one of the theme's own designs by its name. list_theme_designs lists them. A deleted design cannot be chosen: restore_theme_design " +
-        "brings it back first.")]
+        "brings it back first. An own design goes live only built from its sources: publish_theme refuses it until the designer's preview builds it.")]
     public async Task<ThemeDesignChange> ChooseThemeDesign(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
@@ -368,6 +368,12 @@ public class ThemeDesignTools(
             change.AddWarning("The call changes nothing.");
         }
 
+        // the server cannot build the CSS: a publication refuses the design until the designer's preview builds it
+        if (own && chosen.Stale)
+        {
+            change.AddWarning($"The design {chosen.Choice} is not built from its sources: publish_theme refuses it until it is built in the designer.");
+        }
+
         return change;
     }
 
@@ -409,6 +415,62 @@ public class ThemeDesignTools(
             NextStep = restored.Stale ? BuildStep : PublishStep,
         };
         change.AddChange("deleted", "true", "false");
+
+        return change;
+    }
+
+    [McpServerTool(Name = "reset_theme_design", ReadOnly = false, Destructive = true, Idempotent = true)]
+    [McpPermission(Read)]
+    [Authorize(Update)]
+    [Authorize(Theme)]
+    [Description("Take back the unpublished changes of an own design's look, as the designer's Theme tab does: its colors (its presets) and its " +
+        "styles (styles.json) go back to the published ones, and its other files stay as they are. A design never published has nothing to go " +
+        "back to, and a deleted one is brought back first with restore_theme_design. Read it first with get_theme_design and pass its " +
+        "sources_hash as base_hash; a reset over sources changed since is refused. " + DraftOnly)]
+    public async Task<ThemeDesignChange> ResetThemeDesign(
+        RequestContext<CallToolRequestParams> context,
+        [Description("Store id.")] string store_id,
+        [Description("sources_hash of the last get_theme_design or edit_theme_design answer of this design.")] string base_hash,
+        [Description("The own design, as \"sb-acme\"; omit it for the one the store shows, or the only one.")] string theme = null,
+        CancellationToken cancellationToken = default)
+    {
+        RequireStore(store_id);
+        if (string.IsNullOrWhiteSpace(base_hash))
+        {
+            throw new McpException("Pass base_hash: sources_hash of get_theme_design for the design.");
+        }
+
+        await EnsureCanEditAsync(context.User, store_id);
+
+        var name = GetTheme(theme);
+        var before = await themeDesignService.GetSourcesAsync(store_id, name, cancellationToken);
+        ThemeDesignSources reset;
+        try
+        {
+            reset = await themeDesignService.ResetLookAsync(store_id, name, base_hash.Trim(), cancellationToken);
+        }
+        catch (ThemeValidationException ex)
+        {
+            throw new McpException($"The design of store '{store_id}' was not reset: {string.Join("; ", ex.Errors)}.");
+        }
+        catch (SiteBuilderContentConflictException ex)
+        {
+            throw new McpException($"The design of store '{store_id}' was not reset: {ex.Message}");
+        }
+
+        var change = new ThemeDesignChange
+        {
+            Action = "reset_theme_design",
+            ObjectType = "theme-design",
+            ObjectId = store_id,
+            ObjectName = $"The design {reset.Theme} of the theme of store '{store_id}'",
+            StoreId = store_id,
+            Theme = reset.Theme,
+            SourcesHash = reset.SourcesHash ?? string.Empty,
+            Stale = reset.Stale,
+            NextStep = reset.Stale ? BuildStep : PublishStep,
+        };
+        AddChanges(change, before.Files, reset.Files, changed: false);
 
         return change;
     }

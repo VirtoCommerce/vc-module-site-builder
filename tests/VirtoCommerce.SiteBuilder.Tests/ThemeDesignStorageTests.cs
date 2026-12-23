@@ -242,6 +242,55 @@ public sealed class ThemeDesignStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task PublishAsync_DesignChosenNotBuiltOrChangedSince_IsRefusedNamingIt()
+    {
+        var catalog = await SaveCatalogAsync();
+        var service = CreateService();
+        var request = SourcesRequest();
+        request.Title = "Acme spring";
+        var sources = await service.SaveSourcesAsync(StoreId, request, Ct);
+
+        var unbuilt = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
+        Assert.Contains(unbuilt.Errors, x => x.StartsWith("design: the design \"Acme spring\" the store is to show is not built", StringComparison.Ordinal));
+
+        await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(sources.SourcesHash, "$a: 1;"), Ct);
+
+        var stale = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
+        Assert.Contains(stale.Errors, x => x.StartsWith("design: the design \"Acme spring\" the store is to show changed since its CSS was built", StringComparison.Ordinal));
+        Assert.False(_storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
+    }
+
+    // a design's styles stand for the theme's while it is shown, so its fonts pass by the rule the theme's styles pass by
+    [Theory]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "Fraunces", "weights": [400, 800] }, { "source": "google", "family": "Manrope" } ] }""")]
+    [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://cdn.example/assets/acme.woff2" } ] } ] }""")]
+    [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://x.example/acme.woff2" } ] } ] }""")]
+    [InlineData("""{ "fonts": [ { "source": "adobe", "family": "Acme" } ] }""")]
+    public void ValidateSources_StylesFonts_PassOrFailAsTheThemesStyles(string styles)
+    {
+        var files = new Dictionary<string, string>(Sources) { ["designs/sb-acme/styles.json"] = styles };
+
+        var design = CreateService().ValidateSources(Name, files).Select(x => x["designs/sb-acme/styles.json: ".Length..]);
+        var theme = TestServices.ContentGuard.GuardThemeFile(ThemeStorage.StylesFile, JToken.Parse(styles), null).Errors
+            .Select(x => x[$"{ThemeStorage.StylesFile}: ".Length..]);
+
+        Assert.Equal(theme, design);
+    }
+
+    [Fact]
+    public void Validate_DesignFileGoogleFonts_Pass()
+    {
+        var files = new Dictionary<string, string>(Sources)
+        {
+            ["designs/sb-acme/design.json"] =
+                """{ "fonts": ["https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..800&family=Manrope:wght@400..800&display=swap"] }""",
+        };
+
+        Assert.Empty(ThemeDesignFiles.Validate(Name, files));
+    }
+
+    [Fact]
     public async Task SaveSources_ExtensionTheWhitelistRefuses_AnswersBadRequestAndWritesNothing()
     {
         await OpenThemeAsync();

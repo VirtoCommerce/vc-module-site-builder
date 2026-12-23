@@ -727,6 +727,7 @@ public class ThemePublisher(
 
         var design = AbstractTypeFactory<ThemeDesignSource>.TryCreateInstance();
         design.Name = state.Name;
+        design.Title = state.Title;
         design.Files = new Dictionary<string, string>(state.Files, StringComparer.Ordinal);
         design.SourcesHash = state.SourcesHash;
         design.Css = state.Css;
@@ -774,15 +775,19 @@ public class ThemePublisher(
         errors.AddRange(ThemeDesignFiles.ValidateStyles(design.Name, design.Files, catalog, paletteTokens.Count > 0 ? paletteTokens : null, urlPolicy.IsAssetUrl)
             .Select(x => $"design: {x}"));
 
+        // the server cannot build the CSS: a design chosen unbuilt, or changed since its build, would go live without its look
+        var shown = design.Title ?? design.Name;
         if (design.Css == null || design.Build == null)
         {
-            return [$"design: the theme's CSS is not built: {ThemeDesignFiles.OpenDesignerHint}, whose preview builds it from the sources and saves it"];
+            return [$"design: the design \"{shown}\" the store is to show is not built: {ThemeDesignFiles.OpenDesignerHint} and open the design " +
+                    "there, whose preview builds its CSS from its sources and saves it; then publish again"];
         }
 
         if (!string.Equals(design.Build.SourcesHash, design.SourcesHash, StringComparison.Ordinal) ||
             !string.Equals(design.Build.CssHash, ThemeDesignFiles.ComputeHash(design.Css), StringComparison.Ordinal))
         {
-            return [$"design: the theme's CSS was built from other sources: {ThemeDesignFiles.OpenDesignerHint} to build it again"];
+            return [$"design: the design \"{shown}\" the store is to show changed since its CSS was built: {ThemeDesignFiles.OpenDesignerHint} " +
+                    "and open the design there to build it again; then publish again"];
         }
 
         errors.AddRange(new ThemeCssValidator(urlPolicy).Validate(design.Css, design.Name).Select(x => $"design: the theme's CSS: {x}"));

@@ -6,6 +6,9 @@ public class ThemeDesignSource
     /// <summary>The design's name, as "sb-acme": the value of html[data-design] and html[data-preset].</summary>
     public string Name { get; set; }
 
+    /// <summary>The name people see, as "Acme spring"; null when the design has none.</summary>
+    public string Title { get; set; }
+
     /// <summary>The sources by their path in the design's folder, as "designs/sb-acme/index.scss".</summary>
     public IDictionary<string, string> Files { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 

@@ -34,6 +34,8 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
                 "Changes a draft only: customers see it after a publication, which waits for approval; base_hash refuses a save over sources changed since they were read.")
             .Ignore(McpConventionRules.Safeguard, "change_section_type", DraftOnly)
             .Ignore(McpConventionRules.Safeguard, "choose_theme_design", DraftOnly + " It replaces the choice only, which the call can set back.")
+            .Ignore(McpConventionRules.Safeguard, "reset_theme_design",
+                "Changes a draft only: customers see it after a publication, which waits for approval; base_hash refuses a reset over sources changed since they were read.")
             .Ignore(McpConventionRules.Safeguard, "set_translations", DraftOnly + " A background job saves the pages, after a dry run of every item.")
             .Ignore(McpConventionRules.Safeguard, "update_sections_bulk", DraftOnly + " A background job saves the pages, after a dry run of the first ones."));
     }
@@ -60,6 +62,7 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
     [InlineData("link_page_language")]
     [InlineData("unlink_page_language")]
     [InlineData("reset_language_overrides")]
+    [InlineData("reset_theme_design")]
     public void AToolThatRemovesOrOverwrites_IsDestructive(string name)
     {
         var annotations = _context.Harness.GetTool(name).ProtocolTool.Annotations;
@@ -91,7 +94,7 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
             "change_link_lists", "change_page_settings", "change_section_type", "change_shared_component", "choose_theme_design", "convert_page_to_multilanguage", "create_page",
             "create_section_type", "create_shared_component", "create_theme_design", "delete_template", "discard_draft",
             "edit_page_draft", "edit_template", "edit_template_rules", "edit_theme_design", "edit_theme_draft", "link_page_language", "publish_page", "publish_theme",
-            "reset_language_overrides", "restore_theme_design", "restore_version", "set_translations", "unlink_page_language", "unpublish_page", "update_sections_bulk",
+            "reset_language_overrides", "reset_theme_design", "restore_theme_design", "restore_version", "set_translations", "unlink_page_language", "unpublish_page", "update_sections_bulk",
             "upload_asset",
         ];
 
