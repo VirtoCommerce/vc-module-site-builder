@@ -26,4 +26,7 @@ public class ThemeDesignCreateRequest
     /// store show a design made from <see cref="Base"/>. A copy never changes the design the store shows.
     /// </summary>
     public bool KeepChoice { get; set; }
+
+    /// <summary>True checks the request and answers the design it would make, without saving it.</summary>
+    public bool DryRun { get; set; }
 }

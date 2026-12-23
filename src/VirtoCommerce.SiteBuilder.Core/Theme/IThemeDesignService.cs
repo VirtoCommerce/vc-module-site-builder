@@ -74,7 +74,8 @@ public interface IThemeDesignService
     Task<ThemeDesignSources> RestoreAsync(string storeId, CancellationToken cancellationToken = default);
 
     /// <param name="theme">The deleted design, as "sb-acme"; null for the only one deleted. One not deleted stays as it is.</param>
-    Task<ThemeDesignSources> RestoreAsync(string storeId, string theme, CancellationToken cancellationToken = default);
+    /// <param name="dryRun">True checks the call and answers the design it would bring back, as it is, without writing.</param>
+    Task<ThemeDesignSources> RestoreAsync(string storeId, string theme, bool dryRun, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Under the store's theme lock, takes back the look of an own design changed since the last publication: its presets and styles.json go back
@@ -82,9 +83,10 @@ public interface IThemeDesignService
     /// </summary>
     /// <param name="theme">The own design, as "sb-acme"; null for the one the store shows, or the only one.</param>
     /// <param name="baseHash">The design's sources hash the reset was asked at; null resets it whatever it holds.</param>
+    /// <param name="dryRun">True checks the call and answers the sources it would leave, without writing.</param>
     /// <exception cref="ThemeValidationException">The theme has no such design, it is deleted, or it was never published.</exception>
     /// <exception cref="Models.SiteBuilderContentConflictException">The sources changed since <paramref name="baseHash"/>.</exception>
-    Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, CancellationToken cancellationToken = default);
+    Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, bool dryRun, CancellationToken cancellationToken = default);
 
     /// <summary>The checks <see cref="SaveSourcesAsync"/> runs on a folder, without saving it: the errors, empty when it passes.</summary>
     IList<string> ValidateSources(string name, IDictionary<string, string> files);

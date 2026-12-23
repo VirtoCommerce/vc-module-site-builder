@@ -256,7 +256,7 @@ public class ThemeDesignController(
     public Task<ActionResult<ThemeDesignSources>> RestoreDesign([FromQuery] string storeId, [FromQuery] string theme = null,
         CancellationToken cancellationToken = default)
     {
-        return RefuseOrAsync(storeId, () => themeDesignService.RestoreAsync(storeId, GetTheme(theme), cancellationToken), cancellationToken);
+        return RefuseOrAsync(storeId, () => themeDesignService.RestoreAsync(storeId, GetTheme(theme), dryRun: false, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -273,7 +273,7 @@ public class ThemeDesignController(
     public Task<ActionResult<ThemeDesignSources>> ResetDesignLook([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string theme = null,
         CancellationToken cancellationToken = default)
     {
-        return RefuseOrAsync(storeId, () => themeDesignService.ResetLookAsync(storeId, GetTheme(theme), baseHash, cancellationToken), cancellationToken);
+        return RefuseOrAsync(storeId, () => themeDesignService.ResetLookAsync(storeId, GetTheme(theme), baseHash, dryRun: false, cancellationToken), cancellationToken);
     }
 
     /// <summary>

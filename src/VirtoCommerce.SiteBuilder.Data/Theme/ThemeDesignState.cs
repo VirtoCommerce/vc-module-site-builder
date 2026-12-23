@@ -86,9 +86,12 @@ public sealed class ThemeDesignState
     public string SourcesHash => HasDesign ? ThemeDesignFiles.ComputeSourcesHash(Files) : null;
 
     /// <summary>The CSS is there and was built from the sources as they are.</summary>
-    public bool IsBuilt =>
+    public bool IsBuilt => IsBuiltFrom(SourcesHash);
+
+    /// <summary>The CSS is there and was built from the sources of <paramref name="sourcesHash"/>.</summary>
+    public bool IsBuiltFrom(string sourcesHash) =>
         HasDesign && Css != null && Build != null &&
-        string.Equals(Build.SourcesHash, SourcesHash, StringComparison.Ordinal) &&
+        string.Equals(Build.SourcesHash, sourcesHash, StringComparison.Ordinal) &&
         string.Equals(Build.CssHash, ThemeDesignFiles.ComputeHash(Css), StringComparison.Ordinal);
 
     /// <summary>The content of the design's <see cref="ThemeDesignFiles.MetaFileName"/> with another title, or deleted or not.</summary>

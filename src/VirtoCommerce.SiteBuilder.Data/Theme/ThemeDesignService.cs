@@ -176,7 +176,7 @@ public class ThemeDesignService(
             }
         }
 
-        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, request.DryRun, cancellationToken, async (storage, designs, lockToken) =>
         {
             var design = designs.Find(name);
             if (ThemeDesignFiles.IsName(name) && design is not { IsActive: true })
@@ -184,6 +184,15 @@ public class ThemeDesignService(
                 throw new ThemeValidationException([design is { IsDeleted: true }
                     ? $"name: the design \"{design.Title ?? name}\" is deleted: bring it back first to show it."
                     : $"name: the theme has no design \"{name}\"."]);
+            }
+
+            if (request.DryRun)
+            {
+                // a built-in design chosen leaves the theme's only own design as the one read, as the call's answer has it
+                var preview = ToSources(designs, design ?? designs.Only);
+                preview.Choice = name;
+
+                return preview;
             }
 
             await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(name))], lockToken, cancellationToken);
@@ -199,7 +208,8 @@ public class ThemeDesignService(
 
         if (!string.IsNullOrWhiteSpace(request.CopyOf))
         {
-            return await CopyAsync(storeId, request.CopyOf.Trim(), string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(), cancellationToken);
+            return await CopyAsync(storeId, request.CopyOf.Trim(), string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(), request.DryRun,
+                cancellationToken);
         }
 
         var baseDesign = request.Base?.Trim();
@@ -234,7 +244,7 @@ public class ThemeDesignService(
             throw new ThemeValidationException([.. exampleErrors.Select(x => $"the storefront's example: {x}")]);
         }
 
-        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, request.DryRun, cancellationToken, async (storage, designs, lockToken) =>
         {
             await CheckLimitAsync(storeId, designs);
 
@@ -253,12 +263,17 @@ public class ThemeDesignService(
             }
 
             // a new design has no CSS until the designer's preview builds it, and is the one the store is to show unless the choice is kept
+            var choice = request.KeepChoice ? GetKeptChoice(designs) : name;
+            if (request.DryRun)
+            {
+                return ToNewSources(designs, name, title, baseDesign, files, choice);
+            }
+
             var drafts = new List<(string File, string Content)>
             {
                 (ThemeDesignFiles.GetMetaFile(name), ThemeDesignState.SerializeMeta(title, baseDesign, GetCreated())),
                 (ThemeDesignFiles.GetSourcesFile(name), ThemeDesignState.SerializeSources(files)),
             };
-            var choice = request.KeepChoice ? GetKeptChoice(designs) : name;
             if (choice != null)
             {
                 drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(choice)));
@@ -341,16 +356,21 @@ public class ThemeDesignService(
     }
 
     public virtual Task<ThemeDesignSources> RestoreAsync(string storeId, CancellationToken cancellationToken = default) =>
-        RestoreAsync(storeId, null, cancellationToken);
+        RestoreAsync(storeId, null, dryRun: false, cancellationToken);
 
-    public virtual async Task<ThemeDesignSources> RestoreAsync(string storeId, string theme, CancellationToken cancellationToken = default)
+    public virtual async Task<ThemeDesignSources> RestoreAsync(string storeId, string theme, bool dryRun, CancellationToken cancellationToken = default)
     {
-        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, dryRun, cancellationToken, async (storage, designs, lockToken) =>
         {
             var design = theme == null ? GetDeletedToRestore(designs) : designs.Find(theme);
             if (design is not { HasDesign: true })
             {
                 throw new ThemeValidationException([$"The theme has no design \"{theme}\"."]);
+            }
+
+            if (dryRun)
+            {
+                return ToSources(designs, design);
             }
 
             // brought back already, it stays as it is
@@ -365,9 +385,10 @@ public class ThemeDesignService(
         });
     }
 
-    public virtual async Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, CancellationToken cancellationToken = default)
+    public virtual async Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, bool dryRun,
+        CancellationToken cancellationToken = default)
     {
-        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, dryRun, cancellationToken, async (storage, designs, lockToken) =>
         {
             var design = theme == null ? designs.Default : designs.Find(theme);
             if (design is not { HasDesign: true })
@@ -392,6 +413,16 @@ public class ThemeDesignService(
             }
 
             var files = ThemeDesignFiles.WithLookOf(design.Files, live.Files, design.Name);
+            if (dryRun)
+            {
+                var preview = ToSources(designs, design);
+                preview.Files = files;
+                preview.SourcesHash = ThemeDesignFiles.ComputeSourcesHash(files);
+                preview.Stale = !design.IsBuiltFrom(preview.SourcesHash);
+
+                return preview;
+            }
+
             if (ThemeDesignFiles.ComputeSourcesHash(files) != design.SourcesHash)
             {
                 await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.GetSourcesFile(design.Name), ThemeDesignState.SerializeSources(files))], lockToken,
@@ -582,11 +613,29 @@ public class ThemeDesignService(
     }
 
     /// <summary>
+    /// As <see cref="ExecuteLockedAsync{T}"/>; a dry run, which writes nothing, reads the designs as <see cref="GetSourcesAsync(string, string, CancellationToken)"/>
+    /// does, without the lock and the move of the legacy files, and <paramref name="action"/> gets the request's token.
+    /// </summary>
+    protected virtual async Task<T> ExecuteAsync<T>(string storeId, bool dryRun, CancellationToken cancellationToken,
+        Func<IThemeStorage, ThemeDesigns, CancellationToken, Task<T>> action)
+    {
+        if (!dryRun)
+        {
+            return await ExecuteLockedAsync(storeId, cancellationToken, action);
+        }
+
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
+
+        return await action(storage, await ThemeDesigns.ReadAsync(storage, includeDrafts: true), cancellationToken);
+    }
+
+    /// <summary>
     /// Under the store's theme lock, saves a copy of an own design under a name of its own, as a draft: its sources with its name replaced, and
     /// no CSS, which the designer's preview builds. The store shows what it showed.
     /// </summary>
     /// <param name="title">Null calls it after the design it copies.</param>
-    protected virtual async Task<ThemeDesignSources> CopyAsync(string storeId, string copyOf, string title, CancellationToken cancellationToken)
+    /// <param name="dryRun">True checks the copy and answers it without saving it.</param>
+    protected virtual async Task<ThemeDesignSources> CopyAsync(string storeId, string copyOf, string title, bool dryRun, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
         if (!ThemeDesignFiles.IsName(copyOf))
@@ -604,7 +653,7 @@ public class ThemeDesignService(
             throw new ThemeValidationException([.. errors]);
         }
 
-        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, dryRun, cancellationToken, async (storage, designs, lockToken) =>
         {
             var source = designs.Find(copyOf);
             if (source is not { IsActive: true })
@@ -618,12 +667,19 @@ public class ThemeDesignService(
 
             var copyTitle = title ?? GetCopyTitle(source);
             var name = ThemeDesignFiles.GetFreeName(copyTitle, designs.Designs.Select(x => x.Name).ToHashSet(StringComparer.Ordinal));
+            var files = ThemeDesignFiles.RenameDesign(source.Files, source.Name, name);
+            var kept = GetKeptChoice(designs);
+            if (dryRun)
+            {
+                return ToNewSources(designs, name, copyTitle, source.Base, files, kept);
+            }
+
             var drafts = new List<(string File, string Content)>
             {
                 (ThemeDesignFiles.GetMetaFile(name), ThemeDesignState.SerializeMeta(copyTitle, source.Base, GetCreated())),
-                (ThemeDesignFiles.GetSourcesFile(name), ThemeDesignState.SerializeSources(ThemeDesignFiles.RenameDesign(source.Files, source.Name, name))),
+                (ThemeDesignFiles.GetSourcesFile(name), ThemeDesignState.SerializeSources(files)),
             };
-            if (GetKeptChoice(designs) is { } kept)
+            if (kept != null)
             {
                 drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(kept)));
             }
@@ -852,6 +908,25 @@ public class ThemeDesignService(
             result.Deleted.Theme = deleted.Name;
             result.Deleted.Title = deleted.Title;
         }
+
+        return result;
+    }
+
+    /// <summary>What a dry run answers for a design it would make: its sources, no CSS built from them yet, and the design the store would show.</summary>
+    /// <param name="choice">The choice the call would write; null leaves the one there is.</param>
+    protected virtual ThemeDesignSources ToNewSources(ThemeDesigns designs, string name, string title, string baseDesign, IDictionary<string, string> files,
+        string choice)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+
+        var result = ToSources(designs, null);
+        result.Choice = choice ?? result.Choice;
+        result.Theme = name;
+        result.Title = title;
+        result.Base = baseDesign;
+        result.Files = new Dictionary<string, string>(files, StringComparer.Ordinal);
+        result.SourcesHash = ThemeDesignFiles.ComputeSourcesHash(files);
+        result.Stale = true;
 
         return result;
     }

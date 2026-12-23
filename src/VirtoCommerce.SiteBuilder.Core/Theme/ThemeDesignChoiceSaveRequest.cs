@@ -8,4 +8,7 @@ public class ThemeDesignChoiceSaveRequest
 
     /// <summary>The catalog of the storefront previewed, which names its built-in designs; null for the store's current one.</summary>
     public string CatalogHash { get; set; }
+
+    /// <summary>True checks the choice and answers the design the store would show, without saving it.</summary>
+    public bool DryRun { get; set; }
 }
