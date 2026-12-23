@@ -1,12 +1,21 @@
 namespace VirtoCommerce.SiteBuilder.Core.Theme;
 
-/// <summary>A new own design, made from the example folder the storefront's catalog has for a built-in design.</summary>
+/// <summary>
+/// A new own design, made from the example folder the storefront's catalog has for a built-in design, or a copy of one of the theme's own
+/// designs.
+/// </summary>
 public class ThemeDesignCreateRequest
 {
-    /// <summary>The built-in design it starts from, as "soft".</summary>
+    /// <summary>The built-in design it starts from, as "soft"; not taken with <see cref="CopyOf"/>.</summary>
     public string Base { get; set; }
 
-    /// <summary>The name the owner gives it, as "Acme spring"; its technical name, "sb-acme-spring", is made from it.</summary>
+    /// <summary>The own design it copies, as "sb-acme"; null makes it from <see cref="Base"/>.</summary>
+    public string CopyOf { get; set; }
+
+    /// <summary>
+    /// The name the owner gives it, as "Acme spring"; its technical name, "sb-acme-spring", is made from it. A copy without one is called after
+    /// the design it copies, with " (copy)".
+    /// </summary>
     public string Title { get; set; }
 
     /// <summary>The catalog of the storefront previewed, which holds the example folders; null for the store's current one.</summary>

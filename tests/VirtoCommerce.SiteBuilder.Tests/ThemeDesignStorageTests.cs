@@ -232,7 +232,7 @@ public sealed class ThemeDesignStorageTests : IDisposable
         await OpenThemeAsync();
         var controller = CreateController(CreateService(TestServices.FileExtensions(".json")));
 
-        var result = await controller.SaveSources(StoreId, SourcesRequest(), Ct);
+        var result = await controller.SaveSources(StoreId, SourcesRequest(), cancellationToken: Ct);
 
         var errors = GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result));
         Assert.Equal([ThemeFileExtensions.GetRefusedError("design/sb-acme/meta.json-draft"), ThemeFileExtensions.GetRefusedError("design/sb-acme/sources.json-draft")],
@@ -250,7 +250,7 @@ public sealed class ThemeDesignStorageTests : IDisposable
         _storage.BeforeWrite = path => throw new PlatformException($"File extension {Path.GetExtension(path)} is not allowed. Please contact administrator.");
         var controller = CreateController(CreateService());
 
-        var result = await controller.SaveSources(StoreId, SourcesRequest(), Ct);
+        var result = await controller.SaveSources(StoreId, SourcesRequest(), cancellationToken: Ct);
 
         var error = Assert.Single(GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result)));
         Assert.StartsWith(ThemeFileExtensions.GetRefusedError("design/sb-acme/meta.json-draft"), error);
@@ -269,7 +269,7 @@ public sealed class ThemeDesignStorageTests : IDisposable
         _storage.Written.Clear();
         var controller = CreateController(CreateService(TestServices.FileExtensions(".json")));
 
-        var result = await controller.SaveCss(StoreId, CssRequest(sources.SourcesHash, "2.41.0"), Ct);
+        var result = await controller.SaveCss(StoreId, CssRequest(sources.SourcesHash, "2.41.0"), cancellationToken: Ct);
 
         Assert.Equal([ThemeFileExtensions.GetRefusedError("design/sb-acme/build.json-draft")], GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result)));
         Assert.Empty(_storage.Written);
@@ -419,6 +419,122 @@ public sealed class ThemeDesignStorageTests : IDisposable
         Assert.Equal(FrontendVersion, JObject.Parse(_storage.Files[Theme("design/sb-acme/build.json")]).Value<string>("builtWith"));
         Assert.Equal("2.41.0", JObject.Parse(_storage.Files[Theme("design/sb-acme/build.json-draft")]).Value<string>("builtWith"));
         Assert.Equal("2.41.0", (await service.GetSourcesAsync(StoreId, Ct)).Build.BuiltWith);
+    }
+
+    [Fact]
+    public async Task ListAsync_LiveDesignAndANewOne_ListsTheBuiltInsAndEachDesignWithWhatTheStoreShows()
+    {
+        await PutLiveDesignAsync();
+        await SaveCatalogAsync();
+        var service = CreateService();
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;"), Ct);
+        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme spring" }, Ct);
+
+        var list = await service.ListAsync(StoreId, Ct);
+
+        Assert.Equal(("sb-acme-spring", Name), (list.Choice.Draft, list.Choice.Live));
+        Assert.Equal(50, list.Limit);
+        Assert.Equal(["classic", "soft"], list.BuiltIns.Select(x => x.Name));
+        var live = Assert.Single(list.Designs, x => x.Name == Name);
+        Assert.Equal((ThemeDesignStatus.Changed, true, true), (live.Status, live.IsLive, live.HasDraft));
+        var created = Assert.Single(list.Designs, x => x.Name == "sb-acme-spring");
+        Assert.Equal((ThemeDesignStatus.New, "Acme spring", "soft", false), (created.Status, created.Title, created.Base, created.IsLive));
+    }
+
+    [Fact]
+    public async Task CreateAsync_CopyOf_IsANewFolderUnderItsOwnNameThatLeavesTheChoice()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+
+        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
+
+        Assert.Equal(("sb-acme-copy", "Acme (copy)", "soft", Name), (copy.Theme, copy.Title, copy.Base, copy.Choice));
+        Assert.Contains("html[data-design=\"sb-acme-copy\"]", copy.Files["designs/sb-acme-copy/index.scss"]);
+        Assert.DoesNotContain(copy.Files.Keys, x => x.Contains("/sb-acme/", StringComparison.Ordinal));
+        Assert.True(copy.Stale);
+        Assert.Equal(Name, (await service.GetSourcesAsync(StoreId, Ct)).Theme);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CopyOfDeletedDesign_IsRefusedAndWritesNothing()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+        await service.DeleteAsync(StoreId, null, Ct);
+        _storage.Written.Clear();
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name, Title = "Other" }, Ct));
+
+        Assert.Contains("bring it back", Assert.Single(exception.Errors), StringComparison.Ordinal);
+        Assert.Empty(_storage.Written);
+    }
+
+    [Fact]
+    public async Task RenameAsync_Design_ChangesTheTitleInItsMetaDraftAndKeepsItsName()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+
+        var renamed = await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "  Acme winter " }, Ct);
+
+        Assert.Equal((Name, "Acme winter"), (renamed.Theme, renamed.Title));
+        Assert.Equal([Theme("design/sb-acme/meta.json-draft")], _storage.Written);
+        Assert.Equal(Sources, renamed.Files);
+        Assert.False(renamed.Stale);
+    }
+
+    [Fact]
+    public async Task SaveSourcesAsync_Title_RenamesTheDesignWithItsFiles()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var request = SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;");
+        request.Title = "Acme winter";
+
+        var saved = await service.SaveSourcesAsync(StoreId, request, Ct);
+
+        Assert.Equal((Name, "Acme winter"), (saved.Theme, saved.Title));
+        Assert.Equal("Acme winter", JObject.Parse(_storage.Files[Theme("design/sb-acme/meta.json-draft")]).Value<string>("title"));
+    }
+
+    [Fact]
+    public async Task NamedDesign_ReadDeletedAndRestored_LeavesTheOtherAsItWas()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+        var other = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Other" }, Ct);
+
+        Assert.Equal(("Acme", "sb-other"), ((await service.GetSourcesAsync(StoreId, Name, Ct)).Title, other.Choice));
+        Assert.Null((await service.GetSourcesAsync(StoreId, "sb-none", Ct)).Theme);
+
+        var deleted = await service.DeleteAsync(StoreId, Name, null, Ct);
+        Assert.Equal(Name, deleted.Deleted.Theme);
+        Assert.Equal("sb-other", deleted.Choice);
+        await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            service.SaveCssAsync(StoreId, new ThemeDesignCssSaveRequest { Theme = Name, Css = Css, SourcesHash = deleted.SourcesHash, BuiltWith = FrontendVersion }, Ct));
+
+        var restored = await service.RestoreAsync(StoreId, Name, Ct);
+        Assert.Equal((Name, "sb-other"), (restored.Theme, restored.Choice));
+        Assert.Null(restored.Deleted);
+        Assert.All((await service.ListAsync(StoreId, Ct)).Designs, x => Assert.False(x.Deleted));
+    }
+
+    [Fact]
+    public async Task SaveSources_QueryNamesAnotherDesignThanTheBody_AnswersBadRequestAndWritesNothing()
+    {
+        await OpenThemeAsync();
+        var controller = CreateController(CreateService());
+
+        var result = await controller.SaveSources(StoreId, SourcesRequest(), "sb-other", Ct);
+
+        var error = JObject.FromObject(Assert.IsType<BadRequestObjectResult>(result.Result).Value!).Value<string>("error");
+        Assert.StartsWith("theme:", error, StringComparison.Ordinal);
+        Assert.Empty(_storage.Written);
     }
 
     private ThemeDesignService CreateService(IFileExtensionService fileExtensions = null) =>

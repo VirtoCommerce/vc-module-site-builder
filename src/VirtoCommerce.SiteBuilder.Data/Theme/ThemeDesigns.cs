@@ -16,6 +16,9 @@ public sealed class ThemeDesigns
     /// <summary>The design the store is to show, its draft over the live file: a built-in design, as "soft", or an own one; null for none.</summary>
     public string Choice { get; private set; }
 
+    /// <summary>The design the store shows by the live file alone; null for none.</summary>
+    public string LiveChoice { get; private set; }
+
     /// <summary>The theme's own designs, deleted ones too, the oldest first.</summary>
     public IList<ThemeDesignState> Designs { get; } = new List<ThemeDesignState>();
 
@@ -60,6 +63,29 @@ public sealed class ThemeDesigns
             }
 
             return Choice != null && Find(Choice) is { IsActive: false } chosen && ThemeDesignFiles.IsBuiltInName(chosen.Base) ? chosen.Base : null;
+        }
+    }
+
+    /// <summary>
+    /// The design the store shows now, by the live files alone: a built-in one, as "soft", or an own one by its name; null for the storefront's
+    /// default. A publication removes deleted designs, so a live one is never deleted.
+    /// </summary>
+    public string LiveShown
+    {
+        get
+        {
+            if (ThemeDesignFiles.IsBuiltInName(LiveChoice))
+            {
+                return LiveChoice;
+            }
+
+            var live = Designs.Where(x => x.IsLive).ToList();
+            if (LiveChoice == null)
+            {
+                return live.Count == 1 ? live[0].Name : null;
+            }
+
+            return live.Exists(x => string.Equals(x.Name, LiveChoice, StringComparison.Ordinal)) ? LiveChoice : null;
         }
     }
 
@@ -145,6 +171,7 @@ public sealed class ThemeDesigns
         }
 
         Choice = ThemeDesignState.ReadChoice(draft ?? live, out var damaged);
+        LiveChoice = ThemeDesignState.ReadChoice(live, out _);
         if (damaged)
         {
             DamagedFiles.Add(ThemeDesignFiles.ChoiceFile);

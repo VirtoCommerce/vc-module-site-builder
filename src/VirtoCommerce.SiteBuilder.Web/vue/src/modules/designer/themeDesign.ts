@@ -42,8 +42,39 @@ export interface ThemeDesign {
  */
 export type ThemeDesignStatus = "building" | "failed" | "stale" | "rebuild" | "built" | "unsupported";
 
-export const themeDesignUrl = (part: "sources" | "css" | "design" | "design/choice" | "design/restore", storeId: string, query: Record<string, string> = {}) =>
-  `/api/site-builder/theme/${part}?${new URLSearchParams({ storeId, ...query })}`;
+/** One own design of the theme as the list of designs gives it. */
+export interface ThemeDesignSummary {
+  /** Its slug, as "sb-acme", which never changes. */
+  name: string;
+  title?: string;
+  base?: string;
+  /** Deleted until the next theme publication removes it. */
+  deleted: boolean;
+  hasDraft: boolean;
+  /** Customers can see it: it is published. */
+  isLive: boolean;
+  /** Its CSS is missing or older than its sources. */
+  stale: boolean;
+  status: "new" | "changed" | "published" | "deleted";
+}
+
+/** The theme's designs: what the store shows by the drafts and live, how many own designs it keeps, the built-in and the own ones. */
+export interface ThemeDesignList {
+  /** A built-in design's name or an own design's slug; unset: the storefront's default. */
+  choice: { draft?: string; live?: string };
+  limit: number;
+  builtIns: string[];
+  designs: ThemeDesignSummary[];
+}
+
+export const themeDesignUrl = (
+  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "designs",
+  storeId: string,
+  query: Record<string, string> = {},
+) => `/api/site-builder/theme/${part}?${new URLSearchParams({ storeId, ...query })}`;
+
+/** The query naming the own design a request is about; none is the one the store shows, or the only one. */
+export const themeQuery = (theme: string | undefined): Record<string, string> => (theme ? { theme } : {});
 
 /** The own design's name, by its slug: a theme design's names start with "sb-", a built-in design's never do. */
 export const isOwnDesign = (name: string | undefined) => !!name?.startsWith("sb-");
@@ -101,6 +132,39 @@ export function parseThemeDesign(body: unknown): ThemeDesign {
     sourcesHash: typeof value.sourcesHash === "string" ? value.sourcesHash : "",
     ...(build ? { build } : {}),
     stale: value.stale === true,
+  };
+}
+
+const designStatuses = new Set<string>(["new", "changed", "published", "deleted"]);
+
+function parseThemeDesignSummary(value: unknown): ThemeDesignSummary | undefined {
+  if (!isRecord(value) || !isText(value.name) || !isOwnDesign(value.name)) return undefined;
+  const status = typeof value.status === "string" && designStatuses.has(value.status) ? (value.status as ThemeDesignSummary["status"]) : "new";
+  return {
+    name: value.name,
+    ...(isText(value.title) ? { title: value.title } : {}),
+    ...(isText(value.base) ? { base: value.base } : {}),
+    deleted: value.deleted === true,
+    hasDraft: value.hasDraft === true,
+    isLive: value.isLive === true,
+    stale: value.stale === true,
+    status,
+  };
+}
+
+export function parseThemeDesignList(body: unknown): ThemeDesignList {
+  const value: Record<string, unknown> = isRecord(body) ? body : {};
+  const choice = isRecord(value.choice) ? value.choice : {};
+  const builtIns = Array.isArray(value.builtIns) ? value.builtIns : [];
+  const designs = Array.isArray(value.designs) ? value.designs : [];
+  return {
+    choice: {
+      ...(isText(choice.draft) ? { draft: choice.draft } : {}),
+      ...(isText(choice.live) ? { live: choice.live } : {}),
+    },
+    limit: typeof value.limit === "number" && value.limit > 0 ? value.limit : 0,
+    builtIns: builtIns.map((x) => (isRecord(x) && isText(x.name) && !isOwnDesign(x.name) ? x.name : undefined)).filter((x): x is string => !!x),
+    designs: designs.map(parseThemeDesignSummary).filter((x): x is ThemeDesignSummary => !!x),
   };
 }
 

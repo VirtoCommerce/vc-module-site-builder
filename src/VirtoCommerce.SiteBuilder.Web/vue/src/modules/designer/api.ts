@@ -20,7 +20,16 @@ import { parseSaveConflict, SaveConflictError } from "./saveConflict";
 import { storeMenusUrl } from "./storeMenus";
 import { previewCodeBody, previewCodeUrl, previewUserIds, previewUsers, readPreviewCode, type PreviewUser } from "./previewUsers";
 import { parseThemeStatus, publishThemeUrl, type ThemeStatus } from "./themePublication";
-import { parseThemeDesign, parseThemeDesignBuild, themeDesignUrl, type ThemeDesign, type ThemeDesignBuild } from "./themeDesign";
+import {
+  parseThemeDesign,
+  parseThemeDesignBuild,
+  parseThemeDesignList,
+  themeDesignUrl,
+  themeQuery,
+  type ThemeDesign,
+  type ThemeDesignBuild,
+  type ThemeDesignList,
+} from "./themeDesign";
 import { checkBody, checkPaletteUrl, generateBody, generatePaletteUrl, parseCheck, parseGenerated, type GeneratedPalettes, type PaletteCheck } from "./paletteContrast";
 import type { PaletteTokens } from "./previewMessages";
 import type { ThemeLook } from "./themeLook";
@@ -288,16 +297,26 @@ export async function themeStatus(storeId: string): Promise<ThemeStatus> {
   return parseThemeStatus(await (await call(`/api/site-builder/theme/status?${new URLSearchParams({ storeId })}`)).json());
 }
 
-export async function loadThemeDesign(storeId: string): Promise<ThemeDesign> {
-  return parseThemeDesign(await jsonOf(await call(themeDesignUrl("sources", storeId))));
+/** The theme's designs: the built-in and the own ones, what the store shows and how many own designs it keeps. */
+export async function listThemeDesigns(storeId: string): Promise<ThemeDesignList> {
+  return parseThemeDesignList(await jsonOf(await call(themeDesignUrl("designs", storeId))));
+}
+
+/** An own design's sources by its slug; without one, the design the store shows, or the only one. */
+export async function loadThemeDesign(storeId: string, theme?: string): Promise<ThemeDesign> {
+  return parseThemeDesign(await jsonOf(await call(themeDesignUrl("sources", storeId, themeQuery(theme)))));
 }
 
 /** The server checks the CSS and that it was built from the sources it stores before it keeps it as the design's draft. */
-export async function saveThemeDesignCss(storeId: string, built: { css: string; sourcesHash: string; builtWith: string }): Promise<ThemeDesignBuild | undefined> {
+export async function saveThemeDesignCss(
+  storeId: string,
+  built: { css: string; sourcesHash: string; builtWith: string },
+  theme?: string,
+): Promise<ThemeDesignBuild | undefined> {
   const res = await call(themeDesignUrl("css", storeId), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ css: built.css, sourcesHash: built.sourcesHash, builtWith: built.builtWith }),
+    body: JSON.stringify({ ...themeQuery(theme), css: built.css, sourcesHash: built.sourcesHash, builtWith: built.builtWith }),
   });
   return parseThemeDesignBuild(await jsonOf(res));
 }
@@ -318,11 +337,20 @@ export const saveThemeDesignChoice = (storeId: string, name: string, catalogHash
 export const createThemeDesign = (storeId: string, base: string, title: string, catalogHash?: string) =>
   writeThemeDesign(themeDesignUrl("design", storeId), "POST", { base, title, catalogHash });
 
-/** Deletes the own design as a draft; the next theme publication makes it final. */
-export const deleteThemeDesign = (storeId: string, baseHash: string) => writeThemeDesign(themeDesignUrl("design", storeId, { baseHash }), "DELETE");
+/** Copies an own design under a new slug made from the title; the choice stays, and the copy's CSS is to be built. */
+export const copyThemeDesign = (storeId: string, copyOf: string, title?: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "POST", { copyOf, ...(title ? { title } : {}) });
 
-/** Brings back the own design deleted since the last theme publication. */
-export const restoreThemeDesign = (storeId: string) => writeThemeDesign(themeDesignUrl("design/restore", storeId), "POST");
+/** Renames an own design: its title only, as its slug scopes its CSS. */
+export const renameThemeDesign = (storeId: string, theme: string, title: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "PATCH", { theme, title });
+
+/** Deletes an own design as a draft; the next theme publication makes it final. Without a slug, the one the store shows, or the only one. */
+export const deleteThemeDesign = (storeId: string, baseHash: string, theme?: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId, { baseHash, ...themeQuery(theme) }), "DELETE");
+
+/** Brings back an own design deleted since the last theme publication; without a slug, the chosen one deleted, or the only one deleted. */
+export const restoreThemeDesign = (storeId: string, theme?: string) => writeThemeDesign(themeDesignUrl("design/restore", storeId, themeQuery(theme)), "POST");
 
 export async function publishTheme(storeId: string, catalogHash?: string): Promise<number> {
   const res = await call(publishThemeUrl(storeId, catalogHash), { method: "POST" });

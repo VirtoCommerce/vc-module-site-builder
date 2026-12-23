@@ -13,8 +13,9 @@ using VirtoCommerce.SiteBuilder.Web.Extensions;
 namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api;
 
 /// <summary>
-/// The theme's design: the sources the designer edits, and the CSS the storefront's preview builds from them, which the server checks before it
-/// keeps it. Each write is a draft that the next theme publication puts live.
+/// The theme's designs: the sources of each own design, which the designer edits, the CSS the storefront's preview builds from them, which the
+/// server checks before it keeps it, and the design the store shows. Each write is a draft that the next theme publication puts live. The
+/// optional <c>theme</c> of a request names the own design, as "sb-acme"; without it the request is of the one the store shows, or the only one.
 /// </summary>
 [Route("api/site-builder")]
 [Authorize]
@@ -32,19 +33,38 @@ public class ThemeDesignController(
     // named by its content, a published file never changes
     private const string ImmutableCacheControl = "public, max-age=31536000, immutable";
 
-    [HttpGet("theme/sources")]
+    private const string ThemeMismatchError = "theme: the query names another design than the body.";
+
+    /// <summary>The storefront's built-in designs, the theme's own ones, deleted ones too, and the design the store shows.</summary>
+    [HttpGet("theme/designs")]
     [Authorize(ModuleConstants.Security.Permissions.Theme)]
-    [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ThemeDesignList), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<ThemeDesignSources>> GetSources([FromQuery] string storeId, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<ThemeDesignList>> ListDesigns([FromQuery] string storeId, CancellationToken cancellationToken = default)
     {
         if (await CheckRequestAsync(storeId, write: false, cancellationToken) is { } refused)
         {
             return refused;
         }
 
-        return Ok(await themeDesignService.GetSourcesAsync(storeId, cancellationToken));
+        return Ok(await themeDesignService.ListAsync(storeId, cancellationToken));
+    }
+
+    [HttpGet("theme/sources")]
+    [Authorize(ModuleConstants.Security.Permissions.Theme)]
+    [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ThemeDesignSources>> GetSources([FromQuery] string storeId, [FromQuery] string theme = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (await CheckRequestAsync(storeId, write: false, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        return Ok(await themeDesignService.GetSourcesAsync(storeId, GetTheme(theme), cancellationToken));
     }
 
     /// <summary>
@@ -60,7 +80,7 @@ public class ThemeDesignController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ThemeDesignSources>> SaveSources([FromQuery] string storeId, [FromBody] ThemeDesignSourcesSaveRequest request,
-        CancellationToken cancellationToken = default)
+        [FromQuery] string theme = null, CancellationToken cancellationToken = default)
     {
         if (await CheckRequestAsync(storeId, write: true, cancellationToken) is { } refused)
         {
@@ -71,6 +91,13 @@ public class ThemeDesignController(
         {
             return BadRequest(new { error = "The request has no body." });
         }
+
+        if (!TryTakeTheme(theme, request.Theme, out var requestTheme))
+        {
+            return BadRequest(new { error = ThemeMismatchError });
+        }
+
+        request.Theme = requestTheme;
 
         try
         {
@@ -99,7 +126,7 @@ public class ThemeDesignController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ThemeDesignBuild>> SaveCss([FromQuery] string storeId, [FromBody] ThemeDesignCssSaveRequest request,
-        CancellationToken cancellationToken = default)
+        [FromQuery] string theme = null, CancellationToken cancellationToken = default)
     {
         if (await CheckRequestAsync(storeId, write: true, cancellationToken) is { } refused)
         {
@@ -110,6 +137,13 @@ public class ThemeDesignController(
         {
             return BadRequest(new { error = "The request has no body." });
         }
+
+        if (!TryTakeTheme(theme, request.Theme, out var requestTheme))
+        {
+            return BadRequest(new { error = ThemeMismatchError });
+        }
+
+        request.Theme = requestTheme;
 
         try
         {
@@ -147,8 +181,9 @@ public class ThemeDesignController(
     }
 
     /// <summary>
-    /// Creates the theme's own design from the storefront's example of a built-in design, named after the title, and chooses it. Answers 400 when
-    /// the theme has a design already or the storefront has no example for the base.
+    /// Creates an own design named after the title: from the storefront's example of a built-in design, which it chooses, or as a copy of another
+    /// own design (<see cref="ThemeDesignCreateRequest.CopyOf"/>), which leaves the choice. Answers 400 when the theme keeps as many designs as the
+    /// store's limit, or the storefront has no example for the base.
     /// </summary>
     [HttpPost("theme/design")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
@@ -167,9 +202,34 @@ public class ThemeDesignController(
         return await RefuseOrAsync(storeId, () => themeDesignService.CreateAsync(storeId, request, cancellationToken), cancellationToken);
     }
 
+    /// <summary>Gives an own design another title as a draft; its name, which its CSS is scoped to, stays.</summary>
+    [HttpPatch("theme/design")]
+    [Authorize(ModuleConstants.Security.Permissions.Update)]
+    [Authorize(ModuleConstants.Security.Permissions.Theme)]
+    [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ThemeDesignSources>> RenameDesign([FromQuery] string storeId, [FromBody] ThemeDesignRenameRequest request,
+        [FromQuery] string theme = null, CancellationToken cancellationToken = default)
+    {
+        if (request == null)
+        {
+            return await RefuseOrAsync(storeId, () => Task.FromResult<ThemeDesignSources>(null), cancellationToken);
+        }
+
+        if (!TryTakeTheme(theme, request.Theme, out var requestTheme))
+        {
+            return await RefuseOrAsync(storeId, () => throw new ThemeValidationException([ThemeMismatchError]), cancellationToken);
+        }
+
+        request.Theme = requestTheme;
+
+        return await RefuseOrAsync(storeId, () => themeDesignService.RenameAsync(storeId, request, cancellationToken), cancellationToken);
+    }
+
     /// <summary>
-    /// Deletes the theme's own design as a draft, which can be brought back until the next theme publication. Answers 409 when the sources changed
-    /// since <paramref name="baseHash"/>.
+    /// Deletes an own design as a draft, which can be brought back until the next theme publication. Answers 409 when its sources changed since
+    /// <paramref name="baseHash"/>.
     /// </summary>
     [HttpDelete("theme/design")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
@@ -178,22 +238,25 @@ public class ThemeDesignController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public Task<ActionResult<ThemeDesignSources>> DeleteDesign([FromQuery] string storeId, [FromQuery] string baseHash,
+    public Task<ActionResult<ThemeDesignSources>> DeleteDesign([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string theme = null,
         CancellationToken cancellationToken = default)
     {
-        return RefuseOrAsync(storeId, () => themeDesignService.DeleteAsync(storeId, baseHash, cancellationToken), cancellationToken);
+        return RefuseOrAsync(storeId, () => themeDesignService.DeleteAsync(storeId, GetTheme(theme), baseHash, cancellationToken), cancellationToken);
     }
 
-    /// <summary>Brings back the design deleted since the last theme publication, and chooses it.</summary>
+    /// <summary>
+    /// Brings back a design deleted since the last theme publication: the one named, else the deleted one chosen, else the only one deleted.
+    /// </summary>
     [HttpPost("theme/design/restore")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
     [Authorize(ModuleConstants.Security.Permissions.Theme)]
     [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public Task<ActionResult<ThemeDesignSources>> RestoreDesign([FromQuery] string storeId, CancellationToken cancellationToken = default)
+    public Task<ActionResult<ThemeDesignSources>> RestoreDesign([FromQuery] string storeId, [FromQuery] string theme = null,
+        CancellationToken cancellationToken = default)
     {
-        return RefuseOrAsync(storeId, () => themeDesignService.RestoreAsync(storeId, cancellationToken), cancellationToken);
+        return RefuseOrAsync(storeId, () => themeDesignService.RestoreAsync(storeId, GetTheme(theme), cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -217,6 +280,17 @@ public class ThemeDesignController(
         Response.Headers.AccessControlAllowOrigin = "*";
 
         return Content(css, CssContentType);
+    }
+
+    private static string GetTheme(string theme) => string.IsNullOrWhiteSpace(theme) ? null : theme.Trim();
+
+    /// <summary>The design a request is of: the query's, which the body may repeat, else the body's; false when the two differ.</summary>
+    private static bool TryTakeTheme(string query, string body, out string theme)
+    {
+        var queryTheme = GetTheme(query);
+        theme = queryTheme ?? body;
+
+        return queryTheme == null || body == null || string.Equals(queryTheme, body, StringComparison.Ordinal);
     }
 
     /// <summary>A write of the design, refused as the others are: a <c>null</c> from <paramref name="write"/> is a request without a body.</summary>

@@ -11,4 +11,7 @@ public class ThemeDesignSourcesSaveRequest
 
     /// <summary>The sources hash the files were read at; null saves them whatever the theme holds.</summary>
     public string BaseHash { get; set; }
+
+    /// <summary>The name the owner gives the design, as "Acme spring": a new one is made with it, another one renamed; null keeps its title.</summary>
+    public string Title { get; set; }
 }

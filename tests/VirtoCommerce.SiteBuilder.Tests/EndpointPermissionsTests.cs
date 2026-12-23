@@ -103,11 +103,13 @@ public class EndpointPermissionsTests
         [(typeof(ThemeController), nameof(ThemeController.GetCatalog))] = NoPolicy,
         [(typeof(ThemeController), nameof(ThemeController.GeneratePalette))] = Permissions.Theme,
         [(typeof(ThemeController), nameof(ThemeController.CheckPalette))] = Permissions.Theme,
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.ListDesigns))] = Permissions.Theme,
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetSources))] = Permissions.Theme,
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.SaveSources))] = $"{Permissions.Update} + {Permissions.Theme}",
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.SaveCss))] = $"{Permissions.Update} + {Permissions.Theme}",
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.SaveChoice))] = $"{Permissions.Update} + {Permissions.Theme}",
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.CreateDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.RenameDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.DeleteDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.RestoreDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
         // a storefront loads a published theme's CSS as it loads the snapshot that names it

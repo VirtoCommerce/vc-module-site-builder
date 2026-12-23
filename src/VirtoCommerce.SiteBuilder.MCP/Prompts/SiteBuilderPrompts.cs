@@ -126,8 +126,10 @@ public static class SiteBuilderPrompts
             - No expression(, behavior:, -moz-binding or javascript:, comments included (inside a longer name, as scroll-behavior:, is fine),
               and at most 1 MiB of CSS.
 
-            1. Call get_theme_design{ArgumentClause(store_id)}. When the theme has no design, its example (sb-example) is the starting point:
-               rename sb-example in its paths and its content to the new name. Use only the layers, blocks and tokens it lists: they are what the storefront takes.
+            1. Call list_theme_designs{ArgumentClause(store_id)}: the theme keeps several own designs. Read the one to change with get_theme_design
+               and its theme; for a new one, create_theme_design makes it from a built-in design or as a copy, or the example (sb-example) of
+               get_theme_design is the starting point: rename sb-example in its paths and its content to the new name. Use only the layers, blocks
+               and tokens get_theme_design lists: they are what the storefront takes.
             2. Propose the design: its name, the light and dark colors, the fonts, the shape and how the blocks look. Blocks take colors from the
                preset's tokens (var(--...)), never as values of their own.
             3. When I agree, call edit_theme_design with every file, base_hash (sources_hash of step 1) and dryRun, fix every error and call it again
