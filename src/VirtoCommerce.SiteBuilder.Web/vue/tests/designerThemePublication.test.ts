@@ -8,6 +8,7 @@ import {
   templateStatus,
   themeErrors,
   themePublishButton,
+  themePublishLines,
   type ThemeStatus,
 } from "../src/modules/designer/themePublication";
 
@@ -100,4 +101,30 @@ test("themeErrors lists what a refused theme save or publication names", () => {
   assert.deepEqual(themeErrors(400, "Bad Request"), []);
   assert.deepEqual(themeErrors(409, body), []);
   assert.deepEqual(themeErrors(500, body), []);
+});
+
+test("themePublishLines names each own design changed, and the deleted ones once", () => {
+  const own = (name: string) => ({ "sb-acme": "Acme", "sb-spring": "Spring" })[name];
+  const drafts = [
+    "design/choice.json",
+    "design/sb-acme/sources.json",
+    "design/sb-acme/build.json",
+    "design/sb-spring/meta.json",
+    "design/sb-gone/meta.json",
+    "design/sb-old/meta.json",
+    "config/palette.json",
+  ];
+
+  const lines = themePublishLines(status(drafts), { shown: "Acme", own });
+
+  assert.deepEqual(
+    lines.filter((x) => /PUBLISH_CONFIRM\.(?:OWN_)?DESIGN/.test(x.key)),
+    [
+      { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN", params: { name: "Acme" } },
+      { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN", params: { name: "Acme" } },
+      { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN", params: { name: "Spring" } },
+      { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN_DELETED" },
+    ],
+  );
+  assert.equal(lines.some((x) => x.key.endsWith(".OTHER")), false);
 });

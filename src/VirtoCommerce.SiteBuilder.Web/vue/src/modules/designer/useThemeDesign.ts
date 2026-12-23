@@ -1,16 +1,29 @@
 import { computed, ref, shallowRef } from "vue";
 import {
   ApiError,
+  copyThemeDesign,
   createThemeDesign,
   deleteThemeDesign,
+  listThemeDesigns,
   loadThemeDesign,
+  renameThemeDesign,
   resetThemeDesignLook,
   restoreThemeDesign,
   saveThemeDesignChoice,
   saveThemeDesignCss,
   saveThemeDesignSources,
 } from "./api";
-import { cssRefusal, designSourcesHash, themeSourcesMessage, type ThemeDesign, type ThemeDesignStatus } from "./themeDesign";
+import {
+  cssRefusal,
+  designLabel,
+  designSourcesHash,
+  isOwnDesign,
+  themeSourcesMessage,
+  type ThemeDesign,
+  type ThemeDesignList,
+  type ThemeDesignStatus,
+  type ThemeDesignSummary,
+} from "./themeDesign";
 import { themeErrors } from "./themePublication";
 import type { ThemeBuilt, ThemeSourcesMessage, ThemeViolation } from "./previewMessages";
 
@@ -31,10 +44,16 @@ export interface ThemeDesignOptions {
 }
 
 /**
- * The theme's design: the preview builds its CSS from the sources it is sent, and the CSS it built from the sources the server stores is
- * saved as the design's draft, which the next theme publication puts live.
+ * The theme's designs and the one open in the designer, which the preview shows and the Theme tab edits; the store shows the one chosen, which
+ * opening another does not change. The preview builds an own design's CSS from the sources it is sent, and the CSS it built from the sources
+ * the server stores is saved as the design's draft, which the next theme publication puts live.
  */
 export function useThemeDesign(options: ThemeDesignOptions) {
+  /** The theme's designs as last read; unset until then. */
+  const list = shallowRef<ThemeDesignList>();
+  /** The design open: a built-in one, as "soft", or an own one by its name; unset: the storefront's default. */
+  const opened = ref<string>();
+  /** The open own design's sources; unset while a built-in design or the default is open. */
   const design = shallowRef<ThemeDesign>();
   const building = ref(false);
   const saving = ref(false);
@@ -109,21 +128,59 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     options.send({ type: "themeSources", theme: current.theme, files });
   }
 
-  /** Reads the sources, and has the preview build them when they changed; the answer is those sources, unless a later read took over. */
+  /** An own design the list has and that is not deleted, which can be open. */
+  const openable = (name: string | undefined, designs = list.value) =>
+    !isOwnDesign(name) || !!designs?.designs.some((x) => x.name === name && !x.deleted);
+
+  /**
+   * Reads the designs and the open own design's sources, and has the preview build them when they changed; the answer is those sources, unless
+   * a later read took over. The first read opens the design the store shows, and a read that finds the open one gone opens it as well.
+   */
   async function load(id: string): Promise<ThemeDesign | undefined> {
     const read = ++reads;
     if (id !== storeId) {
       storeId = id;
-      design.value = undefined;
+      list.value = undefined;
+      opened.value = undefined;
+      close();
       sent = new Set();
       savingBuild = undefined;
       actionErrors.value = undefined;
-      reset();
     }
-    const next = await loadThemeDesign(id).catch(() => undefined);
-    if (read !== reads || !next) return undefined;
+    const designs = await listThemeDesigns(id).catch(() => undefined);
+    if (read !== reads || !designs) return undefined;
+    // the storefront's default has no card: a design the store comes to show opens in its place
+    if (!list.value || !opened.value || !openable(opened.value, designs)) opened.value = designs.choice.draft;
+    list.value = designs;
+    return readOpened(id, read);
+  }
+
+  async function readOpened(id: string, read: number): Promise<ThemeDesign | undefined> {
+    const name = opened.value;
+    if (!name || !isOwnDesign(name)) {
+      close();
+      return undefined;
+    }
+    const next = await loadThemeDesign(id, name).catch(() => undefined);
+    if (read !== reads || !next || opened.value !== name) return undefined;
     show(next);
     return next;
+  }
+
+  /** No own design is open: what the preview builds stops showing. */
+  function close() {
+    design.value = undefined;
+    previewHash = undefined;
+    reset();
+  }
+
+  /** Opens a design for the preview to show and the Theme tab to edit; the design the store shows stays. */
+  async function open(name: string | undefined) {
+    const id = storeId;
+    if (!id || name === opened.value || !openable(name)) return;
+    opened.value = name;
+    close();
+    await readOpened(id, ++reads);
   }
 
   function show(next: ThemeDesign) {
@@ -135,8 +192,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     }
   }
 
-  /** A write of the design's drafts; the answer is the sources as they are now. */
-  async function act(write: (id: string) => Promise<ThemeDesign>): Promise<boolean> {
+  /** A write of the designs' drafts, after which they are read again; `opens` opens the design written, as a new one. */
+  async function act(write: (id: string) => Promise<ThemeDesign>, opens = false): Promise<boolean> {
     const id = storeId;
     if (!id || acting.value || !options.maySave) return false;
     acting.value = true;
@@ -144,9 +201,11 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     try {
       const next = await write(id);
       if (id !== storeId) return false;
-      // a read on its way has the sources of before
-      reads++;
-      show(next);
+      if (opens && next.theme && next.theme !== opened.value) {
+        opened.value = next.theme;
+        close();
+      }
+      await load(id);
       options.onSaved?.();
       return true;
     } catch (e) {
@@ -160,14 +219,24 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     }
   }
 
-  /** Chooses the design the store shows: a built-in one, as "soft", or the own design by its name. */
+  const summary = (name: string): ThemeDesignSummary | undefined => list.value?.designs.find((x) => x.name === name);
+
+  /** Chooses the design the store shows: a built-in one, as "soft", or an own one by its name. */
   const choose = (name: string) => act((id) => saveThemeDesignChoice(id, name, options.catalogHash()));
-  /** Creates the own design from the storefront's example of a built-in one, and chooses it. */
-  const create = (base: string, title: string) => act((id) => createThemeDesign(id, base, title, options.catalogHash()));
-  const remove = () => act((id) => deleteThemeDesign(id, design.value?.sourcesHash ?? ""));
-  const restore = () => act((id) => restoreThemeDesign(id));
-  /** Takes the own design's presets and styles back to the published ones, dropping what was saved of them since. */
+  /** Creates an own design from the storefront's example of a built-in one and opens it; the store keeps the design it shows. */
+  const create = (base: string, title: string) => act((id) => createThemeDesign(id, base, title, options.catalogHash(), true), true);
+  /** Copies an own design and opens the copy. */
+  const copy = (name: string) => act((id) => copyThemeDesign(id, name), true);
+  const rename = (name: string, title: string) => act((id) => renameThemeDesign(id, name, title));
+  const remove = (name: string) => act((id) => deleteThemeDesign(id, summary(name)?.sourcesHash ?? "", name));
+  const restore = (name: string) => act((id) => restoreThemeDesign(id, name));
+  /** Takes the open own design's presets and styles back to the published ones, dropping what was saved of them since. */
   const resetLook = () => act((id) => resetThemeDesignLook(id, design.value?.theme ?? "", design.value?.sourcesHash ?? ""));
+
+  /** The design the store shows by the drafts; unset: the storefront's default. */
+  const choice = computed(() => list.value?.choice.draft);
+  /** How the designer names a design: an own one by the name the owner gave it. */
+  const label = (name: string) => (isOwnDesign(name) ? (summary(name)?.title ?? name) : designLabel(name));
 
   /**
    * Saves the own design's folder as the Theme tab edited its look; the answer is the sources as they are now, whose CSS is then built and
@@ -249,6 +318,10 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const frontendVersion = computed(() => options.frontendVersion());
 
   return {
+    list,
+    opened,
+    choice,
+    label,
     design,
     status,
     violations,
@@ -261,11 +334,14 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     actionErrors,
     maySave: options.maySave,
     load,
+    open,
     handshake,
     rebuild,
     onBuilt,
     choose,
     create,
+    copy,
+    rename,
     remove,
     restore,
     resetLook,

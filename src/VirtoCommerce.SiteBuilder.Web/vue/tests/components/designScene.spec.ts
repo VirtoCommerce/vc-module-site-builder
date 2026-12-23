@@ -8,6 +8,7 @@ const KIT: SceneKit = {
   builtWith: "2.40.0",
   html: '<header class="vc-header">Shop</header><div class="vc-product-card"><button class="vc-button">Add</button></div>',
   css: ".vc-button { color: var(--color-primary-500); }",
+  cssHrefs: [],
   designs: { soft: 'html[data-design="soft"] .vc-button { border-radius: 99px; }' },
 };
 afterEach(() => vi.restoreAllMocks());
@@ -26,6 +27,14 @@ describe("the scene's document", () => {
     expect(at(KIT.designs.soft)).toBeGreaterThan(at(KIT.css));
     expect(at(LOOK.css)).toBeGreaterThan(at(KIT.designs.soft));
     expect(doc).toContain('<button class="vc-button">Add</button>');
+  });
+
+  it("links the storefront's style sheets of other origins ahead of its own CSS", () => {
+    const doc = sceneDocument({ kit: { ...KIT, cssHrefs: ["https://cdn.example/kit.css", "javascript:x()"] }, design: "soft", look: LOOK });
+
+    expect(doc).toContain('<link rel="stylesheet" crossorigin="anonymous" href="https://cdn.example/kit.css">');
+    expect(doc).not.toContain("javascript:");
+    expect(doc.indexOf("https://cdn.example/kit.css")).toBeLessThan(doc.indexOf(KIT.css));
   });
 
   it("takes an own design's CSS as built, not a built-in one's, and marks the dark scheme", () => {
@@ -74,7 +83,12 @@ describe("the scene's document", () => {
 
 describe("the preview's scene messages", () => {
   it("reads the kit and a look, and drops a malformed one", () => {
-    expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: KIT })).toEqual({ type: "sceneKit", kit: KIT });
+    const { cssHrefs: _cssHrefs, ...older } = KIT;
+    expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: older })).toEqual({ type: "sceneKit", kit: KIT });
+    expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: { ...KIT, cssHrefs: ["https://cdn.example/kit.css"] } })).toEqual({
+      type: "sceneKit",
+      kit: { ...KIT, cssHrefs: ["https://cdn.example/kit.css"] },
+    });
     expect(parsePreviewMessage({ source: "preview", type: "sceneLook", data: { id: "scene-1", css: "" } })).toEqual({
       type: "sceneLook",
       look: { id: "scene-1", css: "", fonts: [] },
@@ -132,6 +146,28 @@ describe("the scenes", () => {
 
     const scene = await drawn;
     expect("srcdoc" in scene && scene.srcdoc).toContain(KIT.designs.soft);
+    scope.stop();
+  });
+
+  it("draws two scenes at once, and the next as one of them is drawn", async () => {
+    const { sent, draws, scenes, scope } = setup();
+    draws.value = true;
+    await nextTick();
+    scenes.onKit(KIT);
+    const looks = () => sent.filter((x) => x.type === "sceneLook").map((x) => (x.type === "sceneLook" ? x.id : ""));
+
+    const drawn = ["soft", "classic", "soft"].map((x) => scenes.scene(x));
+    await nextTick();
+    expect(looks()).toHaveLength(2);
+
+    scenes.onLook({ ...LOOK, id: looks()[0] });
+    await drawn[0];
+    await nextTick();
+    expect(looks()).toHaveLength(3);
+    looks()
+      .slice(1)
+      .forEach((id) => scenes.onLook({ ...LOOK, id }));
+    await Promise.all(drawn);
     scope.stop();
   });
 

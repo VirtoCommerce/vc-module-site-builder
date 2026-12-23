@@ -35,6 +35,7 @@
           v-if="design.designs.value.length"
           :design="design"
           :scenes="scenes"
+          @open="emit('openDesign', $event)"
         />
         <ThemeDesignStatus
           v-if="design.status.value"
@@ -356,9 +357,11 @@ const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
 const emit = defineEmits<{
   /** Take the own design's colors and styles back to the published ones. */
   resetDesignLook: [];
+  /** Open a design for the preview to show and the Theme tab to edit. */
+  openDesign: [name: string];
 }>();
 
-// The colors and styles edited are the own design's while the store shows it, else the theme's, which its built-in designs share.
+// The colors and styles edited are the open own design's, else the theme's, which its built-in designs share.
 const ownDesign = computed(() => {
   const edited = props.look.design.value;
   return edited ? edited.title || designLabel(edited.theme) : undefined;

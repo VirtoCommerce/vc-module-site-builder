@@ -5,8 +5,9 @@
     :data-design-scene="design"
     :aria-busy="state === 'loading' || state === 'connecting'"
   >
+    <!-- a scene off screen drops its document, as every one carries the storefront's whole CSS -->
     <iframe
-      v-if="srcdoc"
+      v-if="srcdoc && visible"
       class="pd-design-scene__frame"
       :srcdoc="srcdoc"
       sandbox=""
@@ -17,7 +18,7 @@
       :style="{ transform: `scale(${scale})` }"
     />
     <p
-      v-else-if="message"
+      v-else-if="!srcdoc && message"
       class="pd-design-scene__message"
     >
       {{ message }}

@@ -90,6 +90,7 @@
           :preview-connected="bridge.connected.value"
           :scenes="scenes"
           @reset-design-look="resetDesignLook"
+          @open-design="openDesign"
         />
         <SharedPanel
           v-if="mode === 'shared'"
@@ -352,6 +353,22 @@
               {{ action.label }}
             </VcButton>
           </div>
+          <p
+            v-if="viewing"
+            class="pd__viewing"
+            role="status"
+            data-design-viewing
+          >
+            <span>{{ viewing }}</span>
+            <VcButton
+              v-if="themeDesign.maySave"
+              size="xs"
+              :disabled="themeDesign.acting.value"
+              @click="useOpenedDesign"
+            >
+              {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE") }}
+            </VcButton>
+          </p>
         </div>
         <div class="pd__stage">
           <div
@@ -775,7 +792,7 @@ import { useThemeLook } from "../designer/useThemeLook";
 import { useThemeDesign } from "../designer/useThemeDesign";
 import { useDesignScenes } from "../designer/useDesignScenes";
 import { sceneLookFiles } from "../designer/designScene";
-import { builtInDesign, catalogDesigns, designLabel, shownOwnDesign } from "../designer/themeDesign";
+import { catalogDesigns, designLabel, isOwnDesign } from "../designer/themeDesign";
 import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, brandFile, tokenLabel, type BrandField } from "../designer/themeLook";
@@ -983,13 +1000,14 @@ function draft(groups = designer.groupsPreview.value): DraftMessage {
 }
 
 /**
- * The built-in design the drafts choose, which the preview shows in place of the published one; none for the own design, whose sources it
- * builds. With neither, null: the storefront's default, so a preview that showed another switches back.
+ * The built-in design open, which the preview shows in place of the published one; none for an own design, whose sources it builds. With
+ * neither, null: the storefront's default, so a preview that showed another switches back.
  */
 function draftDesign(): string | null | undefined {
-  const current = themeDesign.design.value;
-  if (!current || !themeDesign.designs.value.length) return undefined;
-  return builtInDesign(current) ?? (current.theme ? undefined : null);
+  if (!themeDesign.list.value || !themeDesign.designs.value.length) return undefined;
+  const opened = themeDesign.opened.value;
+  if (!opened) return null;
+  return isOwnDesign(opened) ? undefined : opened;
 }
 
 // Every template as read: the preview takes them while one has a draft.
@@ -1030,12 +1048,32 @@ watch(
     if (mayEditTheme && designer.storeId.value) void themeDesign.load(designer.storeId.value);
   },
 );
-// While the store shows an own design, the Theme tab edits its colors and styles.
+// While an own design is open, the Theme tab edits its colors and styles.
 watch(
   () => themeDesign.design.value,
-  (design) => look.setDesign(shownOwnDesign(design)),
+  (design) => look.setDesign(design?.theme ? design : undefined),
   { immediate: true },
 );
+
+/** Opens a design once the open one's colors and styles as edited are saved: they belong to that one. */
+async function openDesign(name: string) {
+  if (await saveDesignLook()) await themeDesign.open(name);
+}
+
+// The design open is not the one the store shows: the preview is not what a publication puts live.
+const viewing = computed(() => {
+  const opened = themeDesign.opened.value;
+  if (previewing.value || !themeDesign.list.value || !opened || opened === themeDesign.choice.value) return undefined;
+  const choice = themeDesign.choice.value;
+  return choice
+    ? t("SITE_BUILDER.DESIGNER.THEME.DESIGN.VIEWING", { name: themeDesign.label(opened), store: themeDesign.label(choice) })
+    : t("SITE_BUILDER.DESIGNER.THEME.DESIGN.VIEWING_DEFAULT", { name: themeDesign.label(opened) });
+});
+
+function useOpenedDesign() {
+  const opened = themeDesign.opened.value;
+  if (opened) void themeDesign.choose(opened);
+}
 // Its colors and styles as edited show once the preview has built the design with them: not on every keystroke.
 const previewDesignLook = debounce((files: Record<string, string> | undefined) => void themeDesign.preview(files), 400);
 watch(() => look.designPreview.value, previewDesignLook);
@@ -1100,10 +1138,14 @@ const bridge = usePreviewBridge({
   },
 });
 
-// The open own design's scene shows its look as edited; its CSS is the one last saved.
+// The open own design's scene shows its look as edited; its CSS is the one last saved. Any other's changes with its sources and its CSS.
 const openDesignFolder = (theme: string) => {
   const open = themeDesign.design.value;
   return open?.theme === theme ? (look.designPreview.value ?? open.files) : undefined;
+};
+const storedRevision = (theme: string) => {
+  const stored = themeDesign.list.value?.designs.find((x) => x.name === theme);
+  return stored && JSON.stringify([stored.sourcesHash, stored.stale]);
 };
 const scenes = useDesignScenes({
   storeId: () => designer.storeId.value,
@@ -1114,7 +1156,7 @@ const scenes = useDesignScenes({
   openFolder: openDesignFolder,
   ownRevision: (theme) => {
     const folder = openDesignFolder(theme);
-    return folder && JSON.stringify([themeDesign.design.value?.build?.sourcesHash ?? "", sceneLookFiles(theme, folder)]);
+    return folder ? JSON.stringify([themeDesign.design.value?.build?.sourcesHash ?? "", sceneLookFiles(theme, folder)]) : storedRevision(theme);
   },
   storefrontUrl: () => storefront.value?.url,
   dark: () => colorScheme.value === "dark",
@@ -1571,16 +1613,22 @@ function notifyForbidden(changed: HistoryFile[]) {
   else notification.error(t("SITE_BUILDER.DESIGNER.SAVE_FORBIDDEN", { parts: refused.map((part) => t(partLabel(part, template))).join(", ") }));
 }
 
-// What goes live, by the theme's drafts, for the owner to confirm: the store's design is the whole store's.
+// What goes live, by the theme's drafts, for the owner to confirm: the store's design is the whole store's, whichever is open.
 function confirmThemePublication() {
-  const current = themeDesign.design.value;
-  const shown = builtInDesign(current) ?? current?.theme;
-  const lines = themePublishLines(designer.themeStatus.value, {
-    shown: shown ? designLabel(shown, current) : undefined,
-    own: current?.theme ? designLabel(current.theme, current) : undefined,
-  });
+  const choice = themeDesign.choice.value;
+  const own = (name: string) => {
+    const stored = themeDesign.list.value?.designs.find((x) => x.name === name);
+    return stored && !stored.deleted ? themeDesign.label(name) : undefined;
+  };
+  const lines = themePublishLines(designer.themeStatus.value, { shown: choice ? themeDesign.label(choice) : undefined, own });
   const parts = lines.map((line) => t(line.key, line.params ?? {})).join("; ");
-  return showConfirmation(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.QUESTION", { parts }));
+  const question = t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.QUESTION", { parts });
+  const designs = themeDesign.list.value && (themeDesign.designs.value.length || themeDesign.list.value.designs.length);
+  if (!designs || previewing.value) return showConfirmation(question);
+  const shows = choice
+    ? t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS", { name: themeDesign.label(choice) })
+    : t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS_DEFAULT");
+  return showConfirmation(`${question} ${shows}`);
 }
 
 async function publishTheme() {
@@ -2909,6 +2957,21 @@ watchEffect(() => {
     margin-left: 8px;
     padding-left: 12px;
     border-left: 1px solid var(--neutrals-200);
+  }
+
+  // a line of its own under the bar's controls, right above the preview
+  &__viewing {
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--info-50);
+    color: var(--info-700);
+    font-size: 13px;
   }
 
   &__canvas-bar {

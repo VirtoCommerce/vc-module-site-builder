@@ -338,9 +338,9 @@ async function writeThemeDesign(url: string, method: string, body?: unknown): Pr
 export const saveThemeDesignChoice = (storeId: string, name: string, catalogHash?: string) =>
   writeThemeDesign(themeDesignUrl("design/choice", storeId), "PUT", { name, catalogHash });
 
-/** Creates the own design from the storefront's example of a built-in one, named after the title, and chooses it. */
-export const createThemeDesign = (storeId: string, base: string, title: string, catalogHash?: string) =>
-  writeThemeDesign(themeDesignUrl("design", storeId), "POST", { base, title, catalogHash });
+/** Creates an own design from the storefront's example of a built-in one, named after the title; it chooses it, unless `keepChoice`. */
+export const createThemeDesign = (storeId: string, base: string, title: string, catalogHash?: string, keepChoice = false) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "POST", { base, title, catalogHash, ...(keepChoice ? { keepChoice } : {}) });
 
 /** Copies an own design under a new slug made from the title; the choice stays, and the copy's CSS is to be built. */
 export const copyThemeDesign = (storeId: string, copyOf: string, title?: string) =>

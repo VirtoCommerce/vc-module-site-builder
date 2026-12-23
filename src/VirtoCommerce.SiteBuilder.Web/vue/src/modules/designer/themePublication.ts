@@ -73,25 +73,38 @@ export interface ThemePublishLine {
 }
 
 const DESIGN_CHOICE_FILE = "design/choice.json";
-/** A file of an own design's folder: its title, its sources or its build. */
-const DESIGN_FILE = /^design\/sb-[a-z0-9]+(?:-[a-z0-9]+)*\/(?:meta|sources|build)\.json$/;
+/** A file of an own design's folder, by the design's name: its title, its sources or its build. */
+const DESIGN_FILE = /^design\/(sb-[a-z0-9]+(?:-[a-z0-9]+)*)\/(?:meta|sources|build)\.json$/;
 
 /**
- * What the theme's drafts put live, for the confirmation of a publication: the design the store shows, the own design, each part of the look,
- * and the templates and other files by their count.
- * @param design The design the drafts show and the own one, by the names the designer gives them; none: the storefront's default.
+ * What the theme's drafts put live, for the confirmation of a publication: the design the store shows, each own design changed, each part of
+ * the look, and the templates and other files by their count.
+ * @param design The design the drafts show, by the name the designer gives it, none: the storefront's default; and how it names an own
+ * design, none for one deleted.
  */
-export function themePublishLines(status: ThemeStatus | undefined, design: { shown?: string; own?: string }): ThemePublishLine[] {
+export function themePublishLines(
+  status: ThemeStatus | undefined,
+  design: { shown?: string; own?: (name: string) => string | undefined },
+): ThemePublishLine[] {
   const drafts = new Set(status?.drafts ?? []);
   const lines: ThemePublishLine[] = [];
   if (drafts.delete(DESIGN_CHOICE_FILE)) {
     lines.push(design.shown ? { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN", params: { name: design.shown } } : { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN_DEFAULT" });
   }
-  const designFiles = [...drafts].filter((x) => DESIGN_FILE.test(x));
-  designFiles.forEach((x) => drafts.delete(x));
-  if (designFiles.length) {
-    lines.push(design.own ? { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN", params: { name: design.own } } : { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN_DELETED" });
+  const changed = new Set<string>();
+  for (const file of [...drafts]) {
+    const name = DESIGN_FILE.exec(file)?.[1];
+    if (!name) continue;
+    drafts.delete(file);
+    changed.add(name);
   }
+  let deleted = false;
+  for (const name of changed) {
+    const label = design.own?.(name);
+    if (label) lines.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN", params: { name: label } });
+    else deleted = true;
+  }
+  if (deleted) lines.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN_DELETED" });
   for (const part of THEME_PARTS) {
     // the parts' paths are the theme's, as "<theme>/config/palette.json"; the drafts' are in it
     if (drafts.delete(THEME_FILES[part]("").slice(1))) lines.push({ key: PART_LABELS[part] });

@@ -8,6 +8,8 @@ import type { ThemeStyles } from "./themeStyles";
 
 /** How long the preview has to answer a scene's request. */
 export const SCENE_ANSWER_MS = 10_000;
+/** How many scenes are drawn at once: each one's document carries the storefront's whole CSS. */
+export const SCENES_AT_ONCE = 2;
 
 /**
  * - connecting: the preview is not connected yet.
@@ -42,6 +44,8 @@ export function useDesignScenes(options: DesignScenesOptions) {
   const looks = new Map<string, (look: SceneLook | undefined) => void>();
   let kitAsked: string | undefined;
   let next = 0;
+  let drawing = 0;
+  const queued: (() => void)[] = [];
 
   const kitIsCurrent = () => !!kit.value && kit.value.builtWith === (options.frontendVersion() ?? kit.value.builtWith);
 
@@ -108,8 +112,21 @@ export function useDesignScenes(options: DesignScenesOptions) {
     return { files, css };
   }
 
-  /** The design's scene as of now; the server's and the preview's failures reject. */
+  /** The design's scene as of now, drawn once fewer than SCENES_AT_ONCE are; the server's and the preview's failures reject. */
   async function scene(design: string): Promise<DesignScene> {
+    if (drawing < SCENES_AT_ONCE) drawing++;
+    // the one that finishes hands its turn on
+    else await new Promise<void>((resolve) => queued.push(resolve));
+    try {
+      return await draw(design);
+    } finally {
+      const turn = queued.shift();
+      if (turn) turn();
+      else drawing--;
+    }
+  }
+
+  async function draw(design: string): Promise<DesignScene> {
     const storeId = options.storeId();
     const draws = options.draws();
     if (draws === undefined) return { unavailable: "connecting" };

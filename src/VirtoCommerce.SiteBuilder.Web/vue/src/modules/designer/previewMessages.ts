@@ -69,6 +69,8 @@ export interface SceneKit {
   html: string;
   /** The storefront's style sheets but its theme's and its designs'. */
   css: string;
+  /** The addresses of its style sheets of other origins, whose rules the preview cannot read: the scene links them. */
+  cssHrefs: string[];
   /** Each built-in design's CSS by its name. */
   designs: Record<string, string>;
 }
@@ -292,9 +294,19 @@ function parseThemeBuilt(data: unknown): PreviewEvent | undefined {
 const isTextRecord = (value: unknown): value is Record<string, string> => isRecord(value) && Object.values(value).every((x) => typeof x === "string");
 
 function parseSceneKit(data: unknown): PreviewEvent | undefined {
-  if (!isRecord(data) || typeof data.builtWith !== "string" || typeof data.html !== "string" || typeof data.css !== "string" || !isTextRecord(data.designs))
+  if (
+    !isRecord(data) ||
+    typeof data.builtWith !== "string" ||
+    typeof data.html !== "string" ||
+    typeof data.css !== "string" ||
+    !isTextRecord(data.designs) ||
+    (data.cssHrefs !== undefined && !isTextList(data.cssHrefs))
+  )
     return undefined;
-  return { type: "sceneKit", kit: { builtWith: data.builtWith, html: data.html, css: data.css, designs: { ...data.designs } } };
+  return {
+    type: "sceneKit",
+    kit: { builtWith: data.builtWith, html: data.html, css: data.css, cssHrefs: [...(data.cssHrefs ?? [])], designs: { ...data.designs } },
+  };
 }
 
 function parseSceneLook(data: unknown): PreviewEvent | undefined {

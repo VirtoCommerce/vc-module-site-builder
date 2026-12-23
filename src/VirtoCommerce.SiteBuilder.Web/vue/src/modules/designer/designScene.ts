@@ -56,8 +56,9 @@ export function sceneDocument({ kit, design, designCss, look, base, dark }: Scen
     "<head>",
     '<meta charset="utf-8">',
     base && isWebUrl(base) ? `<base href="${attribute(base)}">` : "",
-    // The document has the platform page's cross-origin embedder policy: a style sheet of another origin loads over CORS.
-    ...look.fonts.filter(isWebUrl).map((href) => `<link rel="stylesheet" crossorigin="anonymous" href="${attribute(href)}">`),
+    // The document has the platform page's cross-origin embedder policy: a style sheet of another origin loads over CORS; one that fails
+    // leaves the scene in fallback fonts.
+    ...[...kit.cssHrefs, ...look.fonts].filter(isWebUrl).map((href) => `<link rel="stylesheet" crossorigin="anonymous" href="${attribute(href)}">`),
     styleElement(kit.css),
     styleElement(css),
     styleElement(look.css),

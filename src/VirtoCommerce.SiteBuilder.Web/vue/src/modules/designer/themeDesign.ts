@@ -57,6 +57,8 @@ export interface ThemeDesignSummary {
   isLive: boolean;
   /** Its CSS is missing or older than its sources. */
   stale: boolean;
+  /** What its CSS is built from, which a write of it is checked against. */
+  sourcesHash: string;
   status: "new" | "changed" | "published" | "deleted";
 }
 
@@ -113,12 +115,6 @@ export const designSourcesHash = (files: Record<string, string>): Promise<string
       .join(""),
   );
 
-/** The built-in design the store shows by the drafts, for the preview's draft theme; undefined for the own design or the default. */
-export function builtInDesign(design: ThemeDesign | undefined): string | undefined {
-  const name = effectiveDesign(design);
-  return name && !isOwnDesign(name) ? name : undefined;
-}
-
 /** How the designer names a design: the own one by the name the owner gave it, a built-in one by its name, as "Soft". */
 export function designLabel(name: string, design?: ThemeDesign): string {
   if (isOwnDesign(name)) return name === design?.theme && design.title ? design.title : name;
@@ -173,6 +169,7 @@ function parseThemeDesignSummary(value: unknown): ThemeDesignSummary | undefined
     hasDraft: value.hasDraft === true,
     isLive: value.isLive === true,
     stale: value.stale === true,
+    sourcesHash: typeof value.sourcesHash === "string" ? value.sourcesHash : "",
     status,
   };
 }
