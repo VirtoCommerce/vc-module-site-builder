@@ -451,6 +451,15 @@ public class ThemeDesignService(
         });
     }
 
+    public virtual async Task<string> GetDesignCssAsync(string storeId, string theme, CancellationToken cancellationToken = default)
+    {
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
+        var designs = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+        var design = theme == null ? designs.Default : designs.Find(theme);
+
+        return design is { HasDesign: true } ? design.Css : null;
+    }
+
     public virtual async Task<string> GetPublishedCssAsync(string storeId, string cssHash, CancellationToken cancellationToken = default)
     {
         if (!ThemeDesignFiles.IsCssStoreId(storeId) || !ThemeDesignFiles.IsHash(cssHash) || await storeService.GetNoCloneAsync(storeId) == null)

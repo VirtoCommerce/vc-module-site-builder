@@ -576,7 +576,9 @@
           "RESET_LOOK": "Revenir à l'apparence publiée",
           "CONFIRM_RESET_LOOK": "Ramener les couleurs, polices et styles du design « {name} » à leur version publiée ? Leurs modifications enregistrées et non enregistrées sont abandonnées.",
           "LOOK_CONFLICT": "Le design a été modifié ailleurs, par exemple par un agent IA, vos couleurs, polices et styles n'ont donc pas été enregistrés. Ils sont conservés sur le design actuel : enregistrez à nouveau pour les appliquer par-dessus cette modification, ou abandonnez-les.",
-          "LOOK_SAVE_FAILED": "Les couleurs, polices et styles du design n'ont pas été enregistrés."
+          "LOOK_SAVE_FAILED": "Les couleurs, polices et styles du design n'ont pas été enregistrés.",
+          "SCENE_UNAVAILABLE": "Pas d'aperçu : la vitrine prévisualisée ne dessine pas ce design.",
+          "SCENE_NOT_BUILT": "L'aperçu s'affiche une fois le CSS du design généré."
         },
         "SCOPE": "Ces réglages concernent toute la boutique : chaque page les affiche, pas seulement celle-ci.",
         "SCOPE_SHARED": "Partagé par les designs intégrés : {names}.",

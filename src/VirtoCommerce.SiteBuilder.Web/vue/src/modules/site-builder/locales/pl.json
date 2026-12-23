@@ -576,7 +576,9 @@
           "RESET_LOOK": "Przywróć opublikowany wygląd",
           "CONFIRM_RESET_LOOK": "Przywrócić kolory, czcionki i style projektu „{name}” do opublikowanej wersji? Ich zapisane i niezapisane zmiany zostaną odrzucone.",
           "LOOK_CONFLICT": "Projekt zmieniono gdzie indziej, na przykład agent AI, więc twoje kolory, czcionki i style nie zostały zapisane. Zostają nałożone na obecny projekt: zapisz ponownie, aby nadpisać tamtą zmianę, albo je odrzuć.",
-          "LOOK_SAVE_FAILED": "Kolory, czcionki i style projektu nie zostały zapisane."
+          "LOOK_SAVE_FAILED": "Kolory, czcionki i style projektu nie zostały zapisane.",
+          "SCENE_UNAVAILABLE": "Brak podglądu: podglądany sklep nie rysuje tego projektu.",
+          "SCENE_NOT_BUILT": "Podgląd pojawi się po zbudowaniu CSS projektu."
         },
         "SCOPE": "Te ustawienia dotyczą całego sklepu: pokazuje je każda strona, nie tylko ta.",
         "SCOPE_SHARED": "Wspólne dla wbudowanych projektów: {names}.",

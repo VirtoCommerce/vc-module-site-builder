@@ -70,7 +70,7 @@ export interface ThemeDesignList {
 }
 
 export const themeDesignUrl = (
-  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "design/reset" | "designs",
+  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "design/reset" | "design/css" | "designs",
   storeId: string,
   query: Record<string, string> = {},
 ) => `/api/site-builder/theme/${part}?${new URLSearchParams({ storeId, ...query })}`;

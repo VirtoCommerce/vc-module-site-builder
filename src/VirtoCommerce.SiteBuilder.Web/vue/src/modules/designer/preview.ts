@@ -7,6 +7,8 @@ import {
   type DesignerMessage,
   type Loaded,
   type Resolved,
+  type SceneKit,
+  type SceneLook,
   type TextEdit,
   type ThemeBuilt,
 } from "./previewMessages";
@@ -24,6 +26,8 @@ export interface PreviewChannelOptions {
   onResolved?: (resolved: Resolved) => void;
   onAuthRenew?: (userId: string) => void;
   onThemeBuilt?: (built: ThemeBuilt) => void;
+  onSceneKit?: (kit: SceneKit) => void;
+  onSceneLook?: (look: SceneLook) => void;
 }
 
 /**
@@ -89,6 +93,8 @@ export function createPreviewChannel(options: PreviewChannelOptions) {
       if (can("inline-edit")) options.onEdit?.(edit);
     } else if (event.type === "authRenew") options.onAuthRenew?.(event.userId);
     else if (event.type === "themeBuilt") options.onThemeBuilt?.(event.built);
+    else if (event.type === "sceneKit") options.onSceneKit?.(event.kit);
+    else if (event.type === "sceneLook") options.onSceneLook?.(event.look);
     else options.onResolved?.(event.resolved);
   }
 

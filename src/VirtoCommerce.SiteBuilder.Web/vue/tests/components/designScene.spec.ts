@@ -1,0 +1,165 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { effectScope, nextTick, ref } from "vue";
+import { sceneDocument, sceneLookFiles, sceneMarkup } from "../../src/modules/designer/designScene";
+import { parsePreviewMessage, type DesignerMessage, type SceneKit } from "../../src/modules/designer/previewMessages";
+import { useDesignScenes } from "../../src/modules/designer/useDesignScenes";
+
+const KIT: SceneKit = {
+  builtWith: "2.40.0",
+  html: '<header class="vc-header">Shop</header><div class="vc-product-card"><button class="vc-button">Add</button></div>',
+  css: ".vc-button { color: var(--color-primary-500); }",
+  designs: { soft: 'html[data-design="soft"] .vc-button { border-radius: 99px; }' },
+};
+afterEach(() => vi.restoreAllMocks());
+
+const LOOK = { id: "scene-1", css: ":root { --color-primary-500: #f00; }", fonts: ["https://fonts.googleapis.com/css2?family=Inter"] };
+
+describe("the scene's document", () => {
+  it("styles the kit's markup with the storefront's CSS, the built-in design's and its look, in that order", () => {
+    const doc = sceneDocument({ kit: KIT, design: "soft", look: LOOK, base: "https://shop.example/" });
+
+    expect(doc).toContain('<html lang="en" data-design="soft">');
+    expect(doc).toContain('<base href="https://shop.example/">');
+    expect(doc).toContain('<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Inter">');
+    const at = (text: string) => doc.indexOf(text);
+    expect(at(KIT.css)).toBeGreaterThan(0);
+    expect(at(KIT.designs.soft)).toBeGreaterThan(at(KIT.css));
+    expect(at(LOOK.css)).toBeGreaterThan(at(KIT.designs.soft));
+    expect(doc).toContain('<button class="vc-button">Add</button>');
+  });
+
+  it("takes an own design's CSS as built, not a built-in one's, and marks the dark scheme", () => {
+    const doc = sceneDocument({ kit: KIT, design: "sb-acme", designCss: 'html[data-design="sb-acme"] .vc-button { color: teal; }', look: LOOK, dark: true });
+
+    expect(doc).toContain('<html lang="en" data-design="sb-acme" class="dark">');
+    expect(doc).toContain("color: teal");
+    expect(doc).not.toContain("border-radius: 99px");
+    expect(doc).not.toContain("<base");
+  });
+
+  it("keeps a style sheet from closing its element", () => {
+    const doc = sceneDocument({ kit: { ...KIT, css: ".a{}</style><script>alert(1)</script>" }, design: "classic", look: LOOK });
+
+    expect(doc).not.toContain("</style><script>");
+    expect(new DOMParser().parseFromString(doc, "text/html").querySelectorAll("script")).toHaveLength(0);
+  });
+
+  it("drops from the kit's markup what could run or navigate, and links that are not web addresses", () => {
+    const markup = sceneMarkup(
+      '<a href="javascript:alert(1)" onclick="x()">a</a><img src="data:image/png;base64,AA" onerror="x()"><script>x()</script><iframe src="https://e.example"></iframe><meta http-equiv="refresh" content="0">',
+    );
+
+    expect(markup).toBe('<a>a</a><img src="data:image/png;base64,AA">');
+    expect(sceneDocument({ kit: KIT, design: "soft", look: { ...LOOK, fonts: ["javascript:x()"] }, base: "javascript:x()" })).not.toContain("javascript:");
+  });
+
+  it("sends of an own design's folder only the files of its look", () => {
+    const files = {
+      "assets/presets/sb-acme.json": "{}",
+      "assets/presets/sb-acme.dark.json": "{}",
+      "designs/sb-acme/styles.json": "{}",
+      "designs/sb-acme/design.json": '{"fonts":[]}',
+      "designs/sb-acme/index.scss": "",
+      "designs/sb-acme/_tokens.scss": "",
+    };
+
+    expect(Object.keys(sceneLookFiles("sb-acme", files)).sort()).toEqual([
+      "assets/presets/sb-acme.dark.json",
+      "assets/presets/sb-acme.json",
+      "designs/sb-acme/design.json",
+      "designs/sb-acme/styles.json",
+    ]);
+  });
+});
+
+describe("the preview's scene messages", () => {
+  it("reads the kit and a look, and drops a malformed one", () => {
+    expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: KIT })).toEqual({ type: "sceneKit", kit: KIT });
+    expect(parsePreviewMessage({ source: "preview", type: "sceneLook", data: { id: "scene-1", css: "" } })).toEqual({
+      type: "sceneLook",
+      look: { id: "scene-1", css: "", fonts: [] },
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: { ...KIT, designs: { soft: 1 } } })).toBeUndefined();
+  });
+});
+
+describe("the scenes", () => {
+  function setup() {
+    const sent: DesignerMessage[] = [];
+    const draws = ref(false);
+    const scope = effectScope();
+    const scenes = scope.run(() =>
+      useDesignScenes({
+        storeId: () => "store",
+        draws: () => draws.value,
+        frontendVersion: () => "2.40.0",
+        send: (message) => sent.push(message),
+        storeLook: () => ({ palette: { light: { color_primary_500: "#f00" } }, styles: null }),
+        storefrontUrl: () => "https://shop.example/",
+      }),
+    )!;
+    return { sent, draws, scenes, scope };
+  }
+
+  it("asks for the kit once the preview draws scenes, and not again from a reloaded preview of the same storefront", async () => {
+    const { sent, draws, scenes, scope } = setup();
+    expect(sent).toEqual([]);
+
+    draws.value = true;
+    await nextTick();
+    scenes.onKit(KIT);
+    draws.value = false;
+    await nextTick();
+    draws.value = true;
+    await nextTick();
+
+    expect(sent).toEqual([{ type: "sceneKit" }]);
+    scope.stop();
+  });
+
+  it("draws a built-in design with the store's palette and styles, as the preview answers", async () => {
+    const { sent, draws, scenes, scope } = setup();
+    draws.value = true;
+    await nextTick();
+    scenes.onKit(KIT);
+
+    const drawn = scenes.scene("soft");
+    await nextTick();
+    const request = sent.find((x) => x.type === "sceneLook");
+    expect(request).toEqual({ type: "sceneLook", id: expect.any(String), design: "soft", palette: { light: { color_primary_500: "#f00" } }, styles: null });
+    scenes.onLook({ ...LOOK, id: request?.type === "sceneLook" ? request.id : "" });
+
+    const scene = await drawn;
+    expect("srcdoc" in scene && scene.srcdoc).toContain(KIT.designs.soft);
+    scope.stop();
+  });
+
+  it("draws nothing while the preview draws no scenes, and waits while it is not connected", async () => {
+    const { scenes, scope } = setup();
+    expect(await scenes.scene("soft")).toEqual({ unavailable: "unsupported" });
+    scope.stop();
+
+    const waiting = effectScope();
+    const connecting = waiting.run(() =>
+      useDesignScenes({
+        storeId: () => "store",
+        draws: () => undefined,
+        frontendVersion: () => undefined,
+        send: () => undefined,
+        storeLook: () => ({ palette: null, styles: null }),
+        storefrontUrl: () => undefined,
+      }),
+    )!;
+    expect(await connecting.scene("soft")).toEqual({ unavailable: "connecting" });
+    waiting.stop();
+  });
+
+  it("draws a scene again when the store's look, the scheme or the preview's support changes", () => {
+    const { scenes, scope } = setup();
+
+    expect(scenes.revision("soft")).toBe(JSON.stringify([{ palette: { light: { color_primary_500: "#f00" } }, styles: null }, false, false]));
+    expect(scenes.revision("sb-acme")).toBe(JSON.stringify(["", false, false]));
+    scope.stop();
+  });
+});

@@ -31,6 +31,13 @@ public interface IThemeDesignService
     /// <summary>A CSS file a publication of the store put live, by the hash of its content; null when there is none.</summary>
     Task<string> GetPublishedCssAsync(string storeId, string cssHash, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The CSS last built of an own design, its draft over the live one, for the designer to show the design in a small scene; <c>null</c> when
+    /// the theme has no such design or it was never built. It may be older than the design's sources.
+    /// </summary>
+    /// <param name="theme">The own design, as "sb-acme"; null for the one the store shows, or the only one.</param>
+    Task<string> GetDesignCssAsync(string storeId, string theme, CancellationToken cancellationToken = default);
+
     /// <summary>Under the store's theme lock, saves the design the store shows as a draft.</summary>
     /// <exception cref="ThemeValidationException">The storefront has no such built-in design, or the theme no such own design.</exception>
     Task<ThemeDesignSources> SaveChoiceAsync(string storeId, ThemeDesignChoiceSaveRequest request, CancellationToken cancellationToken = default);

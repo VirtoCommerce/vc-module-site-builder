@@ -5,23 +5,33 @@
       class="pd-design-choice__options"
       :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.CHOICE')"
     >
-      <button
+      <div
         v-for="option in options"
         :key="option.name"
-        type="button"
-        role="radio"
-        class="pd-design-choice__option"
-        :class="{ 'pd-design-choice__option--on': option.name === shown }"
-        :aria-checked="option.name === shown"
-        :disabled="!design.maySave || design.acting.value"
-        :data-design-option="option.name"
-        @click="choose(option.name)"
+        class="pd-design-choice__card"
       >
-        <span class="pd-design-choice__name">{{ option.label }}</span>
-        <span class="pd-design-choice__kind">
-          {{ $t(option.own ? "SITE_BUILDER.DESIGNER.THEME.DESIGN.OWN" : "SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT_IN") }}
-        </span>
-      </button>
+        <DesignScene
+          v-if="scenes"
+          :design="option.name"
+          :scene="scenes.scene"
+          :revision="scenes.revision(option.name)"
+        />
+        <button
+          type="button"
+          role="radio"
+          class="pd-design-choice__option"
+          :class="{ 'pd-design-choice__option--on': option.name === shown }"
+          :aria-checked="option.name === shown"
+          :disabled="!design.maySave || design.acting.value"
+          :data-design-option="option.name"
+          @click="choose(option.name)"
+        >
+          <span class="pd-design-choice__name">{{ option.label }}</span>
+          <span class="pd-design-choice__kind">
+            {{ $t(option.own ? "SITE_BUILDER.DESIGNER.THEME.DESIGN.OWN" : "SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT_IN") }}
+          </span>
+        </button>
+      </div>
     </div>
     <VcHint
       v-if="current && !shown"
@@ -125,11 +135,15 @@ import { useI18n } from "vue-i18n";
 import { usePopup } from "@vc-shell/framework";
 import { VcButton, VcHint, VcInput, VcSelect } from "@vc-shell/framework/ui";
 import { designLabel, effectiveDesign, isOwnDesign } from "../themeDesign";
+import DesignScene from "./DesignScene.vue";
 import type { ThemeDesignState } from "../useThemeDesign";
+import type { DesignScenes } from "../useDesignScenes";
 
 const props = defineProps<{
   /** The theme's design, whose storefront offers built-in designs to choose from. */
   design: ThemeDesignState;
+  /** Draws each design's small scene; without it the designs show by name only. */
+  scenes?: DesignScenes;
 }>();
 
 // as the server's limit of a design's name
@@ -188,6 +202,12 @@ async function remove() {
   gap: 12px;
 
   &__options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__card {
     display: flex;
     flex-direction: column;
     gap: 4px;

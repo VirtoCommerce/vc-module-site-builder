@@ -576,7 +576,9 @@
           "RESET_LOOK": "Zum veröffentlichten Aussehen zurück",
           "CONFIRM_RESET_LOOK": "Farben, Schriften und Stile des Designs „{name}“ auf den veröffentlichten Stand zurücksetzen? Ihre gespeicherten und nicht gespeicherten Änderungen werden verworfen.",
           "LOOK_CONFLICT": "Das Design wurde an anderer Stelle geändert, etwa von einem KI-Agenten, daher wurden Ihre Farben, Schriften und Stile nicht gespeichert. Sie bleiben über dem aktuellen Design erhalten: Speichern Sie erneut, um sie über diese Änderung zu legen, oder verwerfen Sie sie.",
-          "LOOK_SAVE_FAILED": "Farben, Schriften und Stile des Designs wurden nicht gespeichert."
+          "LOOK_SAVE_FAILED": "Farben, Schriften und Stile des Designs wurden nicht gespeichert.",
+          "SCENE_UNAVAILABLE": "Keine Vorschau: Die angezeigte Storefront zeichnet dieses Design nicht.",
+          "SCENE_NOT_BUILT": "Die Vorschau erscheint, sobald das CSS des Designs erstellt ist."
         },
         "SCOPE": "Diese Einstellungen gelten für den ganzen Shop: Jede Seite zeigt sie, nicht nur diese.",
         "SCOPE_SHARED": "Gemeinsam für die integrierten Designs: {names}.",

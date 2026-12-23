@@ -576,7 +576,9 @@
           "RESET_LOOK": "Tilbake til publisert utseende",
           "CONFIRM_RESET_LOOK": "Sette farger, skrifter og stiler for designet «{name}» tilbake til slik de ble publisert? Lagrede og ulagrede endringer i dem forkastes.",
           "LOOK_CONFLICT": "Designet ble endret et annet sted, for eksempel av en KI-agent, så fargene, skriftene og stilene dine ble ikke lagret. De beholdes over designet slik det er nå: lagre igjen for å legge dem over den endringen, eller forkast dem.",
-          "LOOK_SAVE_FAILED": "Designets farger, skrifter og stiler ble ikke lagret."
+          "LOOK_SAVE_FAILED": "Designets farger, skrifter og stiler ble ikke lagret.",
+          "SCENE_UNAVAILABLE": "Ingen forhåndsvisning: butikkfronten som forhåndsvises, tegner ikke dette designet.",
+          "SCENE_NOT_BUILT": "Forhåndsvisningen vises når designets CSS er bygget."
         },
         "SCOPE": "Disse innstillingene gjelder hele butikken: alle sider viser dem, ikke bare denne.",
         "SCOPE_SHARED": "Felles for de innebygde designene: {names}.",

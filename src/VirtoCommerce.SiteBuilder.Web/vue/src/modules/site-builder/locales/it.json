@@ -576,7 +576,9 @@
           "RESET_LOOK": "Torna all'aspetto pubblicato",
           "CONFIRM_RESET_LOOK": "Riportare colori, caratteri e stili del design \"{name}\" a come sono stati pubblicati? Le loro modifiche salvate e non salvate vengono scartate.",
           "LOOK_CONFLICT": "Il design è stato modificato altrove, ad esempio da un agente IA, quindi i tuoi colori, caratteri e stili non sono stati salvati. Restano sopra il design attuale: salva di nuovo per applicarli sopra quella modifica, oppure scartali.",
-          "LOOK_SAVE_FAILED": "Colori, caratteri e stili del design non sono stati salvati."
+          "LOOK_SAVE_FAILED": "Colori, caratteri e stili del design non sono stati salvati.",
+          "SCENE_UNAVAILABLE": "Nessuna anteprima: lo storefront in anteprima non disegna questo design.",
+          "SCENE_NOT_BUILT": "L'anteprima appare quando il CSS del design è compilato."
         },
         "SCOPE": "Queste impostazioni valgono per tutto il negozio: ogni pagina le mostra, non solo questa.",
         "SCOPE_SHARED": "Condiviso dai design integrati: {names}.",

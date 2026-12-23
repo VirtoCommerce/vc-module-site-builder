@@ -277,6 +277,34 @@ public class ThemeDesignController(
     }
 
     /// <summary>
+    /// The CSS last built of an own design, its draft over the live one, for the designer's small scene of it. Answers 404 when the theme has no such
+    /// design or it was never built.
+    /// </summary>
+    [HttpGet("theme/design/css")]
+    [Authorize(ModuleConstants.Security.Permissions.Theme)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> GetDesignCss([FromQuery] string storeId, [FromQuery] string theme = null, CancellationToken cancellationToken = default)
+    {
+        if (await CheckRequestAsync(storeId, write: false, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        var css = await themeDesignService.GetDesignCssAsync(storeId, GetTheme(theme), cancellationToken);
+        if (css == null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.XContentTypeOptions = "nosniff";
+
+        return Content(css, CssContentType);
+    }
+
+    /// <summary>
     /// Anonymous: the storefront loads a published theme's CSS as a style sheet, and a publication's snapshot, which names it, is public too. Only
     /// a file a publication wrote is served, by the hash of its content, so a draft never is.
     /// </summary>

@@ -9,7 +9,7 @@ import { readStyleTokens, type StyleTokens, type ThemeStyles } from "./themeStyl
 
 export const PREVIEW_PROTOCOL = 2;
 
-export type Capability = "templates" | "layouts" | "groups" | "inline-edit" | "color-scheme" | "inspector";
+export type Capability = "templates" | "layouts" | "groups" | "inline-edit" | "color-scheme" | "inspector" | "design-scene";
 
 export interface ConditionDescriptor {
   name: string;
@@ -59,6 +59,37 @@ export interface ThemeBuilt {
   /** Style rules of the storefront's own designs that the CSS breaks: shown, never a reason not to save it. */
   hints: ThemeViolation[];
   error?: string;
+}
+
+/** What every design's small scene is made of, as the storefront renders and styles itself. */
+export interface SceneKit {
+  /** The storefront's version, as a build's `builtWith`. */
+  builtWith: string;
+  /** The scene's markup, rendered by the storefront's own components. */
+  html: string;
+  /** The storefront's style sheets but its theme's and its designs'. */
+  css: string;
+  /** Each built-in design's CSS by its name. */
+  designs: Record<string, string>;
+}
+
+/** A design's colors, fonts and basic styles as the storefront writes them over its own preset. */
+export interface SceneLook {
+  id: string;
+  css: string;
+  /** The style sheets of its fonts. */
+  fonts: string[];
+}
+
+/** Asks for a design's look: a built-in one's with the store's palette and styles, an own one's from its folder. */
+export interface SceneLookMessage {
+  type: "sceneLook";
+  id: string;
+  design: string;
+  palette?: Palette | null;
+  styles?: ThemeStyles | null;
+  /** An own design's folder, whose presets, styles and fonts it reads. */
+  files?: Record<string, string>;
 }
 
 export interface Handshake {
@@ -137,7 +168,9 @@ export type DesignerMessage =
   | DraftMessage
   | RenderMessage
   | { type: "hover"; sectionId: string | null }
-  | ThemeSourcesMessage;
+  | ThemeSourcesMessage
+  | { type: "sceneKit" }
+  | SceneLookMessage;
 
 export interface TemplateChoice {
   template: string;
@@ -172,7 +205,9 @@ export type PreviewEvent =
   | ({ type: "edit" } & TextEdit)
   | { type: "resolved"; resolved: Resolved }
   | { type: "authRenew"; userId: string }
-  | { type: "themeBuilt"; built: ThemeBuilt };
+  | { type: "themeBuilt"; built: ThemeBuilt }
+  | { type: "sceneKit"; kit: SceneKit }
+  | { type: "sceneLook"; look: SceneLook };
 
 const isSchemas = (data: unknown): data is Schemas & Record<string, unknown> =>
   isRecord(data) && SCHEMA_KINDS.every((kind) => isRecord(data[kind])) && (data.templates === undefined || isRecord(data.templates));
@@ -254,6 +289,19 @@ function parseThemeBuilt(data: unknown): PreviewEvent | undefined {
   return { type: "themeBuilt", built };
 }
 
+const isTextRecord = (value: unknown): value is Record<string, string> => isRecord(value) && Object.values(value).every((x) => typeof x === "string");
+
+function parseSceneKit(data: unknown): PreviewEvent | undefined {
+  if (!isRecord(data) || typeof data.builtWith !== "string" || typeof data.html !== "string" || typeof data.css !== "string" || !isTextRecord(data.designs))
+    return undefined;
+  return { type: "sceneKit", kit: { builtWith: data.builtWith, html: data.html, css: data.css, designs: { ...data.designs } } };
+}
+
+function parseSceneLook(data: unknown): PreviewEvent | undefined {
+  if (!isRecord(data) || !isText(data.id) || typeof data.css !== "string" || (data.fonts !== undefined && !isTextList(data.fonts))) return undefined;
+  return { type: "sceneLook", look: { id: data.id, css: data.css, fonts: data.fonts ?? [] } };
+}
+
 function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
   switch (type) {
     case "loaded": {
@@ -274,6 +322,10 @@ function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
       return isRecord(data) && isText(data.userId) ? { type, userId: data.userId } : undefined;
     case "themeBuilt":
       return parseThemeBuilt(data);
+    case "sceneKit":
+      return parseSceneKit(data);
+    case "sceneLook":
+      return parseSceneLook(data);
     default:
       return undefined;
   }

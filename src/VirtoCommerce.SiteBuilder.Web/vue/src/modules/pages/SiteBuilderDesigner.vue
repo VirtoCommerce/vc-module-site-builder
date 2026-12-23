@@ -88,6 +88,7 @@
           :overridden="whiteLabeled"
           :design="previewing ? undefined : themeDesign"
           :preview-connected="bridge.connected.value"
+          :scenes="scenes"
           @reset-design-look="resetDesignLook"
         />
         <SharedPanel
@@ -772,6 +773,8 @@ import { useSharedComponentDesigner } from "../site-builder/composables/usePageD
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
 import { useThemeDesign } from "../designer/useThemeDesign";
+import { useDesignScenes } from "../designer/useDesignScenes";
+import { sceneLookFiles } from "../designer/designScene";
 import { builtInDesign, catalogDesigns, designLabel, shownOwnDesign } from "../designer/themeDesign";
 import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
@@ -1083,6 +1086,8 @@ const bridge = usePreviewBridge({
   onThemeBuilt: (built) => {
     if (!versionView) themeDesign.onBuilt(built);
   },
+  onSceneKit: (kit) => scenes.onKit(kit),
+  onSceneLook: (answer) => scenes.onLook(answer),
   onEdit: ({ itemId, path, value, cultureName: language }) => {
     // A version shown is look-only: what is typed there is not the page's.
     if (versionView) return;
@@ -1093,6 +1098,26 @@ const bridge = usePreviewBridge({
     selectedInPreview = true;
     designer.selection.value = target;
   },
+});
+
+// The open own design's scene shows its look as edited; its CSS is the one last saved.
+const openDesignFolder = (theme: string) => {
+  const open = themeDesign.design.value;
+  return open?.theme === theme ? (look.designPreview.value ?? open.files) : undefined;
+};
+const scenes = useDesignScenes({
+  storeId: () => designer.storeId.value,
+  draws: () => (bridge.connected.value ? !!bridge.loaded.value?.capabilities.includes("design-scene") : undefined),
+  frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
+  send: (message) => bridge.send(message),
+  storeLook: () => ({ palette: look.draft.value?.palette ?? null, styles: look.draft.value?.styles ?? null }),
+  openFolder: openDesignFolder,
+  ownRevision: (theme) => {
+    const folder = openDesignFolder(theme);
+    return folder && JSON.stringify([themeDesign.design.value?.build?.sourcesHash ?? "", sceneLookFiles(theme, folder)]);
+  },
+  storefrontUrl: () => storefront.value?.url,
+  dark: () => colorScheme.value === "dark",
 });
 
 function designerSchemas(storefrontCatalog: Schemas): Schemas {

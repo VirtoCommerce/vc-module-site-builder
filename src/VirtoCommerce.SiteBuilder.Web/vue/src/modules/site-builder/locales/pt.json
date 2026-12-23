@@ -576,7 +576,9 @@
           "RESET_LOOK": "Voltar à aparência publicada",
           "CONFIRM_RESET_LOOK": "Voltar as cores, fontes e estilos do design \"{name}\" ao que foi publicado? As alterações salvas e não salvas deles são descartadas.",
           "LOOK_CONFLICT": "O design foi alterado em outro lugar, por exemplo por um agente de IA, então suas cores, fontes e estilos não foram salvos. Eles ficam sobre o design atual: salve de novo para aplicá-los sobre essa alteração ou descarte-os.",
-          "LOOK_SAVE_FAILED": "As cores, fontes e estilos do design não foram salvos."
+          "LOOK_SAVE_FAILED": "As cores, fontes e estilos do design não foram salvos.",
+          "SCENE_UNAVAILABLE": "Sem pré-visualização: a loja pré-visualizada não desenha este design.",
+          "SCENE_NOT_BUILT": "A pré-visualização aparece quando o CSS do design é gerado."
         },
         "SCOPE": "Estas definições são da loja inteira: todas as páginas as mostram, não só esta.",
         "SCOPE_SHARED": "Compartilhado pelos designs integrados: {names}.",

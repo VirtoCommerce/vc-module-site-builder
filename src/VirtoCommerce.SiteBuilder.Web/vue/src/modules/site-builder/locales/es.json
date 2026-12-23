@@ -576,7 +576,9 @@
           "RESET_LOOK": "Volver al aspecto publicado",
           "CONFIRM_RESET_LOOK": "¿Devolver los colores, las fuentes y los estilos del diseño «{name}» a como se publicaron? Se descartan sus cambios guardados y sin guardar.",
           "LOOK_CONFLICT": "El diseño cambió en otro lugar, por ejemplo por un agente de IA, así que tus colores, fuentes y estilos no se guardaron. Se mantienen sobre el diseño actual: guarda de nuevo para ponerlos sobre ese cambio o descártalos.",
-          "LOOK_SAVE_FAILED": "No se guardaron los colores, las fuentes y los estilos del diseño."
+          "LOOK_SAVE_FAILED": "No se guardaron los colores, las fuentes y los estilos del diseño.",
+          "SCENE_UNAVAILABLE": "Sin vista previa: la tienda previsualizada no dibuja este diseño.",
+          "SCENE_NOT_BUILT": "La vista previa aparece cuando se compila el CSS del diseño."
         },
         "SCOPE": "Estos ajustes son de toda la tienda: todas las páginas los muestran, no solo esta.",
         "SCOPE_SHARED": "Compartido por los diseños integrados: {names}.",

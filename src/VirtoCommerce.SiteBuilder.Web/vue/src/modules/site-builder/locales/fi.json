@@ -576,7 +576,9 @@
           "RESET_LOOK": "Palauta julkaistu ulkoasu",
           "CONFIRM_RESET_LOOK": "Palautetaanko mallin ”{name}” värit, fontit ja tyylit julkaistuiksi? Niiden tallennetut ja tallentamattomat muutokset hylätään.",
           "LOOK_CONFLICT": "Mallia muutettiin muualla, esimerkiksi tekoälyagentin toimesta, joten värejäsi, fonttejasi ja tyylejäsi ei tallennettu. Ne säilyvät nykyisen mallin päällä: tallenna uudelleen, niin ne korvaavat sen muutoksen, tai hylkää ne.",
-          "LOOK_SAVE_FAILED": "Mallin värejä, fontteja ja tyylejä ei tallennettu."
+          "LOOK_SAVE_FAILED": "Mallin värejä, fontteja ja tyylejä ei tallennettu.",
+          "SCENE_UNAVAILABLE": "Ei esikatselua: esikatseltu verkkokauppa ei piirrä tätä mallia.",
+          "SCENE_NOT_BUILT": "Esikatselu näkyy, kun mallin CSS on koottu."
         },
         "SCOPE": "Nämä asetukset koskevat koko kauppaa: jokainen sivu näyttää ne, ei vain tämä.",
         "SCOPE_SHARED": "Yhteinen sisäänrakennetuille malleille: {names}.",

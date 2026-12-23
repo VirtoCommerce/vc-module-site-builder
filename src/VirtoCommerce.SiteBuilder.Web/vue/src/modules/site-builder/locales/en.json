@@ -576,7 +576,9 @@
           "RESET_LOOK": "Back to the published look",
           "CONFIRM_RESET_LOOK": "Take the colors, fonts and styles of the design \"{name}\" back to how they were published? Their saved and unsaved changes are dropped.",
           "LOOK_CONFLICT": "The design changed elsewhere, for example by an AI agent, so your colors, fonts and styles weren't saved. They are kept over the design as it is now: save again to put them over that change, or discard them.",
-          "LOOK_SAVE_FAILED": "The design's colors, fonts and styles weren't saved."
+          "LOOK_SAVE_FAILED": "The design's colors, fonts and styles weren't saved.",
+          "SCENE_UNAVAILABLE": "No preview: the storefront previewed doesn't draw this design.",
+          "SCENE_NOT_BUILT": "The preview shows once the design's CSS is built."
         },
         "SCOPE": "These settings are the whole store's: every page shows them, not only this one.",
         "SCOPE_SHARED": "Shared by the built-in designs: {names}.",
