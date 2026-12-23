@@ -570,6 +570,7 @@
           "RESTORE": "恢复",
           "USE_FOR_STORE": "用于商店",
           "DUPLICATE": "复制",
+          "COPY_TITLE": "{title}（副本）",
           "RENAME": "重命名",
           "SAVE_NAME": "保存名称",
           "CANCEL": "取消",

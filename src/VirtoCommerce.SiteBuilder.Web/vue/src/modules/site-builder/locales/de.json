@@ -570,6 +570,7 @@
           "RESTORE": "Wiederherstellen",
           "USE_FOR_STORE": "Für den Shop verwenden",
           "DUPLICATE": "Duplizieren",
+          "COPY_TITLE": "{title} (Kopie)",
           "RENAME": "Umbenennen",
           "SAVE_NAME": "Namen speichern",
           "CANCEL": "Abbrechen",

@@ -570,6 +570,7 @@
           "RESTORE": "Återställ",
           "USE_FOR_STORE": "Använd för butiken",
           "DUPLICATE": "Duplicera",
+          "COPY_TITLE": "{title} (kopia)",
           "RENAME": "Byt namn",
           "SAVE_NAME": "Spara namn",
           "CANCEL": "Avbryt",

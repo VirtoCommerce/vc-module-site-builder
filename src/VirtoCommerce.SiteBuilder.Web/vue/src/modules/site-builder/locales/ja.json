@@ -570,6 +570,7 @@
           "RESTORE": "復元",
           "USE_FOR_STORE": "ストアで使用",
           "DUPLICATE": "複製",
+          "COPY_TITLE": "{title} (コピー)",
           "RENAME": "名前を変更",
           "SAVE_NAME": "名前を保存",
           "CANCEL": "キャンセル",

@@ -570,6 +570,7 @@
           "RESTORE": "استعادة",
           "USE_FOR_STORE": "استخدامه للمتجر",
           "DUPLICATE": "تكرار",
+          "COPY_TITLE": "{title} (نسخة)",
           "RENAME": "إعادة التسمية",
           "SAVE_NAME": "حفظ الاسم",
           "CANCEL": "إلغاء",

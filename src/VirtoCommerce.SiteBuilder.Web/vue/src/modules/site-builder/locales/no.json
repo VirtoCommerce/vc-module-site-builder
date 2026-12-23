@@ -570,6 +570,7 @@
           "RESTORE": "Gjenopprett",
           "USE_FOR_STORE": "Bruk for butikken",
           "DUPLICATE": "Dupliser",
+          "COPY_TITLE": "{title} (kopi)",
           "RENAME": "Gi nytt navn",
           "SAVE_NAME": "Lagre navn",
           "CANCEL": "Avbryt",

@@ -570,6 +570,7 @@
           "RESTORE": "Restaurar",
           "USE_FOR_STORE": "Usar na loja",
           "DUPLICATE": "Duplicar",
+          "COPY_TITLE": "{title} (cópia)",
           "RENAME": "Renomear",
           "SAVE_NAME": "Salvar nome",
           "CANCEL": "Cancelar",

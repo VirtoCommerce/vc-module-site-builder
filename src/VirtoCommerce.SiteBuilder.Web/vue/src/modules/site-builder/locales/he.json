@@ -570,6 +570,7 @@
           "RESTORE": "שחזור",
           "USE_FOR_STORE": "שימוש בחנות",
           "DUPLICATE": "שכפול",
+          "COPY_TITLE": "{title} (עותק)",
           "RENAME": "שינוי שם",
           "SAVE_NAME": "שמירת השם",
           "CANCEL": "ביטול",

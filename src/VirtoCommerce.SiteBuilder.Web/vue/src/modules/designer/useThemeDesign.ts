@@ -225,8 +225,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const choose = (name: string) => act((id) => saveThemeDesignChoice(id, name, options.catalogHash()));
   /** Creates an own design from the storefront's example of a built-in one and opens it; the store keeps the design it shows. */
   const create = (base: string, title: string) => act((id) => createThemeDesign(id, base, title, options.catalogHash(), true), true);
-  /** Copies an own design and opens the copy. */
-  const copy = (name: string) => act((id) => copyThemeDesign(id, name), true);
+  /** Copies an own design and opens the copy; without a title the server calls it after the design it copies. */
+  const copy = (name: string, title?: string) => act((id) => copyThemeDesign(id, name, title), true);
   const rename = (name: string, title: string) => act((id) => renameThemeDesign(id, name, title));
   const remove = (name: string) => act((id) => deleteThemeDesign(id, summary(name)?.sourcesHash ?? "", name));
   const restore = (name: string) => act((id) => restoreThemeDesign(id, name));

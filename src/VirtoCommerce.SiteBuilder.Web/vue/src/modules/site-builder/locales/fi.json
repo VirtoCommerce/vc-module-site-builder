@@ -570,6 +570,7 @@
           "RESTORE": "Palauta",
           "USE_FOR_STORE": "Käytä kaupassa",
           "DUPLICATE": "Monista",
+          "COPY_TITLE": "{title} (kopio)",
           "RENAME": "Nimeä uudelleen",
           "SAVE_NAME": "Tallenna nimi",
           "CANCEL": "Peruuta",

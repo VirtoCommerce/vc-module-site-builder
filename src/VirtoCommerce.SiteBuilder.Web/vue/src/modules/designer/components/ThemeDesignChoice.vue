@@ -209,6 +209,7 @@ const emit = defineEmits<{
 
 // as the server's limit of a design's name
 const TITLE_MAX_LENGTH = 60;
+const COPY_TITLE = "SITE_BUILDER.DESIGNER.THEME.DESIGN.COPY_TITLE";
 
 type Marker = "store" | "live" | "changes" | "deleted";
 const MARKERS: Record<Marker, string> = {
@@ -286,9 +287,15 @@ async function rename(name: string) {
   if (await props.design.rename(name, newTitle.value.trim())) renaming.value = undefined;
 }
 
+// the copy's title in the owner's language, the copied one's cut to leave room for the mark of a copy
+function copyTitle(title: string): string {
+  const room = TITLE_MAX_LENGTH - t(COPY_TITLE, { title: "" }).length;
+  return t(COPY_TITLE, { title: title.length > room ? title.slice(0, Math.max(room, 0)).trimEnd() : title });
+}
+
 async function act(action: OwnAction, card: Card) {
   if (action === "copy") {
-    await props.design.copy(card.name);
+    await props.design.copy(card.name, copyTitle(card.label));
   } else if (action === "rename") {
     renaming.value = card.name;
     newTitle.value = card.label;

@@ -570,6 +570,7 @@
           "RESTORE": "Restore",
           "USE_FOR_STORE": "Use for the store",
           "DUPLICATE": "Duplicate",
+          "COPY_TITLE": "{title} (copy)",
           "RENAME": "Rename",
           "SAVE_NAME": "Save name",
           "CANCEL": "Cancel",
