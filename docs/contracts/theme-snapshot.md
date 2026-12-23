@@ -709,9 +709,12 @@ not a built-in design; a publication then writes that base as the choice, or rem
   one of the theme's designs or is deleted, is refused with 400.
 - `POST theme/design` creates an own design from `examples[base]` of the catalog: its name is `sb-` and the slug of
   the title the owner gave it, which `meta.json` keeps with the base; the example's `sb-example` is renamed in every
-  path and every file where it stands as a whole name. It is chosen at once and has no CSS until the designer's
-  preview builds it. With `copyOf` instead of `base` it copies that own design under a new name, renamed the same way;
-  the title defaults to the copied one's with " (copy)", the choice stays, and the copy has no CSS until it is built.
+  path and every file where it stands as a whole name. It is chosen at once, unless `keepChoice: true` (the designer
+  opens it without choosing it), and has no CSS until the designer's preview builds it. With `copyOf` instead of `base`
+  it copies that own design under a new name, renamed the same way; the title defaults to the copied one's with
+  " (copy)", the choice stays, and the copy has no CSS until it is built. A kept choice that was the only design shown
+  with none chosen is written, so the store goes on showing it; with no own design and none chosen, the new one is
+  the only design and the store shows it.
   Each creation counts against the store's `SiteBuilder.Store.DesignLimit` (50 by default), deleted designs included
   until a publication removes them.
 - `PATCH theme/design` changes a design's title in the draft of its `meta.json`; its name stays, as its CSS is scoped
@@ -865,7 +868,7 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 | `GET api/site-builder/theme/design/css?storeId&theme` | `builder:theme` | `text/css`: the CSS last built of the own design, its draft over the live one, for the designer's small scene of it; it may be older than the sources; 404 without such a design or a build |
 | `GET api/site-builder/theme/css/{storeId}/{cssHash}.css` | anonymous | a published design's CSS ([In the snapshot](#in-the-snapshot)); 404 for any other |
 | `PUT api/site-builder/theme/design/choice?storeId`, `{ name, catalogHash }` as the body | `builder:update`, `builder:theme` | the same as `GET theme/sources`, after the save: the [choice](#choosing-a-design) is the draft; 400 `{ error, errors }` for a name the catalog (the current one without `catalogHash`) does not offer, or an own name that is not the theme's |
-| `POST api/site-builder/theme/design?storeId`, `{ base, title, catalogHash }` or `{ copyOf, title }` as the body | `builder:update`, `builder:theme` | the same, after the own design is created from the catalog's example of `base` and chosen, or copied from `copyOf` and not chosen; 400 when the base is not offered or has no example, `copyOf` is not an own design or is deleted, the title is empty or longer than 60 characters, or the store keeps as many designs as its limit |
+| `POST api/site-builder/theme/design?storeId`, `{ base, title, catalogHash, keepChoice? }` or `{ copyOf, title }` as the body | `builder:update`, `builder:theme` | the same, after the own design is created from the catalog's example of `base` and chosen (unless `keepChoice`), or copied from `copyOf` and not chosen; 400 when the base is not offered or has no example, `copyOf` is not an own design or is deleted, the title is empty or longer than 60 characters, or the store keeps as many designs as its limit |
 | `PATCH api/site-builder/theme/design?storeId&theme`, `{ theme, title }` as the body | `builder:update`, `builder:theme` | the same, after the design's title is the draft; 400 for an empty or long title, no such design, a deleted one, or a query and a body that name different designs |
 | `DELETE api/site-builder/theme/design?storeId&theme&baseHash` | `builder:update`, `builder:theme` | the same, after the design is deleted as drafts and kept to bring back; 400 without such a design; 409 when `baseHash` is not the hash of its sources |
 | `POST api/site-builder/theme/design/restore?storeId&theme` | `builder:update`, `builder:theme` | the same, after the deleted design is back as drafts; 400 when no design was deleted, or several and none is named |

@@ -20,4 +20,10 @@ public class ThemeDesignCreateRequest
 
     /// <summary>The catalog of the storefront previewed, which holds the example folders; null for the store's current one.</summary>
     public string CatalogHash { get; set; }
+
+    /// <summary>
+    /// True leaves the store showing the design it shows, as the designer opens a new design without choosing it; false, the default, has the
+    /// store show a design made from <see cref="Base"/>. A copy never changes the design the store shows.
+    /// </summary>
+    public bool KeepChoice { get; set; }
 }

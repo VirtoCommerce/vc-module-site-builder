@@ -493,6 +493,32 @@ public sealed class ThemeDesignStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAsync_KeepChoice_LeavesTheStoreShowingTheOnlyDesignItShowed()
+    {
+        await PutLiveDesignAsync();
+        await SaveCatalogAsync();
+        var service = CreateService();
+
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme spring", KeepChoice = true }, Ct);
+
+        Assert.Equal(("sb-acme-spring", Name), (created.Theme, created.Choice));
+        Assert.Equal(Name, (await service.ListAsync(StoreId, Ct)).Choice.Draft);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CopyOfTheOnlyDesignShownWithNoneChosen_KeepsTheStoreShowingIt()
+    {
+        await PutLiveDesignAsync();
+        await SaveCatalogAsync();
+        var service = CreateService();
+
+        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
+
+        Assert.NotEqual(Name, copy.Theme);
+        Assert.Equal(Name, copy.Choice);
+    }
+
+    [Fact]
     public async Task CreateAsync_CopyOf_IsANewFolderUnderItsOwnNameThatLeavesTheChoice()
     {
         await SaveCatalogAsync();
