@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "Publicera butikens tema? Det gäller alla sidor i butiken.",
+        "CHANGED_MEANWHILE": "Temat ändrades under tiden, så inget publicerades.",
         "SITE_SHOWS": "Webbplatsen visar: {name}.",
         "SITE_SHOWS_DEFAULT": "Webbplatsen visar butikens standarddesign.",
         "DESIGN": "Design: {name}.",

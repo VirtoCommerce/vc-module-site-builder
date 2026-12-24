@@ -365,8 +365,10 @@ export const saveThemeDesignSources = (storeId: string, theme: string, files: Re
 export const resetThemeDesignLook = (storeId: string, theme: string, baseHash: string) =>
   writeThemeDesign(themeDesignUrl("design/reset", storeId, { baseHash, ...themeQuery(theme) }), "POST");
 
-export async function publishTheme(storeId: string, catalogHash?: string): Promise<number> {
-  const res = await call(publishThemeUrl(storeId, catalogHash), { method: "POST" });
+/** 412 when the theme's drafts are not `expectedVersions` any more. */
+export async function publishTheme(storeId: string, catalogHash?: string, expectedVersions?: Record<string, string>): Promise<number> {
+  const body = expectedVersions && { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expectedVersions }) };
+  const res = await call(publishThemeUrl(storeId, catalogHash), { method: "POST", ...body });
   return ((await res.json()) as { publication: number }).publication;
 }
 

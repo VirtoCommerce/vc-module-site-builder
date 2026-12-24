@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "ストアのテーマを公開しますか？ストアのすべてのページに反映されます。",
+        "CHANGED_MEANWHILE": "テーマがその間に変更されたため、何も公開されませんでした。",
         "SITE_SHOWS": "サイトに表示されるデザイン：{name}。",
         "SITE_SHOWS_DEFAULT": "サイトにはストアフロントの既定のデザインが表示されます。",
         "DESIGN": "デザイン：{name}。",

@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "Publisere butikkens tema? Det gjelder alle sider i butikken.",
+        "CHANGED_MEANWHILE": "Temaet ble endret i mellomtiden, så ingenting ble publisert.",
         "SITE_SHOWS": "Nettstedet viser: {name}.",
         "SITE_SHOWS_DEFAULT": "Nettstedet viser butikkfrontens standarddesign.",
         "DESIGN": "Design: {name}.",

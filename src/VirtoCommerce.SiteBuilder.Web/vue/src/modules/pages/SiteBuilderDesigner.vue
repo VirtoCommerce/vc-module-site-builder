@@ -1651,7 +1651,7 @@ function notifyForbidden(changed: HistoryFile[]) {
 }
 
 // What goes live, by the theme's drafts, for the owner to confirm: the store's design is the whole store's, whichever is open.
-function confirmThemePublication() {
+function confirmThemePublication(changedMeanwhile: boolean) {
   const choice = themeDesign.choice.value;
   const own = (name: string) => {
     const stored = themeDesign.list.value?.designs.find((x) => x.name === name);
@@ -1660,6 +1660,7 @@ function confirmThemePublication() {
   const { design, changed, deleted, parts } = themePublishChanges(designer.themeStatus.value, { shown: choice ? themeDesign.label(choice) : undefined, own });
   const line = ({ key, params }: ThemePublishLine) => t(key, params ?? {});
   const sentences = [t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.QUESTION")];
+  if (changedMeanwhile) sentences.unshift(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGED_MEANWHILE"));
   const designs = themeDesign.list.value && (themeDesign.designs.value.length || themeDesign.list.value.designs.length);
   // the design the site will show says a change of it as well
   if (designs && !previewing.value) {
@@ -1678,12 +1679,27 @@ function confirmThemePublication() {
 }
 
 async function publishTheme() {
-  if (!(await confirmThemePublication())) return;
-  try {
-    const publication = await designer.publishTheme();
-    if (publication !== undefined) notification.success(t("SITE_BUILDER.DESIGNER.THEME_PUBLISHED", { publication }));
-  } catch (e) {
-    notifyFailure(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_FAILED"), e);
+  let changedMeanwhile = false;
+  for (;;) {
+    const confirmed = designer.themeStatus.value?.draftVersions;
+    if (!(await confirmThemePublication(changedMeanwhile))) return;
+    try {
+      const publication = await designer.publishTheme(confirmed);
+      if (publication !== undefined) notification.success(t("SITE_BUILDER.DESIGNER.THEME_PUBLISHED", { publication }));
+      break;
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 412)) {
+        notifyFailure(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_FAILED"), e);
+        break;
+      }
+    }
+    // the drafts are not those confirmed, as when an agent saved one: the user is asked about them as they are now, the status being read again
+    changedMeanwhile = true;
+    if (designer.storeId.value) await themeDesign.load(designer.storeId.value);
+    if (!designer.themeStatus.value?.drafts.length) {
+      notification.error(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGED_MEANWHILE"));
+      break;
+    }
   }
   await reloadHistory();
 }

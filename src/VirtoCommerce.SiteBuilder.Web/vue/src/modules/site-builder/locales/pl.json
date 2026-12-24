@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "Opublikować motyw sklepu? Obowiązuje na każdej stronie sklepu.",
+        "CHANGED_MEANWHILE": "Motyw został w międzyczasie zmieniony, więc nic nie opublikowano.",
         "SITE_SHOWS": "Witryna pokaże: {name}.",
         "SITE_SHOWS_DEFAULT": "Witryna pokaże domyślny projekt sklepu.",
         "DESIGN": "Projekt: {name}.",

@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "Publier le thème de la boutique ? Il s'applique à toutes les pages de la boutique.",
+        "CHANGED_MEANWHILE": "Le thème a été modifié entre-temps, rien n'a donc été publié.",
         "SITE_SHOWS": "Le site affichera : {name}.",
         "SITE_SHOWS_DEFAULT": "Le site affichera le design par défaut de la vitrine.",
         "DESIGN": "Design : {name}.",

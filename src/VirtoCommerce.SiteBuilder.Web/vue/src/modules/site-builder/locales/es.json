@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "¿Publicar el tema de la tienda? Se aplica en todas las páginas de la tienda.",
+        "CHANGED_MEANWHILE": "El tema cambió mientras tanto, por lo que no se publicó nada.",
         "SITE_SHOWS": "El sitio mostrará: {name}.",
         "SITE_SHOWS_DEFAULT": "El sitio mostrará el diseño predeterminado de la tienda.",
         "DESIGN": "Diseño: {name}.",

@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "Publish the store theme? It goes live on every page of the store.",
+        "CHANGED_MEANWHILE": "The theme changed in the meantime, so nothing was published.",
         "SITE_SHOWS": "The site will show: {name}.",
         "SITE_SHOWS_DEFAULT": "The site will show the storefront's default design.",
         "DESIGN": "Design: {name}.",

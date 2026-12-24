@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "Julkaistaanko kaupan teema? Se tulee voimaan kaupan jokaisella sivulla.",
+        "CHANGED_MEANWHILE": "Teemaa muutettiin sillä välin, joten mitään ei julkaistu.",
         "SITE_SHOWS": "Sivusto näyttää: {name}.",
         "SITE_SHOWS_DEFAULT": "Sivusto näyttää kaupan oletusdesignin.",
         "DESIGN": "Design: {name}.",

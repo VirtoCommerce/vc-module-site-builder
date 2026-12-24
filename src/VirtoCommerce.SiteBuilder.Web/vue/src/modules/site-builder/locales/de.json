@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "Das Shop-Theme veröffentlichen? Es gilt dann auf jeder Seite des Shops.",
+        "CHANGED_MEANWHILE": "Das Theme wurde inzwischen geändert, daher wurde nichts veröffentlicht.",
         "SITE_SHOWS": "Die Website zeigt: {name}.",
         "SITE_SHOWS_DEFAULT": "Die Website zeigt das Standard-Design der Storefront.",
         "DESIGN": "Design: {name}.",

@@ -6,17 +6,20 @@ export interface ThemeStatus {
   newDrafts: string[];
   /** Drafts that delete a template: the next publication removes it, and a Discard brings it back. */
   deletedDrafts?: string[];
+  /** The version of each draft a publication would put live, for the server to refuse others. */
+  draftVersions?: Record<string, string>;
 }
 
 const paths = (value: unknown) => (Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : []);
 
 export function parseThemeStatus(body: unknown): ThemeStatus {
-  const value = (body ?? {}) as { publication?: unknown; drafts?: unknown; newDrafts?: unknown; deletedDrafts?: unknown };
+  const value = (body ?? {}) as { publication?: unknown; drafts?: unknown; newDrafts?: unknown; deletedDrafts?: unknown; draftVersions?: Record<string, string> };
   return {
     publication: typeof value.publication === "number" ? value.publication : undefined,
     drafts: paths(value.drafts),
     newDrafts: paths(value.newDrafts),
     deletedDrafts: paths(value.deletedDrafts),
+    ...(value.draftVersions && { draftVersions: value.draftVersions }),
   };
 }
 

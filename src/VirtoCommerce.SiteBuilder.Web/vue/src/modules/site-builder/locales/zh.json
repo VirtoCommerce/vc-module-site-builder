@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "发布商店主题？它将应用于商店的每个页面。",
+        "CHANGED_MEANWHILE": "主题在此期间已被更改，因此未发布任何内容。",
         "SITE_SHOWS": "网站将显示：{name}。",
         "SITE_SHOWS_DEFAULT": "网站将显示店面的默认设计。",
         "DESIGN": "设计：{name}。",

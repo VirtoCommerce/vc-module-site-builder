@@ -139,6 +139,14 @@ public class ThemePublisher(
         var result = AbstractTypeFactory<ThemeStatus>.TryCreateInstance();
         result.Publication = await storage.GetCurrentPublicationAsync();
         result.Drafts = await GetDraftsAsync(storage);
+        if (result.Drafts.Count > 0)
+        {
+            var source = await GetThemeSourceAsync(storage, includeDrafts: true);
+            result.DraftVersions = GetDraftVersions(storeId, storage, source).ToDictionary(x => x.Path, x => x.ETag, StringComparer.Ordinal);
+            // listed after the versions: a draft saved between the two makes the versions old, never the list
+            result.Drafts = await GetDraftsAsync(storage);
+        }
+
         result.NewDrafts = await GetNewDraftsAsync(storage, result.Drafts);
         result.DeletedDrafts = await GetDeletedDraftsAsync(storage, result.Drafts);
 

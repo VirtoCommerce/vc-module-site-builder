@@ -1771,10 +1771,12 @@ describe("the theme's custom section types", () => {
 describe("confirming a publication of the theme", () => {
   const design = (name: string, title: string, deleted = false) => ({ name, title, base: "soft", sourcesHash: `${name}-hash`, status: "changed", deleted });
 
+  let platform: FakePlatform;
+
   async function mountDesigner(drafts: string[] = []) {
     popup.confirm = false;
     let draft = "sb-aurora";
-    fakePlatform()
+    platform = fakePlatform()
       .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
       .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
       .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
@@ -1821,6 +1823,33 @@ describe("confirming a publication of the theme", () => {
     expect(document.activeElement).toBe(line.element);
     await line.trigger("blur");
     expect(wrapper.find("[data-design-viewing]").exists()).toBe(false);
+  });
+
+  it("asks again about the drafts as they are now when one changed since the question, and publishes those", async () => {
+    const wrapper = await mountDesigner();
+    popup.confirm = true;
+    const PUBLISH = "/api/site-builder/theme/publish";
+    const sent = (body: unknown) => Object.keys((body as { expectedVersions: object }).expectedVersions).length;
+    let drafts = ["design/sb-walk/meta.json"];
+    platform
+      .on("GET", "/api/site-builder/theme/status", () => ({
+        publication: 3,
+        drafts,
+        draftVersions: Object.fromEntries(drafts.map((x) => [`default/${x}`, "v1"])),
+      }))
+      .on("POST", PUBLISH, ({ body }) => (sent(body) === drafts.length ? { publication: 4 } : status(412)));
+    await (wrapper.vm as unknown as { designer: Designer }).designer.refreshThemeStatus();
+    drafts = [...drafts, "config/palette.json"];
+    popup.showConfirmation.mockClear();
+
+    await toolbarItem(wrapper, "publish-theme").clickHandler!();
+
+    const asked = popup.showConfirmation.mock.calls.map((x) => String((x as unknown[])[0]));
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).not.toContain("Light colors");
+    expect(asked[1]).toContain("The theme changed in the meantime, so nothing was published. Publish the store theme?");
+    expect(asked[1]).toContain("Light colors");
+    expect(platform.to(PUBLISH, "POST").map((x) => sent(x.body))).toEqual([1, 2]);
   });
 
   it("names the design the site will show once, then the designs changed and deleted, and the theme's other changes", async () => {

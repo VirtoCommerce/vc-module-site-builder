@@ -1003,6 +1003,44 @@ public sealed class ThemeDesignStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task PublishAsync_DesignDeletedSinceTheStatusReviewed_IsRefusedUntilTheStatusIsReadAgain()
+    {
+        await PutLiveDesignAsync();
+        var catalog = await SaveCatalogAsync();
+        var service = CreateService();
+        await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme winter" }, Ct);
+        var publisher = CreatePublisher();
+        var reviewed = await publisher.GetStatusAsync(StoreId, Ct);
+
+        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
+
+        await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() => publisher.PublishAsync(StoreId, catalog, reviewed.DraftVersions, null, Ct));
+        Assert.True(_storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
+        Assert.Null((await publisher.GetStatusAsync(StoreId, Ct)).Publication);
+
+        await publisher.PublishAsync(StoreId, catalog, (await publisher.GetStatusAsync(StoreId, Ct)).DraftVersions, null, Ct);
+        Assert.False(_storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateAsync_CopyWhoseLongerNameTakesAFileOverItsLimit_IsRefusedAndWritesNothing(bool dryRun)
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var rule = """html[data-design="sb-acme"] { color: red; }""";
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(tokens: rule + $"/*{new string('x', ThemeDesignFiles.MaxFileSize - rule.Length - 4)}*/"), Ct);
+        _storage.Written.Clear();
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name, DryRun = dryRun }, Ct));
+
+        Assert.Contains("designs/sb-sb-acme-copy/_tokens.scss", Assert.Single(exception.Errors), StringComparison.Ordinal);
+        Assert.Empty(_storage.Written);
+    }
+
+    [Fact]
     public async Task PreviewPublishAsync_ExtensionTheWhitelistRefuses_IsRefusedAsThePublicationIs()
     {
         var catalog = await SaveCatalogAsync();

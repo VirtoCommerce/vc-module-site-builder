@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "Publicar o tema da loja? Ele vale para todas as páginas da loja.",
+        "CHANGED_MEANWHILE": "O tema foi alterado nesse meio-tempo e, por isso, nada foi publicado.",
         "SITE_SHOWS": "O site mostrará: {name}.",
         "SITE_SHOWS_DEFAULT": "O site mostrará o design padrão da loja.",
         "DESIGN": "Design: {name}.",

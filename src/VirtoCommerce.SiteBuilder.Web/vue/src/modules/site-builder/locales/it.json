@@ -827,6 +827,7 @@
       },
       "PUBLISH_CONFIRM": {
         "QUESTION": "Pubblicare il tema del negozio? Si applica a ogni pagina del negozio.",
+        "CHANGED_MEANWHILE": "Il tema è stato modificato nel frattempo, quindi non è stato pubblicato nulla.",
         "SITE_SHOWS": "Il sito mostrerà: {name}.",
         "SITE_SHOWS_DEFAULT": "Il sito mostrerà il design predefinito dello storefront.",
         "DESIGN": "Design: {name}.",

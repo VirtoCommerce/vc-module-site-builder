@@ -743,6 +743,13 @@ public class ThemeDesignService(
             var copyTitle = title ?? GetCopyTitle(source);
             var name = ThemeDesignFiles.GetFreeName(copyTitle, designs.Designs.Select(x => x.Name).ToHashSet(StringComparer.Ordinal));
             var files = ThemeDesignFiles.RenameDesign(source.Files, source.Name, name);
+            // a longer name makes the files larger, and a copy over a limit could be neither saved nor published
+            var copyErrors = ValidateSources(name, files);
+            if (copyErrors.Count > 0)
+            {
+                throw new ThemeValidationException([.. copyErrors]);
+            }
+
             if (dryRun)
             {
                 return ToNewSources(designs, name, copyTitle, source.Base, files, null);
