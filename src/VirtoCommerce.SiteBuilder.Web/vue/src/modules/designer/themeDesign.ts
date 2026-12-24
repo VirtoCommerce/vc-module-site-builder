@@ -85,22 +85,6 @@ export const themeQuery = (theme: string | undefined): Record<string, string> =>
 /** The own design's name, by its slug: a theme design's names start with "sb-", a built-in design's never do. */
 export const isOwnDesign = (name: string | undefined) => !!name?.startsWith("sb-");
 
-/**
- * The design the store shows by the drafts: the chosen one, else the own design, else none, which is the storefront's default. A choice of an
- * own design that is not the theme's (deleted since) is none as well.
- */
-export function effectiveDesign(design: ThemeDesign | undefined): string | undefined {
-  const choice = design?.choice;
-  if (choice && !isOwnDesign(choice)) return choice;
-  return design?.theme;
-}
-
-/** The own design the store shows by the drafts, whose presets and styles the Theme tab edits; none while it shows a built-in one. */
-export function shownOwnDesign(design: ThemeDesign | undefined): ThemeDesign | undefined {
-  const name = effectiveDesign(design);
-  return name && isOwnDesign(name) && name === design?.theme ? design : undefined;
-}
-
 /** The files of an own design's folder that hold its look: its light and dark presets and its fonts and basic styles. */
 export const designLookPaths = (theme: string) => ({
   light: `assets/presets/${theme}.json`,

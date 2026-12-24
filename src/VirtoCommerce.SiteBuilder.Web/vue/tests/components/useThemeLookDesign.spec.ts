@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { effectScope } from "vue";
-import { designSourcesHash, shownOwnDesign, type ThemeDesign } from "../../src/modules/designer/themeDesign";
+import { designSourcesHash, type ThemeDesign } from "../../src/modules/designer/themeDesign";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
 
 const LIGHT = "assets/presets/sb-acme.json";
@@ -65,10 +65,32 @@ describe("the Theme tab over an own design", () => {
     expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000" });
   });
 
+  it("saves again after a refused save only what was edited, also over kept edits and after an undo", () => {
+    const now = acme({ color_primary_500: "#000000" }, "h2");
+    now.files![DARK] = JSON.stringify({ color_primary_500: "#222222" });
+    const first = lookOf(acme({ color_primary_500: "#000000" }));
+    first.setColor("light", "color_primary_500", "#ff0000");
+    const second = lookOf(now);
+    second.unsavedEdits.give(first.unsavedEdits.take());
+    expect(second.pendingDesign()!.baseHash).toBe("h1");
+
+    for (const look of [first, second]) {
+      look.rebaseDesign(now);
+
+      const { files, baseHash } = look.pendingDesign()!;
+      expect(baseHash).toBe("h2");
+      expect(JSON.parse(files[LIGHT])).toEqual({ color_primary_500: "#ff0000" });
+      expect(files[DARK]).toBe(now.files![DARK]);
+    }
+
+    first.undoColors();
+    expect(first.pendingDesign()).toBeUndefined();
+  });
+
   it("edits the store's colors again once the store shows a built-in design", () => {
     const look = lookOf(acme({ color_primary_500: "#000000" }));
 
-    look.setDesign(shownOwnDesign({ ...acme({}), choice: "soft" }));
+    look.setDesign(undefined);
 
     expect(look.design.value).toBeUndefined();
     expect(look.pendingDesign()).toBeUndefined();
@@ -85,7 +107,11 @@ describe("the Theme tab over an own design", () => {
 });
 
 describe("kept edits of an own design that is not the open one", () => {
-  const spring = (hash = "h1"): ThemeDesign => ({ ...acme({ color_primary_500: "#000000" }, hash), theme: "sb-spring", files: { "assets/presets/sb-spring.json": "{}" } });
+  const spring = (hash = "h1"): ThemeDesign => ({
+    ...acme({ color_primary_500: "#000000" }, hash),
+    theme: "sb-spring",
+    files: { "assets/presets/sb-spring.json": "{}" },
+  });
 
   function keptOfAcme() {
     const look = lookOf(acme({ color_primary_500: "#000000" }));

@@ -7,22 +7,25 @@
       <div
         v-if="storeDesign || showsDefault || candidate"
         class="pd-design-choice__bar"
+        tabindex="-1"
         data-design-bar
       >
-        <span
-          v-if="storeDesign"
-          class="pd-design-choice__line"
-          :title="storeDesign"
-          data-design-store
-        >
-          {{ storeDesign }}
-        </span>
-        <VcHint
-          v-else-if="showsDefault"
-          data-design-default
-        >
-          {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DEFAULT") }}
-        </VcHint>
+        <div role="status">
+          <span
+            v-if="storeDesign"
+            class="pd-design-choice__line"
+            :title="storeDesign"
+            data-design-store
+          >
+            {{ storeDesign }}
+          </span>
+          <VcHint
+            v-else-if="showsDefault"
+            data-design-default
+          >
+            {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DEFAULT") }}
+          </VcHint>
+        </div>
         <div
           v-if="candidate"
           class="pd-design-choice__candidate"
@@ -39,7 +42,7 @@
             :aria-label="`${$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE')}: ${candidate.label}`"
             :disabled="design.acting.value"
             data-design-use
-            @click="design.choose(candidate.name)"
+            @click="use(candidate.name)"
           >
             <span class="pd-design-choice__use-label">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE") }}</span>
           </VcButton>
@@ -210,6 +213,7 @@
       <!-- always there, so that a screen reader hears the line put into it -->
       <div
         role="status"
+        data-design-notices
         @mouseenter="hold('pointer', true)"
         @mouseleave="hold('pointer', false)"
         @focusin="hold('focus', true)"
@@ -474,6 +478,13 @@ function open(name: string) {
 }
 
 const root = ref<HTMLElement>();
+
+async function use(name: string) {
+  if (!(await props.design.choose(name))) return;
+  await nextTick();
+  // the button went with its focus
+  if (!document.activeElement || document.activeElement === document.body) root.value?.querySelector<HTMLElement>("[data-design-bar]")?.focus();
+}
 const id = useId();
 
 const deleted = computed(() => owns.value.filter((x) => x.deleted).map((x) => ({ name: x.name, label: props.design.label(x.name) })));
@@ -650,6 +661,7 @@ async function create() {
   }
 
   &__line {
+    display: block;
     overflow: hidden;
     color: var(--neutrals-900);
     text-overflow: ellipsis;

@@ -35,6 +35,8 @@ interface KeptDesign {
   theme: string;
   /** The sources the edits were made over. */
   sourcesHash: string;
+  /** The look those sources have. */
+  saved: DesignLook;
   look: DesignLook;
 }
 
@@ -139,7 +141,7 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
   function giveDesign(current: DesignScope, kept: KeptDesign) {
     keptDesigns.value = keptDesigns.value.filter((x) => x.theme !== kept.theme);
     designLook.value = clone(kept.look);
-    if (designDirty.value) scope.value = { ...current, sourcesHash: kept.sourcesHash };
+    if (designDirty.value) scope.value = { ...current, sourcesHash: kept.sourcesHash, saved: kept.saved };
   }
 
   /**
@@ -332,14 +334,19 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
 
   /**
    * Takes the design's sources as they are now for the base of its unsaved edits, which stay: their save was refused because the sources had
-   * changed elsewhere, and saved again they are put over that change.
+   * changed elsewhere, and saved again they are put over that change. What was not edited, light, dark or styles, is as the sources have it now.
    */
   function rebaseDesign(next: ThemeDesign) {
     const current = scope.value;
     if (!current || next.theme !== current.theme) return;
     const edited = designLook.value;
     readDesign({ ...next, theme: current.theme });
-    designLook.value = edited;
+    const now = designLook.value;
+    const take = <K extends keyof DesignLook>(part: K, look: Pick<DesignLook, K>): DesignLook[K] =>
+      same(look[part], current.saved[part]) ? clone(now[part]) : look[part];
+    designLook.value = { light: take("light", edited), dark: take("dark", edited), styles: take("styles", edited) };
+    // an undo is not to bring the old colors back either
+    steps.value = steps.value.map((x) => ({ light: take("light", x), dark: take("dark", x) }));
   }
 
   /** An own design with kept edits given back, which has them once it is open. */
@@ -353,7 +360,7 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
       look: clone(store.value),
       eTags: { ...eTags },
       designs: [
-        ...(scope.value && designDirty.value ? [{ theme: scope.value.theme, sourcesHash: scope.value.sourcesHash, look: clone(designLook.value) }] : []),
+        ...(scope.value && designDirty.value ? [{ theme: scope.value.theme, sourcesHash: scope.value.sourcesHash, saved: clone(scope.value.saved), look: clone(designLook.value) }] : []),
         ...keptDesigns.value,
       ],
     }),

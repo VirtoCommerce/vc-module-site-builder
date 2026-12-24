@@ -355,14 +355,17 @@
             </VcButton>
           </div>
           <p
-            v-if="viewing"
+            v-if="viewing || used"
+            ref="viewingBar"
             class="pd__viewing"
             role="status"
+            tabindex="-1"
             data-design-viewing
+            @blur="using = false"
           >
-            <span>{{ viewing }}</span>
+            <span>{{ viewing ?? used }}</span>
             <VcButton
-              v-if="themeDesign.maySave"
+              v-if="viewing && themeDesign.maySave"
               size="xs"
               :disabled="themeDesign.acting.value"
               @click="useOpenedDesign"
@@ -648,7 +651,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, h, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, h, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, watchEffect } from "vue";
 import { useEventListener, useLocalStorage, useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -1081,9 +1084,24 @@ const viewing = computed(() => {
     : t("SITE_BUILDER.DESIGNER.THEME.DESIGN.VIEWING_DEFAULT", { name: themeDesign.label(opened) });
 });
 
-function useOpenedDesign() {
+// The button goes once the store takes the design: the bar stays to say so and hold the focus, until that moves on.
+const using = ref(false);
+const viewingBar = ref<HTMLElement>();
+const used = computed(() => {
+  const choice = themeDesign.choice.value;
+  return using.value && !viewing.value && choice ? t("SITE_BUILDER.DESIGNER.THEME.DESIGN.STORE_DESIGN_NAME", { name: themeDesign.label(choice) }) : undefined;
+});
+
+async function useOpenedDesign() {
   const opened = themeDesign.opened.value;
-  if (opened) void themeDesign.choose(opened);
+  if (!opened) return;
+  using.value = true;
+  if (!(await themeDesign.choose(opened))) {
+    using.value = false;
+    return;
+  }
+  await nextTick();
+  viewingBar.value?.focus();
 }
 // Its colors and styles as edited show once the preview has built the design with them: not on every keystroke.
 const previewDesignLook = debounce((files: Record<string, string> | undefined) => void themeDesign.preview(files), 400);

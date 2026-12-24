@@ -151,6 +151,10 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, 
       choice,
       limit,
     }))
+    .on("PUT", "/api/site-builder/theme/design/choice", ({ body }) => {
+      choice = { draft: (body as { name: string }).name };
+      return { theme: "sb-acme", files: {}, stale: false };
+    })
     .on("DELETE", "/api/site-builder/theme/design", () => {
       gone.add("sb-acme");
       return { theme: null, files: {}, stale: false };
@@ -260,6 +264,10 @@ describe("the bar on the store's design", () => {
     await flushPromises();
 
     expect(platform.to("/api/site-builder/theme/design/choice", "PUT").map((x) => x.body)).toEqual([expect.objectContaining({ name: "sb-beta" })]);
+    const bar = wrapper.find("[data-design-bar]");
+    expect(bar.find("[data-design-use]").exists()).toBe(false);
+    expect(document.activeElement).toBe(bar.element);
+    expect(bar.find("[role=status]").text()).toBe("Store's design: Beta");
   });
 });
 
@@ -345,10 +353,10 @@ describe("the line after a deletion", () => {
 
   it("says what was deleted, keeps the focus in the gallery and goes in 8 seconds", async () => {
     const { wrapper, toggle, notice, remove } = await mountGallery();
-    expect(wrapper.find("[role=status]").text()).toBe("");
+    expect(wrapper.find("[data-design-notices]").text()).toBe("");
     await removeWithFakeTimers(remove);
 
-    expect(wrapper.find("[role=status]").text()).toContain('Design "Acme" deleted');
+    expect(wrapper.find("[data-design-notices]").text()).toContain('Design "Acme" deleted');
     expect(document.activeElement).toBe(toggle().element);
 
     await vi.advanceTimersByTimeAsync(7999);
@@ -364,11 +372,11 @@ describe("the line after a deletion", () => {
     const { wrapper, notice, remove } = await mountGallery();
     await removeWithFakeTimers(remove);
 
-    await wrapper.find("[role=status]").trigger(enter);
+    await wrapper.find("[data-design-notices]").trigger(enter);
     await vi.advanceTimersByTimeAsync(20000);
     expect(notice().exists()).toBe(true);
 
-    await wrapper.find("[role=status]").trigger(leave);
+    await wrapper.find("[data-design-notices]").trigger(leave);
     await vi.advanceTimersByTimeAsync(8000);
     expect(notice().exists()).toBe(false);
   });
