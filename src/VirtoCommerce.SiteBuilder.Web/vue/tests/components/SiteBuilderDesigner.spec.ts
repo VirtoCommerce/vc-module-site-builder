@@ -1178,6 +1178,7 @@ describe("the theme's custom section types", () => {
       lastRender,
       notice,
       wrapper,
+      posted,
       designer: (wrapper.vm as unknown as { designer: Designer }).designer,
     };
   }
@@ -1680,5 +1681,49 @@ describe("the theme's custom section types", () => {
     await page.load("0badc0de");
 
     expect(page.lastDraft()?.theme).not.toHaveProperty("customSections");
+  });
+
+  describe("with a design of the theme", () => {
+    const DESIGN = { theme: "sb-acme", files: { "designs/sb-acme/index.scss": "a{}" }, sourcesHash: "h1", stale: true };
+    const THEME = { theme: { frontendVersion: "2.60.0" } };
+    const sent = (page: Awaited<ReturnType<typeof openPage>>) => page.posted.mock.calls.map(([message]) => (message as { type: string }).type);
+
+    async function openWithDesign() {
+      const page = await openPage([]);
+      platform.on("GET", "/api/site-builder/theme/sources", DESIGN).on("GET", "/api/site-builder/history/v7", PAGE);
+      await page.designer.refreshThemeStatus();
+      await flushPromises();
+      await page.load("c0ffee21", {}, THEME);
+      expect(sent(page)).toContain("themeSources");
+      return page;
+    }
+
+    it("send its sources again, after the page, when the view of a history version ends", async () => {
+      const page = await openWithDesign();
+      const { previewVersion } = page.wrapper.vm as unknown as { previewVersion: (version: unknown) => Promise<void> };
+      page.posted.mockClear();
+
+      await previewVersion({ id: "v7", label: "7", items: ["page:g1"] });
+      expect(sent(page)).toEqual(["draft", "render", "inspector"]);
+      page.posted.mockClear();
+      await previewVersion(null);
+      await flushPromises();
+
+      expect(sent(page)).toEqual(["draft", "render", "inspector", "themeSources"]);
+    });
+
+    it("reload the preview when the design is deleted elsewhere", async () => {
+      const page = await openWithDesign();
+      const frame = page.wrapper.find("iframe").element as HTMLIFrameElement;
+      const reload = vi.spyOn(frame, "src", "set").mockImplementation(() => undefined);
+
+      platform.on("GET", "/api/site-builder/theme/sources", { files: {}, sourcesHash: "", stale: false });
+      await page.designer.refreshThemeStatus();
+      await flushPromises();
+      await page.designer.refreshThemeStatus();
+      await flushPromises();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
   });
 });

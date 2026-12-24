@@ -13,6 +13,8 @@ export interface ThemeDesignOptions {
   maySave: boolean;
   /** The CSS was saved as the design's draft, so the theme's drafts changed. */
   onSaved?: () => void;
+  /** The design the preview was sent is gone from the theme: only a reload takes it off the preview. */
+  onGone?: () => void;
 }
 
 /**
@@ -28,6 +30,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const error = ref<string>();
   /** The server's reasons for refusing the CSS; one with no reason given is an empty one. */
   const refused = ref<string[]>();
+  /** The latest read of the sources failed: what is known of the design may be out of date. */
+  const readFailed = ref(false);
   let storeId: string | undefined;
   let reads = 0;
   // Only the latest save's answer is shown; the build it saves is not saved twice while it runs.
@@ -74,17 +78,26 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       design.value = undefined;
       sent = new Set();
       savingBuild = undefined;
+      readFailed.value = false;
       reset();
     }
     const next = await loadThemeDesign(id).catch(() => undefined);
-    if (read !== reads || !next) return;
+    if (read !== reads) return;
+    readFailed.value = !next;
+    if (!next) return;
     const changed = next.theme !== design.value?.theme || next.sourcesHash !== design.value?.sourcesHash;
     design.value = next;
     if (changed) {
       reset();
       rebuild();
     }
+    if (!next.theme && sent.size) {
+      sent = new Set();
+      options.onGone?.();
+    }
   }
+
+  const retry = () => (storeId ? load(storeId) : undefined);
 
   function onBuilt(built: ThemeBuilt) {
     const current = design.value;
@@ -133,6 +146,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   const status = computed<ThemeDesignStatus | undefined>(() => {
     const current = design.value;
+    if (readFailed.value) return "unread";
     if (!current?.theme) return undefined;
     const builds = options.builds();
     if (builds === false) return "unsupported";
@@ -145,7 +159,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   const frontendVersion = computed(() => options.frontendVersion());
 
-  return { design, status, violations, hints, error, refused, frontendVersion, maySave: options.maySave, load, handshake, rebuild, onBuilt };
+  return { design, status, violations, hints, error, refused, frontendVersion, maySave: options.maySave, load, retry, handshake, rebuild, onBuilt };
 }
 
 export type ThemeDesignState = ReturnType<typeof useThemeDesign>;

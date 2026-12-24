@@ -553,6 +553,7 @@
           "STALE": "Brakuje CSS projektu lub jest starszy niż jego źródła. Zbuduj go ponownie przed opublikowaniem motywu.",
           "REBUILD_NEEDED": "CSS projektu zbudowała wersja sklepu {built}, a podgląd działa na wersji {current}. Zbuduj go ponownie przed opublikowaniem motywu.",
           "UNSUPPORTED": "Sklep w podglądzie nie buduje projektów, więc nie można tu ponownie zbudować CSS projektu.",
+          "READ_FAILED": "Nie udało się wczytać projektu.",
           "FAILED": "CSS projektu nie został zapisany. Popraw problemy w jego źródłach:",
           "SAVE_FAILED": "CSS projektu nie został zapisany. Zbuduj go ponownie, aby spróbować jeszcze raz.",
           "COMPILE_ERROR": "Nie udało się skompilować źródeł: {error}",

@@ -553,6 +553,7 @@
           "STALE": "Designens CSS saknas eller är äldre än dess källor. Bygg om den innan du publicerar temat.",
           "REBUILD_NEEDED": "Designens CSS byggdes av butiksversion {built}, och förhandsvisningen kör {current}. Bygg om den innan du publicerar temat.",
           "UNSUPPORTED": "Butiken i förhandsvisningen bygger inte designer, så designens CSS kan inte byggas om här.",
+          "READ_FAILED": "Designen kunde inte läsas in.",
           "FAILED": "Designens CSS sparades inte. Åtgärda problemen i dess källor:",
           "SAVE_FAILED": "Designens CSS sparades inte. Bygg om den för att försöka igen.",
           "COMPILE_ERROR": "Källorna kunde inte kompileras: {error}",
