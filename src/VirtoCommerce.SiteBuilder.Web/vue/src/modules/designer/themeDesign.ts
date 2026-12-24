@@ -41,8 +41,9 @@ export interface ThemeDesign {
  * - stale: the CSS is missing or older than the sources.
  * - rebuild: the CSS was built by another version of the storefront than the one previewed, so a publication refuses it.
  * - unsupported: the storefront previewed builds no designs.
+ * - unread: the sources could not be read.
  */
-export type ThemeDesignStatus = "building" | "failed" | "stale" | "rebuild" | "built" | "unsupported";
+export type ThemeDesignStatus = "building" | "failed" | "stale" | "rebuild" | "built" | "unsupported" | "unread";
 
 /** One own design of the theme as the list of designs gives it. */
 export interface ThemeDesignSummary {

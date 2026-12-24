@@ -3,7 +3,7 @@
     class="pd-design"
     role="status"
   >
-    <VcHint :class="{ 'pd-design__error': status === 'failed' }">{{ message }}</VcHint>
+    <VcHint :class="{ 'pd-design__error': status === 'failed' || status === 'unread' }">{{ message }}</VcHint>
     <p
       v-if="design.error.value"
       class="pd-design__error"
@@ -45,7 +45,20 @@
       </ul>
     </template>
     <div
-      v-if="design.maySave && status !== 'unsupported'"
+      v-if="status === 'unread'"
+      class="pd-design__actions"
+    >
+      <VcButton
+        size="sm"
+        variant="secondary"
+        icon="lucide-refresh-cw"
+        @click="design.retry()"
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.RULES.RETRY") }}
+      </VcButton>
+    </div>
+    <div
+      v-else-if="design.maySave && status !== 'unsupported'"
       class="pd-design__actions"
     >
       <VcButton
@@ -86,6 +99,8 @@ const problems = computed(() => [
 // A save refused for no reason given, or that never reached the server, has nothing in the sources to fix.
 const message = computed(() => {
   switch (status.value) {
+    case "unread":
+      return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_FAILED");
     case "building":
       return t("SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILDING");
     case "failed":

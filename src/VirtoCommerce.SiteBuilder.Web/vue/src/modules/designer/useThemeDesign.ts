@@ -65,6 +65,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   /** A choice, a new design, a deletion or a bring-back on its way, and the server's reasons for refusing the last one. */
   const acting = ref(false);
   const actionErrors = ref<string[]>();
+  /** The latest read of the sources failed: what is known of the design may be out of date. */
+  const readFailed = ref(false);
   let storeId: string | undefined;
   let reads = 0;
   // Only the latest save's answer is shown; the build it saves is not saved twice while it runs.
@@ -148,7 +150,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       actionErrors.value = undefined;
     }
     const designs = await listThemeDesigns(id).catch(() => undefined);
-    if (read !== reads || !designs) return undefined;
+    if (read !== reads) return undefined;
+    readFailed.value = !designs;
+    if (!designs) return undefined;
     // the storefront's default has no card: a design the store comes to show opens in its place
     if (!list.value || !opened.value || !openable(opened.value, designs)) opened.value = designs.choice.draft;
     list.value = designs;
@@ -162,7 +166,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       return undefined;
     }
     const next = await loadThemeDesign(id, name).catch(() => undefined);
-    if (read !== reads || !next || opened.value !== name) return undefined;
+    if (read !== reads || opened.value !== name) return undefined;
+    readFailed.value = !next;
+    if (!next) return undefined;
     show(next);
     return next;
   }
@@ -171,6 +177,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   function close() {
     design.value = undefined;
     previewHash = undefined;
+    readFailed.value = false;
     reset();
   }
 
@@ -255,6 +262,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   }
 
   const designs = computed(() => options.designs());
+  const retry = () => (storeId ? load(storeId) : undefined);
 
   function onBuilt(built: ThemeBuilt) {
     const current = design.value;
@@ -305,6 +313,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   const status = computed<ThemeDesignStatus | undefined>(() => {
     const current = design.value;
+    if (readFailed.value) return "unread";
     if (!current?.theme) return undefined;
     const builds = options.builds();
     if (builds === false) return "unsupported";
@@ -334,6 +343,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     actionErrors,
     maySave: options.maySave,
     load,
+    retry,
     open,
     handshake,
     rebuild,

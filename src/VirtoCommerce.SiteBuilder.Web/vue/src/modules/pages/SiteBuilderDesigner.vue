@@ -1032,7 +1032,7 @@ const previewAs = usePreviewUser({
   onFailed: (failedUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: failedUser?.name ?? "" })),
 });
 
-// A version shown keeps the published design: its sources have no history. `previewing` is set and cleared with `versionView`, and is reactive.
+// The sources have no history: while a version is shown the preview gets none. `previewing` is set and cleared with `versionView`, and is reactive.
 const themeDesign = useThemeDesign({
   builds: () => (bridge.loaded.value ? !previewing.value && buildsThemes(bridge.loaded.value.catalog) : undefined),
   connected: () => bridge.connected.value,
@@ -1838,6 +1838,14 @@ const historyOffered = computed(() =>
   }),
 );
 const previewing = ref<HistoryVersion>();
+// The preview dropped the built design for the version. `post`: the sources go after the draft and the render that end the view.
+watch(
+  previewing,
+  (version) => {
+    if (!version) themeDesign.rebuild();
+  },
+  { flush: "post" },
+);
 const versionHistory = ref<{ reload: () => Promise<void> }>();
 
 const shownItems = computed(() =>

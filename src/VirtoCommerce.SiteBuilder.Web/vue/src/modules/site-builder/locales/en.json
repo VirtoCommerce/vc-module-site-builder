@@ -556,6 +556,7 @@
           "STALE": "The design's CSS is missing or older than its sources. Rebuild it before you publish the theme.",
           "REBUILD_NEEDED": "The design's CSS was built by storefront version {built}, and the preview runs {current}. Rebuild it before you publish the theme.",
           "UNSUPPORTED": "The storefront in the preview doesn't build designs, so the design's CSS can't be rebuilt here.",
+          "READ_FAILED": "The design couldn't be loaded.",
           "FAILED": "The design's CSS wasn't saved. Fix the problems in its sources:",
           "SAVE_FAILED": "The design's CSS wasn't saved. Rebuild it to try again.",
           "COMPILE_ERROR": "The sources didn't compile: {error}",

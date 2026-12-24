@@ -385,8 +385,9 @@ interface ThemeBuilt {
 ```
 
 - The designer sends `themeSources` after the other messages of the handshake when the catalog has `theme` and the
-  theme has a design, again when the design's sources change, and when the editor asks for a rebuild. A version of the
-  theme opened from the history sends none.
+  theme has a design, again when the design's sources change, and when the editor asks for a rebuild. While a version
+  from the history is shown it sends none, and the storefront drops the CSS it built; the designer sends the sources
+  again when the version's view ends.
 - The storefront compiles the files and applies the CSS to itself at once, then answers `themeBuilt`.
 - The designer drops a `themeBuilt` of another design, or of sources older than the last it sent. It shows the error,
   the violations and, apart from them, the `hints`; when there is no error and no violation, it saves the CSS as the

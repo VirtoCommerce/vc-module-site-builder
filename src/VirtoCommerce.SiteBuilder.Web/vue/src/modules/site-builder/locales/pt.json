@@ -556,6 +556,7 @@
           "STALE": "O CSS do design está ausente ou é mais antigo que as suas fontes. Gere-o novamente antes de publicar o tema.",
           "REBUILD_NEEDED": "O CSS do design foi gerado pela versão {built} da loja, e a pré-visualização usa a {current}. Gere-o novamente antes de publicar o tema.",
           "UNSUPPORTED": "A loja da pré-visualização não gera designs, então o CSS do design não pode ser gerado novamente aqui.",
+          "READ_FAILED": "Não foi possível carregar o design.",
           "FAILED": "O CSS do design não foi salvo. Corrija os problemas nas suas fontes:",
           "SAVE_FAILED": "O CSS do design não foi salvo. Gere-o novamente para tentar outra vez.",
           "COMPILE_ERROR": "Não foi possível compilar as fontes: {error}",
