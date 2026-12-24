@@ -281,7 +281,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     savingBuild = built;
     saving.value = true;
     try {
-      const build = await saveThemeDesignCss(id, built);
+      const build = await saveThemeDesignCss(id, built, built.theme);
       const current = design.value;
       if (id !== storeId || !current || current.sourcesHash !== built.sourcesHash) return;
       // a later save's answer is the one shown, but this one changed the drafts too
