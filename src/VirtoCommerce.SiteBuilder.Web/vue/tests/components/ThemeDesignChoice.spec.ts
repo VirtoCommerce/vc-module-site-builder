@@ -255,6 +255,7 @@ describe("the bar on the store's design", () => {
 
     expect(line.exists() ? line.text() : undefined).toBe(store);
     expect(button.exists() ? button.attributes("aria-label") : undefined).toBe(use);
+    expect(wrapper.find("[data-design-bar]").text().includes("Previewing")).toBe(!!use);
     expect(wrapper.find("[data-design-card] [data-design-use]").exists()).toBe(false);
   });
 

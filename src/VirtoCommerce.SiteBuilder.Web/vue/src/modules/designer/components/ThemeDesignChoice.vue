@@ -30,11 +30,14 @@
           v-if="candidate"
           class="pd-design-choice__candidate"
         >
-          <span
-            class="pd-design-choice__name pd-design-choice__name--line pd-design-choice__name--candidate"
-            :title="candidate.label"
-          >
-            {{ candidate.label }}
+          <span class="pd-design-choice__candidate-text">
+            <span class="pd-design-choice__candidate-label">{{ $t("SITE_BUILDER.DESIGNER.HISTORY.PREVIEWING") }}</span>
+            <span
+              class="pd-design-choice__name pd-design-choice__name--line"
+              :title="candidate.label"
+            >
+              {{ candidate.label }}
+            </span>
           </span>
           <VcButton
             size="sm"
@@ -117,7 +120,7 @@
               :data-design-open="card.name"
               @click="open(card.name)"
             >
-              <span class="pd-design-choice__name pd-design-choice__name--line">{{ card.label }}</span>
+              <span class="pd-design-choice__name pd-design-choice__name--line pd-design-choice__name--card">{{ card.label }}</span>
             </button>
             <span
               v-if="!card.own"
@@ -291,7 +294,7 @@
             :data-design-deleted-item="item.name"
           >
             <span
-              class="pd-design-choice__name pd-design-choice__name--short pd-design-choice__name--deleted"
+              class="pd-design-choice__name pd-design-choice__name--line pd-design-choice__name--deleted"
               :title="item.label"
             >
               {{ item.label }}
@@ -675,6 +678,17 @@ async function create() {
     gap: 4px 8px;
   }
 
+  &__candidate-text {
+    flex: 1 1 80px;
+    min-width: 0;
+  }
+
+  &__candidate-label {
+    display: block;
+    color: var(--neutrals-600);
+    font-size: 12px;
+  }
+
   &__cards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -728,14 +742,14 @@ async function create() {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 4px;
     min-height: 24px;
   }
 
   &__open {
     flex: 1;
     min-width: 0;
-    padding: 0 4px;
+    padding: 0;
+    padding-inline-start: 4px;
     border: 0;
     border-radius: 4px;
     background: transparent;
@@ -776,13 +790,6 @@ async function create() {
     font-weight: 600;
     overflow-wrap: anywhere;
 
-    &--short {
-      display: -webkit-box;
-      overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-    }
-
     &--line {
       display: block;
       overflow: hidden;
@@ -790,8 +797,9 @@ async function create() {
       white-space: nowrap;
     }
 
-    &--candidate {
-      flex: 1 1 80px;
+    &--card {
+      font-size: 12px;
+      font-weight: 500;
     }
 
     &--deleted {
@@ -942,7 +950,8 @@ async function create() {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    max-height: 240px;
+    // seven rows and half of the eighth, which shows that there are more
+    max-height: 242px;
     margin: 0;
     padding: 4px;
     overflow-y: auto;
@@ -974,6 +983,7 @@ async function create() {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    height: 28px;
   }
 
   &__errors {

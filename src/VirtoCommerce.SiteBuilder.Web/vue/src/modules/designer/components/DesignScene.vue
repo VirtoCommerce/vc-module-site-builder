@@ -20,8 +20,13 @@
     <p
       v-else-if="!srcdoc && message"
       class="pd-design-scene__message"
+      :title="message"
     >
-      {{ message }}
+      <VcIcon
+        icon="lucide-eye-off"
+        size="m"
+      />
+      <span class="tw-sr-only">{{ message }}</span>
     </p>
   </div>
 </template>
@@ -30,6 +35,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useElementSize, useIntersectionObserver, watchDebounced } from "@vueuse/core";
+import { VcIcon } from "@vc-shell/framework/ui";
 import { SCENE_HEIGHT, SCENE_WIDTH } from "../designScene";
 import type { DesignScene } from "../useDesignScenes";
 
@@ -124,10 +130,7 @@ const message = computed(() => {
     justify-content: center;
     height: 100%;
     margin: 0;
-    padding: 8px;
     color: var(--neutrals-600);
-    font-size: 12px;
-    text-align: center;
   }
 }
 </style>
