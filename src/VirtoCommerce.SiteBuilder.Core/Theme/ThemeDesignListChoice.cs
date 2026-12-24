@@ -11,4 +11,7 @@ public class ThemeDesignListChoice
 
     /// <summary>What the store shows now.</summary>
     public string Live { get; set; }
+
+    /// <summary>The own design chosen and deleted since, in whose place <see cref="Draft"/> is its base; null when the one chosen stands.</summary>
+    public string Deleted { get; set; }
 }

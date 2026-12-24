@@ -656,6 +656,23 @@ public sealed class ThemeDesignStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task ListAsync_ChosenDesignDeleted_NamesItBesideItsBaseUntilItIsRestored()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+
+        await service.DeleteAsync(StoreId, Name, created.SourcesHash, Ct);
+        var deleted = (await service.ListAsync(StoreId, Ct)).Choice;
+        await service.RestoreAsync(StoreId, Name, dryRun: false, Ct);
+        var restored = (await service.ListAsync(StoreId, Ct)).Choice;
+
+        Assert.Equal(("soft", Name), (deleted.Draft, deleted.Deleted));
+        Assert.Equal(Name, restored.Draft);
+        Assert.Null(restored.Deleted);
+    }
+
+    [Fact]
     public async Task CreateAsync_KeepChoice_LeavesTheStoreShowingTheOnlyDesignItShowed()
     {
         await PutLiveDesignAsync();

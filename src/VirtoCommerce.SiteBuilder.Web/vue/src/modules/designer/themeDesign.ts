@@ -66,8 +66,8 @@ export interface ThemeDesignSummary {
 
 /** The theme's designs: what the store shows by the drafts and live, how many own designs it keeps, the built-in and the own ones. */
 export interface ThemeDesignList {
-  /** A built-in design's name or an own design's slug; unset: the storefront's default. */
-  choice: { draft?: string; live?: string };
+  /** A built-in design's name or an own design's slug; unset: the storefront's default. `deleted`: the own one chosen and deleted since. */
+  choice: { draft?: string; live?: string; deleted?: string };
   limit: number;
   builtIns: string[];
   designs: ThemeDesignSummary[];
@@ -185,6 +185,7 @@ export function parseThemeDesignList(body: unknown): ThemeDesignList {
     choice: {
       ...(isText(choice.draft) ? { draft: choice.draft } : {}),
       ...(isText(choice.live) ? { live: choice.live } : {}),
+      ...(isText(choice.deleted) ? { deleted: choice.deleted } : {}),
     },
     limit: typeof value.limit === "number" && value.limit > 0 ? value.limit : 0,
     builtIns: builtIns.map((x) => (isRecord(x) && isText(x.name) && !isOwnDesign(x.name) ? x.name : undefined)).filter((x): x is string => !!x),

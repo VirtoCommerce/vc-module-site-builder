@@ -53,6 +53,7 @@ public class ThemeDesignService(
         result.Choice = AbstractTypeFactory<ThemeDesignListChoice>.TryCreateInstance();
         result.Choice.Draft = designs.ShownBuiltIn ?? designs.Shown?.Name;
         result.Choice.Live = designs.LiveShown;
+        result.Choice.Deleted = designs.DeletedChoice;
         result.Limit = await GetDesignLimitAsync(storeId);
 
         foreach (var name in await GetCatalogDesignsAsync(storeId, cancellationToken))

@@ -66,6 +66,9 @@ public sealed class ThemeDesigns
         }
     }
 
+    /// <summary>The own design chosen and deleted since; null when the one chosen stands.</summary>
+    public string DeletedChoice => Find(Choice) is { IsDeleted: true } chosen ? chosen.Name : null;
+
     /// <summary>
     /// The design the store shows now, by the live files alone: a built-in one, as "soft", or an own one by its name; null for the storefront's
     /// default. A publication removes deleted designs, so a live one is never deleted.

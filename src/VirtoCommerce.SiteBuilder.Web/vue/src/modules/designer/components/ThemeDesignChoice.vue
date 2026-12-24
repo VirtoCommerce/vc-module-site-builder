@@ -3,129 +3,220 @@
     ref="root"
     class="pd-design-choice"
   >
-    <ul
-      class="pd-design-choice__cards"
-      :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.GALLERY')"
-    >
-      <li
-        v-for="card in cards"
-        :key="card.name"
-        class="pd-design-choice__card"
-        :class="{ 'pd-design-choice__card--open': card.open, 'pd-design-choice__card--deleted': card.deleted || card.broken }"
-        :data-design-card="card.name"
+    <div class="pd-design-choice__gallery">
+      <ul
+        class="pd-design-choice__cards"
+        :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.GALLERY')"
       >
-        <!-- the picture opens the design for a pointer; the name's button does for the keyboard -->
-        <div
-          v-if="scenes && !card.deleted && !card.broken"
-          class="pd-design-choice__picture"
-          @click="open(card.name)"
+        <li
+          v-for="card in cards"
+          :key="card.name"
+          class="pd-design-choice__card"
+          :class="{
+            'pd-design-choice__card--open': card.open,
+            'pd-design-choice__card--broken': card.broken,
+            'pd-design-choice__card--renaming': renaming === card.name,
+          }"
+          :data-design-card="card.name"
         >
-          <DesignScene
-            :design="card.name"
-            :scene="scenes.scene"
-            :revision="scenes.revision(card.name)"
-          />
-        </div>
-        <button
-          type="button"
-          class="pd-design-choice__open"
-          :aria-pressed="card.open"
-          :disabled="card.deleted || card.broken"
-          :data-design-open="card.name"
-          @click="open(card.name)"
-        >
-          <span class="pd-design-choice__name">{{ card.label }}</span>
-          <span class="pd-design-choice__kind">
-            {{ $t(card.own ? "SITE_BUILDER.DESIGNER.THEME.DESIGN.OWN" : "SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT_IN") }}
-          </span>
-        </button>
-        <ul
-          v-if="card.markers.length"
-          class="pd-design-choice__markers"
-        >
-          <li
-            v-for="marker in card.markers"
-            :key="marker"
-            class="pd-design-choice__marker"
-            :class="`pd-design-choice__marker--${marker}`"
-            :data-design-marker="marker"
+          <!-- the picture opens the design for a pointer; the name's button does for the keyboard -->
+          <div
+            v-if="scenes && !card.broken"
+            class="pd-design-choice__picture"
+            @click="open(card.name)"
           >
-            {{ $t(MARKERS[marker]) }}
-          </li>
-        </ul>
-
-        <div
-          v-if="renaming === card.name"
-          class="pd-design-choice__rename"
-        >
-          <VcInput
-            v-model="newTitle"
-            :label="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.NAME')"
-            :maxlength="TITLE_MAX_LENGTH"
-            size="small"
-            data-design-title
-            @keydown.enter="rename(card.name)"
-          />
-          <div class="pd-design-choice__actions">
-            <VcButton
-              size="sm"
-              :disabled="!canRename"
-              :loading="design.acting.value"
-              data-design-rename-save
-              @click="rename(card.name)"
-            >
-              {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.SAVE_NAME") }}
-            </VcButton>
-            <VcButton
-              size="sm"
-              variant="secondary"
-              @click="closeRename(card.name)"
-            >
-              {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CANCEL") }}
-            </VcButton>
+            <DesignScene
+              :design="card.name"
+              :scene="scenes.scene"
+              :revision="scenes.revision(card.name)"
+            />
           </div>
-        </div>
-        <div
-          v-else-if="design.maySave && (card.useForStore || card.own)"
-          class="pd-design-choice__actions"
-        >
-          <VcButton
-            v-if="card.useForStore"
-            size="sm"
-            :disabled="design.acting.value"
-            data-design-use
-            @click="design.choose(card.name)"
+          <button
+            type="button"
+            class="pd-design-choice__open"
+            :aria-pressed="card.open"
+            :disabled="card.broken"
+            :data-design-open="card.name"
+            @click="open(card.name)"
           >
-            {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE") }}
-          </VcButton>
+            <span class="pd-design-choice__name">{{ card.label }}</span>
+            <span class="pd-design-choice__kind">
+              {{ $t(card.own ? "SITE_BUILDER.DESIGNER.THEME.DESIGN.OWN" : "SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT_IN") }}
+            </span>
+          </button>
+          <ul
+            v-if="card.markers.length"
+            class="pd-design-choice__markers"
+          >
+            <li
+              v-for="marker in card.markers"
+              :key="marker"
+              class="pd-design-choice__marker"
+              :class="`pd-design-choice__marker--${marker}`"
+              :data-design-marker="marker"
+            >
+              {{ $t(MARKERS[marker]) }}
+            </li>
+          </ul>
+
+          <div
+            v-if="renaming === card.name"
+            class="pd-design-choice__rename"
+          >
+            <VcInput
+              v-model="newTitle"
+              :label="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.NAME')"
+              :maxlength="TITLE_MAX_LENGTH"
+              size="small"
+              data-design-title
+              @keydown.enter="rename(card.name)"
+            />
+            <div class="pd-design-choice__actions">
+              <VcButton
+                size="sm"
+                :disabled="!canRename"
+                :loading="design.acting.value"
+                data-design-rename-save
+                @click="rename(card.name)"
+              >
+                {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.SAVE_NAME") }}
+              </VcButton>
+              <VcButton
+                size="sm"
+                variant="secondary"
+                @click="closeRename(card.name)"
+              >
+                {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CANCEL") }}
+              </VcButton>
+            </div>
+          </div>
+          <div
+            v-else-if="design.maySave && (card.useForStore || card.own)"
+            class="pd-design-choice__actions"
+          >
+            <VcButton
+              v-if="card.useForStore"
+              size="sm"
+              class="pd-design-choice__use"
+              :disabled="design.acting.value"
+              data-design-use
+              @click="design.choose(card.name)"
+            >
+              <span class="pd-design-choice__use-label">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE") }}</span>
+            </VcButton>
+            <template v-if="card.own">
+              <VcButton
+                v-for="action in card.broken ? brokenActions : ownActions"
+                :key="action.id"
+                size="icon-sm"
+                variant="secondary"
+                :icon="action.icon"
+                :title="$t(action.label)"
+                :aria-label="`${$t(action.label)}: ${card.label}`"
+                :disabled="design.acting.value || (action.id === 'copy' && full)"
+                :data-design-action="action.id"
+                @click="act(action.id, card)"
+              />
+            </template>
+          </div>
+        </li>
+      </ul>
+
+      <!-- always there, so that a screen reader hears the line put into it -->
+      <div
+        role="status"
+        @mouseenter="hold('pointer', true)"
+        @mouseleave="hold('pointer', false)"
+        @focusin="hold('focus', true)"
+        @focusout="hold('focus', false)"
+      >
+        <div
+          v-if="notice"
+          class="pd-design-choice__notice"
+          data-design-notice
+        >
+          <span class="pd-design-choice__name">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETED_NOTICE", { name: notice.label }) }}</span>
           <VcButton
-            v-if="card.deleted"
             size="sm"
             variant="secondary"
-            icon="lucide-undo-2"
             :disabled="design.acting.value"
-            data-design-restore
-            @click="design.restore(card.name)"
+            data-design-undo
+            @click="undo(notice.name)"
           >
-            {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.RESTORE") }}
+            {{ $t("SITE_BUILDER.DESIGNER.UNDO") }}
           </VcButton>
-          <template v-else-if="card.own">
-            <VcButton
-              v-for="action in card.broken ? brokenActions : ownActions"
-              :key="action.id"
-              size="icon-sm"
-              variant="secondary"
-              :icon="action.icon"
-              :title="$t(action.label)"
-              :aria-label="`${$t(action.label)}: ${card.label}`"
-              :disabled="design.acting.value || (action.id === 'copy' && full)"
-              :data-design-action="action.id"
-              @click="act(action.id, card)"
-            />
-          </template>
         </div>
-      </li>
-    </ul>
+      </div>
+
+      <div
+        v-if="deleted.length"
+        class="pd-design-choice__deleted"
+      >
+        <button
+          type="button"
+          class="pd-design-choice__toggle"
+          :aria-expanded="deletedShown"
+          :aria-controls="`${id}-deleted`"
+          :aria-describedby="warnings.length ? `${id}-warnings` : undefined"
+          data-design-deleted
+          @click="deletedShown = !deletedShown"
+        >
+          <VcIcon
+            v-if="warnings.length"
+            icon="lucide-triangle-alert"
+            size="s"
+            class="pd-design-choice__alert"
+          />
+          <span class="pd-design-choice__name">
+            {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETED_LIST", { count: deleted.length }) }}
+          </span>
+          <VcIcon
+            icon="lucide-chevron-down"
+            size="s"
+            class="pd-design-choice__chevron"
+          />
+        </button>
+        <div
+          v-if="warnings.length"
+          :id="`${id}-warnings`"
+          class="pd-design-choice__warnings"
+          data-design-warnings
+        >
+          <p
+            v-for="warning in warnings"
+            :key="warning"
+            class="pd-design-choice__warning"
+          >
+            {{ warning }}
+          </p>
+        </div>
+        <ul
+          v-show="deletedShown"
+          :id="`${id}-deleted`"
+          class="pd-design-choice__deleted-list"
+        >
+          <li
+            v-for="item in deleted"
+            :key="item.name"
+            class="pd-design-choice__deleted-item"
+            :data-design-deleted-item="item.name"
+          >
+            <span class="pd-design-choice__deleted-name">{{ item.label }}</span>
+            <VcButton
+              v-if="design.maySave"
+              size="sm"
+              variant="secondary"
+              :aria-label="`${$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.RESTORE')}: ${item.label}`"
+              :disabled="design.acting.value"
+              data-design-restore
+              @click="restore(item.name)"
+            >
+              {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.RESTORE") }}
+            </VcButton>
+          </li>
+        </ul>
+      </div>
+    </div>
     <VcHint
       v-if="design.list.value && !design.choice.value"
       data-design-default
@@ -191,10 +282,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePopup } from "@vc-shell/framework";
-import { VcButton, VcHint, VcInput, VcSelect } from "@vc-shell/framework/ui";
+import { VcButton, VcHint, VcIcon, VcInput, VcSelect } from "@vc-shell/framework/ui";
 import { designLabel, isOwnDesign } from "../themeDesign";
 import DesignScene from "./DesignScene.vue";
 import type { ThemeDesignSummary } from "../themeDesign";
@@ -215,14 +306,15 @@ const emit = defineEmits<{
 
 // as the server's limit of a design's name
 const TITLE_MAX_LENGTH = 60;
+// how long the line of a deletion stays with its Undo
+const NOTICE_MS = 8000;
 const COPY_TITLE = "SITE_BUILDER.DESIGNER.THEME.DESIGN.COPY_TITLE";
 
-type Marker = "store" | "live" | "changes" | "deleted" | "broken";
+type Marker = "store" | "live" | "changes" | "broken";
 const MARKERS: Record<Marker, string> = {
   store: "SITE_BUILDER.DESIGNER.THEME.DESIGN.STORE_DESIGN",
   live: "SITE_BUILDER.DESIGNER.THEME.DESIGN.LIVE",
   changes: "SITE_BUILDER.DESIGNER.THEME.DESIGN.UNPUBLISHED",
-  deleted: "SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETED_MARK",
   broken: "SITE_BUILDER.DESIGNER.THEME.DESIGN.BROKEN_MARK",
 };
 
@@ -249,7 +341,6 @@ interface Card {
   label: string;
   own: boolean;
   open: boolean;
-  deleted: boolean;
   broken: boolean;
   useForStore: boolean;
   markers: Marker[];
@@ -260,39 +351,106 @@ const cards = computed<Card[]>(() => {
   const opened = props.design.opened.value;
   const card = (name: string, own?: ThemeDesignSummary): Card => {
     const store = name === list?.choice.draft;
-    const deleted = !!own?.deleted;
     const broken = own?.status === "broken";
-    const changed = !deleted && (own?.status === "new" || own?.status === "changed");
+    const changed = own?.status === "new" || own?.status === "changed";
     return {
       name,
       label: props.design.label(name),
       own: !!own,
       open: name === opened,
-      deleted,
       broken,
-      useForStore: name === opened && !store && !deleted && !broken,
+      useForStore: name === opened && !store && !broken,
       markers: [
         ...(store ? ["store" as const] : []),
         ...(name === list?.choice.live ? ["live" as const] : []),
         ...(changed ? ["changes" as const] : []),
-        ...(deleted ? ["deleted" as const] : []),
         ...(broken ? ["broken" as const] : []),
       ],
     };
   };
   return [
     ...builtIns.value.map((name) => card(name)),
-    ...owns.value.map((x) => card(x.name, x)),
+    ...owns.value.filter((x) => !x.deleted).map((x) => card(x.name, x)),
   ];
 });
 
 // the open one opens again when its sources could not be read
 function open(name: string) {
   const again = props.design.status.value === "unread";
-  if ((name !== props.design.opened.value || again) && !cards.value.some((x) => x.name === name && (x.deleted || x.broken))) emit("open", name);
+  if ((name !== props.design.opened.value || again) && !cards.value.some((x) => x.name === name && x.broken)) emit("open", name);
 }
 
 const root = ref<HTMLElement>();
+const id = useId();
+
+const deleted = computed(() => owns.value.filter((x) => x.deleted).map((x) => ({ name: x.name, label: props.design.label(x.name) })));
+const deletedShown = ref(false);
+watch(
+  () => deleted.value.length,
+  (count) => {
+    if (!count) deletedShown.value = false;
+  },
+);
+
+// the design chosen for the store or live now, deleted: the publication shows another in its place
+const warnings = computed(() => {
+  const choice = props.design.list.value?.choice;
+  const store = choice?.draft;
+  return deleted.value
+    .filter((x) => x.name === choice?.deleted || x.name === choice?.live)
+    .map((x) =>
+      store
+        ? t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETED_WARNING", { name: x.label, store: props.design.label(store) })
+        : t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETED_WARNING_DEFAULT", { name: x.label }),
+    );
+});
+
+const removed = ref<string>();
+const notice = computed(() => deleted.value.find((x) => x.name === removed.value));
+const holds = new Set<"pointer" | "focus">();
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function startTimer() {
+  clearTimeout(timer);
+  if (removed.value && !holds.size) timer = setTimeout(() => (removed.value = undefined), NOTICE_MS);
+}
+
+// the line waits for as long as the pointer or the focus is on it
+function hold(by: "pointer" | "focus", on: boolean) {
+  if (on) holds.add(by);
+  else holds.delete(by);
+  startTimer();
+}
+
+function showNotice(name?: string) {
+  removed.value = name;
+  holds.clear();
+  startTimer();
+}
+
+onBeforeUnmount(() => clearTimeout(timer));
+
+async function remove(name: string) {
+  if (!(await props.design.remove(name))) return;
+  showNotice(name);
+  await nextTick();
+  // the focus went with the card; not to Undo, where it would keep the line
+  if (!document.activeElement || document.activeElement === document.body) root.value?.querySelector<HTMLElement>("[data-design-deleted]")?.focus();
+}
+
+async function restore(name: string): Promise<boolean> {
+  if (!(await props.design.restore(name))) return false;
+  await nextTick();
+  root.value?.querySelector<HTMLElement>(`[data-design-open="${name}"]`)?.focus();
+  return true;
+}
+
+async function undo(name: string) {
+  clearTimeout(timer);
+  if (await restore(name)) showNotice();
+  else startTimer();
+}
+
 const renaming = ref<string>();
 const newTitle = ref("");
 const canRename = computed(() => {
@@ -333,7 +491,7 @@ async function act(action: OwnAction, card: Card) {
   } else if (action === "rename") {
     await openRename(card);
   } else if (await showConfirmation(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_DELETE", { name: card.label }))) {
-    await props.design.remove(card.name);
+    await remove(card.name);
   }
 }
 
@@ -367,7 +525,7 @@ async function create() {
 
   &__cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin: 0;
     padding: 0;
@@ -388,23 +546,23 @@ async function create() {
       box-shadow: inset 0 0 0 1px var(--primary-500);
     }
 
-    &--deleted {
+    &--broken {
       border-style: dashed;
+    }
+
+    &--renaming {
+      grid-column: 1 / -1;
     }
   }
 
   &__picture {
     cursor: pointer;
-
-    .pd-design-choice__card--deleted & {
-      cursor: default;
-    }
   }
 
   &__open {
     display: flex;
-    align-items: baseline;
-    gap: 8px;
+    flex-direction: column;
+    gap: 2px;
     padding: 4px;
     border: 0;
     border-radius: 4px;
@@ -420,7 +578,6 @@ async function create() {
   }
 
   &__name {
-    flex: 1;
     min-width: 0;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -463,7 +620,6 @@ async function create() {
       color: var(--warning-700);
     }
 
-    &--deleted,
     &--broken {
       background: var(--danger-50);
       color: var(--danger-700);
@@ -494,6 +650,107 @@ async function create() {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+  }
+
+  &__use {
+    --button-sm-height: auto;
+
+    flex: 0 0 100%;
+    min-width: 0;
+    min-height: 32px;
+  }
+
+  &__use-label {
+    display: block;
+    padding: 4px 0;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  &__notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    margin-top: 8px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: var(--neutrals-100);
+  }
+
+  &__deleted {
+    margin-top: 8px;
+  }
+
+  &__toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    padding: 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--neutrals-900);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  &__chevron {
+    margin-inline-start: auto;
+    color: var(--neutrals-500);
+
+    .pd-design-choice__toggle[aria-expanded="true"] & {
+      transform: rotate(180deg);
+    }
+  }
+
+  &__alert {
+    color: var(--warning-600);
+  }
+
+  &__warnings {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: var(--warning-50);
+    color: var(--warning-700);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  &__warning {
+    margin: 0;
+  }
+
+  &__deleted-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    // five rows
+    max-height: 184px;
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  &__deleted-item {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__deleted-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   &__errors {
