@@ -1,9 +1,18 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { effectScope } from "vue";
 import ThemeDesignChoice from "../../src/modules/designer/components/ThemeDesignChoice.vue";
 import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
+import { VcDropdown } from "./support/dropdown";
 import { fakePlatform, status } from "./support/fakePlatform";
+
+const more = (wrapper: VueWrapper) => wrapper.find<HTMLElement>('[data-design-card="sb-acme"] [data-design-more]');
+
+async function pick(wrapper: VueWrapper, action: string) {
+  more(wrapper).element.focus();
+  await more(wrapper).trigger("click");
+  await wrapper.find(`[data-design-card="sb-acme"] [data-design-action="${action}"]`).trigger("click");
+}
 
 async function mountChoice(status = "new") {
   let title = "Acme";
@@ -30,11 +39,10 @@ async function mountChoice(status = "new") {
     }),
   )!;
   await design.load("B2B-store");
-  const wrapper = mount(ThemeDesignChoice, { props: { design }, attachTo: document.body });
-  const opener = () => wrapper.find('[data-design-card="sb-acme"] [data-design-action="rename"]');
-  if (opener().exists()) await opener().trigger("click");
+  const wrapper = mount(ThemeDesignChoice, { props: { design }, attachTo: document.body, global: { stubs: { VcDropdown } } });
+  if (status !== "broken") await pick(wrapper, "rename");
   await flushPromises();
-  return { wrapper, platform, opener, input: wrapper.find<HTMLInputElement>(".pd-design-choice__rename input") };
+  return { wrapper, platform, input: wrapper.find<HTMLInputElement>(".pd-design-choice__rename input") };
 }
 
 describe("renaming a design", () => {
@@ -45,24 +53,24 @@ describe("renaming a design", () => {
     expect([input.element.value, input.element.selectionStart, input.element.selectionEnd]).toEqual(["Acme", 0, 4]);
   });
 
-  it("gives the focus back to the rename button on Cancel", async () => {
-    const { wrapper, opener } = await mountChoice();
+  it("gives the focus back to the menu's button on Cancel", async () => {
+    const { wrapper } = await mountChoice();
 
     await wrapper.findAll(".pd-design-choice__rename button")[1].trigger("click");
     await flushPromises();
 
-    expect(document.activeElement).toBe(opener().element);
+    expect(document.activeElement).toBe(more(wrapper).element);
   });
 
-  it("gives the focus back to the rename button once the name is saved", async () => {
-    const { wrapper, opener, input } = await mountChoice();
+  it("gives the focus back to the menu's button once the name is saved", async () => {
+    const { wrapper, input } = await mountChoice();
     await input.setValue("Acme two");
 
     await wrapper.find("[data-design-rename-save]").trigger("click");
     await flushPromises();
 
     expect(wrapper.find("[data-design-open=sb-acme]").text()).toContain("Acme two");
-    expect(document.activeElement).toBe(opener().element);
+    expect(document.activeElement).toBe(more(wrapper).element);
   });
 });
 
@@ -101,7 +109,9 @@ describe("a design whose files are cut short", () => {
     const { wrapper } = await mountChoice("broken");
     const card = wrapper.find('[data-design-card="sb-acme"]');
 
-    expect(card.findAll("[data-design-marker]").map((x) => x.attributes("data-design-marker"))).toEqual(["broken"]);
+    await more(wrapper).trigger("click");
+
+    expect(card.find("[data-design-broken]").text()).toBe("Damaged");
     expect(card.findAll("[data-design-action]").map((x) => x.attributes("data-design-action"))).toEqual(["delete"]);
     expect(card.find("[data-design-open]").attributes("disabled")).toBeDefined();
   });
@@ -113,9 +123,10 @@ interface Gallery {
   /** The store's choice as the server names it. */
   choice?: { draft?: string; live?: string; deleted?: string };
   opened?: string;
+  limit?: number;
 }
 
-async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened }: Gallery = {}) {
+async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, limit = 20 }: Gallery = {}) {
   const gone = new Set(deleted);
   let refuses = false;
   const platform = fakePlatform()
@@ -129,7 +140,7 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened }
         deleted: gone.has(`sb-${x}`),
       })),
       choice,
-      limit: 20,
+      limit,
     }))
     .on("DELETE", "/api/site-builder/theme/design", () => {
       gone.add("sb-acme");
@@ -154,27 +165,92 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened }
   )!;
   await design.load("B2B-store");
   if (opened) design.opened.value = opened;
-  const wrapper = mount(ThemeDesignChoice, { props: { design }, attachTo: document.body });
+  const wrapper = mount(ThemeDesignChoice, { props: { design }, attachTo: document.body, global: { stubs: { VcDropdown } } });
   const toggle = () => wrapper.find("[data-design-deleted]");
   const notice = () => wrapper.find("[data-design-notice]");
   const remove = async () => {
-    const button = wrapper.find<HTMLElement>('[data-design-card="sb-acme"] [data-design-action="delete"]');
-    button.element.focus();
-    await button.trigger("click");
+    await pick(wrapper, "delete");
     await flushPromises();
   };
   return { wrapper, platform, toggle, notice, remove, refuse: () => (refuses = true) };
 }
 
 describe("the design cards", () => {
-  it("hold what they shorten in full: the name and the mark of unpublished changes", async () => {
-    const { wrapper } = await mountGallery();
-    const card = wrapper.find('[data-design-card="sb-acme"]');
-    const mark = card.find('[data-design-marker="changes"]');
+  it("say in full what they shorten: the name, its kind and the marks", async () => {
+    const { wrapper } = await mountGallery({ choice: { draft: "sb-acme", live: "sb-acme" } });
+    const button = (name: string) => wrapper.find(`[data-design-open="${name}"]`);
+    const description = (name: string) =>
+      button(name)
+        .attributes("aria-describedby")!
+        .split(" ")
+        .map((x) => wrapper.find(`[id="${x}"]`));
+    const marks = wrapper.findAll('[data-design-card="sb-acme"] [data-design-marker]');
 
-    expect(card.find("[data-design-open] [title]").attributes("title")).toBe("Acme");
-    expect(card.find("[data-design-open]").text()).toBe("Acme");
-    expect([mark.text(), mark.attributes("title")]).toEqual(["Unpublished", "Unpublished changes"]);
+    expect([button("sb-acme").attributes("title"), button("soft").attributes("title")]).toEqual(["Acme", "Soft (Built-in)"]);
+    expect(description("soft").map((x) => x.text())).toEqual(["Built-in"]);
+    expect(marks.map((x) => x.text())).toEqual(["Store's design", "Live", "Unpublished changes"]);
+    expect(marks.map((x) => x.attributes("title"))).toEqual(["Store's design", "Live", "Unpublished changes"]);
+    expect(description("sb-acme")[0].findAll("[data-design-marker]")).toHaveLength(3);
+  });
+});
+
+describe("the menu of an own design", () => {
+  it("is on own designs only and names its design", async () => {
+    const { wrapper } = await mountGallery();
+
+    expect(wrapper.findAll("[data-design-more]").map((x) => x.attributes("aria-label"))).toEqual(["More actions: Acme", "More actions: Beta"]);
+  });
+
+  it("copies the design, closes and leaves the focus on its button", async () => {
+    const { wrapper, platform } = await mountGallery();
+    await pick(wrapper, "copy");
+    await flushPromises();
+
+    expect(platform.to("/api/site-builder/theme/design", "POST")).toHaveLength(1);
+    expect(wrapper.find("[role=menu]").exists()).toBe(false);
+    expect(document.activeElement).toBe(more(wrapper).element);
+  });
+
+  it("does not copy once the store has as many designs as it may", async () => {
+    const { wrapper, platform } = await mountGallery({ limit: 2 });
+    await pick(wrapper, "copy");
+    await flushPromises();
+
+    expect(platform.to("/api/site-builder/theme/design", "POST")).toHaveLength(0);
+  });
+
+  it("closes on Escape and gives the focus back to its button", async () => {
+    const { wrapper } = await mountGallery();
+    await more(wrapper).trigger("click");
+    await wrapper.find("[role=menu]").trigger("keydown", { key: "Escape" });
+
+    expect(wrapper.find("[role=menu]").exists()).toBe(false);
+    expect(document.activeElement).toBe(more(wrapper).element);
+  });
+});
+
+describe("the bar on the store's design", () => {
+  it.each([
+    ["the store's", { draft: "soft" }, "soft", "Store's design: Soft", undefined],
+    ["another", { draft: "soft" }, "sb-beta", "Store's design: Soft", "Use for the store: Beta"],
+    ["another and the store has none", {}, "sb-beta", undefined, "Use for the store: Beta"],
+    ["none", { draft: "soft" }, undefined, "Store's design: Soft", undefined],
+  ])("when the design open is %s", async (_, choice, opened, store, use) => {
+    const { wrapper } = await mountGallery({ choice, opened });
+    const line = wrapper.find("[data-design-bar] [data-design-store]");
+    const button = wrapper.find("[data-design-bar] [data-design-use]");
+
+    expect(line.exists() ? line.text() : undefined).toBe(store);
+    expect(button.exists() ? button.attributes("aria-label") : undefined).toBe(use);
+    expect(wrapper.find("[data-design-card] [data-design-use]").exists()).toBe(false);
+  });
+
+  it("chooses the open design for the store", async () => {
+    const { wrapper, platform } = await mountGallery({ opened: "sb-beta" });
+    await wrapper.find("[data-design-use]").trigger("click");
+    await flushPromises();
+
+    expect(platform.to("/api/site-builder/theme/design/choice", "PUT").map((x) => x.body)).toEqual([expect.objectContaining({ name: "sb-beta" })]);
   });
 });
 

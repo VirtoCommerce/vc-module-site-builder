@@ -4,6 +4,47 @@
     class="pd-design-choice"
   >
     <div class="pd-design-choice__gallery">
+      <div
+        v-if="storeDesign || showsDefault || candidate"
+        class="pd-design-choice__bar"
+        data-design-bar
+      >
+        <span
+          v-if="storeDesign"
+          class="pd-design-choice__line"
+          :title="storeDesign"
+          data-design-store
+        >
+          {{ storeDesign }}
+        </span>
+        <VcHint
+          v-else-if="showsDefault"
+          data-design-default
+        >
+          {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DEFAULT") }}
+        </VcHint>
+        <div
+          v-if="candidate"
+          class="pd-design-choice__candidate"
+        >
+          <span
+            class="pd-design-choice__name pd-design-choice__name--line pd-design-choice__name--candidate"
+            :title="candidate.label"
+          >
+            {{ candidate.label }}
+          </span>
+          <VcButton
+            size="sm"
+            class="pd-design-choice__use"
+            :aria-label="`${$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE')}: ${candidate.label}`"
+            :disabled="design.acting.value"
+            data-design-use
+            @click="design.choose(candidate.name)"
+          >
+            <span class="pd-design-choice__use-label">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE") }}</span>
+          </VcButton>
+        </div>
+      </div>
       <ul
         class="pd-design-choice__cards"
         :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.GALLERY')"
@@ -20,46 +61,114 @@
         >
           <!-- the picture opens the design for a pointer; the name's button does for the keyboard -->
           <div
-            v-if="scenes && !card.broken"
             class="pd-design-choice__picture"
             @click="open(card.name)"
           >
             <DesignScene
+              v-if="scenes && !card.broken"
               :design="card.name"
               :scene="scenes.scene"
               :revision="scenes.revision(card.name)"
             />
+            <div
+              v-else
+              class="pd-design-choice__no-picture"
+            >
+              <span
+                v-if="card.broken"
+                :id="`${id}-${card.name}-broken`"
+                data-design-broken
+              >
+                {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.BROKEN_MARK") }}
+              </span>
+            </div>
+            <ul
+              v-if="card.markers.length"
+              :id="`${id}-${card.name}-markers`"
+              class="pd-design-choice__markers"
+            >
+              <li
+                v-for="marker in card.markers"
+                :key="marker"
+                class="pd-design-choice__marker"
+                :class="`pd-design-choice__marker--${marker}`"
+                :title="$t(MARKERS[marker].label)"
+                :data-design-marker="marker"
+              >
+                <VcIcon
+                  :icon="MARKERS[marker].icon"
+                  size="xs"
+                />
+                <span class="tw-sr-only">{{ $t(MARKERS[marker].label) }}</span>
+              </li>
+            </ul>
           </div>
-          <button
-            type="button"
-            class="pd-design-choice__open"
-            :aria-pressed="card.open"
-            :disabled="card.broken"
-            :data-design-open="card.name"
-            @click="open(card.name)"
-          >
+          <div class="pd-design-choice__row">
+            <button
+              type="button"
+              class="pd-design-choice__open"
+              :title="card.own ? card.label : `${card.label} (${$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT_IN')})`"
+              :aria-pressed="card.open"
+              :aria-describedby="describedBy(card)"
+              :disabled="card.broken"
+              :data-design-open="card.name"
+              @click="open(card.name)"
+            >
+              <span class="pd-design-choice__name pd-design-choice__name--line">{{ card.label }}</span>
+            </button>
             <span
-              class="pd-design-choice__name pd-design-choice__name--short"
-              :title="card.label"
+              v-if="!card.own"
+              :id="`${id}-${card.name}-kind`"
+              class="tw-sr-only"
             >
-              {{ card.label }}
+              {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT_IN") }}
             </span>
-          </button>
-          <ul class="pd-design-choice__markers">
-            <li class="pd-design-choice__kind">
-              {{ $t(card.own ? "SITE_BUILDER.DESIGNER.THEME.DESIGN.OWN" : "SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT_IN") }}
-            </li>
-            <li
-              v-for="marker in card.markers"
-              :key="marker"
-              class="pd-design-choice__marker"
-              :class="`pd-design-choice__marker--${marker}`"
-              :title="marker === 'changes' ? $t('SITE_BUILDER.DESIGNER.THEME.DESIGN.UNPUBLISHED') : undefined"
-              :data-design-marker="marker"
+            <VcDropdown
+              v-else-if="design.maySave && renaming !== card.name"
+              class="pd-design-choice__menu"
+              :model-value="menu === card.name"
+              :items="card.broken ? brokenActions : ownActions"
+              :is-item-disabled="(x: OwnAction) => x.id === 'copy' && full"
+              :aria-label="moreLabel(card)"
+              floating
+              close-on-select
+              placement="bottom-end"
+              @update:model-value="toggleMenu(card.name, $event)"
+              @item-click="(x: OwnAction) => act(x.id, card)"
+              @close="(reason: string) => reason === 'escape' && focusMore(card.name)"
             >
-              {{ $t(MARKERS[marker]) }}
-            </li>
-          </ul>
+              <template #trigger="{ isActive, toggle, panelId }">
+                <VcButton
+                  variant="ghost"
+                  size="icon-sm"
+                  icon="lucide-ellipsis"
+                  :aria-label="moreLabel(card)"
+                  aria-haspopup="menu"
+                  :aria-expanded="isActive"
+                  :aria-controls="isActive ? panelId : undefined"
+                  :disabled="design.acting.value"
+                  data-design-more
+                  @click="toggle"
+                />
+              </template>
+              <template #item="{ item }">
+                <span
+                  class="pd-design-choice__action"
+                  :class="{
+                    'pd-design-choice__action--danger': item.id === 'delete',
+                    'pd-design-choice__action--disabled': item.id === 'copy' && full,
+                  }"
+                  :data-design-action="item.id"
+                >
+                  <VcIcon
+                    :icon="item.icon"
+                    size="s"
+                  />
+                  {{ $t(item.label) }}
+                </span>
+              </template>
+            </VcDropdown>
+          </div>
 
           <div
             v-if="renaming === card.name"
@@ -90,38 +199,6 @@
               >
                 {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CANCEL") }}
               </VcButton>
-            </div>
-          </div>
-          <div
-            v-else-if="design.maySave && (card.useForStore || card.own)"
-            class="pd-design-choice__footer"
-          >
-            <VcButton
-              v-if="card.useForStore"
-              size="sm"
-              class="pd-design-choice__use"
-              :disabled="design.acting.value"
-              data-design-use
-              @click="design.choose(card.name)"
-            >
-              <span class="pd-design-choice__use-label">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE") }}</span>
-            </VcButton>
-            <div
-              v-if="card.own"
-              class="pd-design-choice__actions pd-design-choice__actions--icons"
-            >
-              <VcButton
-                v-for="action in card.broken ? brokenActions : ownActions"
-                :key="action.id"
-                size="icon-sm"
-                variant="secondary"
-                :icon="action.icon"
-                :title="$t(action.label)"
-                :aria-label="`${$t(action.label)}: ${card.label}`"
-                :disabled="design.acting.value || (action.id === 'copy' && full)"
-                :data-design-action="action.id"
-                @click="act(action.id, card)"
-              />
             </div>
           </div>
         </li>
@@ -227,12 +304,6 @@
         </ul>
       </div>
     </div>
-    <VcHint
-      v-if="design.list.value && !design.choice.value && !warnings.length"
-      data-design-default
-    >
-      {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DEFAULT") }}
-    </VcHint>
     <VcHint v-if="!design.maySave">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_ONLY") }}</VcHint>
 
     <div
@@ -295,7 +366,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePopup } from "@vc-shell/framework";
-import { VcButton, VcHint, VcIcon, VcInput, VcSelect } from "@vc-shell/framework/ui";
+import { VcButton, VcDropdown, VcHint, VcIcon, VcInput, VcSelect } from "@vc-shell/framework/ui";
 import { designLabel, isOwnDesign } from "../themeDesign";
 import DesignScene from "./DesignScene.vue";
 import type { ThemeDesignSummary } from "../themeDesign";
@@ -320,16 +391,19 @@ const TITLE_MAX_LENGTH = 60;
 const NOTICE_MS = 8000;
 const COPY_TITLE = "SITE_BUILDER.DESIGNER.THEME.DESIGN.COPY_TITLE";
 
-type Marker = "store" | "live" | "changes" | "broken";
-const MARKERS: Record<Marker, string> = {
-  store: "SITE_BUILDER.DESIGNER.THEME.DESIGN.STORE_DESIGN",
-  live: "SITE_BUILDER.DESIGNER.THEME.DESIGN.LIVE",
-  changes: "SITE_BUILDER.DESIGNER.THEME.DESIGN.UNPUBLISHED_SHORT",
-  broken: "SITE_BUILDER.DESIGNER.THEME.DESIGN.BROKEN_MARK",
+type Marker = "store" | "live" | "changes";
+const MARKERS: Record<Marker, { icon: string; label: string }> = {
+  store: { icon: "lucide-store", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.STORE_DESIGN" },
+  live: { icon: "lucide-globe", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.LIVE" },
+  changes: { icon: "lucide-pencil", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.UNPUBLISHED" },
 };
 
-type OwnAction = "copy" | "rename" | "delete";
-const ownActions: { id: OwnAction; icon: string; label: string }[] = [
+interface OwnAction {
+  id: "copy" | "rename" | "delete";
+  icon: string;
+  label: string;
+}
+const ownActions: OwnAction[] = [
   { id: "copy", icon: "lucide-copy", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.DUPLICATE" },
   { id: "rename", icon: "lucide-pencil", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.RENAME" },
   { id: "delete", icon: "lucide-trash-2", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETE" },
@@ -352,7 +426,6 @@ interface Card {
   own: boolean;
   open: boolean;
   broken: boolean;
-  useForStore: boolean;
   markers: Marker[];
 }
 
@@ -369,12 +442,10 @@ const cards = computed<Card[]>(() => {
       own: !!own,
       open: name === opened,
       broken,
-      useForStore: name === opened && !store && !broken,
       markers: [
         ...(store ? ["store" as const] : []),
         ...(name === list?.choice.live ? ["live" as const] : []),
         ...(changed ? ["changes" as const] : []),
-        ...(broken ? ["broken" as const] : []),
       ],
     };
   };
@@ -383,6 +454,15 @@ const cards = computed<Card[]>(() => {
     ...owns.value.filter((x) => !x.deleted).map((x) => card(x.name, x)),
   ];
 });
+
+const storeDesign = computed(() => {
+  const store = props.design.choice.value;
+  return store ? t("SITE_BUILDER.DESIGNER.THEME.DESIGN.STORE_DESIGN_NAME", { name: props.design.label(store) }) : undefined;
+});
+// the open design, when the store may take it in place of its own
+const candidate = computed(() =>
+  props.design.maySave ? cards.value.find((x) => x.open && !x.broken && x.name !== props.design.list.value?.choice.draft) : undefined,
+);
 
 // the open one opens again when its sources could not be read
 function open(name: string) {
@@ -414,6 +494,8 @@ const warnings = computed(() => {
         : t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETED_WARNING_DEFAULT", { name: x.label }),
     );
 });
+
+const showsDefault = computed(() => !!props.design.list.value && !props.design.choice.value && !warnings.value.length);
 
 const removed = ref<string>();
 const notice = computed(() => deleted.value.find((x) => x.name === removed.value));
@@ -461,6 +543,25 @@ async function undo(name: string) {
   else startTimer();
 }
 
+// the card whose menu is open
+const menu = ref<string>();
+
+function toggleMenu(name: string, on: boolean) {
+  if (on) menu.value = name;
+  else if (menu.value === name) menu.value = undefined;
+}
+
+const moreLabel = (card: Card) => `${t("SITE_BUILDER.DESIGNER.MORE")}: ${card.label}`;
+
+function focusMore(name: string) {
+  root.value?.querySelector<HTMLElement>(`[data-design-card="${name}"] [data-design-more]`)?.focus();
+}
+
+function describedBy(card: Card) {
+  const parts = [...(card.own ? [] : ["kind"]), ...(card.broken ? ["broken"] : []), ...(card.markers.length ? ["markers"] : [])];
+  return parts.length ? parts.map((x) => `${id}-${card.name}-${x}`).join(" ") : undefined;
+}
+
 const renaming = ref<string>();
 const newTitle = ref("");
 const canRename = computed(() => {
@@ -482,11 +583,11 @@ async function openRename(card: Card) {
   input?.select();
 }
 
-// the name's field takes the place of the card's buttons, so the focus goes back to the one that opened it
+// the menu's button is away while the name is edited
 async function closeRename(name: string) {
   renaming.value = undefined;
   await nextTick();
-  root.value?.querySelector<HTMLElement>(`[data-design-card="${name}"] [data-design-action="rename"]`)?.focus();
+  focusMore(name);
 }
 
 // the copy's title in the owner's language, the copied one's cut to leave room for the mark of a copy
@@ -495,7 +596,9 @@ function copyTitle(title: string): string {
   return t(COPY_TITLE, { title: title.length > room ? title.slice(0, Math.max(room, 0)).trimEnd() : title });
 }
 
-async function act(action: OwnAction, card: Card) {
+async function act(action: OwnAction["id"], card: Card) {
+  // the menu goes with its focus
+  focusMore(card.name);
   if (action === "copy") {
     await props.design.copy(card.name, copyTitle(card.label));
   } else if (action === "rename") {
@@ -533,6 +636,30 @@ async function create() {
   flex-direction: column;
   gap: 12px;
 
+  &__bar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--neutrals-100);
+  }
+
+  &__line {
+    overflow: hidden;
+    color: var(--neutrals-900);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__candidate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
   &__cards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -545,7 +672,7 @@ async function create() {
   &__card {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     min-width: 0;
     padding: 4px;
     border: 1px solid var(--neutrals-200);
@@ -562,22 +689,70 @@ async function create() {
   }
 
   &__picture {
+    position: relative;
     cursor: pointer;
+
+    .pd-design-choice__card--broken & {
+      cursor: default;
+    }
+  }
+
+  // as large as a scene
+  &__no-picture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 3 / 2;
+    border-radius: 4px;
+    background: var(--neutrals-100);
+    color: var(--danger-700);
+    font-size: 12px;
+  }
+
+  &__row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 24px;
   }
 
   &__open {
-    display: block;
-    padding: 4px 4px 0;
+    flex: 1;
+    min-width: 0;
+    padding: 0 4px;
     border: 0;
     border-radius: 4px;
     background: transparent;
     color: var(--neutrals-900);
+    line-height: 24px;
     text-align: start;
     cursor: pointer;
 
     &:disabled {
       color: var(--neutrals-500);
       cursor: default;
+    }
+  }
+
+  // VcDropdown fills its row by default
+  &__menu {
+    flex: none;
+    width: auto;
+    height: auto;
+  }
+
+  &__action {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    &--danger {
+      color: var(--danger-500);
+    }
+
+    &--disabled {
+      color: var(--neutrals-400);
     }
   }
 
@@ -593,36 +768,43 @@ async function create() {
       -webkit-line-clamp: 2;
     }
 
+    &--line {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &--candidate {
+      flex: 1 1 80px;
+    }
+
     &--deleted {
       font-weight: inherit;
     }
   }
 
-  &__kind {
-    color: var(--neutrals-500);
-    font-size: 12px;
-    line-height: 18px;
-  }
-
   &__markers {
+    position: absolute;
+    top: 4px;
+    inset-inline-end: 4px;
     display: flex;
-    flex-wrap: wrap;
-    gap: 2px 6px;
+    gap: 2px;
     margin: 0;
-    padding: 0 4px;
+    padding: 0;
     list-style: none;
   }
 
   &__marker {
+    position: relative;
+    display: flex;
     box-sizing: border-box;
-    max-width: 100%;
-    padding: 0 6px;
-    border-radius: 4px;
-    background: var(--neutrals-100);
-    color: var(--neutrals-700);
-    font-size: 11px;
-    line-height: 18px;
-    overflow-wrap: anywhere;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border: 1px solid currentcolor;
+    border-radius: 50%;
 
     &--store {
       background: var(--primary-50);
@@ -638,24 +820,12 @@ async function create() {
       background: var(--warning-50);
       color: var(--warning-700);
     }
-
-    &--broken {
-      background: var(--danger-50);
-      color: var(--danger-700);
-    }
   }
 
   &__rename {
     display: flex;
     flex-direction: column;
     gap: 4px;
-  }
-
-  &__footer {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: auto;
   }
 
   &__box {
@@ -676,11 +846,6 @@ async function create() {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-
-    // under the name
-    &--icons {
-      padding-inline-start: 4px;
-    }
   }
 
   &__use {
