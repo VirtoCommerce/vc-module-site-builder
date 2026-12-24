@@ -381,6 +381,7 @@ describe("ThemePanel: an own design among the presets", () => {
     const pressed = () => entries().filter((x) => x.attributes("aria-pressed") === "true").map((x) => x.text());
 
     expect(entries().map((x) => x.text())).toEqual(["Aurora", "Violet", "Coffee"]);
+    expect(entries()[0].attributes("title")).toBe("Aurora");
     expect(entries()[0].findAll(".pd-theme__chip")).toHaveLength(1);
     expect(pressed()).toEqual(["Aurora"]);
 

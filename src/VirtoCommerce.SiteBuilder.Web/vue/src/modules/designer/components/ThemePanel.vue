@@ -193,6 +193,7 @@
                 class="pd-theme__preset"
                 :class="{ 'pd-theme__preset--on': preset.on }"
                 :aria-pressed="preset.on"
+                :title="preset.label"
                 :data-preset="preset.key"
                 @click="preset.apply()"
               >
@@ -740,7 +741,9 @@ async function generate() {
 
   &__preset-name {
     max-width: 100%;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__preset-colors {
