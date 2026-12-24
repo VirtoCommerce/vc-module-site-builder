@@ -533,7 +533,7 @@
         "LOOK_LOAD_FAILED": "Marke und Farben konnten nicht geladen werden.",
         "PRESETS_TITLE": "Mit einer Vorlage beginnen",
         "PRESETS_HINT_STORE": "Ihre hellen und dunklen Farben werden zur Palette des Shops, die die integrierten Designs teilen. Jede Farbe lässt sich danach ändern.",
-        "PRESETS_HINT_DESIGN": "Ihre hellen und dunklen Farben gehen in das Design „{name}“ ein; Farben, die die Vorlage nicht setzt, bleiben. Jede Farbe lässt sich danach ändern.",
+        "PRESETS_HINT_DESIGN": "Ihre hellen und dunklen Farben gehen in das Design „{name}“ ein; Farben, die die Vorlage nicht setzt, bleiben. Jede Farbe lässt sich danach ändern. Der erste Eintrag, das Design selbst, bringt seine eigenen Farben zurück.",
         "GENERATE_TITLE": "Aus Farben erzeugen",
         "GENERATE_HINT": "Erzeugt die hellen und dunklen Farben, Kopf- und Fußzeile eingeschlossen, aus einer oder zwei Markenfarben, mit gut lesbarem Text (WCAG AA). Beide Paletten werden ersetzt; Rückgängig stellt sie wieder her.",
         "GENERATE_PRIMARY": "Primärfarbe",

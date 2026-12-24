@@ -361,6 +361,46 @@ describe("ThemePanel: presets", () => {
   });
 });
 
+describe("ThemePanel: an own design among the presets", () => {
+  it("comes first with its colors, and one entry at most is pressed", async () => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign({
+      theme: "sb-aurora",
+      title: "Aurora",
+      choice: "sb-aurora",
+      files: { "assets/presets/sb-aurora.json": JSON.stringify({ color_primary_500: "#8b3dff" }) },
+      sourcesHash: "h1",
+      stale: false,
+    });
+    const presets = [
+      { name: "violet", light: { color_primary_500: "#8B3DFF" } },
+      { name: "coffee", light: { color_primary_500: "#6f4e37", color_neutral_50: "#fafafa" } },
+    ];
+    await wrapper.setProps({ presets: { presets, active: "violet" } });
+    const entries = () => wrapper.findAll("[data-preset]");
+    const pressed = () => entries().filter((x) => x.attributes("aria-pressed") === "true").map((x) => x.text());
+
+    expect(entries().map((x) => x.text())).toEqual(["Aurora", "Violet", "Coffee"]);
+    expect(entries()[0].findAll(".pd-theme__chip")).toHaveLength(1);
+    expect(pressed()).toEqual(["Aurora"]);
+
+    await entries()[2].trigger("click");
+    expect(pressed()).toEqual(["Coffee"]);
+
+    look.setColor("light", "color_neutral_50", "#eeeeee");
+    await settle();
+    expect(pressed()).toEqual([]);
+
+    await entries()[0].trigger("click");
+    expect(pressed()).toEqual(["Aurora"]);
+    expect(look.look.value.light).toEqual({ color_primary_500: "#8b3dff" });
+
+    look.setDesign(undefined);
+    await settle();
+    expect(entries().map((x) => x.text())).toEqual(["Violet", "Coffee"]);
+  });
+});
+
 describe("ThemePanel: generating from the brand colors", () => {
   const GENERATE = "/api/site-builder/theme/palette";
   const own = (theme: string, light: Record<string, string>): ThemeDesign => ({

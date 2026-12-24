@@ -146,6 +146,111 @@ describe("kept edits of an own design that is not the open one", () => {
   });
 });
 
+describe("the way back to an own design's own colors", () => {
+  const PRIMARY = "color_primary_500";
+  const EXTRA = "color_accent_500";
+  const OWN = { light: { [PRIMARY]: "#000000" }, dark: { [PRIMARY]: "#111111" } };
+  const COFFEE = { name: "coffee", light: { [PRIMARY]: "#6f4e37", [EXTRA]: "#c0ffee" }, dark: { [PRIMARY]: "#c8a27a", [EXTRA]: "#c0ffee" } };
+  const colors = (look: ReturnType<typeof useThemeLook>) => ({ light: look.look.value.light, dark: look.look.value.dark });
+
+  function opened(design = acme(OWN.light)) {
+    const look = effectScope().run(() => useThemeLook({ paletteTokens: () => ({ light: [PRIMARY, EXTRA], dark: [PRIMARY, EXTRA] }) }))!;
+    look.setDesign(design);
+    return look;
+  }
+
+  const savedAs = (files: Record<string, string>, hash: string): ThemeDesign => ({ ...acme({}, hash), files });
+
+  it("drops the colors a preset added, as one step to undo", () => {
+    const look = opened();
+    look.applyPreset(COFFEE);
+
+    look.applyOwnColors();
+    expect(colors(look)).toEqual(OWN);
+    expect(look.dirty.value).toBe(false);
+
+    look.undoColors();
+    expect(colors(look)).toEqual({ light: COFFEE.light, dark: COFFEE.dark });
+  });
+
+  it.each(["before", "after"])("is still there once a preset is saved, the saved sources coming %s the save's answer", (order) => {
+    const look = opened(acme({ ...OWN.light, color_vc_focus: "#123456" }));
+    look.applyPreset(COFFEE);
+    const pending = look.pendingDesign()!;
+    const next = savedAs(pending.files, "h2");
+    if (order === "before") look.setDesign(next);
+    pending.saved(next);
+    if (order === "after") look.setDesign(next);
+    look.setDesign(undefined);
+    look.setDesign(next);
+    expect(colors(look).light).toEqual(COFFEE.light);
+
+    look.applyOwnColors();
+
+    expect(colors(look)).toEqual(OWN);
+    const again = look.pendingDesign()!;
+    expect(again.baseHash).toBe("h2");
+    expect(JSON.parse(again.files[LIGHT])).toEqual({ ...OWN.light, color_vc_focus: "#123456" });
+  });
+
+  it("holds when taken while the preset's save is on its way", () => {
+    const look = opened();
+    look.applyPreset(COFFEE);
+    const pending = look.pendingDesign()!;
+    look.applyOwnColors();
+
+    const next = savedAs(pending.files, "h2");
+    look.setDesign(next);
+    pending.saved(next);
+
+    expect(colors(look)).toEqual(OWN);
+    expect(look.pendingDesign()!.baseHash).toBe("h2");
+  });
+
+  it("leads to the colors the design was given elsewhere, over the sources that have them", () => {
+    const look = opened();
+    look.applyPreset(COFFEE);
+    look.setDesign(acme({ [PRIMARY]: "#00ff00" }, "h2"));
+
+    look.applyOwnColors();
+
+    expect(colors(look)).toEqual({ ...OWN, light: { [PRIMARY]: "#00ff00" } });
+    expect(look.dirty.value).toBe(false);
+  });
+
+  it("leads to the colors a refused save found", () => {
+    const look = opened();
+    look.applyPreset(COFFEE);
+    look.pendingDesign();
+    look.rebaseDesign(acme({ [PRIMARY]: "#00ff00" }, "h2"));
+    expect(colors(look).light).toEqual(COFFEE.light);
+
+    look.applyOwnColors();
+
+    expect(colors(look)).toEqual({ ...OWN, light: { [PRIMARY]: "#00ff00" } });
+  });
+
+  it("leads to the saved colors, not to the kept edits given back", () => {
+    const first = opened();
+    first.applyPreset(COFFEE);
+    const look = opened();
+    look.unsavedEdits.give(first.unsavedEdits.take());
+    expect(colors(look).light).toEqual(COFFEE.light);
+
+    look.applyOwnColors();
+
+    expect(colors(look)).toEqual(OWN);
+  });
+
+  it("is not offered for a built-in design", () => {
+    const look = opened();
+    look.setDesign(undefined);
+
+    expect(look.ownColors.value).toBeUndefined();
+    expect(look.ownColorsShown.value).toBe(false);
+  });
+});
+
 describe("starting the colors from a storefront preset", () => {
   const COFFEE = { name: "coffee", light: { color_primary_500: "#6f4e37" }, dark: { color_primary_500: "#c8a27a" } };
 

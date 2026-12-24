@@ -1070,7 +1070,7 @@ async function openDesign(name: string) {
 watch(
   () => (themeDesign.list.value ? look.waitingDesign.value : undefined),
   (name) => {
-    if (name && !look.pendingDesign()) void themeDesign.open(name);
+    if (name && !look.designPreview.value) void themeDesign.open(name);
   },
 );
 

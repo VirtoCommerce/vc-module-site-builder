@@ -533,7 +533,7 @@
         "LOOK_LOAD_FAILED": "The brand and colors couldn't be loaded.",
         "PRESETS_TITLE": "Start from a preset",
         "PRESETS_HINT_STORE": "Its light and dark colors become the store's palette, which the built-in designs share. You can change any color afterwards.",
-        "PRESETS_HINT_DESIGN": "Its light and dark colors go into the design \"{name}\"; colors the preset does not set stay. You can change any color afterwards.",
+        "PRESETS_HINT_DESIGN": "Its light and dark colors go into the design \"{name}\"; colors the preset does not set stay. You can change any color afterwards. The first option, the design itself, brings its own colors back.",
         "GENERATE_TITLE": "Generate from colors",
         "GENERATE_HINT": "Builds the light and dark colors, header and footer included, from one or two brand colors, with readable text (WCAG AA). It replaces both palettes; Undo brings them back.",
         "GENERATE_PRIMARY": "Primary color",

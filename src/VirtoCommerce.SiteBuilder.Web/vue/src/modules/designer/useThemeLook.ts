@@ -40,6 +40,24 @@ interface KeptDesign {
   look: DesignLook;
 }
 
+type SchemeColors = Record<ColorScheme, Record<string, string>>;
+
+/** The colors a design had when the designer first read it, to go back to; `known` is what its sources had last, to tell a change made elsewhere. */
+interface OwnColors {
+  own: SchemeColors;
+  known: SchemeColors;
+}
+
+const sameEntries = (a: Record<string, string>, b: Record<string, string>) => {
+  const tokens = Object.keys(a);
+  return tokens.length === Object.keys(b).length && tokens.every((token) => a[token].toLowerCase() === b[token]?.toLowerCase());
+};
+
+function fileColors(theme: string, files: Record<string, string>): SchemeColors {
+  const paths = designLookPaths(theme);
+  return { light: readColors(parseJson(files[paths.light])), dark: readColors(parseJson(files[paths.dark])) };
+}
+
 /** A save of the own design's look: its folder with the edits, over the sources it was read at. */
 export interface PendingDesignLook {
   theme: string;
@@ -69,6 +87,9 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
   const keptDesigns = shallowRef<KeptDesign[]>([]);
   // The design last given, whose sources the edits may not have taken for their base yet.
   let latest: ThemeDesign | undefined;
+  const designColors = shallowRef<Record<string, OwnColors>>({});
+  // The folders sent to be saved: sources that come back as one of them were not changed elsewhere.
+  const sent = new Set<PendingDesignLook>();
   const loaded = ref(false);
   const loadError = ref<unknown>();
   let eTags: Record<string, string> = {};
@@ -96,6 +117,11 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
 
   async function load(storeId: string, theme: string) {
     if (at?.storeId !== storeId || at.theme !== theme) keptDesigns.value = [];
+    if (at && (at.storeId !== storeId || at.theme !== theme)) {
+      designColors.value = {};
+      sent.clear();
+      if (latest) noteColors(latest);
+    }
     at = { storeId, theme };
     loaded.value = false;
     loadError.value = undefined;
@@ -119,6 +145,17 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     const tokens = options.paletteTokens?.()?.[scheme];
     return tokens?.length ? tokens.includes(token) : PANEL_TOKEN.test(token);
   };
+
+  /** Colors changed elsewhere, as by an agent, become the design's own ones; those a save of the tab wrote do not. */
+  function noteColors({ theme, files }: ThemeDesign) {
+    if (!theme || !files) return;
+    const now = fileColors(theme, files);
+    const before = designColors.value[theme];
+    const written = [...sent].filter((x) => x.theme === theme).map((x) => fileColors(theme, x.files));
+    const ownIn = (scheme: ColorScheme) =>
+      before && [before.known, ...written].some((x) => sameEntries(x[scheme], now[scheme])) ? before.own[scheme] : now[scheme];
+    designColors.value = { ...designColors.value, [theme]: { own: { light: ownIn("light"), dark: ownIn("dark") }, known: now } };
+  }
 
   function readDesign(next: ThemeDesign & { theme: string }) {
     const paths = designLookPaths(next.theme);
@@ -163,10 +200,17 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
         if (current.title !== next.title || current.isLive !== !!next.isLive) scope.value = { ...current, title: next.title, isLive: !!next.isLive };
         return;
       }
+      const saving = [...sent].some((x) => x.theme === next.theme && same(Object.entries(x.files).sort(), Object.entries(next.files ?? {}).sort()));
+      noteColors(next);
       if (designDirty.value) return;
-    } else {
-      forgetSteps();
+      const edited = designLook.value;
+      readDesign({ ...next, theme: next.theme });
+      // the look was put back while its save was on its way: that is an edit over what was saved
+      if (saving) designLook.value = edited;
+      return;
     }
+    forgetSteps();
+    noteColors(next);
     readDesign({ ...next, theme: next.theme });
   }
 
@@ -234,6 +278,29 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     steps.value = withStep(steps.value, current);
     lastEdited = undefined;
     put(scope.value ? { ...current, light: { ...current.light, ...light }, dark: { ...current.dark, ...dark } } : { ...current, light, dark });
+  }
+
+  /** The open own design's own colors: those it had when it was first opened here, or that it was given elsewhere since. */
+  const ownColors = computed<SchemeColors | undefined>(() => {
+    const current = scope.value;
+    const own = current && designColors.value[current.theme]?.own;
+    if (!own) return undefined;
+    const shown = (scheme: ColorScheme) => Object.fromEntries(Object.entries(own[scheme]).filter(([token]) => !(token in current.hidden[scheme])));
+    return { light: shown("light"), dark: shown("dark") };
+  });
+  const ownColorsShown = computed(() => !!ownColors.value && SCHEMES.every((x) => sameEntries(ownColors.value![x], look.value[x])));
+
+  /** Puts the own design's own colors back in place of all the present ones, as one step to undo. */
+  function applyOwnColors() {
+    const current = scope.value;
+    if (!current || !ownColors.value || ownColorsShown.value) return;
+    steps.value = withStep(steps.value, look.value);
+    lastEdited = undefined;
+    // with no other edits left, the sources that came meanwhile are the ones to go on from
+    if (latest && latest.theme === current.theme && latest.sourcesHash !== current.sourcesHash && same(designLook.value.styles, current.saved.styles)) {
+      readDesign({ ...latest, theme: current.theme });
+    }
+    put({ ...look.value, ...clone(ownColors.value) });
   }
 
   /** Whether the colors are the preset's, as far as it sets them. */
@@ -312,18 +379,23 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
   function pendingDesign(): PendingDesignLook | undefined {
     const current = scope.value;
     if (!current || !designDirty.value) return undefined;
-    const sent = clone(designLook.value);
-    return {
+    const written = clone(designLook.value);
+    const pending: PendingDesignLook = {
       theme: current.theme,
-      files: designFiles(current, sent),
+      files: designFiles(current, written),
       baseHash: current.sourcesHash,
       saved: (next) => {
+        noteColors(next);
+        sent.delete(pending);
         if (scope.value?.theme !== current.theme || !next.theme) return;
+        latest = next;
         const edited = designLook.value;
         readDesign({ ...next, theme: next.theme });
-        if (!same(edited, sent)) designLook.value = edited;
+        if (!same(edited, written)) designLook.value = edited;
       },
     };
+    sent.add(pending);
+    return pending;
   }
 
   /** Drops the own design's unsaved edits, and reads its sources as they came last. */
@@ -339,6 +411,9 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
   function rebaseDesign(next: ThemeDesign) {
     const current = scope.value;
     if (!current || next.theme !== current.theme) return;
+    latest = next;
+    noteColors(next);
+    sent.clear();
     const edited = designLook.value;
     readDesign({ ...next, theme: current.theme });
     const now = designLook.value;
@@ -394,6 +469,9 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     applyGenerated,
     applyPreset,
     presetShown,
+    ownColors,
+    ownColorsShown,
+    applyOwnColors,
     canUndoColors,
     undoColors,
     revert,

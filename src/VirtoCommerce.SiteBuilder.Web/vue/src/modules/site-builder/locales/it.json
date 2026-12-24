@@ -533,7 +533,7 @@
         "LOOK_LOAD_FAILED": "Impossibile caricare marchio e colori.",
         "PRESETS_TITLE": "Parti da un preset",
         "PRESETS_HINT_STORE": "I suoi colori chiari e scuri diventano la palette del negozio, condivisa dai design integrati. Puoi poi cambiare qualsiasi colore.",
-        "PRESETS_HINT_DESIGN": "I suoi colori chiari e scuri passano al design \"{name}\"; i colori che il preset non imposta restano. Puoi poi cambiare qualsiasi colore.",
+        "PRESETS_HINT_DESIGN": "I suoi colori chiari e scuri passano al design \"{name}\"; i colori che il preset non imposta restano. Puoi poi cambiare qualsiasi colore. La prima opzione, il design stesso, ripristina i suoi colori.",
         "GENERATE_TITLE": "Genera dai colori",
         "GENERATE_HINT": "Crea i colori chiari e scuri, intestazione e piè di pagina compresi, da uno o due colori del marchio, con testo leggibile (WCAG AA). Sostituisce entrambe le palette; Annulla le ripristina.",
         "GENERATE_PRIMARY": "Colore primario",

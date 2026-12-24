@@ -185,29 +185,29 @@
             :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.PRESETS_TITLE')"
           >
             <li
-              v-for="preset in presets.presets"
-              :key="preset.name"
+              v-for="preset in presetList"
+              :key="preset.key"
             >
               <button
                 type="button"
                 class="pd-theme__preset"
-                :class="{ 'pd-theme__preset--on': preset.name === presetShown }"
-                :aria-pressed="preset.name === presetShown"
-                :data-preset="preset.name"
-                @click="look.applyPreset(preset)"
+                :class="{ 'pd-theme__preset--on': preset.on }"
+                :aria-pressed="preset.on"
+                :data-preset="preset.key"
+                @click="preset.apply()"
               >
                 <span
                   class="pd-theme__preset-colors"
                   aria-hidden="true"
                 >
                   <span
-                    v-for="color in presetSwatches(preset)"
+                    v-for="color in presetSwatches(preset.colors)"
                     :key="color.token"
                     class="pd-theme__chip"
                     :style="{ background: color.value }"
                   />
                 </span>
-                <span class="pd-theme__preset-name">{{ humanize(preset.name) }}</span>
+                <span class="pd-theme__preset-name">{{ preset.label }}</span>
               </button>
             </li>
           </ul>
@@ -430,11 +430,21 @@ const locked = computed(() => !!props.design?.locked.value);
 const scheme = ref<ColorScheme>("light");
 const PRESET_SWATCHES = ["color_primary_500", "color_secondary_500", "color_accent_500", "color_neutral_500"];
 // A preset's main colors in the scheme shown; one without a dark theme shows its light ones.
-const presetSwatches = (preset: StorefrontPreset) => {
+const presetSwatches = (preset: Pick<StorefrontPreset, "light" | "dark">) => {
   const colors = (scheme.value === "dark" && preset.dark) || preset.light;
   return PRESET_SWATCHES.filter((token) => colors[token]).map((token) => ({ token, value: colors[token] }));
 };
-const presetShown = computed(() => props.presets && props.look.presetShown(props.presets));
+// The own design comes first, as the way back to the colors it had, which win over a preset that looks the same.
+const presetList = computed(() => {
+  const { look, presets } = props;
+  if (!presets) return [];
+  const own = look.ownColors.value;
+  const shown = look.ownColorsShown.value ? undefined : look.presetShown(presets);
+  const list = presets.presets.map((x) => ({ key: x.name, label: humanize(x.name), colors: x as Pick<StorefrontPreset, "light" | "dark">, on: x.name === shown, apply: () => look.applyPreset(x) }));
+  if (!own || !ownDesign.value) return list;
+  const colors = { light: own.light, dark: Object.keys(own.dark).length ? own.dark : undefined };
+  return [{ key: "own:", label: ownDesign.value, colors, on: look.ownColorsShown.value, apply: look.applyOwnColors }, ...list];
+});
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);
 const families = computed(() => (tokens.value.length ? paletteFamilies(tokens.value, props.look.look.value[scheme.value]) : []));
 const hasColors = (part: ColorScheme) => Object.keys(props.look.look.value[part]).length > 0;
@@ -726,6 +736,11 @@ async function generate() {
       border-color: var(--primary-500);
       box-shadow: inset 0 0 0 1px var(--primary-500);
     }
+  }
+
+  &__preset-name {
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   &__preset-colors {

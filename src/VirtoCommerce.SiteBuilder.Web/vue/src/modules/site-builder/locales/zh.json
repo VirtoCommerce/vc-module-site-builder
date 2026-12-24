@@ -533,7 +533,7 @@
         "LOOK_LOAD_FAILED": "无法加载品牌和颜色。",
         "PRESETS_TITLE": "从预设开始",
         "PRESETS_HINT_STORE": "其浅色和深色将成为商店的调色板，由内置设计共用。之后可以更改任意颜色。",
-        "PRESETS_HINT_DESIGN": "其浅色和深色将写入设计“{name}”；预设未设置的颜色保持不变。之后可以更改任意颜色。",
+        "PRESETS_HINT_DESIGN": "其浅色和深色将写入设计“{name}”；预设未设置的颜色保持不变。之后可以更改任意颜色。选择第一项（设计本身）可恢复其自身的颜色。",
         "GENERATE_TITLE": "从颜色生成",
         "GENERATE_HINT": "根据一到两种品牌色生成浅色和深色配色（包括页眉和页脚），并保证文字清晰可读 (WCAG AA)。会替换两套配色；撤销可恢复。",
         "GENERATE_PRIMARY": "主色",
