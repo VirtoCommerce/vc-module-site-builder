@@ -124,9 +124,9 @@ public class ThemeDesignTools(
             BuiltWith = sources.Build?.BuiltWith,
             Stale = sources.Stale,
             FrontendVersion = frontendVersion,
-            Layers = storefront?["layers"]?.DeepClone(),
-            Blocks = storefront?["blocks"]?.DeepClone(),
-            Tokens = storefront?["tokens"]?.DeepClone(),
+            Layers = ReadCatalogPart(storefront, "layers"),
+            Blocks = ReadCatalogPart(storefront, "blocks"),
+            Tokens = ReadCatalogPart(storefront, "tokens"),
             Example = hasDesign ? null : ReadExample(storefront),
         };
         view.RebuildNeeded = hasDesign && !sources.Stale && frontendVersion != null && !string.Equals(view.BuiltWith, frontendVersion, StringComparison.Ordinal);
@@ -193,33 +193,7 @@ public class ThemeDesignTools(
 
         if (dryRun)
         {
-            var errors = new List<string>();
-            if (!string.Equals(base_hash, current.SourcesHash ?? string.Empty, StringComparison.Ordinal))
-            {
-                errors.Add("The design's sources changed since base_hash: read them again with get_theme_design and apply the changes to them.");
-            }
-
-            if (files is { Count: > 0 })
-            {
-                errors.AddRange(themeDesignService.ValidateSources(name, files));
-            }
-
-            if (title != null && ThemeDesignFiles.GetTitleError(title) is { } titleError)
-            {
-                errors.Add(titleError);
-            }
-
-            // what the store's other designs refuse, as its limit, only the service knows
-            if (errors.Count == 0)
-            {
-                errors.AddRange(await GetSaveErrorsAsync(store_id, name, files, title, base_hash, cancellationToken));
-            }
-
-            change.Errors = errors.Count > 0 ? errors : null;
-            change.SourcesHash = current.SourcesHash ?? string.Empty;
-            change.NextStep = errors.Count > 0 ? null : "Call edit_theme_design again without dryRun to save the changes.";
-
-            return change;
+            return await DescribeDryRunAsync(change, current, name, files, title, base_hash, cancellationToken);
         }
 
         // a renaming sends no files, so the service has nothing to check base_hash against: it is checked here
@@ -576,6 +550,38 @@ public class ThemeDesignTools(
 
     private static string GetTheme(string theme) => string.IsNullOrWhiteSpace(theme) ? null : theme.Trim();
 
+    private async Task<ThemeDesignChange> DescribeDryRunAsync(ThemeDesignChange change, ThemeDesignSources current, string name,
+        Dictionary<string, string> files, string title, string baseHash, CancellationToken cancellationToken)
+    {
+        var errors = new List<string>();
+        if (!string.Equals(baseHash, current.SourcesHash ?? string.Empty, StringComparison.Ordinal))
+        {
+            errors.Add("The design's sources changed since base_hash: read them again with get_theme_design and apply the changes to them.");
+        }
+
+        if (files is { Count: > 0 })
+        {
+            errors.AddRange(themeDesignService.ValidateSources(name, files));
+        }
+
+        if (title != null && ThemeDesignFiles.GetTitleError(title) is { } titleError)
+        {
+            errors.Add(titleError);
+        }
+
+        // what the store's other designs refuse, as its limit, only the service knows
+        if (errors.Count == 0)
+        {
+            errors.AddRange(await GetSaveErrorsAsync(change.StoreId, name, files, title, baseHash, cancellationToken));
+        }
+
+        change.Errors = errors.Count > 0 ? errors : null;
+        change.SourcesHash = current.SourcesHash ?? string.Empty;
+        change.NextStep = errors.Count > 0 ? null : "Call edit_theme_design again without dryRun to save the changes.";
+
+        return change;
+    }
+
     private static void RequireStore(string storeId)
     {
         if (string.IsNullOrWhiteSpace(storeId))
@@ -609,6 +615,8 @@ public class ThemeDesignTools(
             return null;
         }
     }
+
+    private static JsonNode ReadCatalogPart(JsonObject storefront, string key) => storefront?[key]?.DeepClone();
 
     private static List<string> ReadDesigns(JsonObject storefront)
     {

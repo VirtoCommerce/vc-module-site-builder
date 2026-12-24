@@ -93,9 +93,7 @@ public sealed class ThemeDesignState
 
     /// <summary>The CSS is there and was built from the sources of <paramref name="sourcesHash"/>.</summary>
     public bool IsBuiltFrom(string sourcesHash) =>
-        HasDesign && Css != null && Build != null &&
-        string.Equals(Build.SourcesHash, sourcesHash, StringComparison.Ordinal) &&
-        string.Equals(Build.CssHash, ThemeDesignFiles.ComputeHash(Css), StringComparison.Ordinal);
+        HasDesign && Css != null && Build != null && IsBuildOf(sourcesHash);
 
     /// <summary>The content of the design's <see cref="ThemeDesignFiles.MetaFileName"/> with another title, or deleted or not.</summary>
     public string SerializeMeta(string title = null, bool? deleted = null) =>
@@ -103,10 +101,15 @@ public sealed class ThemeDesignState
 
     /// <param name="includeDrafts">False reads the live files only, as a storefront gets them.</param>
     /// <param name="read">Reads a file by its path in the theme folder, its draft when the second argument is true; null for none.</param>
-    public static async Task<ThemeDesignState> ReadAsync(string name, bool includeDrafts, Func<string, bool, Task<string>> read)
+    public static Task<ThemeDesignState> ReadAsync(string name, bool includeDrafts, Func<string, bool, Task<string>> read)
     {
         ArgumentNullException.ThrowIfNull(read);
 
+        return ReadFilesAsync(name, includeDrafts, read);
+    }
+
+    private static async Task<ThemeDesignState> ReadFilesAsync(string name, bool includeDrafts, Func<string, bool, Task<string>> read)
+    {
         var result = new ThemeDesignState(name);
         result.ReadMeta(await result.ReadFileAsync(read, ThemeDesignFiles.GetMetaFile(name), includeDrafts));
         result.ReadSources(await result.ReadFileAsync(read, ThemeDesignFiles.GetSourcesFile(name), includeDrafts));
@@ -304,6 +307,10 @@ public sealed class ThemeDesignState
         Created = ThemeJson.GetString(meta, CreatedKey);
         IsDeleted = meta[DeletedKey] is JValue { Type: JTokenType.Boolean } deleted && (bool)deleted;
     }
+
+    private bool IsBuildOf(string sourcesHash) =>
+        string.Equals(Build.SourcesHash, sourcesHash, StringComparison.Ordinal) &&
+        string.Equals(Build.CssHash, ThemeDesignFiles.ComputeHash(Css), StringComparison.Ordinal);
 
     private void ReadSources(JObject sources)
     {

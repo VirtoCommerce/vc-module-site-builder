@@ -892,7 +892,7 @@ public sealed class ThemeDesignStorageTests : IDisposable
     private static ThemeDesignCssSaveRequest CssRequest(string sourcesHash, string builtWith = FrontendVersion, string css = Css) =>
         new() { Css = css, SourcesHash = sourcesHash, BuiltWith = builtWith };
 
-    private static IList<string> GetErrors(BadRequestObjectResult result) =>
+    private static List<string> GetErrors(BadRequestObjectResult result) =>
         JObject.FromObject(result.Value!)["errors"]!.Values<string>().ToList();
 
     private static string Theme(string path) => $"sitebuilder/{StoreId}/default/{path}";

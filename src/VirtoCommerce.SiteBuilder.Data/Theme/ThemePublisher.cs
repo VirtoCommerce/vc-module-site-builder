@@ -825,7 +825,19 @@ public class ThemePublisher(
 
         errors.AddRange(new ThemeCssValidator(urlPolicy).Validate(design.Css, design.Name).Select(x => $"design: the theme's CSS: {x}"));
 
-        var frontendVersion = GetFrontendVersion(catalog);
+        CheckFrontendVersion(design, GetFrontendVersion(catalog), errors);
+
+        design.CssUrl = ThemeDesignFiles.GetCssUrl(storeId, design.Build.CssHash);
+        if (design.CssUrl == null)
+        {
+            errors.Add($"design: the store id \"{storeId}\" cannot be in the address the storefront loads the theme's CSS from");
+        }
+
+        return errors;
+    }
+
+    private static void CheckFrontendVersion(ThemeDesignSource design, string frontendVersion, List<string> errors)
+    {
         if (frontendVersion == null)
         {
             errors.Add("design: the storefront does not say its version, so it may not know theme designs: update it, or delete the design");
@@ -835,14 +847,6 @@ public class ThemePublisher(
             errors.Add($"design: rebuild needed: the CSS was built by storefront {design.Build.BuiltWith}, the storefront is {frontendVersion}: " +
                        $"{ThemeDesignFiles.OpenDesignerHint} to build it again");
         }
-
-        design.CssUrl = ThemeDesignFiles.GetCssUrl(storeId, design.Build.CssHash);
-        if (design.CssUrl == null)
-        {
-            errors.Add($"design: the store id \"{storeId}\" cannot be in the address the storefront loads the theme's CSS from");
-        }
-
-        return errors;
     }
 
     protected virtual string GetFrontendVersion(JObject catalog) => ThemeDesignFiles.GetFrontendVersion(catalog);
