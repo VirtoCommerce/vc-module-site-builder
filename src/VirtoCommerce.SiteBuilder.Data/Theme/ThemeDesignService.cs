@@ -205,7 +205,7 @@ public class ThemeDesignService(
         if (ThemeDesignFiles.IsBuiltInName(name))
         {
             var catalogDesigns = ThemeDesignFiles.GetDesigns(await GetCatalogAsync(storeId, request.CatalogHash, cancellationToken));
-            if (catalogDesigns == null || !catalogDesigns.Contains(name, StringComparer.Ordinal))
+            if (!catalogDesigns.Contains(name, StringComparer.Ordinal))
             {
                 throw new ThemeValidationException([$"name: the storefront has no built-in design \"{name}\"."]);
             }
@@ -266,7 +266,7 @@ public class ThemeDesignService(
         }
 
         var catalog = await GetCatalogAsync(storeId, request.CatalogHash, cancellationToken);
-        if (ThemeDesignFiles.GetDesigns(catalog) is not { } catalogDesigns || !catalogDesigns.Contains(baseDesign, StringComparer.Ordinal))
+        if (!ThemeDesignFiles.GetDesigns(catalog).Contains(baseDesign, StringComparer.Ordinal))
         {
             throw new ThemeValidationException([$"base: the storefront has no built-in design \"{baseDesign}\"."]);
         }
@@ -836,7 +836,7 @@ public class ThemeDesignService(
     {
         ArgumentNullException.ThrowIfNull(designs);
 
-        return designs.IsNothingChosen ? designs.Active.Count == 0 : string.Equals(designs.Choice, name, StringComparison.Ordinal);
+        return designs.IsNothingChosen ? !designs.Active.Any() : string.Equals(designs.Choice, name, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -857,7 +857,7 @@ public class ThemeDesignService(
             return ThemeDesignState.SerializeChoice(shown.Name);
         }
 
-        return designs.Active.Count == 0 ? ThemeDesignState.SerializeDefaultChoice() : null;
+        return !designs.Active.Any() ? ThemeDesignState.SerializeDefaultChoice() : null;
     }
 
     /// <summary>A new design past the store's limit is refused: deleted ones count until the publication removes them.</summary>
@@ -911,7 +911,7 @@ public class ThemeDesignService(
     {
         try
         {
-            return ThemeDesignFiles.GetDesigns(await GetCatalogAsync(storeId, null, cancellationToken)) ?? [];
+            return ThemeDesignFiles.GetDesigns(await GetCatalogAsync(storeId, null, cancellationToken));
         }
         catch (ThemeValidationException)
         {

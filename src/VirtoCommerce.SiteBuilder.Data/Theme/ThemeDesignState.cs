@@ -265,7 +265,12 @@ public sealed class ThemeDesignState
     /// </summary>
     public static (string Name, string Title, string Base, IDictionary<string, string> Files)? ReadLegacySources(string content)
     {
-        if (content == null || ThemeTemplateDeletion.IsTombstone(content) || ParseObject(content) is not { } sources ||
+        if (content == null || ThemeTemplateDeletion.IsTombstone(content))
+        {
+            return null;
+        }
+
+        if (ParseObject(content) is not { } sources ||
             ReadFiles(sources) is not { Count: > 0 } files || ThemeJson.GetString(sources, NameKey) is not { } name || !ThemeDesignFiles.IsName(name))
         {
             return null;

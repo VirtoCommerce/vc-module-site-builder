@@ -71,9 +71,10 @@ export interface SceneParts {
 export function sceneDocument({ kit, design, designCss, look, preset, fonts, base, dark }: SceneParts): string {
   const css = isOwnDesign(design) ? (designCss ?? "") : (kit.designs[design] ?? "");
   const presetName = isOwnDesign(design) ? design : preset;
+  const presetAttribute = presetName ? ` data-preset="${attribute(presetName)}"` : "";
   return [
     "<!DOCTYPE html>",
-    `<html lang="en" data-design="${attribute(design)}"${presetName ? ` data-preset="${attribute(presetName)}"` : ""}${dark ? ' class="dark"' : ""}>`,
+    `<html lang="en" data-design="${attribute(design)}"${presetAttribute}${dark ? ' class="dark"' : ""}>`,
     "<head>",
     '<meta charset="utf-8">',
     base && isWebUrl(base) ? `<base href="${attribute(base)}">` : "",

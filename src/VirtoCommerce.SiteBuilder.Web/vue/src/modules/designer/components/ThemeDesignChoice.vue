@@ -608,9 +608,9 @@ async function closeRename(name: string) {
 }
 
 // the copy's title in the owner's language, the copied one's cut to leave room for the mark of a copy
-function copyTitle(title: string): string {
+function copyTitle(original: string): string {
   const room = TITLE_MAX_LENGTH - t(COPY_TITLE, { title: "" }).length;
-  return t(COPY_TITLE, { title: title.length > room ? title.slice(0, Math.max(room, 0)).trimEnd() : title });
+  return t(COPY_TITLE, { title: original.length > room ? original.slice(0, Math.max(room, 0)).trimEnd() : original });
 }
 
 async function act(action: OwnAction["id"], card: Card) {

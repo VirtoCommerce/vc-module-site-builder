@@ -63,6 +63,8 @@ public static class ThemeDesignFiles
     public const string CatalogDesignsKey = "designs";
     public const string CatalogExamplesKey = "examples";
 
+    private const string NamePrefix = "sb-";
+
     /// <summary>The name of the example folder, which a new design renames to its own.</summary>
     public const string ExampleName = "sb-example";
 
@@ -109,7 +111,7 @@ public static class ThemeDesignFiles
 
     /// <summary>The name of a design the storefront ships, as "classic": what an own design's name is not.</summary>
     public static bool IsBuiltInName(string name) =>
-        name != null && name.Length <= NameMaxLength && BuiltInNamePattern.IsMatch(name) && !name.StartsWith("sb-", StringComparison.Ordinal);
+        name != null && name.Length <= NameMaxLength && BuiltInNamePattern.IsMatch(name) && !name.StartsWith(NamePrefix, StringComparison.Ordinal);
 
     /// <summary>
     /// The name of a new own design from its title: "sb-" and the title's letters and digits; a title of none of them, as one in another script,
@@ -118,10 +120,11 @@ public static class ThemeDesignFiles
     public static string GetNameFromTitle(string title)
     {
         var slug = NotSlugPattern.Replace((title ?? string.Empty).ToLowerInvariant(), "-").Trim('-');
-        slug = slug.Length > NameMaxLength - 3 ? slug[..(NameMaxLength - 3)].TrimEnd('-') : slug;
+        var maxLength = NameMaxLength - NamePrefix.Length;
+        slug = slug.Length > maxLength ? slug[..maxLength].TrimEnd('-') : slug;
 
         // a name holding the draft marker would be read as a draft: the marker loses a letter
-        return slug.Length == 0 ? "sb-design" : $"sb-{slug}".Replace(DraftMarker, "-drft", StringComparison.Ordinal);
+        return slug.Length == 0 ? "sb-design" : $"{NamePrefix}{slug}".Replace(DraftMarker, "-drft", StringComparison.Ordinal);
     }
 
     /// <summary>What is wrong with a design's title; <c>null</c> when nothing is.</summary>
@@ -229,9 +232,7 @@ public static class ThemeDesignFiles
     /// <summary>The design whose folder holds <paramref name="file"/>, by its path in the theme folder; null for any other file.</summary>
     public static string GetNameOfFile(string file)
     {
-        var parts = file?.Split('/');
-
-        return parts is { Length: 3 } && parts[0] == ThemeStorage.DesignFolder && IsName(parts[1]) ? parts[1] : null;
+        return file?.Split('/') is [ThemeStorage.DesignFolder, var name, _] && IsName(name) ? name : null;
     }
 
     /// <summary>A file of <see cref="ThemeStorage.DesignFolder"/>, by its path in the theme folder: the publication puts its draft live.</summary>
@@ -399,17 +400,15 @@ public static class ThemeDesignFiles
     public static string GetFrontendVersion(JObject catalog) =>
         catalog?[CatalogThemeKey] is JObject theme && theme[CatalogFrontendVersionKey] is JValue { Type: JTokenType.String } version ? (string)version : null;
 
-    /// <summary>The built-in designs the catalog's storefront offers, in their order; <c>null</c> when it names none.</summary>
+    /// <summary>The built-in designs the catalog's storefront offers, in their order; empty when it names none.</summary>
     public static IList<string> GetDesigns(JObject catalog)
     {
         if (catalog?[CatalogThemeKey] is not JObject theme || theme[CatalogDesignsKey] is not JArray designs)
         {
-            return null;
+            return [];
         }
 
-        var result = designs.OfType<JValue>().Where(x => x.Type == JTokenType.String).Select(x => (string)x).Where(IsBuiltInName).Distinct(StringComparer.Ordinal).ToList();
-
-        return result.Count > 0 ? result : null;
+        return designs.OfType<JValue>().Where(x => x.Type == JTokenType.String).Select(x => (string)x).Where(IsBuiltInName).Distinct(StringComparer.Ordinal).ToList();
     }
 
     /// <summary>
@@ -598,7 +597,11 @@ public static class ThemeDesignFiles
             return;
         }
 
-        var fonts = design[FontsKey];
+        ValidateFonts(design[FontsKey], path, errors);
+    }
+
+    private static void ValidateFonts(JToken fonts, string path, List<string> errors)
+    {
         if (fonts == null || fonts.Type == JTokenType.Null)
         {
             return;

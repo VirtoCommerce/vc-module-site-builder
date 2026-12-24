@@ -36,7 +36,12 @@ public sealed class ThemeDesignLegacy
         .Distinct(StringComparer.Ordinal);
 
     /// <summary>A file of a design's folder as the legacy files hold it, as <see cref="ThemeDesignState.ReadAsync(string, bool, Func{string, bool, Task{string}})"/> reads it.</summary>
-    public Task<string> ReadAsync(string file, bool draft) => Task.FromResult((draft ? Drafts : Live).TryGetValue(file, out var content) ? content : null);
+    public Task<string> ReadAsync(string file, bool draft)
+    {
+        var files = draft ? Drafts : Live;
+
+        return Task.FromResult(files.TryGetValue(file, out var content) ? content : null);
+    }
 
     /// <param name="folders">The designs that have a folder: the files it holds whole are left out.</param>
     /// <param name="includeDrafts">False reads the live files only.</param>

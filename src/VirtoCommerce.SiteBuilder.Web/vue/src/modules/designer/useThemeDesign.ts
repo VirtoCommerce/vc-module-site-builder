@@ -130,8 +130,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   }
 
   /** An own design the list has, neither deleted nor broken, which can be open. */
-  const openable = (name: string | undefined, designs = list.value) =>
-    !isOwnDesign(name) || !!designs?.designs.some((x) => x.name === name && !x.deleted && x.status !== "broken");
+  const openable = (name: string | undefined, known = list.value) =>
+    !isOwnDesign(name) || !!known?.designs.some((x) => x.name === name && !x.deleted && x.status !== "broken");
 
   /**
    * Reads the designs and the open own design's sources, and has the preview build them when they changed; the answer is those sources, unless
@@ -147,13 +147,13 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       savingBuild = undefined;
       actionErrors.value = undefined;
     }
-    const designs = await listThemeDesigns(id).catch(() => undefined);
+    const next = await listThemeDesigns(id).catch(() => undefined);
     if (read !== reads) return undefined;
-    readFailed.value = !designs;
-    if (!designs) return undefined;
+    readFailed.value = !next;
+    if (!next) return undefined;
     // the storefront's default has no card: a design the store comes to show opens in its place
-    if (!list.value || !opened.value || !openable(opened.value, designs)) opened.value = designs.choice.draft;
-    list.value = designs;
+    if (!list.value || !opened.value || !openable(opened.value, next)) opened.value = next.choice.draft;
+    list.value = next;
     return readOpened(id, read);
   }
 
@@ -248,10 +248,10 @@ export function useThemeDesign(options: ThemeDesignOptions) {
    * Saves the own design's folder as the Theme tab edited its look; the answer is the sources as they are now, whose CSS is then built and
    * saved. Throws the server's refusal, a 412 when the sources changed since `baseHash`, as by an agent.
    */
-  async function saveSources(save: { theme: string; files: Record<string, string>; baseHash: string }): Promise<ThemeDesign | undefined> {
+  async function saveSources(edited: { theme: string; files: Record<string, string>; baseHash: string }): Promise<ThemeDesign | undefined> {
     const id = storeId;
     if (!id || !options.maySave) return undefined;
-    const next = await saveThemeDesignSources(id, save.theme, save.files, save.baseHash);
+    const next = await saveThemeDesignSources(id, edited.theme, edited.files, edited.baseHash);
     if (id !== storeId) return undefined;
     // a read on its way has the sources of before
     reads++;

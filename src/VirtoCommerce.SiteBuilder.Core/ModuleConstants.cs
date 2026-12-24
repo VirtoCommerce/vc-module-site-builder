@@ -335,6 +335,8 @@ namespace VirtoCommerce.SiteBuilder.Core
                     DefaultValue = "",
                 };
 
+                private const int DefaultDesignLimit = 50;
+
                 /// <summary>
                 /// How many own designs a store's theme keeps, deleted ones counted until the publication removes them: a design made past it
                 /// is refused.
@@ -344,7 +346,7 @@ namespace VirtoCommerce.SiteBuilder.Core
                     Name = "SiteBuilder.Store.DesignLimit",
                     GroupName = "CMS|Site builder",
                     ValueType = SettingValueType.Integer,
-                    DefaultValue = 50,
+                    DefaultValue = DefaultDesignLimit,
                 };
 
                 public static IEnumerable<SettingDescriptor> AllStoreLevelSettings

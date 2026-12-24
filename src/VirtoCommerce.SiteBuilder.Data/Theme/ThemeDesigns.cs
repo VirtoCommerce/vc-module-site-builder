@@ -44,7 +44,7 @@ public sealed class ThemeDesigns
     public ThemeDesignLegacy Legacy { get; private set; }
 
     /// <summary>The own designs the store can show and the designer edit.</summary>
-    public IList<ThemeDesignState> Active => Designs.Where(x => x.IsActive).ToList();
+    public IEnumerable<ThemeDesignState> Active => Designs.Where(x => x.IsActive);
 
     /// <summary>The own design the store shows; null when it shows a built-in one or the storefront's default.</summary>
     public ThemeDesignState Shown
@@ -112,7 +112,7 @@ public sealed class ThemeDesigns
     {
         get
         {
-            var active = Active;
+            var active = Active.ToList();
 
             return active.Count == 1 ? active[0] : null;
         }
@@ -134,8 +134,16 @@ public sealed class ThemeDesigns
 
         // each design is a few reads: the designs are read at once
         var designs = await Task.WhenAll(folders.Union(result.Legacy.Names, StringComparer.Ordinal).Select(name =>
-            ThemeDesignState.ReadAsync(name, includeDrafts, async (file, draft) => await result.Legacy.ReadAsync(file, draft)
-                ?? (folders.Contains(name) ? await storage.ReadAsync(draft ? storage.GetDraftPath(file) : file) : null))));
+            ThemeDesignState.ReadAsync(name, includeDrafts, async (file, draft) =>
+            {
+                var content = await result.Legacy.ReadAsync(file, draft);
+                if (content != null || !folders.Contains(name))
+                {
+                    return content;
+                }
+
+                return await storage.ReadAsync(draft ? storage.GetDraftPath(file) : file);
+            })));
 
         // a folder a publication emptied, as a file system keeps it, holds no design
         foreach (var design in designs.Where(x => x.StoredFiles.Any())

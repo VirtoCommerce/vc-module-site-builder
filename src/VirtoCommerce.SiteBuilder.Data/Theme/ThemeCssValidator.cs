@@ -352,8 +352,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         private void ParseLayer(int line, int depth)
         {
             var (prelude, valid) = ReadPrelude();
-            var names = ReadLayerNames(prelude);
-            if (!valid || names == null)
+            if (!TryReadLayerNames(prelude, out var names) || !valid)
             {
                 Error(line, LayerRule, "@layer names layers, separated by commas");
                 SkipRuleEnd();
@@ -676,21 +675,22 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
             return nameTokens.Count == 1 && nameTokens[0].Token.Kind is TokenKind.Ident or TokenKind.String;
         }
 
-        private static List<string> ReadLayerNames(List<LineToken> prelude)
+        /// <summary>The layers a prelude names, none for an anonymous one; false when it is not a list of names.</summary>
+        private static bool TryReadLayerNames(List<LineToken> prelude, out List<string> names)
         {
-            var names = new List<string>();
+            names = [];
             foreach (var item in Split(prelude, TokenKind.Comma))
             {
                 var parts = Trim(item);
                 if (parts.Count == 0 && names.Count == 0 && prelude.All(x => x.Token.Kind == TokenKind.Whitespace))
                 {
-                    return names;
+                    return true;
                 }
 
                 // a name is idents joined by dots, with nothing between them
                 if (int.IsEvenInteger(parts.Count))
                 {
-                    return null;
+                    return false;
                 }
 
                 var layer = new StringBuilder();
@@ -699,7 +699,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
                     var token = parts[i].Token;
                     if (int.IsEvenInteger(i) ? token.Kind != TokenKind.Ident : token is not { Kind: TokenKind.Delim, Value: "." })
                     {
-                        return null;
+                        return false;
                     }
 
                     layer.Append(token.Value);
@@ -708,7 +708,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
                 names.Add(layer.ToString());
             }
 
-            return names;
+            return true;
         }
 
         /// <summary>The tokens up to a '{' or a ';' outside any parentheses or brackets, or to the end of the block; stops before it.</summary>

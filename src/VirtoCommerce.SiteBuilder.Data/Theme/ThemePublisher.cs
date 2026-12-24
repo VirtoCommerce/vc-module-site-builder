@@ -791,7 +791,7 @@ public class ThemePublisher(
     {
         if (source.BuiltInDesign != null)
         {
-            return ThemeDesignFiles.GetDesigns(catalog)?.Contains(source.BuiltInDesign, StringComparer.Ordinal) == true
+            return ThemeDesignFiles.GetDesigns(catalog).Contains(source.BuiltInDesign, StringComparer.Ordinal)
                 ? []
                 : [$"design: the storefront has no built-in design \"{source.BuiltInDesign}\": update it, or choose another design"];
         }
