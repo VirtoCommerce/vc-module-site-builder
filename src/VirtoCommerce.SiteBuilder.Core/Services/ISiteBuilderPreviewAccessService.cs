@@ -23,6 +23,16 @@ public interface ISiteBuilderPreviewAccessService
     /// </summary>
     string ReadPageLink(string storeId, string linkPageId);
 
+    /// <summary>
+    /// A preview link to the look of the store's theme by its drafts, for an editor who reads the store's theme: it lives as long as a page's.
+    /// </summary>
+    Task<SiteBuilderOperationResult<PreviewThemeLink>> CreateThemeLinkAsync(PreviewThemeLinkOperationRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>False for a link that was not made for <paramref name="storeId"/> or has expired.</summary>
+    /// <param name="theme">The design the link was made for; null for the one chosen in the store's draft.</param>
+    bool TryReadThemeLink(string storeId, string link, out string theme);
+
     /// <summary>The user reads the store's pages (<see cref="ModuleConstants.Security.Permissions.Read"/>): an anonymous visitor never does.</summary>
     Task<bool> CanPreviewAsync(ClaimsPrincipal user, string storeId);
 

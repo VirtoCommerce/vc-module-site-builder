@@ -337,6 +337,7 @@
       "UNPUBLISH": "Veröffentlichung aufheben",
       "OPEN_PREVIEW": "Vorschau",
       "OPEN_PREVIEW_FAILED": "Die Vorschau konnte nicht geöffnet werden.",
+      "OPEN_PREVIEW_NOT_BUILT": "Das hier geöffnete Design ist noch nicht erstellt, daher zeigt die Vorschau das veröffentlichte. Laden Sie die Vorschau neu, sobald es erstellt ist.",
       "CONFLICT": "Diese Seite wurde während der Bearbeitung geändert. Öffnen Sie sie erneut, um die neueste Version zu erhalten; Ihre Änderungen wurden nicht gespeichert.",
       "NO_VERSION": "Diese Seite kann nicht gespeichert werden: Ihre Version ist unbekannt. Öffnen Sie sie erneut und versuchen Sie es noch einmal.",
       "KEPT_EDITS": {

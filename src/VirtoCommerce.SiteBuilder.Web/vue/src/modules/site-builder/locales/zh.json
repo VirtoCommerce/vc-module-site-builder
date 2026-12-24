@@ -337,6 +337,7 @@
       "UNPUBLISH": "取消发布",
       "OPEN_PREVIEW": "预览",
       "OPEN_PREVIEW_FAILED": "无法打开预览。",
+      "OPEN_PREVIEW_NOT_BUILT": "此处打开的设计尚未构建，因此预览显示的是已发布的设计。构建完成后请重新加载预览。",
       "CONFLICT": "此页面在您编辑期间已被更改。请重新打开以获取最新版本；您的更改未保存。",
       "NO_VERSION": "无法保存此页面：其版本未知。请重新打开后重试。",
       "KEPT_EDITS": {

@@ -95,4 +95,11 @@ public interface IThemeDesignService
 
     /// <summary>The checks <see cref="SaveSourcesAsync"/> runs on a folder, without saving it: the errors, empty when it passes.</summary>
     IList<string> ValidateSources(string name, IDictionary<string, string> files);
+
+    /// <summary>
+    /// How the theme looks by its drafts, with their live files where there is none. The caller checks who asks: it is not public.
+    /// </summary>
+    /// <param name="theme">The design to show, a built-in one or an own one; null for the one the store shows by its drafts.</param>
+    /// <returns>Null for no such store or design, a deleted one, and an own one whose CSS was not built from its sources.</returns>
+    Task<ThemePreview> GetPreviewAsync(string storeId, string theme, CancellationToken cancellationToken = default);
 }

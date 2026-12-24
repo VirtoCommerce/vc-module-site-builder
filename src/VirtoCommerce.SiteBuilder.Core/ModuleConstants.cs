@@ -213,6 +213,8 @@ namespace VirtoCommerce.SiteBuilder.Core
                 /// </summary>
                 public const string PageLinkPrefix = "preview.";
 
+                public const string ThemeLinkPurpose = "VirtoCommerce.SiteBuilder.PreviewThemeLink.v1";
+
                 /// <summary>How long a preview link opened from the designer shows the draft: reloads of the tab work meanwhile.</summary>
                 public static readonly TimeSpan PageLinkLifetime = TimeSpan.FromHours(1);
             }

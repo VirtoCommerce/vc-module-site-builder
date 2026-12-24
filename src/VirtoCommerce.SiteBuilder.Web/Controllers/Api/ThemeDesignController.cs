@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Web.Extensions;
 
@@ -332,6 +333,28 @@ public class ThemeDesignController(
         Response.Headers.AccessControlAllowOrigin = "*";
 
         return Content(css, CssContentType);
+    }
+
+    /// <summary>
+    /// Anonymous: the storefront of a preview tab has no sign-in of the platform. The link, which an editor's designer asked for
+    /// (<c>POST api/site-builder/preview-auth/theme-link</c>), is what lets it read the drafts of the one store and design it was made for.
+    /// </summary>
+    [HttpGet("theme/preview")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ThemePreview), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ThemePreview>> GetPreview([FromQuery] string storeId, [FromQuery] string link,
+        [FromServices] ISiteBuilderPreviewAccessService previewAccessService, CancellationToken cancellationToken = default)
+    {
+        Response.Headers.CacheControl = "no-store";
+
+        if (!previewAccessService.TryReadThemeLink(storeId, link, out var theme)
+            || await themeDesignService.GetPreviewAsync(storeId, theme, cancellationToken) is not { } preview)
+        {
+            return NotFound();
+        }
+
+        return Ok(preview);
     }
 
     private static string GetTheme(string theme) => string.IsNullOrWhiteSpace(theme) ? null : theme.Trim();

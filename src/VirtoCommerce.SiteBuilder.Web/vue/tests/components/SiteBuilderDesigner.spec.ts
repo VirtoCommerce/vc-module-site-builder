@@ -17,7 +17,7 @@ import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
 import type { useTemplateRules } from "../../src/modules/designer/templateRules";
 import type { ThemeLookState } from "../../src/modules/designer/useThemeLook";
-import { AiAgentServiceKey, BladeStackKey, blade, notification, popup } from "./support/vcShell";
+import { AiAgentServiceKey, BladeStackKey, blade, notification, permissions, popup } from "./support/vcShell";
 import { fakePlatform, status, themeETag, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
 import { i18n } from "./support/i18n";
 
@@ -1700,6 +1700,89 @@ describe("the theme's custom section types", () => {
       expect(sent(page)).toContain("themeSources");
       return page;
     }
+
+    describe("opened in a new tab", () => {
+      const PAGE_LINK = "/api/site-builder/preview-auth/page-link";
+      const THEME_LINK = "/api/site-builder/preview-auth/theme-link";
+
+      async function clickPreview(page: Awaited<ReturnType<typeof openPage>>) {
+        const tab = { opener: window as unknown, location: { replace: vi.fn() }, close: vi.fn() };
+        const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+        notification.warning.mockClear();
+        notification.error.mockClear();
+        await toolbarItem(page.wrapper, "preview").clickHandler!();
+        await flushPromises();
+        open.mockRestore();
+        return tab;
+      }
+
+      it("shows the design open here, in the designer's light or dark, by a link the server signs", async () => {
+        const page = await openWithDesign();
+        platform
+          .on("POST", PAGE_LINK, { pageId: "preview.page", expiresInSeconds: 3600 })
+          .on("POST", THEME_LINK, { link: "signed+look", expiresInSeconds: 3600 })
+          .on("GET", "/api/site-builder/theme/sources", { ...DESIGN, stale: false });
+        await page.designer.refreshThemeStatus();
+        await flushPromises();
+        (page.wrapper.vm as unknown as { colorScheme: string }).colorScheme = "dark";
+
+        const tab = await clickPreview(page);
+
+        expect(tab.location.replace.mock.calls).toEqual([["https://shop.test/designer-preview?pageId=preview.page&themePreview=signed%2Blook&colorScheme=dark"]]);
+        expect(platform.to(THEME_LINK, "POST").map((x) => x.body)).toEqual([{ storeId: STORE, theme: "sb-acme" }]);
+        expect(notification.warning).not.toHaveBeenCalled();
+      });
+
+      it("says that the tab shows the published design while the one open here is not built", async () => {
+        const page = await openWithDesign();
+        platform.on("POST", PAGE_LINK, { pageId: "preview.page" }).on("POST", THEME_LINK, { link: "look" });
+
+        const tab = await clickPreview(page);
+
+        expect(tab.location.replace).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith(
+          "The design open here is not built yet, so the preview shows the published one. Reload the preview once it is built.",
+        );
+      });
+
+      it("closes with an error rather than show another design when the server signs no link to the look", async () => {
+        const page = await openWithDesign();
+        platform.on("POST", PAGE_LINK, { pageId: "preview.page" }).on("POST", THEME_LINK, status(500));
+
+        const tab = await clickPreview(page);
+
+        expect(tab.location.replace).not.toHaveBeenCalled();
+        expect(tab.close).toHaveBeenCalled();
+        expect(notification.error).toHaveBeenCalledWith("The preview could not be opened.");
+      });
+
+      it("takes the look to the page a template is shown on, which has no page id to sign", async () => {
+        localStorage.setItem("vc-page-designer-preview-with", JSON.stringify({ [`${STORE}:product`]: { id: "p1", name: "Printer" } }));
+        const page = await openWithDesign();
+        platform.on("POST", THEME_LINK, { link: "look" });
+        await page.designer.open({ storeId: STORE, theme: "default", type: "themes", path: "default/templates/product.json" });
+        await flushPromises();
+
+        const tab = await clickPreview(page);
+        localStorage.removeItem("vc-page-designer-preview-with");
+
+        const [[href]] = tab.location.replace.mock.calls;
+        expect(new URL(href).pathname).toContain("p1");
+        expect(new URL(href).searchParams.get("themePreview")).toBe("look");
+        expect(platform.to(PAGE_LINK, "POST")).toEqual([]);
+      });
+
+      it("is the page alone for a user who may not read the theme", async () => {
+        permissions.has = (permission) => permission !== "builder:theme";
+        const page = await openPage([]);
+        platform.on("POST", PAGE_LINK, { pageId: "preview.page" });
+
+        const tab = await clickPreview(page);
+
+        expect(tab.location.replace.mock.calls).toEqual([["https://shop.test/designer-preview?pageId=preview.page"]]);
+        expect(platform.to(THEME_LINK, "POST")).toEqual([]);
+      });
+    });
 
     it("send its sources again, after the page, when the view of a history version ends", async () => {
       const page = await openWithDesign();

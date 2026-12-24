@@ -16,6 +16,7 @@ using VirtoCommerce.Platform.Core.Exceptions;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Data.Validation;
@@ -187,6 +188,72 @@ public sealed class ThemeDesignStorageTests : IDisposable
         Assert.Equal(Css, served.Content);
         Assert.Equal("text/css; charset=utf-8", served.ContentType);
         Assert.Equal("public, max-age=31536000, immutable", controller.Response.Headers.CacheControl.ToString());
+    }
+
+    [Fact]
+    public async Task GetPreview_LinkOfTheStore_IsTheDesignsDraftsWithTheThemesOwnColorsAndNotCached()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var saved = await service.SaveSourcesAsync(StoreId, SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$gap: 4px;"), Ct);
+        const string draftCss = """@layer theme { html[data-design="sb-acme"] { color: blue; } }""";
+        await service.SaveCssAsync(StoreId, CssRequest(saved.SourcesHash, css: draftCss), Ct);
+        _storage.Files[Theme("config/palette.json")] = """{ "primary": "#111111" }""";
+        _storage.Files[Theme("config/palette.json-draft")] = """{ "primary": "#222222" }""";
+        _storage.Written.Clear();
+        var controller = CreateController(service);
+
+        var preview = await GetPreviewAsync(controller, Name);
+
+        Assert.Equal(Name, preview.Design.Name);
+        Assert.Equal(draftCss, preview.Design.Css);
+        Assert.Null(preview.Design.CssUrl);
+        Assert.Equal("#112233", preview.Design.Preset.Light["primary"]);
+        Assert.Equal("#445566", preview.Design.Preset.Dark["primary"]);
+        Assert.Equal("#222222", preview.Palette.Light["primary"]);
+        Assert.Equal("no-store", controller.Response.Headers.CacheControl.ToString());
+        Assert.Empty(_storage.Written);
+    }
+
+    [Fact]
+    public async Task GetPreview_NoDesignNamed_IsTheDraftsChoiceNotTheLiveOne()
+    {
+        await PutLiveDesignAsync();
+        await SaveCatalogAsync();
+        var service = CreateService();
+        await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = "soft" }, Ct);
+
+        var preview = await GetPreviewAsync(CreateController(service), null);
+
+        Assert.Equal("soft", preview.Design.Name);
+        Assert.Null(preview.Design.Css);
+    }
+
+    [Fact]
+    public async Task GetPreview_StoreWithNoTheme_IsTheStorefrontsDefaultDesign()
+    {
+        var preview = await GetPreviewAsync(CreateController(CreateService()), null);
+
+        Assert.Null(preview.Design);
+        Assert.Null(preview.Palette);
+    }
+
+    [Fact]
+    public async Task GetPreview_NoBuildOrNoDesignOrForeignLink_IsNotFound()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$gap: 4px;"), Ct);
+        var controller = CreateController(service);
+        var links = TestServices.PreviewAccess(storeRequestValidator: RequestValidators.Stores(StoreId));
+
+        foreach (var link in new[] { await CreateThemeLinkAsync(links, Name), await CreateThemeLinkAsync(links, "sb-none"), "made-up", null })
+        {
+            Assert.IsType<NotFoundResult>((await controller.GetPreview(StoreId, link, links, Ct)).Result);
+        }
+
+        var valid = await CreateThemeLinkAsync(links, "soft");
+        Assert.IsType<NotFoundResult>((await controller.GetPreview("other-store", valid, links, Ct)).Result);
     }
 
     [Theory]
@@ -1076,6 +1143,17 @@ public sealed class ThemeDesignStorageTests : IDisposable
                 HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "john")], "test")) },
             },
         };
+
+    private static async Task<ThemePreview> GetPreviewAsync(ThemeDesignController controller, string theme)
+    {
+        var links = TestServices.PreviewAccess(storeRequestValidator: RequestValidators.Stores(StoreId));
+        var response = await controller.GetPreview(StoreId, await CreateThemeLinkAsync(links, theme), links, Ct);
+
+        return Assert.IsType<ThemePreview>(Assert.IsType<OkObjectResult>(response.Result).Value);
+    }
+
+    private static async Task<string> CreateThemeLinkAsync(ISiteBuilderPreviewAccessService links, string theme) =>
+        (await links.CreateThemeLinkAsync(new PreviewThemeLinkOperationRequest { StoreId = StoreId, Theme = theme }, null, Ct)).Value.Link;
 
     // the first open of a theme writes the marker of its copy to Site Builder's folder, which is no write of the design
     private async Task<IThemeStorage> OpenThemeAsync()

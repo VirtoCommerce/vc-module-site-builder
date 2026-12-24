@@ -714,6 +714,7 @@ import {
   storeTheme,
   filePreviewUrl,
   signPreviewUrl,
+  signThemePreviewUrl,
   gitFlowOf,
   fileHistory,
   historyStatus,
@@ -1763,7 +1764,7 @@ function openPreview() {
   const file = designer.file.value;
   if (designer.templateKey.value) {
     const templateUrl = previewUrlOf.value ? storefrontPage(storefront.value?.url, previewUrlOf.value) : undefined;
-    if (templateUrl) window.open(templateUrl, "_blank", "noopener");
+    if (templateUrl && designer.storeId.value) openStorefrontPreview(designer.storeId.value, templateUrl.toString());
   } else if (file) {
     const href = filePreviewUrl(file, designer.gitFlow.value, storefront.value, !!designer.status.value.hasChanges);
     // the git preview is the platform's page, which makes the storefront's link itself
@@ -1776,12 +1777,18 @@ function openPreview() {
   }
 }
 
+async function signStorefrontPreview(storeId: string, href: string) {
+  const signed = await signPreviewUrl(storeId, href);
+  return mayEditTheme ? signThemePreviewUrl(storeId, signed, themeDesign.opened.value, colorScheme.value) : signed;
+}
+
 // A browser opens a tab only right on the click, so the tab is opened first and sent to the preview link once the server made it.
 function openStorefrontPreview(storeId: string, href: string) {
   const tab = window.open("about:blank", "_blank");
   if (!tab) return;
   tab.opener = null;
-  signPreviewUrl(storeId, href).then(
+  if (mayEditTheme && themeDesign.design.value?.stale) notification.warning(t("SITE_BUILDER.DESIGNER.OPEN_PREVIEW_NOT_BUILT"));
+  signStorefrontPreview(storeId, href).then(
     (signed) => tab.location.replace(signed),
     () => {
       tab.close();

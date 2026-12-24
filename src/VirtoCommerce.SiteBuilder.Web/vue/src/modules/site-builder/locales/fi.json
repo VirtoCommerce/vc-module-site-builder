@@ -337,6 +337,7 @@
       "UNPUBLISH": "Peruuta julkaisu",
       "OPEN_PREVIEW": "Esikatselu",
       "OPEN_PREVIEW_FAILED": "Esikatselua ei voitu avata.",
+      "OPEN_PREVIEW_NOT_BUILT": "Tässä avattua ulkoasua ei ole vielä koostettu, joten esikatselu näyttää julkaistun. Lataa esikatselu uudelleen, kun se on koostettu.",
       "CONFLICT": "Tätä sivua muutettiin, kun muokkasit sitä. Avaa se uudelleen saadaksesi uusimman version; muutoksiasi ei tallennettu.",
       "NO_VERSION": "Tätä sivua ei voi tallentaa: sen versio on tuntematon. Avaa se uudelleen ja yritä uudelleen.",
       "KEPT_EDITS": {

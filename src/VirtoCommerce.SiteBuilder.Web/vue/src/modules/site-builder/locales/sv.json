@@ -337,6 +337,7 @@
       "UNPUBLISH": "Avpublicera",
       "OPEN_PREVIEW": "Förhandsgranska",
       "OPEN_PREVIEW_FAILED": "Förhandsgranskningen kunde inte öppnas.",
+      "OPEN_PREVIEW_NOT_BUILT": "Designen som är öppen här är inte byggd ännu, så förhandsgranskningen visar den publicerade. Ladda om förhandsgranskningen när den är byggd.",
       "CONFLICT": "Sidan ändrades medan du redigerade den. Öppna den igen för att få den senaste versionen; dina ändringar sparades inte.",
       "NO_VERSION": "Sidan kan inte sparas: dess version är okänd. Öppna den igen och försök på nytt.",
       "KEPT_EDITS": {

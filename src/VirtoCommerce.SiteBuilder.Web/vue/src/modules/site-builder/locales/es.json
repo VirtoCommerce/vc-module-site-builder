@@ -337,6 +337,7 @@
       "UNPUBLISH": "Despublicar",
       "OPEN_PREVIEW": "Vista previa",
       "OPEN_PREVIEW_FAILED": "No se pudo abrir la vista previa.",
+      "OPEN_PREVIEW_NOT_BUILT": "El diseño abierto aquí aún no está compilado, por lo que la vista previa muestra el publicado. Recargue la vista previa cuando esté compilado.",
       "CONFLICT": "Esta página cambió mientras la editaba. Vuelva a abrirla para obtener la última versión; sus cambios no se guardaron.",
       "NO_VERSION": "No se puede guardar esta página: se desconoce su versión. Vuelva a abrirla e inténtelo de nuevo.",
       "KEPT_EDITS": {

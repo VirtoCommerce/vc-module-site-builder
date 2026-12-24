@@ -65,6 +65,7 @@ public class EndpointPermissionsTests
         // builder:preview-as can be scoped to the store, so the action checks it; the store's preview users are checked there too.
         [(typeof(PreviewAuthController), nameof(PreviewAuthController.CreateCode))] = NoPolicy,
         [(typeof(PreviewAuthController), nameof(PreviewAuthController.CreatePageLink))] = NoPolicy,
+        [(typeof(PreviewAuthController), nameof(PreviewAuthController.CreateThemeLink))] = NoPolicy,
         [(typeof(SiteBuilderAssetsController), nameof(SiteBuilderAssetsController.Search))] = PlatformPermissions.AssetRead,
         [(typeof(SiteBuilderAssetsController), nameof(SiteBuilderAssetsController.SearchReferences))] = NoPolicy,
         [(typeof(SiteBuilderPageController), nameof(SiteBuilderPageController.SearchGroups))] = NoPolicy,
@@ -116,6 +117,8 @@ public class EndpointPermissionsTests
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetDesignCss))] = Permissions.Theme,
         // a storefront loads a published theme's CSS as it loads the snapshot that names it
         [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetPublishedCss))] = Anonymous,
+        // the signed link it takes stands for the editor who asked for it
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetPreview))] = Anonymous,
     };
 
     private static readonly HashSet<(Type Controller, string Action)> AnonymousCallbacks =
@@ -124,6 +127,7 @@ public class EndpointPermissionsTests
         (typeof(GitContentSetupController), nameof(GitContentSetupController.AppCreated)),
         (typeof(GitContentSetupController), nameof(GitContentSetupController.AppInstalled)),
         (typeof(ThemeDesignController), nameof(ThemeDesignController.GetPublishedCss)),
+        (typeof(ThemeDesignController), nameof(ThemeDesignController.GetPreview)),
     ];
 
     public static TheoryData<Type, string, string> ListedActions()

@@ -290,6 +290,17 @@ draft, as the storefront's `page` query does. For a draft, the designer first as
 Protection keys, and opens the page's draft in that store only, for one hour. A signed-in caller with `builder:read`
 in the store gets drafts without a link.
 
+The theme of that tab comes from the public snapshot, so the designer signs its look the same way:
+`POST /api/site-builder/preview-auth/theme-link` (`{ storeId, theme? }` → `{ link, expiresInSeconds }`), which asks for
+`builder:read` and `builder:theme` in the store; `theme` is the design open in the designer, and without it the link
+shows the one chosen in the store's draft. The designer adds the link to the address as `themePreview`, with its light
+or dark as `colorScheme=light|dark`, on `/designer-preview` and on the page a template opens. The storefront reads
+`GET /api/site-builder/theme/preview?storeId&link` once at its start and shows the design, colors and styles of the
+answer in place of the snapshot's; `colorScheme` applies only with such an answer, and is not kept. For a link that is
+missing, expired or of another store, and for an own design whose CSS is not built from its sources, the answer is 404
+and the tab shows the published design. The link carries saved drafts only, and only the look: the header, the footer
+and the templates stay the published ones. A storefront that does not know the two parameters ignores them.
+
 ## Preview to designer
 
 | Type | Data | When |

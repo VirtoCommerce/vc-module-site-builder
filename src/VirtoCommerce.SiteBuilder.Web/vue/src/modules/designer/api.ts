@@ -564,6 +564,19 @@ export async function signPreviewUrl(storeId: string, href: string): Promise<str
   return url.toString();
 }
 
+export const previewThemeLinkUrl = "/api/site-builder/preview-auth/theme-link";
+
+/** Outside the designer the storefront shows the published look, so the link carries the saved one: of `theme`, else of the store's draft choice. */
+export async function signThemePreviewUrl(storeId: string, href: string, theme: string | undefined, colorScheme: "light" | "dark"): Promise<string> {
+  const res = await call(previewThemeLinkUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, theme }) });
+  const body = (await jsonOf(res)) as { link?: string };
+  if (!body?.link) throw new ApiError(res.status, "The server gave no preview link.");
+  const url = new URL(href);
+  url.searchParams.set("themePreview", body.link);
+  url.searchParams.set("colorScheme", colorScheme);
+  return url.toString();
+}
+
 export interface CatalogContext {
   storeId: string;
   cultureName: string;

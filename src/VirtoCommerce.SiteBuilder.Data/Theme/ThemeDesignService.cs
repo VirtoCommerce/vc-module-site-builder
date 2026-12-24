@@ -1058,6 +1058,76 @@ public class ThemeDesignService(
         }
     }
 
+    public virtual async Task<ThemePreview> GetPreviewAsync(string storeId, string theme, CancellationToken cancellationToken = default)
+    {
+        if (await storeService.GetNoCloneAsync(storeId) == null)
+        {
+            return null;
+        }
+
+        // an anonymous read: it never starts the theme's migration
+        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
+        var designs = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+        var name = theme ?? designs.ShownBuiltIn ?? designs.Shown?.Name;
+
+        var design = name == null ? null : GetPreviewDesign(designs, name);
+        if (name != null && design == null)
+        {
+            return null;
+        }
+
+        var result = AbstractTypeFactory<ThemePreview>.TryCreateInstance();
+        result.Design = design;
+        result.Styles = ThemeStyles.Read(await ReadDraftOrLiveJsonAsync(storage, ThemeStorage.StylesFile));
+
+        if (ThemePaletteValues.ReadColors(await ReadDraftOrLiveJsonAsync(storage, ThemeStorage.PaletteFile)) is { } light)
+        {
+            result.Palette = AbstractTypeFactory<ThemePalette>.TryCreateInstance();
+            result.Palette.Light = light;
+            result.Palette.Dark = ThemePaletteValues.ReadColors(await ReadDraftOrLiveJsonAsync(storage, ThemeStorage.DarkPaletteFile));
+        }
+
+        return result;
+    }
+
+    protected virtual ThemePreviewDesign GetPreviewDesign(ThemeDesigns designs, string name)
+    {
+        var result = AbstractTypeFactory<ThemePreviewDesign>.TryCreateInstance();
+        result.Name = name;
+        if (ThemeDesignFiles.IsBuiltInName(name))
+        {
+            return result;
+        }
+
+        if (designs.Find(name) is not { IsActive: true, IsBuilt: true } design)
+        {
+            return null;
+        }
+
+        result.Css = design.Css;
+        result.SourcesHash = design.SourcesHash;
+        result.BuiltWith = design.Build.BuiltWith;
+        result.Fonts = ThemeDesignFiles.ReadFonts(design.Files, name);
+        result.Preset = AbstractTypeFactory<ThemePalette>.TryCreateInstance();
+        result.Preset.Light = ThemeDesignFiles.ReadPreset(design.Files, ThemeDesignFiles.GetLightPresetPath(name));
+        result.Preset.Dark = ThemeDesignFiles.ReadPreset(design.Files, ThemeDesignFiles.GetDarkPresetPath(name));
+        result.Styles = ThemeDesignFiles.ReadStyles(design.Files, name);
+
+        return result;
+    }
+
+    private static async Task<JToken> ReadDraftOrLiveJsonAsync(IThemeStorage storage, string file)
+    {
+        try
+        {
+            return await ReadDraftOrLiveAsync(storage, file) is { } content ? ThemeJson.Parse(content) : null;
+        }
+        catch (JsonReaderException)
+        {
+            return null;
+        }
+    }
+
     private static async Task<string> ReadDraftOrLiveAsync(IThemeStorage storage, string file) =>
         await storage.ReadAsync(storage.GetDraftPath(file)) ?? await storage.ReadAsync(file);
 

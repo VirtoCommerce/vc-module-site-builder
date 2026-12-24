@@ -337,6 +337,7 @@
       "UNPUBLISH": "Dépublier",
       "OPEN_PREVIEW": "Aperçu",
       "OPEN_PREVIEW_FAILED": "Impossible d'ouvrir l'aperçu.",
+      "OPEN_PREVIEW_NOT_BUILT": "Le design ouvert ici n'est pas encore compilé : l'aperçu affiche donc celui qui est publié. Rechargez l'aperçu une fois la compilation terminée.",
       "CONFLICT": "Cette page a été modifiée pendant que vous la modifiiez. Rouvrez-la pour obtenir la dernière version ; vos modifications n'ont pas été enregistrées.",
       "NO_VERSION": "Cette page ne peut pas être enregistrée : sa version est inconnue. Rouvrez-la et réessayez.",
       "KEPT_EDITS": {

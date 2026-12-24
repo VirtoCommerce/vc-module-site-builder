@@ -337,6 +337,7 @@
       "UNPUBLISH": "Avpubliser",
       "OPEN_PREVIEW": "Forhåndsvisning",
       "OPEN_PREVIEW_FAILED": "Forhåndsvisningen kunne ikke åpnes.",
+      "OPEN_PREVIEW_NOT_BUILT": "Designet som er åpent her, er ikke bygget ennå, så forhåndsvisningen viser det publiserte. Last forhåndsvisningen på nytt når det er bygget.",
       "CONFLICT": "Denne siden ble endret mens du redigerte den. Åpne den på nytt for å få siste versjon; endringene dine ble ikke lagret.",
       "NO_VERSION": "Denne siden kan ikke lagres: versjonen er ukjent. Åpne den på nytt og prøv igjen.",
       "KEPT_EDITS": {
