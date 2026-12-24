@@ -139,8 +139,8 @@ public class ThemeDesignTools(
     [McpPermission(Read)]
     [Authorize(Update)]
     [Authorize(Theme)]
-    [Description("Save one own design of a store's theme as a draft: every file of its folder, which replaces the folder; an empty files deletes the " +
-        "design until the next publication removes it (restore_theme_design brings it back before). A design the theme has not is made, with an " +
+    [Description("Save one own design of a store's theme as a draft: every file of its folder, which replaces the folder. delete_design deletes " +
+        "the design instead: restore_theme_design brings it back until the theme is published (publish_theme), and nothing does after. A design the theme has not is made, with an " +
         "empty base_hash, within the store's limit of designs; title names it or renames one, and title without files only renames it. Read it " +
         "first with get_theme_design and pass its sources_hash as base_hash; a save over sources changed since is refused. The files are checked " +
         "(paths, sizes, the theme name, the presets, the fonts of design.json and the shape of styles.json); the CSS is not built here: the storefront's preview in the " +
@@ -151,18 +151,16 @@ public class ThemeDesignTools(
         [Description("sources_hash of the last get_theme_design or edit_theme_design answer of this design; an empty text for a new design.")] string base_hash,
         [Description("Every file of the design by its path in the folder, for example { \"designs/sb-acme/index.scss\": \"...\" }: " +
             "assets/presets/<theme>.json, <theme>.dark.json and <theme>.scss, and designs/<theme>/index.scss, design.json, _tokens.scss, styles.json, " +
-            "blocks/*.scss and dark/*.scss. A file left out is deleted; an empty object deletes the design; omit it with title to rename only.")] Dictionary<string, string> files = null,
+            "blocks/*.scss and dark/*.scss. A file left out is deleted; an empty object is refused. Omit it with delete_design, or with title to rename only.")] Dictionary<string, string> files = null,
         [Description("The design's name, \"sb-\" and lowercase letters, digits and hyphens; taken from designs/<theme>/index.scss when left out.")] string theme = null,
         [Description("The name people see, as \"Acme spring\", at most 60 characters: a new design gets it, another one is renamed; its theme name stays.")] string title = null,
+        [Description("true to delete the design with all its files; pass it without files and title.")] bool delete_design = false,
         [Description("true to check the files and return what the save would change, without saving it.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
         RequireStore(store_id);
         title = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
-        if (files == null && title == null)
-        {
-            throw new McpException("Pass files: every file of the design by its path; an empty object deletes the design. Or pass title alone to rename it.");
-        }
+        files = GetFilesToSave(files, title, delete_design);
 
         if (base_hash == null)
         {
@@ -180,7 +178,7 @@ public class ThemeDesignTools(
             ObjectId = store_id,
             ObjectName = $"The design {name ?? current.Theme} of the theme of store '{store_id}'",
             StoreId = store_id,
-            Theme = files is { Count: 0 } ? null : name ?? current.Theme,
+            Theme = delete_design ? null : name ?? current.Theme,
             DryRun = dryRun,
         };
         var renamed = title != null && !string.Equals(title, current.Title, StringComparison.Ordinal);
@@ -216,7 +214,7 @@ public class ThemeDesignTools(
             throw new McpException($"The design of store '{store_id}' was not saved: {ex.Message}");
         }
 
-        if (files is { Count: 0 })
+        if (delete_design)
         {
             change.Theme = null;
             change.SourcesHash = string.Empty;
@@ -583,9 +581,40 @@ public class ThemeDesignTools(
 
         change.Errors = errors.Count > 0 ? errors : null;
         change.SourcesHash = current.SourcesHash ?? string.Empty;
-        change.NextStep = errors.Count > 0 ? null : "Call edit_theme_design again without dryRun to save the changes.";
+        change.NextStep = GetDryRunNextStep(errors.Count > 0, isDeletion: files is { Count: 0 });
 
         return change;
+    }
+
+    private static string GetDryRunNextStep(bool hasErrors, bool isDeletion)
+    {
+        if (hasErrors)
+        {
+            return null;
+        }
+
+        return isDeletion
+            ? "Call edit_theme_design again without dryRun to delete the design: restore_theme_design brings it back until the theme is published."
+            : "Call edit_theme_design again without dryRun to save the changes.";
+    }
+
+    // an empty folder is a deletion to the service, so an empty object sent by mistake must not reach it; null is a renaming
+    private static Dictionary<string, string> GetFilesToSave(Dictionary<string, string> files, string title, bool deleteDesign)
+    {
+        if (deleteDesign)
+        {
+            return files is { Count: > 0 } || title != null
+                ? throw new McpException("Pass delete_design without files and title: it deletes the design with all its files.")
+                : [];
+        }
+
+        if (files is { Count: 0 } || (files == null && title == null))
+        {
+            throw new McpException("Pass files: every file of the design by its path, or title alone to rename it. Nothing was changed; " +
+                "to delete the design, pass delete_design true without files.");
+        }
+
+        return files;
     }
 
     private static void RequireStore(string storeId)
