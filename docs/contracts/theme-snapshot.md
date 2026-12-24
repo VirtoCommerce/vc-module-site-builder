@@ -48,7 +48,8 @@ extension of its own for it ([Install](../admin/setup.md#install)). A save of th
 the CSS one; a design file that does not read as JSON reads as missing, so the designer saves or builds it again.
 A theme of before its several designs kept its one design in `design/sources.json` (with the name in it),
 `design/build.json` and, deleted, `design/deleted.json`: the server reads them as that design, and the first write to a
-design or the next publication moves them to the design's folder.
+design or the next publication moves them to the design's folder. A file the folder holds whole wins over the old one,
+and one a move cut halfway left out, or cut short, is still read from the old files and moved with the next write.
 The status and a publication read no file the table does not list, so a save, a discard or a restore naming one is
 refused with 400 as well.
 The designer and the agents write drafts only:
@@ -722,6 +723,10 @@ not a built-in design; a publication then writes that base as the choice, or rem
 - `DELETE theme/design` deletes a design as the draft of its `meta.json` (`deleted: true`), which keeps its files; a
   store that showed it then shows its base. `POST theme/design/restore` brings it back as it was. A publication removes
   the folders of the deleted designs, so a design is restorable until the theme is published.
+- A design whose sources are missing or do not read as JSON is listed with the status `broken` and no `sourcesHash`:
+  it can only be deleted (with an empty `baseHash`, and it does not come back), or its sources saved again.
+- `POST theme/design/reset` discards the changes of a published design: its sources go back to the live ones, and its
+  CSS to the live one built from them; its title stays.
 - A request about one design names it by `?theme=`, or `theme` in the body; one that names none is about the design
   the store shows by the drafts, else the only own design. Restoring without a name brings back the chosen design when
   it is deleted, else the only deleted one. `GET theme/designs` lists them all.
@@ -741,7 +746,8 @@ With a built-in design chosen, the publication checks only that the catalog it n
 A failure refuses the publication like any other, each error starting with `design:`. The
 publication then writes the CSS to `design/published/{cssHash}.json`, unless it is there already with that content,
 and puts the drafts of every design live with the rest: those of the designs the store does not show are not checked
-beyond reading as JSON, and the folders of the deleted designs are removed. A published CSS file stays when a later step of the publication
+beyond reading as JSON (one whose sources or title do not read keeps its drafts, and does not hold back the rest), and
+the folders of the deleted designs are removed. A published CSS file stays when a later step of the publication
 fails: it is named by its content and nothing names it. The history's version and the change events leave the design's
 files out, so a restore does not bring back a design. The snapshot of the live files (publication 0) has no design.
 
@@ -861,7 +867,7 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 | `GET api/site-builder/catalog?storeId&hash` | `builder:read` | the catalog with that hash, the current one without it; 404 when there is none |
 | `POST api/site-builder/theme/palette?storeId`, `{ primary, secondary?, tokens: { light, dark } }` as the body | `builder:theme` | `{ light, dark, failures }`: the generated palettes and the pairs they still fail (none so far); 400 when a color is not `#rrggbb`/`#rgb` or no light tokens are named |
 | `POST api/site-builder/theme/palette/check?storeId`, `{ palette: { light, dark? }, tokens: { light, dark } }` as the body | `builder:theme` | `{ failures, unchecked }`: the pairs the palette fails and how many pairs could not be checked; 400 without a palette or tokens |
-| `GET api/site-builder/theme/designs?storeId` | `builder:theme` | `{ choice: { draft, live }, limit, builtIns: [{ name }], designs: [{ name, title, base, created, deleted, hasDraft, isLive, stale, sourcesHash, status }] }`: the design the store shows by the drafts and live (a built-in name, an own name, or null for the storefront's default), how many own designs the store keeps, the catalog's built-in designs (none without a catalog) and every own design, deleted ones included; `status` is `new` (never published), `changed` (drafts over a published design), `published` or `deleted` |
+| `GET api/site-builder/theme/designs?storeId` | `builder:theme` | `{ choice: { draft, live }, limit, builtIns: [{ name }], designs: [{ name, title, base, created, deleted, hasDraft, isLive, stale, sourcesHash, status }] }`: the design the store shows by the drafts and live (a built-in name, an own name, or null for the storefront's default), how many own designs the store keeps, the catalog's built-in designs (none without a catalog) and every own design, deleted ones included; `status` is `new` (never published), `changed` (drafts over a published design), `published`, `deleted` or `broken` (its sources do not read) |
 | `GET api/site-builder/theme/sources?storeId&theme` | `builder:theme` | `{ theme, files, sourcesHash, build, stale, isLive, title, base, choice, deleted }`: the [design](#design)'s name and sources by path, drafts over live files, their hash, `{ sourcesHash, builtWith, cssHash }` of the CSS kept, whether the CSS is missing or of other sources, and whether a publication put the design live; `theme`, `sourcesHash` and `build` are null without a design; the name the owner gave it and its base, the [choice](#choosing-a-design), and `{ theme, title }` of a deleted design that can be brought back, each null when there is none |
 | `PUT api/site-builder/theme/sources?storeId&theme`, `{ theme, title, files, baseHash }` as the body | `builder:update`, `builder:theme` | the same as the GET, after the save: the folder replaces the design's sources in the draft, a design the theme has not is created (within the limit), `title` names or renames it, and an empty folder deletes the design; 400 `{ error }` when the query and the body name different designs; 400 `{ error, errors }` when a file breaks a rule of the [folder](#design-folder), or the platform's file extensions whitelist refuses the draft's extension; 409 `{ error }` when `baseHash` is not the hash of the sources held (`""` for none); without `baseHash` the folder replaces whatever is held |
 | `PUT api/site-builder/theme/css?storeId&theme`, `{ theme, css, sourcesHash, builtWith }` as the body | `builder:update`, `builder:theme` | `{ sourcesHash, builtWith, cssHash }`: the CSS is the design's draft; 400 `{ error, errors }` without such a design or for a deleted one, when the CSS breaks a [rule](#css-rules), or when the whitelist refuses the draft's extension; 409 `{ error }` when `sourcesHash` is not the hash of the sources held |
@@ -872,7 +878,7 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 | `PATCH api/site-builder/theme/design?storeId&theme`, `{ theme, title }` as the body | `builder:update`, `builder:theme` | the same, after the design's title is the draft; 400 for an empty or long title, no such design, a deleted one, or a query and a body that name different designs |
 | `DELETE api/site-builder/theme/design?storeId&theme&baseHash` | `builder:update`, `builder:theme` | the same, after the design is deleted as drafts and kept to bring back; 400 without such a design; 409 when `baseHash` is not the hash of its sources |
 | `POST api/site-builder/theme/design/restore?storeId&theme` | `builder:update`, `builder:theme` | the same, after the deleted design is back as drafts; 400 when no design was deleted, or several and none is named |
-| `POST api/site-builder/theme/design/reset?storeId&theme&baseHash` | `builder:update`, `builder:theme` | the same, after the design's presets and `styles.json` are back to the live ones as drafts, its other files as they were; 400 without such a design, for a deleted one, or one never published; 409 when `baseHash` is not the hash of its sources |
+| `POST api/site-builder/theme/design/reset?storeId&theme&baseHash` | `builder:update`, `builder:theme` | the same, after every file of the design's sources is back to the live one, its title as it was; 400 without such a design, for a deleted one, or one never published; 409 when `baseHash` is not the hash of its sources |
 
 A failure is `{ scheme, pair, text, background, textColor, backgroundColor, ratio, minimumRatio }`: `text` and
 `background` are the tokens whose colors were compared (the pair's own or its fallback), `ratio` is rounded down to two

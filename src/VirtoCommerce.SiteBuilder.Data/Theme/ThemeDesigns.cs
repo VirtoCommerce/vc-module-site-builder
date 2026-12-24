@@ -118,9 +118,9 @@ public sealed class ThemeDesigns
         result.Legacy = await ThemeDesignLegacy.ReadAsync(storage, folders, includeDrafts);
 
         // each design is a few reads: the designs are read at once
-        var designs = await Task.WhenAll(folders.Union(result.Legacy.Names, StringComparer.Ordinal).Select(name => folders.Contains(name)
-            ? ThemeDesignState.ReadAsync(storage, name, includeDrafts)
-            : ThemeDesignState.ReadAsync(name, includeDrafts, result.Legacy.ReadAsync)));
+        var designs = await Task.WhenAll(folders.Union(result.Legacy.Names, StringComparer.Ordinal).Select(name =>
+            ThemeDesignState.ReadAsync(name, includeDrafts, async (file, draft) => await result.Legacy.ReadAsync(file, draft)
+                ?? (folders.Contains(name) ? await storage.ReadAsync(draft ? storage.GetDraftPath(file) : file) : null))));
 
         // a folder a publication emptied, as a file system keeps it, holds no design
         foreach (var design in designs.Where(x => x.StoredFiles.Any())
@@ -156,7 +156,7 @@ public sealed class ThemeDesigns
         }
 
         var legacy = await ThemeDesignLegacy.ReadAsync(storage, folders, includeDrafts: true);
-        result.AddRange(legacy.Drafts.Keys.Order(StringComparer.Ordinal));
+        result.AddRange(legacy.Drafts.Keys.Except(result, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList());
 
         return result;
     }

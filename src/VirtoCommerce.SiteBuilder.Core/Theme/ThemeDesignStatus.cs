@@ -14,4 +14,7 @@ public static class ThemeDesignStatus
 
     /// <summary>Deleted since the last publication, which removes it.</summary>
     public const string Deleted = "deleted";
+
+    /// <summary>Its sources are cut short: it can only be deleted, or its sources saved again.</summary>
+    public const string Broken = "broken";
 }

@@ -8,4 +8,7 @@ public class ThemeDesignRenameRequest
 
     /// <summary>The new title, as "Acme spring".</summary>
     public string Title { get; set; }
+
+    /// <summary>True checks the renaming and answers the design it would leave, without saving it.</summary>
+    public bool DryRun { get; set; }
 }

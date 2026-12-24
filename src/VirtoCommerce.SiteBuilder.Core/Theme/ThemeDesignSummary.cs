@@ -27,7 +27,7 @@ public class ThemeDesignSummary
     /// <summary>Its CSS is missing or was built from other sources: the designer builds it again.</summary>
     public bool Stale { get; set; }
 
-    /// <summary>The hash of its sources, which a write of the design names as the version it replaces.</summary>
+    /// <summary>The hash of its sources, which a write of the design names as the version it replaces; null for a broken one.</summary>
     public string SourcesHash { get; set; }
 
     /// <summary>One of <see cref="ThemeDesignStatus"/>.</summary>

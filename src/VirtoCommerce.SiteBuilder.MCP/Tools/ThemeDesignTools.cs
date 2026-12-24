@@ -42,7 +42,8 @@ public class ThemeDesignTools(
     [Authorize(Theme)]
     [Description("List the designs a store's theme can show: the storefront's built-in ones (kind built-in, as classic and soft) and the " +
         "theme's own ones (kind own, named sb-...), deleted ones too until the next publication removes them. Each row says whether the store " +
-        "shows it now (live) and once the drafts are published (chosen). The theme keeps as many own designs as the store's " +
+        "shows it now (live) and once the drafts are published (chosen). One with the status broken has its sources cut short: delete it, or save " +
+        "them again, with edit_theme_design and an empty base_hash. The theme keeps as many own designs as the store's " +
         "\"SiteBuilder.Store.DesignLimit\" setting, 50 by default, deleted ones counted. Read one with get_theme_design.")]
     public async Task<McpPage<ThemeDesignRow>> ListThemeDesigns(
         RequestContext<CallToolRequestParams> context,
@@ -208,6 +209,12 @@ public class ThemeDesignTools(
                 errors.Add(titleError);
             }
 
+            // what the store's other designs refuse, as its limit, only the service knows
+            if (errors.Count == 0)
+            {
+                errors.AddRange(await GetSaveErrorsAsync(store_id, name, files, title, base_hash, cancellationToken));
+            }
+
             change.Errors = errors.Count > 0 ? errors : null;
             change.SourcesHash = current.SourcesHash ?? string.Empty;
             change.NextStep = errors.Count > 0 ? null : "Call edit_theme_design again without dryRun to save the changes.";
@@ -224,15 +231,7 @@ public class ThemeDesignTools(
         ThemeDesignSources saved;
         try
         {
-            if (files == null)
-            {
-                saved = await themeDesignService.RenameAsync(store_id, new ThemeDesignRenameRequest { Theme = name, Title = title }, cancellationToken);
-            }
-            else
-            {
-                var request = new ThemeDesignSourcesSaveRequest { Theme = name, Files = files, BaseHash = base_hash, Title = title };
-                saved = await themeDesignService.SaveSourcesAsync(store_id, request, cancellationToken);
-            }
+            saved = await SaveDesignAsync(store_id, name, files, title, base_hash, dryRun: false, cancellationToken);
         }
         catch (ThemeValidationException ex)
         {
@@ -469,8 +468,8 @@ public class ThemeDesignTools(
     [McpPermission(Read)]
     [Authorize(Update)]
     [Authorize(Theme)]
-    [Description("Take back the unpublished changes of an own design's look, as the designer's Theme tab does: its colors (its presets) and its " +
-        "styles (styles.json) go back to the published ones, and its other files stay as they are. A design never published has nothing to go " +
+    [Description("Discard the unpublished changes of an own design, as the designer's Theme tab does: every file of it goes back to the " +
+        "published one, and only its title stays. A design never published has nothing to go " +
         "back to, and a deleted one is brought back first with restore_theme_design. Read it first with get_theme_design and pass its " +
         "sources_hash as base_hash; a reset over sources changed since is refused. Call it with dryRun first to show the files it changes. " + DraftOnly)]
     public async Task<ThemeDesignChange> ResetThemeDesign(
@@ -531,12 +530,39 @@ public class ThemeDesignTools(
         change.NextStep = reset.Stale ? BuildStep : PublishStep;
         if (dryRun)
         {
-            change.NextStep = "Call reset_theme_design again without dryRun to take back the look.";
+            change.NextStep = "Call reset_theme_design again without dryRun to discard the changes.";
         }
 
         AddChanges(change, before.Files, reset.Files, changed: false);
 
         return change;
+    }
+
+    // no files renames the design only
+    private Task<ThemeDesignSources> SaveDesignAsync(string storeId, string name, Dictionary<string, string> files, string title, string baseHash, bool dryRun,
+        CancellationToken cancellationToken) =>
+        files == null
+            ? themeDesignService.RenameAsync(storeId, new ThemeDesignRenameRequest { Theme = name, Title = title, DryRun = dryRun }, cancellationToken)
+            : themeDesignService.SaveSourcesAsync(storeId,
+                new ThemeDesignSourcesSaveRequest { Theme = name, Files = files, BaseHash = baseHash, Title = title, DryRun = dryRun }, cancellationToken);
+
+    private async Task<IEnumerable<string>> GetSaveErrorsAsync(string storeId, string name, Dictionary<string, string> files, string title, string baseHash,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SaveDesignAsync(storeId, name, files, title, baseHash, dryRun: true, cancellationToken);
+
+            return [];
+        }
+        catch (ThemeValidationException ex)
+        {
+            return ex.Errors;
+        }
+        catch (SiteBuilderContentConflictException ex)
+        {
+            return [ex.Message];
+        }
     }
 
     // a dry run answers what the call would refuse as its errors, as edit_theme_design does, and no next step
@@ -762,7 +788,7 @@ public sealed class ThemeDesignRow
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string Base { get; set; }
 
-    // an own design's: new, changed, published or deleted
+    // an own design's: new, changed, published, deleted, or broken when its sources are cut short
     [JsonPropertyName("status")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string Status { get; set; }

@@ -14,4 +14,7 @@ public class ThemeDesignSourcesSaveRequest
 
     /// <summary>The name the owner gives the design, as "Acme spring": a new one is made with it, another one renamed; null keeps its title.</summary>
     public string Title { get; set; }
+
+    /// <summary>True checks the save and answers the design it would leave, without saving it.</summary>
+    public bool DryRun { get; set; }
 }

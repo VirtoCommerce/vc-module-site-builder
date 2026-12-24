@@ -75,6 +75,9 @@ public sealed class ThemeDesignState
     /// <summary>A design the store can show and the designer edit: one with sources, not deleted.</summary>
     public bool IsActive => HasDesign && !IsDeleted;
 
+    /// <summary>Its sources are cut short or missing, so there is nothing of it to show: it can only be deleted, or its sources saved again.</summary>
+    public bool IsBroken => !HasDesign && !IsDeleted;
+
     /// <summary>A publication put the design's sources live.</summary>
     public bool IsLive => LiveFiles.Contains(ThemeDesignFiles.GetSourcesFile(Name));
 
@@ -99,13 +102,6 @@ public sealed class ThemeDesignState
         SerializeMeta(title ?? Title, Base, Created, deleted ?? IsDeleted);
 
     /// <param name="includeDrafts">False reads the live files only, as a storefront gets them.</param>
-    public static Task<ThemeDesignState> ReadAsync(IThemeStorage storage, string name, bool includeDrafts)
-    {
-        ArgumentNullException.ThrowIfNull(storage);
-
-        return ReadAsync(name, includeDrafts, (file, draft) => storage.ReadAsync(draft ? storage.GetDraftPath(file) : file));
-    }
-
     /// <param name="read">Reads a file by its path in the theme folder, its draft when the second argument is true; null for none.</param>
     public static async Task<ThemeDesignState> ReadAsync(string name, bool includeDrafts, Func<string, bool, Task<string>> read)
     {
@@ -243,6 +239,9 @@ public sealed class ThemeDesignState
     /// <summary>A design file's draft that deletes it: the publication removes the live file.</summary>
     public static bool IsDeletion(string file, string content) =>
         ThemeDesignFiles.IsDesignFile(file) && ThemeTemplateDeletion.IsTombstone(content);
+
+    /// <summary>The content of a design file is a deletion or the JSON object it should be, and not one a write cut short left.</summary>
+    public static bool IsWhole(string content) => ThemeTemplateDeletion.IsTombstone(content) || ParseObject(content) != null;
 
     /// <summary>
     /// What <see cref="ThemeDesignFiles.LegacySourcesFile"/> held: <c>{ "name", "title", "base", "files" }</c>; null for none, a deletion or

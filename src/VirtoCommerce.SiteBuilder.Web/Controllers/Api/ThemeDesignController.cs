@@ -260,8 +260,8 @@ public class ThemeDesignController(
     }
 
     /// <summary>
-    /// Takes back the look of an own design changed since the last theme publication: its presets and styles.json go back to the live ones as a
-    /// draft. Answers 409 when its sources changed since <paramref name="baseHash"/>.
+    /// Discards the changes of an own design since the last theme publication: its sources go back to the live ones, and its title stays.
+    /// Answers 409 when its sources changed since <paramref name="baseHash"/>.
     /// </summary>
     [HttpPost("theme/design/reset")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
