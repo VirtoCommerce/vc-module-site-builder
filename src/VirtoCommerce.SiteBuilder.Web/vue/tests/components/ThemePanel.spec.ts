@@ -4,6 +4,7 @@ import { effectScope, ref } from "vue";
 import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
 import { PaletteTokensKey, PickAssetKey } from "../../src/modules/designer/types";
 import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/modules/designer/paletteContrast";
+import type { ThemeDesign } from "../../src/modules/designer/themeDesign";
 import type { StyleTokens } from "../../src/modules/designer/themeStyles";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
 import { fakePlatform, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
@@ -329,5 +330,93 @@ describe("ThemePanel: presets", () => {
       ["Default", "false"],
       ["Black gold", "true"],
     ]);
+  });
+});
+
+describe("ThemePanel: generating from the brand colors", () => {
+  const GENERATE = "/api/site-builder/theme/palette";
+  const own = (theme: string, light: Record<string, string>): ThemeDesign => ({
+    theme,
+    title: theme,
+    choice: theme,
+    files: { [`assets/presets/${theme}.json`]: JSON.stringify(light) },
+    sourcesHash: `${theme}-hash`,
+    stale: false,
+  });
+  const AURORA = own("sb-aurora", { color_primary_500: "#8b3dff", color_secondary_500: "#00c2a8" });
+  const WALK = own("sb-walk", { color_primary_500: "#7f22fe" });
+
+  const field = (wrapper: VueWrapper, label: string) => wrapper.find<HTMLInputElement>(`.pd-theme__generate input[aria-label="${label}"]`);
+  const fields = (wrapper: VueWrapper) => [field(wrapper, "Primary color").element.value, field(wrapper, "Second color (optional)").element.value];
+  const generateButton = (wrapper: VueWrapper) => wrapper.findAll("button").find((x) => x.text() === "Generate")!;
+
+  it("shows the open design's colors in both fields, and the store's once none is open", async () => {
+    const { wrapper, look } = await mountPanel();
+    expect(fields(wrapper)).toEqual(["#f99e24", ""]);
+
+    look.setDesign(AURORA);
+    await settle();
+    expect(fields(wrapper)).toEqual(["#8b3dff", "#00c2a8"]);
+
+    look.setDesign(WALK);
+    await settle();
+    expect(fields(wrapper)).toEqual(["#7f22fe", ""]);
+
+    look.setDesign(undefined);
+    await settle();
+    expect(fields(wrapper)).toEqual(["#f99e24", ""]);
+  });
+
+  it("follows a preset put into the open design, and keeps the colors the owner generated from", async () => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign(WALK);
+    look.applyPreset({ name: "coffee", light: { color_primary_500: "#6f4e37" } });
+    await settle();
+    expect(fields(wrapper)).toEqual(["#6f4e37", ""]);
+
+    await field(wrapper, "Primary color").setValue("#123456");
+    await generateButton(wrapper).trigger("click");
+    await settle();
+
+    expect(look.look.value.light.color_primary_500).toBe("#a25c27");
+    expect(fields(wrapper)).toEqual(["#123456", ""]);
+  });
+
+  it.each(["answers", "fails"])("leaves the design opened meanwhile alone when the generator %s late", async (outcome) => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign(AURORA);
+    await settle();
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => (finish = resolve));
+    platform.on("POST", GENERATE, async () => {
+      await waiting;
+      return outcome === "fails" ? new Response("", { status: 500 }) : { light: { color_primary_500: "#a25c27" }, dark: {}, failures: [] };
+    });
+    await generateButton(wrapper).trigger("click");
+    expect(generateButton(wrapper).attributes("aria-busy")).toBe("true");
+
+    look.setDesign(WALK);
+    await settle();
+    expect(generateButton(wrapper).attributes("aria-busy")).toBeUndefined();
+    finish();
+    await settle();
+
+    expect(look.look.value.light).toEqual({ color_primary_500: "#7f22fe" });
+    expect(look.dirty.value).toBe(false);
+    expect(look.canUndoColors.value).toBe(false);
+    expect(wrapper.find(".pd-theme__error").exists()).toBe(false);
+  });
+
+  it("has nothing to undo in a design opened after another's colors were edited", async () => {
+    const { look } = await mountPanel();
+    look.setDesign(AURORA);
+    look.setColor("light", "color_primary_500", "#ff0000");
+    expect(look.canUndoColors.value).toBe(true);
+
+    look.setDesign(WALK);
+    look.undoColors();
+
+    expect(look.canUndoColors.value).toBe(false);
+    expect(look.look.value.light).toEqual({ color_primary_500: "#7f22fe" });
   });
 });

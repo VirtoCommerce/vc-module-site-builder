@@ -372,7 +372,7 @@ import * as api from "../api";
 import { PALETTE_CHECK_DEBOUNCE_MS, failureCount, failureRows, type PaletteCheck } from "../paletteContrast";
 import type { ThemeLookState } from "../useThemeLook";
 import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens, type StorefrontPreset, type StorefrontPresets } from "../previewMessages";
-import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel } from "../themeLook";
+import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel, type ThemeLook } from "../themeLook";
 import { brandField, isOverridden } from "../whiteLabeling";
 import { assetTypes } from "../assetTypes";
 import type { StyleTokens } from "../themeStyles";
@@ -474,32 +474,55 @@ onBeforeUnmount(() => scheduleCheck.cancel());
 const failingRows = computed(() => failureRows(contrast.value?.failures ?? [], scheme.value));
 const otherFailing = computed(() => failureCount(contrast.value?.failures ?? [], scheme.value === "light" ? "dark" : "light"));
 
+// Whose colors the tab edits: the open own design's, else the store's.
+const colorsOf = () => `${props.storeId}/${props.look.design.value?.theme ?? ""}`;
 const brandColors = ref<{ primary: string | null; secondary: string | null }>({ primary: null, secondary: null });
+// The look the generator wrote: the colors it was given stay in the fields.
+let generatedLook: ThemeLook | undefined;
 watch(
-  () => props.look.loaded.value,
-  (loaded) => {
-    if (loaded && !brandColors.value.primary) brandColors.value.primary = props.look.look.value.light.color_primary_500 ?? null;
+  [colorsOf, () => props.look.look.value.light.color_primary_500 ?? null, () => props.look.look.value.light.color_secondary_500 ?? null] as const,
+  ([owner, primary, secondary], [oldOwner, oldPrimary, oldSecondary]) => {
+    if (owner === oldOwner && props.look.look.value === generatedLook) return;
+    if (owner !== oldOwner || primary !== oldPrimary) brandColors.value.primary = primary;
+    if (owner !== oldOwner || secondary !== oldSecondary) brandColors.value.secondary = secondary;
   },
   { immediate: true },
 );
 const generating = ref(false);
 const generateFailed = ref(false);
+let generateRun = 0;
+// Another design's or store's colors: what is still on its way was generated for the ones left.
+watch(
+  colorsOf,
+  () => {
+    generateRun++;
+    generating.value = false;
+    generateFailed.value = false;
+  },
+  { flush: "sync" },
+);
 async function generate() {
   const { primary, secondary } = brandColors.value;
   if (!primary || !props.storeId || !props.paletteTokens) return;
+  const run = ++generateRun;
+  const owner = colorsOf();
+  // the owner is compared too, as the watcher stops once the panel is closed
+  const isCurrent = () => run === generateRun && owner === colorsOf();
   generating.value = true;
   generateFailed.value = false;
   try {
     const generated = await api.generatePalette(props.storeId, props.paletteTokens, primary, secondary);
+    if (!isCurrent()) return;
     props.look.applyGenerated(generated);
+    generatedLook = props.look.look.value;
     // The generator's own failures show at once; the check that follows adds the pairs it could not check.
     checkRun++;
     contrast.value = generated.check;
     contrastFailed.value = false;
   } catch {
-    generateFailed.value = true;
+    if (isCurrent()) generateFailed.value = true;
   } finally {
-    generating.value = false;
+    if (isCurrent()) generating.value = false;
   }
 }
 </script>
