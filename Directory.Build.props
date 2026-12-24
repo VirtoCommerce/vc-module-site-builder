@@ -9,8 +9,4 @@
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
-  <ItemGroup>
-    <!-- YamlDotNet 16.3.0 comes from VirtoCommerce.ContentModule.Data 3.1006.0; remove once the content module ships 18.1.2 -->
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-r5w3-c3gf-w53h" />
-  </ItemGroup>
 </Project>
