@@ -1708,11 +1708,30 @@ describe("the theme's custom section types", () => {
 
       await previewVersion({ id: "v7", label: "7", items: ["page:g1"] });
       expect(sent(page)).toEqual(["draft", "render", "inspector"]);
+      expect(page.lastDraft()?.theme).toMatchObject({ isVersion: true });
       page.posted.mockClear();
       await previewVersion(null);
       await flushPromises();
 
       expect(sent(page)).toEqual(["draft", "render", "inspector", "themeSources"]);
+      expect(page.lastDraft()?.theme).not.toHaveProperty("isVersion");
+    });
+
+    it("send the sources an agent saved while a history version was shown once its view ends", async () => {
+      const page = await openWithDesign();
+      const { previewVersion } = page.wrapper.vm as unknown as { previewVersion: (version: unknown) => Promise<void> };
+      await previewVersion({ id: "v7", label: "7", items: ["page:g1"] });
+      page.posted.mockClear();
+
+      const files = { "designs/sb-acme/index.scss": "b{}" };
+      platform.on("GET", "/api/site-builder/theme/sources", { ...DESIGN, files, sourcesHash: "h2" });
+      await page.designer.refreshThemeStatus();
+      await flushPromises();
+      expect(sent(page)).not.toContain("themeSources");
+      await previewVersion(null);
+      await flushPromises();
+
+      expect(page.posted.mock.calls.at(-1)?.[0]).toMatchObject({ type: "themeSources", files });
     });
 
     it("whose look the server refuses leaves the page's own changes to be saved", async () => {

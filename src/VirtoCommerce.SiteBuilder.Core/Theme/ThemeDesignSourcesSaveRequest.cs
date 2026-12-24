@@ -9,7 +9,7 @@ public class ThemeDesignSourcesSaveRequest
     /// <summary>The sources by their path in the design's folder, as "designs/sb-acme/index.scss".</summary>
     public IDictionary<string, string> Files { get; set; }
 
-    /// <summary>The sources hash the files were read at; null saves them whatever the theme holds.</summary>
+    /// <summary>The sources hash the files were read at, required; empty when the theme had no design.</summary>
     public string BaseHash { get; set; }
 
     /// <summary>The name the owner gives the design, as "Acme spring": a new one is made with it, another one renamed; null keeps its title.</summary>

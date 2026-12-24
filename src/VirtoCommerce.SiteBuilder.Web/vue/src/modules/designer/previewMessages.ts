@@ -153,6 +153,8 @@ export interface ThemeDraft {
    * built and the published one; left out, those show.
    */
   design?: { name: string; fonts: string[] } | null;
+  /** The theme as of a version of the history: the storefront shows its published design, not the one built from the sources. */
+  isVersion?: boolean;
 }
 
 export interface DraftMessage {

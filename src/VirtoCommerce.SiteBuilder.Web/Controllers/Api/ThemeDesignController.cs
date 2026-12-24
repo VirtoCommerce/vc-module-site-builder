@@ -68,8 +68,8 @@ public class ThemeDesignController(
     }
 
     /// <summary>
-    /// Replaces the design's sources in the theme's draft with the folder; an empty folder deletes the design. Answers 409 when the sources changed
-    /// since <see cref="ThemeDesignSourcesSaveRequest.BaseHash"/>.
+    /// Replaces the design's sources in the theme's draft with the folder; an empty folder deletes the design. Answers 412 when the sources changed
+    /// since <see cref="ThemeDesignSourcesSaveRequest.BaseHash"/>, and 428 without it.
     /// </summary>
     [HttpPut("theme/sources")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
@@ -78,7 +78,8 @@ public class ThemeDesignController(
     [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
     public async Task<ActionResult<ThemeDesignSources>> SaveSources([FromQuery] string storeId, [FromBody] ThemeDesignSourcesSaveRequest request,
         [FromQuery] string theme = null, CancellationToken cancellationToken = default)
     {
@@ -107,9 +108,13 @@ public class ThemeDesignController(
         {
             return BadRequest(new { error = ex.Message, errors = ex.Errors });
         }
+        catch (SiteBuilderContentVersionRequiredException ex)
+        {
+            return StatusCode(StatusCodes.Status428PreconditionRequired, new { error = ex.Message });
+        }
         catch (SiteBuilderContentConflictException ex)
         {
-            return Conflict(new { error = ex.Message });
+            return StatusCode(StatusCodes.Status412PreconditionFailed, new { error = ex.Message });
         }
     }
 

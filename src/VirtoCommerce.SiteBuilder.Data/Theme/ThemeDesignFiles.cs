@@ -253,6 +253,20 @@ public static class ThemeDesignFiles
         return ComputeHash(text.ToString());
     }
 
+    /// <summary>
+    /// Whether a save of the folder may replace the sources held: they are those it was made from, or the folder already, as when an answer was
+    /// lost and the save is sent again.
+    /// </summary>
+    /// <param name="baseHash">The hash of the sources the folder was made from; empty for none.</param>
+    /// <param name="currentHash">The hash of the sources held; <c>null</c> for none.</param>
+    public static bool CanReplaceSources(string baseHash, string currentHash, IDictionary<string, string> files)
+    {
+        var current = currentHash ?? string.Empty;
+
+        return string.Equals(baseHash, current, StringComparison.Ordinal) ||
+               string.Equals(files.Count > 0 ? ComputeSourcesHash(files) : string.Empty, current, StringComparison.Ordinal);
+    }
+
     /// <summary>The text without a leading byte order mark, which Sass may write and the storage reads back as the file's encoding, not as text.</summary>
     public static string WithoutByteOrderMark(string content) =>
         content != null && content.StartsWith(ByteOrderMark, StringComparison.Ordinal) ? content[1..] : content;
@@ -336,6 +350,11 @@ public static class ThemeDesignFiles
         if (files == null || !files.TryGetValue(path, out var content) || content == null)
         {
             return [];
+        }
+
+        if (GetJsonError(content) is { } jsonError)
+        {
+            return [$"{path}: {jsonError}"];
         }
 
         return TryParse(content) is JObject styles
@@ -538,6 +557,12 @@ public static class ThemeDesignFiles
             return;
         }
 
+        if (GetJsonError(content) is { } jsonError)
+        {
+            errors.Add($"{path}: {jsonError}");
+            return;
+        }
+
         if (TryParse(content) is not JObject preset)
         {
             errors.Add($"{path}: not a JSON object.");
@@ -558,6 +583,12 @@ public static class ThemeDesignFiles
     {
         if (!files.TryGetValue(path, out var content) || content == null)
         {
+            return;
+        }
+
+        if (GetJsonError(content) is { } jsonError)
+        {
+            errors.Add($"{path}: {jsonError}");
             return;
         }
 
@@ -603,6 +634,24 @@ public static class ThemeDesignFiles
         }
 
         files[path] = preset.ToString(Formatting.Indented);
+    }
+
+    // the storefront reads these files with JSON.parse, which takes less than the parser of the theme's other files
+    private static string GetJsonError(string content)
+    {
+        try
+        {
+            System.Text.Json.JsonDocument.Parse(content).Dispose();
+            return null;
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            return $"not standard JSON at line {(ex.LineNumber ?? 0) + 1}: write it without comments and trailing commas, with names and texts in double quotes.";
+        }
+        catch (ArgumentException)
+        {
+            return "not UTF-8 text.";
+        }
     }
 
     private static JToken TryParse(string content)

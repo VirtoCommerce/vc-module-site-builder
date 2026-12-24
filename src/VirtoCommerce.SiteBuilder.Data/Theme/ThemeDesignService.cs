@@ -89,27 +89,20 @@ public class ThemeDesignService(
     private async Task<ThemeDesignSources> SaveSourcesCoreAsync(string storeId, ThemeDesignSourcesSaveRequest request,
         CancellationToken cancellationToken)
     {
+        if (request.BaseHash == null)
+        {
+            throw new SiteBuilderContentVersionRequiredException(
+                "The save names no version of the sources it replaces: read them and send their sourcesHash as baseHash, or an empty text for a new design.");
+        }
+
         var files = request.Files ?? new Dictionary<string, string>();
         var title = request.Title?.Trim();
-        if (files.Count > 0)
-        {
-            var errors = new List<string>(ValidateSources(request.Theme, files));
-            if (title != null && ThemeDesignFiles.GetTitleError(title) is { } titleError)
-            {
-                errors.Add(titleError);
-            }
-
-            if (errors.Count > 0)
-            {
-                throw new ThemeValidationException([.. errors]);
-            }
-        }
 
         // the publication takes the same lock: the sources it checks are those it puts live
         return await ExecuteAsync(storeId, request.DryRun, cancellationToken, async (storage, designs, lockToken) =>
         {
             var design = request.Theme == null ? designs.Default : designs.Find(request.Theme);
-            if (request.BaseHash != null && !string.Equals(request.BaseHash, design?.SourcesHash ?? string.Empty, StringComparison.Ordinal))
+            if (!ThemeDesignFiles.CanReplaceSources(request.BaseHash, design?.SourcesHash, files))
             {
                 throw new SiteBuilderContentConflictException(ConflictMessage);
             }
@@ -129,6 +122,8 @@ public class ThemeDesignService(
                 var deleted = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
                 return ToSources(deleted, deleted.Default);
             }
+
+            CheckFolder(request.Theme, files, title);
 
             if (design is { IsDeleted: true, HasDesign: true })
             {
@@ -174,6 +169,20 @@ public class ThemeDesignService(
             var result = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
             return ToSources(result, result.Find(request.Theme));
         });
+    }
+
+    private void CheckFolder(string name, IDictionary<string, string> files, string title)
+    {
+        var errors = new List<string>(ValidateSources(name, files));
+        if (title != null && ThemeDesignFiles.GetTitleError(title) is { } titleError)
+        {
+            errors.Add(titleError);
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ThemeValidationException([.. errors]);
+        }
     }
 
     public virtual async Task<ThemeDesignSources> SaveChoiceAsync(string storeId, ThemeDesignChoiceSaveRequest request,

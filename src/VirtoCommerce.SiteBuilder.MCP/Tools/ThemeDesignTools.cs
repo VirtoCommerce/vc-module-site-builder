@@ -197,7 +197,7 @@ public class ThemeDesignTools(
         }
 
         // a renaming sends no files, so the service has nothing to check base_hash against: it is checked here
-        if (files == null && base_hash.Length > 0 && !string.Equals(base_hash, current.SourcesHash ?? string.Empty, StringComparison.Ordinal))
+        if (files == null && !CanSave(files, base_hash, current))
         {
             throw new McpException($"The design of store '{store_id}' was not renamed: its sources changed since base_hash; read them again with get_theme_design.");
         }
@@ -548,13 +548,19 @@ public class ThemeDesignTools(
         return change;
     }
 
+    // a renaming sends no files, so only the sources it was asked at can match
+    private static bool CanSave(Dictionary<string, string> files, string baseHash, ThemeDesignSources current) =>
+        files == null
+            ? string.Equals(baseHash, current.SourcesHash ?? string.Empty, StringComparison.Ordinal)
+            : ThemeDesignFiles.CanReplaceSources(baseHash, current.SourcesHash, files);
+
     private static string GetTheme(string theme) => string.IsNullOrWhiteSpace(theme) ? null : theme.Trim();
 
     private async Task<ThemeDesignChange> DescribeDryRunAsync(ThemeDesignChange change, ThemeDesignSources current, string name,
         Dictionary<string, string> files, string title, string baseHash, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
-        if (!string.Equals(baseHash, current.SourcesHash ?? string.Empty, StringComparison.Ordinal))
+        if (!CanSave(files, baseHash, current))
         {
             errors.Add("The design's sources changed since base_hash: read them again with get_theme_design and apply the changes to them.");
         }

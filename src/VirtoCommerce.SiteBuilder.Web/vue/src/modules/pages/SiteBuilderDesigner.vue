@@ -1961,8 +1961,9 @@ async function previewVersion(version: HistoryVersion | null) {
     const groups = designer.groupsPreview.value;
     const shared = new Map([...designer.components].map(([id, x]) => [id, x && { content: x.content, label: x.name }]));
     // The version goes first: it ends any text being edited in the preview, and only then the inspector goes off.
+    const { theme } = draft(groups && { header: header ?? groups.header, footer: footer ?? groups.footer });
     versionView = {
-      draft: draft(groups && { header: header ?? groups.header, footer: footer ?? groups.footer }),
+      draft: { type: "draft", theme: { ...theme, isVersion: true } },
       render: render({ preview: saved ? resolveRefs(pageOnly(saved), shared) : undefined, selection: null }),
     };
     bridge.send(versionView.draft);
