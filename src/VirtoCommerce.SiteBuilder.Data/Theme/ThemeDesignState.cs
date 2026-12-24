@@ -49,15 +49,18 @@ public sealed class ThemeDesignState
 
     /// <summary>The CSS is there and was built from the sources as they are.</summary>
     public bool IsBuilt =>
-        HasDesign && Css != null && Build != null &&
-        string.Equals(Build.SourcesHash, SourcesHash, StringComparison.Ordinal) &&
-        string.Equals(Build.CssHash, ThemeDesignFiles.ComputeHash(Css), StringComparison.Ordinal);
+        HasDesign && Css != null && Build != null && IsBuildOfSources();
 
     /// <param name="includeDrafts">False reads the live files only, as a storefront gets them.</param>
-    public static async Task<ThemeDesignState> ReadAsync(IThemeStorage storage, bool includeDrafts)
+    public static Task<ThemeDesignState> ReadAsync(IThemeStorage storage, bool includeDrafts)
     {
         ArgumentNullException.ThrowIfNull(storage);
 
+        return ReadFilesAsync(storage, includeDrafts);
+    }
+
+    private static async Task<ThemeDesignState> ReadFilesAsync(IThemeStorage storage, bool includeDrafts)
+    {
         var result = new ThemeDesignState();
         result.ReadSources(await result.ReadFileAsync(storage, ThemeDesignFiles.SourcesFile, includeDrafts));
         result.ReadBuild(await result.ReadFileAsync(storage, ThemeDesignFiles.BuildFile, includeDrafts));
@@ -105,10 +108,15 @@ public sealed class ThemeDesignState
     }
 
     /// <summary>The design's files that have a draft, by their path in the theme folder, without reading them.</summary>
-    public static async Task<IList<string>> ListDraftsAsync(IThemeStorage storage)
+    public static Task<IList<string>> ListDraftsAsync(IThemeStorage storage)
     {
         ArgumentNullException.ThrowIfNull(storage);
 
+        return FindDraftsAsync(storage);
+    }
+
+    private static async Task<IList<string>> FindDraftsAsync(IThemeStorage storage)
+    {
         var result = new List<string>();
         foreach (var file in new[] { ThemeDesignFiles.SourcesFile, ThemeDesignFiles.BuildFile })
         {
@@ -179,6 +187,10 @@ public sealed class ThemeDesignState
 
         return result;
     }
+
+    private bool IsBuildOfSources() =>
+        string.Equals(Build.SourcesHash, SourcesHash, StringComparison.Ordinal) &&
+        string.Equals(Build.CssHash, ThemeDesignFiles.ComputeHash(Css), StringComparison.Ordinal);
 
     private void ReadSources(JObject sources)
     {

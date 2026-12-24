@@ -82,8 +82,7 @@ public static class ThemeDesignFiles
             return false;
         }
 
-        var presets = $"{PresetsFolder}/{name}";
-        if (path == $"{presets}.json" || path == $"{presets}.dark.json" || path == $"{presets}.scss")
+        if (IsPresetPath(name, path))
         {
             return true;
         }
@@ -95,11 +94,18 @@ public static class ThemeDesignFiles
         }
 
         var file = path[design.Length..];
-        if (file is IndexFile or DesignFile or TokensFile)
-        {
-            return true;
-        }
+        return file is IndexFile or DesignFile or TokensFile || IsPartialPath(file);
+    }
 
+    private static bool IsPresetPath(string name, string path)
+    {
+        var presets = $"{PresetsFolder}/{name}";
+        return path == $"{presets}.json" || path == $"{presets}.dark.json" || path == $"{presets}.scss";
+    }
+
+    // a partial of the design's folder: blocks/*.scss or dark/*.scss
+    private static bool IsPartialPath(string file)
+    {
         var slash = file.IndexOf('/');
         return slash > 0 && file[..slash] is BlocksFolder or DarkFolder && PartialPattern.IsMatch(file[(slash + 1)..]) &&
                !file.Contains(DraftMarker, StringComparison.Ordinal);
@@ -183,42 +189,7 @@ public static class ThemeDesignFiles
         var total = 0L;
         foreach (var (path, content) in files.OrderBy(x => x.Key, StringComparer.Ordinal))
         {
-            if (!IsSourcePath(name, path))
-            {
-                errors.Add($"{path}: not a file of theme {name}. A theme holds {PresetsFolder}/{name}.json, .dark.json and .scss, and {DesignsFolder}/{name}/ " +
-                    $"{IndexFile}, {DesignFile}, {TokensFile}, {BlocksFolder}/*.scss and {DarkFolder}/*.scss.");
-                continue;
-            }
-
-            if (content == null)
-            {
-                errors.Add($"{path}: no content.");
-                continue;
-            }
-
-            var size = GetSize(content);
-            if (size < 0)
-            {
-                errors.Add($"{path}: not UTF-8 text.");
-                continue;
-            }
-
-            if (content.StartsWith(ByteOrderMark, StringComparison.Ordinal) || content.Contains('\0'))
-            {
-                errors.Add($"{path}: a file must not start with a byte order mark or hold a NUL character.");
-            }
-
-            if (ThemeTemplateDeletion.IsTombstone(content))
-            {
-                errors.Add($"{path}: not a file's content.");
-            }
-
-            if (size > MaxFileSize)
-            {
-                errors.Add($"{path}: {size} bytes, more than {MaxFileSize}.");
-            }
-
-            total += size;
+            total += ValidateFile(name, path, content, errors);
         }
 
         if (total > MaxFolderSize)
@@ -266,21 +237,25 @@ public static class ThemeDesignFiles
             return "is not an object";
         }
 
-        if (value[CatalogFrontendVersionKey] is { } version &&
-            (version.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)version) || ((string)version).Length > MaxBuiltWithLength ||
-             ((string)version).Any(char.IsControl)))
+        if (value[CatalogFrontendVersionKey] is { } version && !IsCatalogVersion(version))
         {
             return $"\"{CatalogFrontendVersionKey}\" is not a version of at most {MaxBuiltWithLength} characters";
         }
 
-        if (value[CatalogExampleKey] is { Type: not JTokenType.Null } example &&
-            (example is not JObject files || files.Properties().Any(x => x.Value.Type != JTokenType.String)))
+        if (value[CatalogExampleKey] is { Type: not JTokenType.Null } example && !IsCatalogExample(example))
         {
             return $"\"{CatalogExampleKey}\" is not the content of each file by its path";
         }
 
         return null;
     }
+
+    private static bool IsCatalogVersion(JToken version) =>
+        version.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)version) && ((string)version).Length <= MaxBuiltWithLength &&
+        !((string)version).Any(char.IsControl);
+
+    private static bool IsCatalogExample(JToken example) =>
+        example is JObject files && files.Properties().All(x => x.Value.Type == JTokenType.String);
 
     /// <summary>
     /// A Google Fonts style sheet. The storefront loads it as a style sheet, which no check of the design's CSS sees, so no other host is taken:
@@ -293,10 +268,13 @@ public static class ThemeDesignFiles
             return false;
         }
 
-        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
-               string.Equals(uri.Host, GoogleFontsHost, StringComparison.OrdinalIgnoreCase) && uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo) &&
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && IsGoogleFontsUri(uri) &&
                url.StartsWith($"https://{GoogleFontsHost}/", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool IsGoogleFontsUri(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps && string.Equals(uri.Host, GoogleFontsHost, StringComparison.OrdinalIgnoreCase) && uri.IsDefaultPort &&
+        string.IsNullOrEmpty(uri.UserInfo);
 
     /// <returns>The UTF-8 size; -1 when the text cannot be written as UTF-8 (a lone surrogate).</returns>
     public static long GetSize(string content)
@@ -309,6 +287,47 @@ public static class ThemeDesignFiles
         {
             return -1;
         }
+    }
+
+    /// <returns>The size of the file; 0 for one whose content is not checked.</returns>
+    private static long ValidateFile(string name, string path, string content, List<string> errors)
+    {
+        if (!IsSourcePath(name, path))
+        {
+            errors.Add($"{path}: not a file of theme {name}. A theme holds {PresetsFolder}/{name}.json, .dark.json and .scss, and {DesignsFolder}/{name}/ " +
+                $"{IndexFile}, {DesignFile}, {TokensFile}, {BlocksFolder}/*.scss and {DarkFolder}/*.scss.");
+            return 0;
+        }
+
+        if (content == null)
+        {
+            errors.Add($"{path}: no content.");
+            return 0;
+        }
+
+        var size = GetSize(content);
+        if (size < 0)
+        {
+            errors.Add($"{path}: not UTF-8 text.");
+            return 0;
+        }
+
+        if (content.StartsWith(ByteOrderMark, StringComparison.Ordinal) || content.Contains('\0'))
+        {
+            errors.Add($"{path}: a file must not start with a byte order mark or hold a NUL character.");
+        }
+
+        if (ThemeTemplateDeletion.IsTombstone(content))
+        {
+            errors.Add($"{path}: not a file's content.");
+        }
+
+        if (size > MaxFileSize)
+        {
+            errors.Add($"{path}: {size} bytes, more than {MaxFileSize}.");
+        }
+
+        return size;
     }
 
     private static void ValidatePreset(IDictionary<string, string> files, string path, List<string> errors)

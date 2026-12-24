@@ -37,11 +37,17 @@ public class ThemeDesignService(
         return ToSources(await ThemeDesignState.ReadAsync(storage, includeDrafts: true));
     }
 
-    public virtual async Task<ThemeDesignSources> SaveSourcesAsync(string storeId, ThemeDesignSourcesSaveRequest request,
+    public virtual Task<ThemeDesignSources> SaveSourcesAsync(string storeId, ThemeDesignSourcesSaveRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        return SaveSourcesCoreAsync(storeId, request, cancellationToken);
+    }
+
+    private async Task<ThemeDesignSources> SaveSourcesCoreAsync(string storeId, ThemeDesignSourcesSaveRequest request,
+        CancellationToken cancellationToken)
+    {
         var files = request.Files ?? new Dictionary<string, string>();
         if (files.Count > 0)
         {
@@ -77,10 +83,15 @@ public class ThemeDesignService(
             cancellationToken: cancellationToken);
     }
 
-    public virtual async Task<ThemeDesignBuild> SaveCssAsync(string storeId, ThemeDesignCssSaveRequest request, CancellationToken cancellationToken = default)
+    public virtual Task<ThemeDesignBuild> SaveCssAsync(string storeId, ThemeDesignCssSaveRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        return SaveCssCoreAsync(storeId, request, cancellationToken);
+    }
+
+    private async Task<ThemeDesignBuild> SaveCssCoreAsync(string storeId, ThemeDesignCssSaveRequest request, CancellationToken cancellationToken)
+    {
         var requestErrors = ValidateCssRequest(request);
         if (requestErrors.Count > 0)
         {

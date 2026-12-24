@@ -34,6 +34,9 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
 
     private const string ByteOrderMark = "\uFEFF";
 
+    // of a URL or a selector in an error
+    private const int MaxShownLength = 80;
+
     /// <summary>
     /// Text that runs script in some browser, refused anywhere in the CSS, a comment included; not inside a longer name, so that
     /// scroll-behavior: stays allowed.
@@ -88,53 +91,72 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
     /// <summary>The values a browser loads or runs, wherever they stand: URLs and the script properties and functions.</summary>
     protected virtual void CheckValues(IList<LineToken> tokens, List<CssError> errors)
     {
-        // as a browser nests blocks: a closing token that is not the innermost one's is a token like another
         var open = new Stack<string>();
         for (var i = 0; i < tokens.Count; i++)
         {
-            var (token, line) = tokens[i];
-            switch (token.Kind)
-            {
-                case TokenKind.Url:
-                    CheckUrl(token.Value, line, errors);
-                    break;
-                case TokenKind.BadUrl:
-                    errors.Add(new CssError(line, UrlRule, "a url() that a browser cannot read"));
-                    break;
-                case TokenKind.BadString:
-                    errors.Add(new CssError(line, SyntaxRule, "a string not closed on its line"));
-                    break;
-                case TokenKind.String:
-                    if (open.Count > 0 && CustomSectionCssValidator.ImageFunctions.Contains(open.Peek()))
-                    {
-                        CheckUrl(token.Value, line, errors);
-                    }
-                    else
-                    {
-                        CheckScriptText(token.Value, line, errors);
-                    }
+            CheckValue(tokens, i, open, errors);
+            TrackOpen(open, tokens[i].Token);
+        }
+    }
 
-                    break;
-                case TokenKind.Ident when CustomSectionCssValidator.ScriptProperties.Contains(token.Value):
-                    errors.Add(new CssError(line, ForbiddenRule, $"{token.Value.ToLowerInvariant()} runs script"));
-                    break;
-                case TokenKind.Function:
-                    CheckFunction(tokens, i, open, errors);
-                    open.Push(token.Value.ToLowerInvariant());
-                    break;
-                case TokenKind.OpenParen:
-                    open.Push("(");
-                    break;
-                case TokenKind.OpenSquare:
-                    open.Push("[");
-                    break;
-                case TokenKind.OpenCurly:
-                    open.Push("{");
-                    break;
-                case TokenKind.CloseParen or TokenKind.CloseSquare or TokenKind.CloseCurly when ClosesInnermost(open, token.Kind):
-                    open.Pop();
-                    break;
-            }
+    private void CheckValue(IList<LineToken> tokens, int index, Stack<string> open, List<CssError> errors)
+    {
+        var (token, line) = tokens[index];
+        switch (token.Kind)
+        {
+            case TokenKind.Url:
+                CheckUrl(token.Value, line, errors);
+                break;
+            case TokenKind.BadUrl:
+                errors.Add(new CssError(line, UrlRule, "a url() that a browser cannot read"));
+                break;
+            case TokenKind.BadString:
+                errors.Add(new CssError(line, SyntaxRule, "a string not closed on its line"));
+                break;
+            case TokenKind.String:
+                CheckString(token.Value, line, open, errors);
+                break;
+            case TokenKind.Ident when CustomSectionCssValidator.ScriptProperties.Contains(token.Value):
+                errors.Add(new CssError(line, ForbiddenRule, $"{token.Value.ToLowerInvariant()} runs script"));
+                break;
+            case TokenKind.Function:
+                CheckFunction(tokens, index, open, errors);
+                break;
+        }
+    }
+
+    private void CheckString(string value, int line, Stack<string> open, List<CssError> errors)
+    {
+        if (open.Count > 0 && CustomSectionCssValidator.ImageFunctions.Contains(open.Peek()))
+        {
+            CheckUrl(value, line, errors);
+        }
+        else
+        {
+            CheckScriptText(value, line, errors);
+        }
+    }
+
+    // as a browser nests blocks: a closing token that is not the innermost one's is a token like another
+    private static void TrackOpen(Stack<string> open, Token token)
+    {
+        switch (token.Kind)
+        {
+            case TokenKind.Function:
+                open.Push(token.Value.ToLowerInvariant());
+                break;
+            case TokenKind.OpenParen:
+                open.Push("(");
+                break;
+            case TokenKind.OpenSquare:
+                open.Push("[");
+                break;
+            case TokenKind.OpenCurly:
+                open.Push("{");
+                break;
+            case TokenKind.CloseParen or TokenKind.CloseSquare or TokenKind.CloseCurly when ClosesInnermost(open, token.Kind):
+                open.Pop();
+                break;
         }
     }
 
@@ -215,7 +237,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         return line;
     }
 
-    private static string Shorten(string value) => value.Length > 80 ? value[..80] + "…" : value;
+    private static string Shorten(string value) => value.Length > MaxShownLength ? value[..MaxShownLength] + "…" : value;
 
     private static List<string> Format(List<CssError> errors)
     {
@@ -234,6 +256,18 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
     /// <summary>The rules of the CSS, read as a browser reads a style sheet; a rule that fails is skipped to its end and the reading goes on.</summary>
     private sealed class Parser(IList<LineToken> tokens, string name, List<CssError> errors)
     {
+        // the tokens that are always the same text
+        private static readonly Dictionary<TokenKind, string> FixedTexts = new()
+        {
+            [TokenKind.Whitespace] = " ",
+            [TokenKind.Colon] = ":",
+            [TokenKind.Comma] = ",",
+            [TokenKind.OpenSquare] = "[",
+            [TokenKind.CloseSquare] = "]",
+            [TokenKind.OpenParen] = "(",
+            [TokenKind.CloseParen] = ")",
+        };
+
         private int _position;
 
         private bool AtEnd => _position >= tokens.Count;
@@ -257,37 +291,43 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
                     Error(line, SyntaxRule, "a '}' that closes no block");
                     _position++;
                 }
-                else if (token.Kind == TokenKind.AtKeyword && Is(token.Value, "charset"))
-                {
-                    if (_position != 0)
-                    {
-                        Error(line, SyntaxRule, "@charset only as the first thing in the CSS");
-                    }
-
-                    _position++;
-                    SkipRule();
-                }
-                else if (token.Kind == TokenKind.AtKeyword && Is(token.Value, "layer"))
-                {
-                    _position++;
-                    ParseLayer(line, 0);
-                }
-                else if (token.Kind == TokenKind.AtKeyword && Is(token.Value, "keyframes"))
-                {
-                    _position++;
-                    ParseKeyframes(line, 0);
-                }
                 else if (token.Kind == TokenKind.AtKeyword)
                 {
-                    Error(line, LayerRule, $"@{token.Value.ToLowerInvariant()} is not allowed; outside a layer only @charset, @layer and @keyframes are");
-                    _position++;
-                    SkipRule();
+                    ParseTopLevelAtRule(token.Value, line);
                 }
                 else
                 {
                     Error(line, LayerRule, $"a rule outside @layer; a rule stands in one of the layers {string.Join(", ", Layers)}");
                     SkipRule();
                 }
+            }
+        }
+
+        private void ParseTopLevelAtRule(string keyword, int line)
+        {
+            var isFirst = _position == 0;
+            _position++;
+            if (Is(keyword, "charset"))
+            {
+                if (!isFirst)
+                {
+                    Error(line, SyntaxRule, "@charset only as the first thing in the CSS");
+                }
+
+                SkipRule();
+            }
+            else if (Is(keyword, "layer"))
+            {
+                ParseLayer(line, 0);
+            }
+            else if (Is(keyword, "keyframes"))
+            {
+                ParseKeyframes(line, 0);
+            }
+            else
+            {
+                Error(line, LayerRule, $"@{keyword.ToLowerInvariant()} is not allowed; outside a layer only @charset, @layer and @keyframes are");
+                SkipRule();
             }
         }
 
@@ -410,9 +450,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         private void ParseKeyframes(int line, int depth)
         {
             var (prelude, valid) = ReadPrelude();
-            var nameTokens = prelude.Where(x => x.Token.Kind != TokenKind.Whitespace).ToList();
-            if (!valid || nameTokens.Count != 1 || nameTokens[0].Token.Kind is not (TokenKind.Ident or TokenKind.String) || AtEnd ||
-                Current.Token.Kind != TokenKind.OpenCurly)
+            if (!valid || !IsKeyframesName(prelude) || AtEnd || Current.Token.Kind != TokenKind.OpenCurly)
             {
                 Error(line, SyntaxRule, "@keyframes takes a name and a block");
                 SkipRuleEnd();
@@ -427,6 +465,12 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
             }
 
             _position++;
+            ParseKeyframeSteps();
+        }
+
+        // the steps of an animation, up to the block's end
+        private void ParseKeyframeSteps()
+        {
             while (true)
             {
                 if (!SkipWhitespace())
@@ -533,14 +577,11 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         private void CheckSelectors(List<LineToken> prelude, string layer, int line)
         {
             var attribute = layer == PresetLayer ? PresetAttribute : DesignAttribute;
-            foreach (var item in Split(prelude, TokenKind.Comma))
+            foreach (var item in Split(prelude, TokenKind.Comma).Where(x => !StartsWithThemeCompound(x, attribute)))
             {
-                if (!StartsWithThemeCompound(item, attribute))
-                {
-                    var text = Shorten(string.Concat(item.Select(x => Text(x.Token))).Trim());
-                    Error(item.Count > 0 ? item[0].Line : line, SelectorRule,
-                        $"\"{text}\" does not start with html[{attribute}=\"{name}\"] (html.dark[{attribute}=\"{name}\"] for dark)");
-                }
+                var text = Shorten(string.Concat(item.Select(x => Text(x.Token))).Trim());
+                Error(item.Count > 0 ? item[0].Line : line, SelectorRule,
+                    $"\"{text}\" does not start with html[{attribute}=\"{name}\"] (html.dark[{attribute}=\"{name}\"] for dark)");
             }
         }
 
@@ -548,8 +589,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         private bool StartsWithThemeCompound(List<LineToken> item, string attribute)
         {
             var tokensOfItem = Trim(item);
-            if (tokensOfItem.Count == 0 || tokensOfItem[0].Token is not { Kind: TokenKind.Ident } first || !Is(first.Value, "html") ||
-                (tokensOfItem.Count > 1 && tokensOfItem[1].Token is { Kind: TokenKind.Delim, Value: "|" }))
+            if (!StartsWithHtml(tokensOfItem))
             {
                 return false;
             }
@@ -559,7 +599,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
             for (var i = 1; i < tokensOfItem.Count; i++)
             {
                 var token = tokensOfItem[i].Token;
-                if (open.Count == 0 && (token.Kind == TokenKind.Whitespace || token is { Kind: TokenKind.Delim, Value: ">" or "+" or "~" or "|" }))
+                if (open.Count == 0 && EndsCompound(token))
                 {
                     break;
                 }
@@ -583,24 +623,40 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
             return found;
         }
 
+        // the type selector html, and not a namespace prefix of that name
+        private static bool StartsWithHtml(List<LineToken> item) =>
+            item.Count > 0 && item[0].Token is { Kind: TokenKind.Ident } first && Is(first.Value, "html") && !HasNamespaceBar(item);
+
+        private static bool HasNamespaceBar(List<LineToken> item) =>
+            item.Count > 1 && item[1].Token is { Kind: TokenKind.Delim, Value: "|" };
+
+        private static bool EndsCompound(Token token) =>
+            token.Kind == TokenKind.Whitespace || token is { Kind: TokenKind.Delim, Value: ">" or "+" or "~" or "|" };
+
         // exactly [<attribute>="<name>"], the value as a string or an ident, with no flag
         private bool IsThemeAttribute(List<LineToken> inner, string attribute)
         {
             var parts = inner.Where(x => x.Token.Kind != TokenKind.Whitespace).Select(x => x.Token).ToList();
 
-            return parts.Count == 3 &&
-                   parts[0] is { Kind: TokenKind.Ident } attributeName && Is(attributeName.Value, attribute) &&
-                   parts[1] is { Kind: TokenKind.Delim, Value: "=" } &&
-                   parts[2] is { Kind: TokenKind.String or TokenKind.Ident } value && string.Equals(value.Value, name, StringComparison.Ordinal);
+            return parts is [{ Kind: TokenKind.Ident } attributeName, { Kind: TokenKind.Delim, Value: "=" }, { Kind: TokenKind.String or TokenKind.Ident } value] &&
+                   Is(attributeName.Value, attribute) && string.Equals(value.Value, name, StringComparison.Ordinal);
         }
 
         private static bool IsKeyframeSelector(List<LineToken> prelude) =>
             Split(prelude, TokenKind.Comma).All(item =>
             {
                 var parts = Trim(item);
-                return parts.Count == 1 && (parts[0].Token.Kind == TokenKind.Percentage ||
-                    (parts[0].Token.Kind == TokenKind.Ident && (Is(parts[0].Token.Value, "from") || Is(parts[0].Token.Value, "to"))));
+                return parts.Count == 1 && IsKeyframeStep(parts[0].Token);
             });
+
+        private static bool IsKeyframeStep(Token token) =>
+            token.Kind == TokenKind.Percentage || (token.Kind == TokenKind.Ident && (Is(token.Value, "from") || Is(token.Value, "to")));
+
+        private static bool IsKeyframesName(List<LineToken> prelude)
+        {
+            var nameTokens = prelude.Where(x => x.Token.Kind != TokenKind.Whitespace).ToList();
+            return nameTokens.Count == 1 && nameTokens[0].Token.Kind is TokenKind.Ident or TokenKind.String;
+        }
 
         private static List<string> ReadLayerNames(List<LineToken> prelude)
         {
@@ -614,7 +670,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
                 }
 
                 // a name is idents joined by dots, with nothing between them
-                if (parts.Count % 2 == 0)
+                if (int.IsEvenInteger(parts.Count))
                 {
                     return null;
                 }
@@ -623,7 +679,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
                 for (var i = 0; i < parts.Count; i++)
                 {
                     var token = parts[i].Token;
-                    if (i % 2 == 0 ? token.Kind != TokenKind.Ident : token is not { Kind: TokenKind.Delim, Value: "." })
+                    if (int.IsEvenInteger(i) ? token.Kind != TokenKind.Ident : token is not { Kind: TokenKind.Delim, Value: "." })
                     {
                         return null;
                     }
@@ -793,19 +849,11 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
 
         private static string Text(Token token) => token.Kind switch
         {
-            TokenKind.Ident or TokenKind.Delim or TokenKind.Number or TokenKind.Percentage or TokenKind.Dimension => token.Value,
             TokenKind.Function => token.Value + "(",
             TokenKind.AtKeyword => "@" + token.Value,
             TokenKind.Hash => "#" + token.Value,
             TokenKind.String => $"\"{token.Value}\"",
-            TokenKind.Whitespace => " ",
-            TokenKind.Colon => ":",
-            TokenKind.Comma => ",",
-            TokenKind.OpenSquare => "[",
-            TokenKind.CloseSquare => "]",
-            TokenKind.OpenParen => "(",
-            TokenKind.CloseParen => ")",
-            _ => token.Value,
+            _ => FixedTexts.GetValueOrDefault(token.Kind, token.Value),
         };
 
         private static bool Is(string value, string expected) => string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);

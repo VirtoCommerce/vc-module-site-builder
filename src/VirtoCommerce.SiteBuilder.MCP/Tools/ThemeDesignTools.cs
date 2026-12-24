@@ -60,9 +60,9 @@ public class ThemeDesignTools(
             BuiltWith = sources.Build?.BuiltWith,
             Stale = sources.Stale,
             FrontendVersion = frontendVersion,
-            Layers = storefront?["layers"]?.DeepClone(),
-            Blocks = storefront?["blocks"]?.DeepClone(),
-            Tokens = storefront?["tokens"]?.DeepClone(),
+            Layers = ReadCatalogPart(storefront, "layers"),
+            Blocks = ReadCatalogPart(storefront, "blocks"),
+            Tokens = ReadCatalogPart(storefront, "tokens"),
             Example = hasDesign ? null : ReadExample(storefront),
         };
         view.RebuildNeeded = hasDesign && !sources.Stale && frontendVersion != null && !string.Equals(view.BuiltWith, frontendVersion, StringComparison.Ordinal);
@@ -120,22 +120,7 @@ public class ThemeDesignTools(
 
         if (dryRun)
         {
-            var errors = new List<string>();
-            if (!string.Equals(base_hash, current.SourcesHash ?? string.Empty, StringComparison.Ordinal))
-            {
-                errors.Add("The theme's sources changed since base_hash: read them again with get_theme_design and apply the changes to them.");
-            }
-
-            if (files.Count > 0)
-            {
-                errors.AddRange(themeDesignService.ValidateSources(name, files));
-            }
-
-            change.Errors = errors.Count > 0 ? errors : null;
-            change.SourcesHash = current.SourcesHash ?? string.Empty;
-            change.NextStep = errors.Count > 0 ? null : "Call edit_theme_design again without dryRun to save the files.";
-
-            return change;
+            return DescribeDryRun(change, current, name, files, base_hash);
         }
 
         var request = new ThemeDesignSourcesSaveRequest { Theme = name, Files = files, BaseHash = base_hash };
@@ -159,6 +144,27 @@ public class ThemeDesignTools(
         change.NextStep = saved.Theme == null
             ? "Customers see the theme without the design only after the theme is published (publish_theme), which a second person approves."
             : BuildStep;
+
+        return change;
+    }
+
+    private ThemeDesignChange DescribeDryRun(ThemeDesignChange change, ThemeDesignSources current, string name, Dictionary<string, string> files,
+        string baseHash)
+    {
+        var errors = new List<string>();
+        if (!string.Equals(baseHash, current.SourcesHash ?? string.Empty, StringComparison.Ordinal))
+        {
+            errors.Add("The theme's sources changed since base_hash: read them again with get_theme_design and apply the changes to them.");
+        }
+
+        if (files.Count > 0)
+        {
+            errors.AddRange(themeDesignService.ValidateSources(name, files));
+        }
+
+        change.Errors = errors.Count > 0 ? errors : null;
+        change.SourcesHash = current.SourcesHash ?? string.Empty;
+        change.NextStep = errors.Count > 0 ? null : "Call edit_theme_design again without dryRun to save the files.";
 
         return change;
     }
@@ -196,6 +202,8 @@ public class ThemeDesignTools(
             return null;
         }
     }
+
+    private static JsonNode ReadCatalogPart(JsonObject storefront, string key) => storefront?[key]?.DeepClone();
 
     private static Dictionary<string, string> ReadExample(JsonObject storefront)
     {
