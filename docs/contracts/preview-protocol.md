@@ -183,6 +183,8 @@ interface Draft {
      * published snapshot has none, so a store never published shows custom section images in the designer
      */
     assetsBaseUrl?: string;
+    /** the draft is the theme as of a version of the history; only such a draft has it */
+    isVersion?: boolean;
   };
 }
 ```
@@ -196,7 +198,10 @@ carry, the storefront reads with the x-cms `menu` query. When `render.cultureNam
 the storefront holds, it requests the snapshot in that language.
 
 A version from the history is previewed the same way: the designer sends the theme as of that version as the draft and
-its page as the render.
+its page as the render. That draft has `isVersion: true`, and no other draft has the field, the one that ends the
+version's view included. The sources of a [design](#theme-design) have no history: while the last draft has
+`isVersion: true` the storefront shows the published design in place of the one it built from `themeSources`. It keeps
+the CSS it built and shows it again with the next draft without the field.
 
 ### `render`
 
@@ -373,8 +378,8 @@ interface ThemeBuilt {
 
 - The designer sends `themeSources` after the other messages of the handshake when the catalog has `theme` and the
   theme has a design, again when the design's sources change, and when the editor asks for a rebuild. While a version
-  from the history is shown it sends none, and the storefront drops the CSS it built; the designer sends the sources
-  again when the version's view ends.
+  from the history is shown (`isVersion` of the [draft](#draft)) it sends none; it sends the sources again when the
+  version's view ends, since they may have changed meanwhile.
 - No message takes a built design off the storefront: when the theme's design is gone, the designer reloads the preview.
 - The storefront compiles the files and applies the CSS to itself at once, then answers `themeBuilt`.
 - The designer drops a `themeBuilt` of another design, or of sources older than the last it sent. It shows the error,

@@ -98,6 +98,8 @@ export interface ThemeDraft {
   customSections?: Record<string, CustomSectionType>;
   /** The asset library's base, which the storefront takes while its published snapshot has none. */
   assetsBaseUrl?: string;
+  /** The theme as of a version of the history: the storefront shows its published design, not the one built from the sources. */
+  isVersion?: boolean;
 }
 
 export interface DraftMessage {
