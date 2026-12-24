@@ -1,5 +1,8 @@
 <template>
-  <div class="pd-design-choice">
+  <div
+    ref="root"
+    class="pd-design-choice"
+  >
     <ul
       class="pd-design-choice__cards"
       :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.GALLERY')"
@@ -75,7 +78,7 @@
             <VcButton
               size="sm"
               variant="secondary"
-              @click="renaming = undefined"
+              @click="closeRename(card.name)"
             >
               {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CANCEL") }}
             </VcButton>
@@ -186,7 +189,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePopup } from "@vc-shell/framework";
 import { VcButton, VcHint, VcInput, VcSelect } from "@vc-shell/framework/ui";
@@ -275,6 +278,7 @@ function open(name: string) {
   if (name !== props.design.opened.value && !owns.value.some((x) => x.name === name && x.deleted)) emit("open", name);
 }
 
+const root = ref<HTMLElement>();
 const renaming = ref<string>();
 const newTitle = ref("");
 const canRename = computed(() => {
@@ -284,7 +288,23 @@ const canRename = computed(() => {
 
 async function rename(name: string) {
   if (!canRename.value) return;
-  if (await props.design.rename(name, newTitle.value.trim())) renaming.value = undefined;
+  if (await props.design.rename(name, newTitle.value.trim())) await closeRename(name);
+}
+
+async function openRename(card: Card) {
+  renaming.value = card.name;
+  newTitle.value = card.label;
+  await nextTick();
+  const input = root.value?.querySelector<HTMLInputElement>(".pd-design-choice__rename input");
+  input?.focus();
+  input?.select();
+}
+
+// the name's field takes the place of the card's buttons, so the focus goes back to the one that opened it
+async function closeRename(name: string) {
+  renaming.value = undefined;
+  await nextTick();
+  root.value?.querySelector<HTMLElement>(`[data-design-card="${name}"] [data-design-action="rename"]`)?.focus();
 }
 
 // the copy's title in the owner's language, the copied one's cut to leave room for the mark of a copy
@@ -297,8 +317,7 @@ async function act(action: OwnAction, card: Card) {
   if (action === "copy") {
     await props.design.copy(card.name, copyTitle(card.label));
   } else if (action === "rename") {
-    renaming.value = card.name;
-    newTitle.value = card.label;
+    await openRename(card);
   } else if (await showConfirmation(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_DELETE", { name: card.label }))) {
     await props.design.remove(card.name);
   }
