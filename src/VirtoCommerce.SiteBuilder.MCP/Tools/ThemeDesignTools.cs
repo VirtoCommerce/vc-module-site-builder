@@ -75,27 +75,26 @@ public class ThemeDesignTools(
     [McpPermission(Read)]
     [Authorize(Update)]
     [Authorize(Theme)]
-    [Description("Save the design of a store's theme as a draft: every file of its folder, which replaces the folder; an empty files deletes the " +
-        "design. Read it first with get_theme_design and pass its sources_hash as base_hash; a save over sources changed since is refused. " +
+    [Description("Save the design of a store's theme as a draft: every file of its folder, which replaces the folder. delete_design deletes the " +
+        "design instead: customers see it until the theme is published, but no tool brings it back, before or after, so keep the files of " +
+        "get_theme_design to save them again. Read it first with get_theme_design and pass its sources_hash as base_hash; a save over sources changed since is refused. " +
         "The files are checked (paths, sizes, the theme name, the presets and the fonts of design.json); the CSS is not built here: the " +
         "storefront's preview in the designer builds it, and the theme cannot be published before. Returns the changed files; call it with " +
         "dryRun first to show them.")]
     public async Task<ThemeDesignChange> EditThemeDesign(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
+        [Description("sources_hash of the last get_theme_design or edit_theme_design answer; an empty text when the theme has no design.")] string base_hash,
         [Description("Every file of the design by its path in the folder, for example { \"designs/sb-acme/index.scss\": \"...\" }: " +
             "assets/presets/<theme>.json, <theme>.dark.json and <theme>.scss, and designs/<theme>/index.scss, design.json, _tokens.scss, " +
-            "blocks/*.scss and dark/*.scss. A file left out is deleted; an empty object deletes the design.")] Dictionary<string, string> files,
-        [Description("sources_hash of the last get_theme_design or edit_theme_design answer; an empty text when the theme has no design.")] string base_hash,
+            "blocks/*.scss and dark/*.scss. A file left out is deleted; an empty object is refused. Omit it with delete_design.")] Dictionary<string, string> files = null,
         [Description("The design's name, \"sb-\" and lowercase letters, digits and hyphens; taken from designs/<theme>/index.scss when left out.")] string theme = null,
+        [Description("true to delete the design with all its files; pass it without files.")] bool delete_design = false,
         [Description("true to check the files and return what the save would change, without saving it.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
         RequireStore(store_id);
-        if (files == null)
-        {
-            throw new McpException("Pass files: every file of the design by its path; an empty object deletes the design.");
-        }
+        files = GetFilesToSave(files, delete_design);
 
         if (base_hash == null)
         {
@@ -113,7 +112,7 @@ public class ThemeDesignTools(
             ObjectId = store_id,
             ObjectName = $"The design of the theme of store '{store_id}'",
             StoreId = store_id,
-            Theme = files.Count > 0 ? name : null,
+            Theme = delete_design ? null : name,
             DryRun = dryRun,
         };
         AddChanges(change, current.Files, files);
@@ -142,7 +141,8 @@ public class ThemeDesignTools(
         change.SourcesHash = saved.SourcesHash ?? string.Empty;
         change.Stale = saved.Stale;
         change.NextStep = saved.Theme == null
-            ? "Customers see the theme without the design only after the theme is published (publish_theme), which a second person approves."
+            ? "The design is deleted in the draft and no tool brings it back: to have it again, save its files with edit_theme_design. " +
+                "Customers see the theme without it only after the theme is published (publish_theme), which a second person approves."
             : BuildStep;
 
         return change;
@@ -164,9 +164,38 @@ public class ThemeDesignTools(
 
         change.Errors = errors.Count > 0 ? errors : null;
         change.SourcesHash = current.SourcesHash ?? string.Empty;
-        change.NextStep = errors.Count > 0 ? null : "Call edit_theme_design again without dryRun to save the files.";
+        change.NextStep = GetDryRunNextStep(errors.Count > 0, isDeletion: files.Count == 0);
 
         return change;
+    }
+
+    private static string GetDryRunNextStep(bool hasErrors, bool isDeletion)
+    {
+        if (hasErrors)
+        {
+            return null;
+        }
+
+        return isDeletion
+            ? "Keep the files of get_theme_design, as no tool brings a deleted design back. Call edit_theme_design again without dryRun to delete the design."
+            : "Call edit_theme_design again without dryRun to save the files.";
+    }
+
+    // no files is a deletion to the service, so an empty object sent by mistake must not reach it
+    private static Dictionary<string, string> GetFilesToSave(Dictionary<string, string> files, bool deleteDesign)
+    {
+        var hasFiles = files is { Count: > 0 };
+        if (deleteDesign && hasFiles)
+        {
+            throw new McpException("Pass delete_design without files: it deletes the design with all its files.");
+        }
+
+        if (!deleteDesign && !hasFiles)
+        {
+            throw new McpException("Pass files: every file of the design by its path. Nothing was changed; to delete the design, pass delete_design true without files.");
+        }
+
+        return files ?? [];
     }
 
     private static void RequireStore(string storeId)
