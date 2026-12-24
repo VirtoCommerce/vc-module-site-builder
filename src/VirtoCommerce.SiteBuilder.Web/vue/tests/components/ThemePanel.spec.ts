@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { effectScope, ref } from "vue";
+import { effectScope, markRaw, ref } from "vue";
 import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
 import { PaletteTokensKey, PickAssetKey } from "../../src/modules/designer/types";
 import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/modules/designer/paletteContrast";
@@ -84,7 +84,8 @@ describe("ThemePanel: an own design whose sources could not be read", () => {
       }),
     )!;
     await design.load(STORE);
-    await wrapper.setProps({ design });
+    // setProps would unwrap the refs in it, which the page passes as they are
+    await wrapper.setProps({ design: markRaw(design) });
 
     expect(fields()).toBeDefined();
   });
