@@ -31,7 +31,7 @@ export interface ThemeDesign {
   build?: ThemeDesignBuild;
   /** The CSS is missing or was built from other sources. */
   stale: boolean;
-  /** A publication put the design live, so its look can go back to the published one. */
+  /** A publication put the design live, so it can go back to how it was published. */
   isLive?: boolean;
 }
 
@@ -60,7 +60,8 @@ export interface ThemeDesignSummary {
   stale: boolean;
   /** What its CSS is built from, which a write of it is checked against. */
   sourcesHash: string;
-  status: "new" | "changed" | "published" | "deleted";
+  /** broken: its files are cut short, so it can only be deleted. */
+  status: "new" | "changed" | "published" | "deleted" | "broken";
 }
 
 /** The theme's designs: what the store shows by the drafts and live, how many own designs it keeps, the built-in and the own ones. */
@@ -157,7 +158,7 @@ export function parseThemeDesign(body: unknown): ThemeDesign {
   };
 }
 
-const designStatuses = new Set<string>(["new", "changed", "published", "deleted"]);
+const designStatuses = new Set<string>(["new", "changed", "published", "deleted", "broken"]);
 
 function parseThemeDesignSummary(value: unknown): ThemeDesignSummary | undefined {
   if (!isRecord(value) || !isText(value.name) || !isOwnDesign(value.name)) return undefined;

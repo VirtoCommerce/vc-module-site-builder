@@ -31,6 +31,13 @@ interface DesignScope {
   saved: DesignLook;
 }
 
+interface KeptDesign {
+  theme: string;
+  /** The sources the edits were made over. */
+  sourcesHash: string;
+  look: DesignLook;
+}
+
 /** A save of the own design's look: its folder with the edits, over the sources it was read at. */
 export interface PendingDesignLook {
   theme: string;
@@ -56,8 +63,8 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
   const saved = ref<ThemeLook>(emptyLook());
   const scope = shallowRef<DesignScope>();
   const designLook = ref<DesignLook>({ light: {}, dark: {}, styles: {} });
-  // Kept edits of an own design, given back once its sources are read at the hash they were made over.
-  let keptDesign: { theme: string; sourcesHash: string; look: DesignLook } | undefined;
+  // Kept edits of own designs not open, each given back once its design's sources are read.
+  const keptDesigns = shallowRef<KeptDesign[]>([]);
   // The design last given, whose sources the edits may not have taken for their base yet.
   let latest: ThemeDesign | undefined;
   const loaded = ref(false);
@@ -86,6 +93,7 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
   }
 
   async function load(storeId: string, theme: string) {
+    if (at?.storeId !== storeId || at.theme !== theme) keptDesigns.value = [];
     at = { storeId, theme };
     loaded.value = false;
     loadError.value = undefined;
@@ -122,9 +130,16 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     }
     const designSaved: DesignLook = { ...colors, styles: readStyles(parseJson(next.files[paths.styles])) };
     scope.value = { theme: next.theme, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, hidden, saved: designSaved };
-    const kept = keptDesign?.theme === next.theme && keptDesign.sourcesHash === next.sourcesHash ? keptDesign.look : undefined;
-    keptDesign = undefined;
-    designLook.value = clone(kept ?? designSaved);
+    designLook.value = clone(designSaved);
+    const kept = keptDesigns.value.find((x) => x.theme === next.theme);
+    if (kept) giveDesign(scope.value, kept);
+  }
+
+  // Edits over sources changed since keep their base, so that their save is refused rather than written over the change.
+  function giveDesign(current: DesignScope, kept: KeptDesign) {
+    keptDesigns.value = keptDesigns.value.filter((x) => x.theme !== kept.theme);
+    designLook.value = clone(kept.look);
+    if (designDirty.value) scope.value = { ...current, sourcesHash: kept.sourcesHash };
   }
 
   /**
@@ -249,6 +264,7 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
 
   function revert() {
     store.value = clone(saved.value);
+    keptDesigns.value = [];
     dropDesignEdits();
     forgetSteps();
   }
@@ -326,22 +342,29 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     designLook.value = edited;
   }
 
-  type Kept = { look: ThemeLook; eTags: Record<string, string>; design?: { theme: string; sourcesHash: string; look: DesignLook } };
+  /** An own design with kept edits given back, which has them once it is open. */
+  const waitingDesign = computed(() => keptDesigns.value[0]?.theme);
+
+  type Kept = { look: ThemeLook; eTags: Record<string, string>; designs?: KeptDesign[] };
   const unsavedEdits: EditsSource<Kept> = {
     key: () => (loaded.value && at ? `${at.storeId}/${at.theme}/look` : undefined),
-    dirty: () => dirty.value,
+    dirty: () => dirty.value || keptDesigns.value.length > 0,
     take: () => ({
       look: clone(store.value),
       eTags: { ...eTags },
-      ...(scope.value && designDirty.value ? { design: { theme: scope.value.theme, sourcesHash: scope.value.sourcesHash, look: clone(designLook.value) } } : {}),
+      designs: [
+        ...(scope.value && designDirty.value ? [{ theme: scope.value.theme, sourcesHash: scope.value.sourcesHash, look: clone(designLook.value) }] : []),
+        ...keptDesigns.value,
+      ],
     }),
     give: (kept) => {
       // A part the kept look lacks, such as one an earlier build did not have, stays as loaded.
       store.value = { ...clone(saved.value), ...clone(kept.look) };
       eTags = { ...eTags, ...kept.eTags };
+      keptDesigns.value = kept.designs ?? [];
       const current = scope.value;
-      if (kept.design && current?.theme === kept.design.theme && current.sourcesHash === kept.design.sourcesHash) designLook.value = clone(kept.design.look);
-      else keptDesign = kept.design;
+      const edits = keptDesigns.value.find((x) => x.theme === current?.theme);
+      if (current && edits) giveDesign(current, edits);
       forgetSteps();
     },
   };
@@ -355,6 +378,7 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     design,
     designPreview,
     unsavedEdits,
+    waitingDesign,
     load,
     setDesign,
     setBrand,

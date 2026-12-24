@@ -5,11 +5,11 @@ import ThemeDesignChoice from "../../src/modules/designer/components/ThemeDesign
 import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { fakePlatform } from "./support/fakePlatform";
 
-async function mountChoice() {
+async function mountChoice(status = "new") {
   let title = "Acme";
-  fakePlatform()
+  const platform = fakePlatform()
     .on("GET", "/api/site-builder/theme/designs", () => ({
-      designs: [{ name: "sb-acme", title, base: "soft", sourcesHash: "h1", status: "new", deleted: false }],
+      designs: [{ name: "sb-acme", title, base: "soft", sourcesHash: "h1", status, deleted: false }],
       choice: { draft: "soft" },
       limit: 20,
     }))
@@ -32,9 +32,9 @@ async function mountChoice() {
   await design.load("B2B-store");
   const wrapper = mount(ThemeDesignChoice, { props: { design }, attachTo: document.body });
   const opener = () => wrapper.find('[data-design-card="sb-acme"] [data-design-action="rename"]');
-  await opener().trigger("click");
+  if (opener().exists()) await opener().trigger("click");
   await flushPromises();
-  return { wrapper, opener, input: wrapper.find<HTMLInputElement>(".pd-design-choice__rename input") };
+  return { wrapper, platform, opener, input: wrapper.find<HTMLInputElement>(".pd-design-choice__rename input") };
 }
 
 describe("renaming a design", () => {
@@ -63,5 +63,46 @@ describe("renaming a design", () => {
 
     expect(wrapper.find("[data-design-open=sb-acme]").text()).toContain("Acme two");
     expect(document.activeElement).toBe(opener().element);
+  });
+});
+
+describe("Enter in a name's field", () => {
+  it("saves the new name, and does nothing while the button is disabled", async () => {
+    const { wrapper, input } = await mountChoice();
+    await input.setValue(" ");
+    await input.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(wrapper.find(".pd-design-choice__rename").exists()).toBe(true);
+
+    await input.setValue("Acme two");
+    await input.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+
+    expect(wrapper.find("[data-design-open=sb-acme]").text()).toContain("Acme two");
+  });
+
+  it("creates the design, and does nothing while the button is disabled", async () => {
+    const { wrapper, platform } = await mountChoice();
+    const field = wrapper.find<HTMLInputElement>("[data-design-name] input");
+    await field.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(platform.to("/api/site-builder/theme/design", "POST")).toHaveLength(0);
+
+    await field.setValue("Spring");
+    await field.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+
+    expect(platform.to("/api/site-builder/theme/design", "POST")).toHaveLength(1);
+  });
+});
+
+describe("a design whose files are cut short", () => {
+  it("is shown as damaged and can only be deleted", async () => {
+    const { wrapper } = await mountChoice("broken");
+    const card = wrapper.find('[data-design-card="sb-acme"]');
+
+    expect(card.findAll("[data-design-marker]").map((x) => x.attributes("data-design-marker"))).toEqual(["broken"]);
+    expect(card.findAll("[data-design-action]").map((x) => x.attributes("data-design-action"))).toEqual(["delete"]);
+    expect(card.find("[data-design-open]").attributes("disabled")).toBeDefined();
   });
 });

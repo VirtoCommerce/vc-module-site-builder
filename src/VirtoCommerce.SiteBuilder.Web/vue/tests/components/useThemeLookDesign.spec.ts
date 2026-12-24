@@ -84,6 +84,42 @@ describe("the Theme tab over an own design", () => {
   });
 });
 
+describe("kept edits of an own design that is not the open one", () => {
+  const spring = (hash = "h1"): ThemeDesign => ({ ...acme({ color_primary_500: "#000000" }, hash), theme: "sb-spring", files: { "assets/presets/sb-spring.json": "{}" } });
+
+  function keptOfAcme() {
+    const look = lookOf(acme({ color_primary_500: "#000000" }));
+    look.setColor("light", "color_primary_500", "#ff0000");
+    return look.unsavedEdits.take();
+  }
+
+  it("wait for it, are kept again meanwhile, and are back once it opens", () => {
+    const kept = keptOfAcme();
+    const look = lookOf(spring());
+
+    look.unsavedEdits.give(kept);
+    expect(look.waitingDesign.value).toBe("sb-acme");
+    expect(look.pendingDesign()).toBeUndefined();
+    expect(look.unsavedEdits.dirty()).toBe(true);
+    expect(look.unsavedEdits.take().designs?.map((x) => x.theme)).toEqual(["sb-acme"]);
+
+    look.setDesign(acme({ color_primary_500: "#000000" }));
+    expect(look.waitingDesign.value).toBeUndefined();
+    expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000" });
+  });
+
+  it("are not dropped when its sources changed since: their save goes over the ones they were made at, to be refused", () => {
+    const kept = keptOfAcme();
+    const look = lookOf(undefined);
+    look.unsavedEdits.give(kept);
+
+    look.setDesign(acme({ color_primary_500: "#00ff00" }, "h2"));
+
+    expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000" });
+    expect(look.pendingDesign()!.baseHash).toBe("h1");
+  });
+});
+
 describe("starting the colors from a storefront preset", () => {
   const COFFEE = { name: "coffee", light: { color_primary_500: "#6f4e37" }, dark: { color_primary_500: "#c8a27a" } };
 

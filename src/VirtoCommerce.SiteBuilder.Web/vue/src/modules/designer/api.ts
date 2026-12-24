@@ -361,7 +361,7 @@ export const restoreThemeDesign = (storeId: string, theme?: string) => writeThem
 export const saveThemeDesignSources = (storeId: string, theme: string, files: Record<string, string>, baseHash: string) =>
   writeThemeDesign(themeDesignUrl("sources", storeId, themeQuery(theme)), "PUT", { theme, files, baseHash });
 
-/** Takes an own design's presets and styles back to the published ones, as a draft; 409 when its sources changed since `baseHash`. */
+/** Takes an own design back to how it was published, but its name, as a draft; 409 when its sources changed since `baseHash`. */
 export const resetThemeDesignLook = (storeId: string, theme: string, baseHash: string) =>
   writeThemeDesign(themeDesignUrl("design/reset", storeId, { baseHash, ...themeQuery(theme) }), "POST");
 

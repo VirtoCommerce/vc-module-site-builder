@@ -1714,6 +1714,23 @@ describe("the theme's custom section types", () => {
 
       expect(sent(page)).toEqual(["draft", "render", "inspector", "themeSources"]);
     });
+
+    it("whose look the server refuses leaves the page's own changes to be saved", async () => {
+      const page = await openWithDesign();
+      platform.on("PUT", "/api/site-builder/theme/sources", status(500)).on("POST", "/api/site-builder/designer/save", { eTag: '"v2"' });
+      const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };
+      look.setColor("light", "color_primary_500", "#ff0000");
+      expect(look.pendingDesign()).toBeDefined();
+      page.designer.doc.value = { ...page.designer.doc.value, content: page.designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+      await flushPromises();
+
+      await toolbarItem(page.wrapper, "save").clickHandler!();
+      await flushPromises();
+
+      expect(platform.to("/api/site-builder/theme/sources", "PUT")).toHaveLength(1);
+      expect(platform.to("/api/site-builder/designer/save", "POST")).toHaveLength(1);
+      expect(look.pendingDesign()).toBeDefined();
+    });
   });
 });
 

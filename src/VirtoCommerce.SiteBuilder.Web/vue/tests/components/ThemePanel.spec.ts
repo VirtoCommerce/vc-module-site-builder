@@ -6,8 +6,9 @@ import { PaletteTokensKey, PickAssetKey } from "../../src/modules/designer/types
 import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/modules/designer/paletteContrast";
 import type { ThemeDesign } from "../../src/modules/designer/themeDesign";
 import type { StyleTokens } from "../../src/modules/designer/themeStyles";
+import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
-import { fakePlatform, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
+import { fakePlatform, status, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
 import { VcSelect } from "./support/vcShellUi";
 
 const STORE = "B2B-store";
@@ -61,6 +62,33 @@ async function settle() {
 
 const checks = () => platform.to("/api/site-builder/theme/palette/check", "POST");
 const failingTexts = (wrapper: VueWrapper) => wrapper.findAll(".pd-theme__pair-text > span:first-child").map((x) => x.text());
+
+describe("ThemePanel: an own design whose sources could not be read", () => {
+  it("lets nothing be edited, as the edits would go to the store's look", async () => {
+    const { wrapper } = await mountPanel();
+    const fields = () => wrapper.find("[data-look-colors]").attributes("inert");
+    expect(fields()).toBeUndefined();
+
+    platform
+      .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
+      .on("GET", "/api/site-builder/theme/sources", status(500));
+    const design = scope.run(() =>
+      useThemeDesign({
+        builds: () => true,
+        connected: () => false,
+        send: () => {},
+        frontendVersion: () => undefined,
+        designs: () => ["soft"],
+        catalogHash: () => undefined,
+        maySave: true,
+      }),
+    )!;
+    await design.load(STORE);
+    await wrapper.setProps({ design });
+
+    expect(fields()).toBeDefined();
+  });
+});
 
 describe("ThemePanel: palette contrast", () => {
   it("checks the palettes once they are loaded", async () => {

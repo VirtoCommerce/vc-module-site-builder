@@ -11,12 +11,12 @@
         v-for="card in cards"
         :key="card.name"
         class="pd-design-choice__card"
-        :class="{ 'pd-design-choice__card--open': card.open, 'pd-design-choice__card--deleted': card.deleted }"
+        :class="{ 'pd-design-choice__card--open': card.open, 'pd-design-choice__card--deleted': card.deleted || card.broken }"
         :data-design-card="card.name"
       >
         <!-- the picture opens the design for a pointer; the name's button does for the keyboard -->
         <div
-          v-if="scenes && !card.deleted"
+          v-if="scenes && !card.deleted && !card.broken"
           class="pd-design-choice__picture"
           @click="open(card.name)"
         >
@@ -30,7 +30,7 @@
           type="button"
           class="pd-design-choice__open"
           :aria-pressed="card.open"
-          :disabled="card.deleted"
+          :disabled="card.deleted || card.broken"
           :data-design-open="card.name"
           @click="open(card.name)"
         >
@@ -64,6 +64,7 @@
             :maxlength="TITLE_MAX_LENGTH"
             size="small"
             data-design-title
+            @keydown.enter="rename(card.name)"
           />
           <div class="pd-design-choice__actions">
             <VcButton
@@ -110,7 +111,7 @@
           </VcButton>
           <template v-else-if="card.own">
             <VcButton
-              v-for="action in ownActions"
+              v-for="action in card.broken ? brokenActions : ownActions"
               :key="action.id"
               size="icon-sm"
               variant="secondary"
@@ -158,6 +159,7 @@
           :maxlength="TITLE_MAX_LENGTH"
           size="small"
           data-design-name
+          @keydown.enter="create"
         />
         <div class="pd-design-choice__actions">
           <VcButton
@@ -195,6 +197,7 @@ import { usePopup } from "@vc-shell/framework";
 import { VcButton, VcHint, VcInput, VcSelect } from "@vc-shell/framework/ui";
 import { designLabel, isOwnDesign } from "../themeDesign";
 import DesignScene from "./DesignScene.vue";
+import type { ThemeDesignSummary } from "../themeDesign";
 import type { ThemeDesignState } from "../useThemeDesign";
 import type { DesignScenes } from "../useDesignScenes";
 
@@ -214,12 +217,13 @@ const emit = defineEmits<{
 const TITLE_MAX_LENGTH = 60;
 const COPY_TITLE = "SITE_BUILDER.DESIGNER.THEME.DESIGN.COPY_TITLE";
 
-type Marker = "store" | "live" | "changes" | "deleted";
+type Marker = "store" | "live" | "changes" | "deleted" | "broken";
 const MARKERS: Record<Marker, string> = {
   store: "SITE_BUILDER.DESIGNER.THEME.DESIGN.STORE_DESIGN",
   live: "SITE_BUILDER.DESIGNER.THEME.DESIGN.LIVE",
   changes: "SITE_BUILDER.DESIGNER.THEME.DESIGN.UNPUBLISHED",
   deleted: "SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETED_MARK",
+  broken: "SITE_BUILDER.DESIGNER.THEME.DESIGN.BROKEN_MARK",
 };
 
 type OwnAction = "copy" | "rename" | "delete";
@@ -228,6 +232,8 @@ const ownActions: { id: OwnAction; icon: string; label: string }[] = [
   { id: "rename", icon: "lucide-pencil", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.RENAME" },
   { id: "delete", icon: "lucide-trash-2", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETE" },
 ];
+// its files cannot be read, so there is nothing to copy or save
+const brokenActions = ownActions.filter((x) => x.id === "delete");
 
 const { t } = useI18n({ useScope: "global" });
 const { showConfirmation } = usePopup();
@@ -244,6 +250,7 @@ interface Card {
   own: boolean;
   open: boolean;
   deleted: boolean;
+  broken: boolean;
   useForStore: boolean;
   markers: Marker[];
 }
@@ -251,31 +258,38 @@ interface Card {
 const cards = computed<Card[]>(() => {
   const list = props.design.list.value;
   const opened = props.design.opened.value;
-  const card = (name: string, own: boolean, deleted: boolean, changed: boolean): Card => {
+  const card = (name: string, own?: ThemeDesignSummary): Card => {
     const store = name === list?.choice.draft;
+    const deleted = !!own?.deleted;
+    const broken = own?.status === "broken";
+    const changed = !deleted && (own?.status === "new" || own?.status === "changed");
     return {
       name,
       label: props.design.label(name),
-      own,
+      own: !!own,
       open: name === opened,
       deleted,
-      useForStore: name === opened && !store && !deleted,
+      broken,
+      useForStore: name === opened && !store && !deleted && !broken,
       markers: [
         ...(store ? ["store" as const] : []),
         ...(name === list?.choice.live ? ["live" as const] : []),
         ...(changed ? ["changes" as const] : []),
         ...(deleted ? ["deleted" as const] : []),
+        ...(broken ? ["broken" as const] : []),
       ],
     };
   };
   return [
-    ...builtIns.value.map((name) => card(name, false, false, false)),
-    ...owns.value.map((x) => card(x.name, true, x.deleted, !x.deleted && (x.status === "new" || x.status === "changed"))),
+    ...builtIns.value.map((name) => card(name)),
+    ...owns.value.map((x) => card(x.name, x)),
   ];
 });
 
+// the open one opens again when its sources could not be read
 function open(name: string) {
-  if (name !== props.design.opened.value && !owns.value.some((x) => x.name === name && x.deleted)) emit("open", name);
+  const again = props.design.status.value === "unread";
+  if ((name !== props.design.opened.value || again) && !cards.value.some((x) => x.name === name && (x.deleted || x.broken))) emit("open", name);
 }
 
 const root = ref<HTMLElement>();
@@ -449,7 +463,8 @@ async function create() {
       color: var(--warning-700);
     }
 
-    &--deleted {
+    &--deleted,
+    &--broken {
       background: var(--danger-50);
       color: var(--danger-700);
     }

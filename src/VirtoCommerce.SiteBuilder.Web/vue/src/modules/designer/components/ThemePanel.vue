@@ -111,6 +111,8 @@
       <div
         v-if="!look.loadError.value"
         class="pd-theme__fields"
+        :inert="locked || undefined"
+        data-look-colors
       >
         <div
           role="tablist"
@@ -357,6 +359,7 @@
       <StylesPanel
         v-if="!look.loadError.value"
         class="pd-theme__fields"
+        :inert="locked || undefined"
         :look="look"
         :style-tokens="styleTokens"
       />
@@ -403,7 +406,7 @@ const props = defineProps<{
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
 
 const emit = defineEmits<{
-  /** Take the own design's colors and styles back to the published ones. */
+  /** Take the own design back to how it was published. */
   resetDesignLook: [];
   /** Open a design for the preview to show and the Theme tab to edit. */
   openDesign: [name: string];
@@ -420,6 +423,9 @@ const sharedBy = computed(() => {
 });
 // Only a published design has a look to go back to, and only one who may change the design takes it back.
 const resettable = computed(() => !!props.look.design.value?.isLive && !!props.design?.maySave);
+
+// Without the open design's sources, an edit would be of the store's look.
+const locked = computed(() => !!props.design?.locked.value);
 
 const scheme = ref<ColorScheme>("light");
 const PRESET_SWATCHES = ["color_primary_500", "color_secondary_500", "color_accent_500", "color_neutral_500"];
@@ -595,6 +601,10 @@ async function generate() {
   &__icon,
   &__chevron {
     color: var(--neutrals-500);
+  }
+
+  &__fields[inert] {
+    opacity: 0.5;
   }
 
   &__fields {

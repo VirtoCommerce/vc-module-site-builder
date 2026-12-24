@@ -1039,6 +1039,7 @@ const themeDesign = useThemeDesign({
   send: (message) => bridge.send(message),
   frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
   maySave: mayEditTheme && hasAccess(PERMISSIONS.update),
+  leave: () => saveDesignLook(),
   onSaved: () => void designer.refreshThemeStatus(),
   designs: () => catalogDesigns(bridge.loaded.value?.catalog),
   catalogHash: () => designer.handshake.value?.hash,
@@ -1061,6 +1062,14 @@ watch(
 async function openDesign(name: string) {
   if (await saveDesignLook()) await themeDesign.open(name);
 }
+
+// Kept edits given back of a design not open: it opens, unless the open one has edits of its own.
+watch(
+  () => (themeDesign.list.value ? look.waitingDesign.value : undefined),
+  (name) => {
+    if (name && !look.pendingDesign()) void themeDesign.open(name);
+  },
+);
 
 // The design open is not the one the store shows: the preview is not what a publication puts live.
 const viewing = computed(() => {
@@ -1405,7 +1414,7 @@ async function saveDesignLook(): Promise<boolean> {
   }
 }
 
-/** Takes the own design's colors and styles back to the published ones, its unsaved edits of them included. */
+/** Takes the own design back to how it was published, its unsaved edits included. */
 async function resetDesignLook() {
   const edited = look.design.value;
   if (!edited) return;
@@ -1417,7 +1426,8 @@ async function resetDesignLook() {
 
 /** `told`: the conflict a merge without asking answers, so that the editor learns what the other side changed. */
 async function saveChanges(options: SaveOptions = {}, told?: SaveConflict) {
-  if (!(await saveDesignLook())) return;
+  // a design's look refused says so itself and stays unsaved: the page and the store's files are saved all the same
+  await saveDesignLook();
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
   keptEdits.flush();
@@ -2095,6 +2105,7 @@ async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] 
   } catch {
     failed = true;
   }
+  look.revert();
   try {
     await reloadAll({ templateList: !!removedTemplate });
   } finally {
