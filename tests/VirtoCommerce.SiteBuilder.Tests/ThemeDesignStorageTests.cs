@@ -380,6 +380,20 @@ public sealed class ThemeDesignStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveSources_WithoutFiles_AnswersBadRequestAndKeepsTheDesign()
+    {
+        var service = CreateService();
+        var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        _storage.Written.Clear();
+
+        var result = await CreateController(service).SaveSources(StoreId, new ThemeDesignSourcesSaveRequest { Theme = Name, BaseHash = sources.SourcesHash }, cancellationToken: Ct);
+
+        Assert.StartsWith("files: missing", Assert.Single(GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result))));
+        Assert.Empty(_storage.Written);
+        Assert.Equal(sources.SourcesHash, (await service.GetSourcesAsync(StoreId, Ct)).SourcesHash);
+    }
+
+    [Fact]
     public async Task SaveSources_StorageRefusesTheFile_AnswersBadRequestAndWritesNothing()
     {
         await OpenThemeAsync();
@@ -389,8 +403,7 @@ public sealed class ThemeDesignStorageTests : IDisposable
         var result = await controller.SaveSources(StoreId, SourcesRequest(), cancellationToken: Ct);
 
         var error = Assert.Single(GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result)));
-        Assert.StartsWith(ThemeFileExtensions.GetRefusedError("design/sb-acme/meta.json-draft"), error);
-        Assert.EndsWith("File extension .json-draft is not allowed. Please contact administrator.", error);
+        Assert.Equal("design/sb-acme/meta.json-draft: the platform did not store the file: File extension .json-draft is not allowed. Please contact administrator.", error);
         Assert.Empty(_storage.Written);
         Assert.DoesNotContain(_storage.Files.Keys, x => x.Contains("/design/", StringComparison.Ordinal));
     }
@@ -916,6 +929,21 @@ public sealed class ThemeDesignStorageTests : IDisposable
         await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme spring" }, Ct);
         Assert.Equal(Sources, (await service.GetSourcesAsync(StoreId, Ct)).Files);
         Assert.False(_storage.Files.ContainsKey(Theme("design/sources.json")));
+    }
+
+    [Fact]
+    public async Task PreviewPublishAsync_ExtensionTheWhitelistRefuses_IsRefusedAsThePublicationIs()
+    {
+        var catalog = await SaveCatalogAsync();
+        var service = CreateService();
+        var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
+        var publisher = CreatePublisher(TestServices.FileExtensions(".json-draft"));
+
+        var preview = await Assert.ThrowsAsync<ThemeValidationException>(() => publisher.PreviewPublishAsync(StoreId, catalog, Ct));
+        var publication = await Assert.ThrowsAsync<ThemeValidationException>(() => publisher.PublishAsync(StoreId, catalog, null, Ct));
+
+        Assert.Equal(publication.Errors, preview.Errors);
     }
 
     private ThemeDesignService CreateService(IFileExtensionService fileExtensions = null) =>

@@ -38,7 +38,7 @@ public static class ThemeFileExtensions
         }
     }
 
-    /// <exception cref="ThemeValidationException">The storage refused the file.</exception>
+    /// <exception cref="ThemeValidationException">The storage refused the file, for its extension or anything else.</exception>
     public static async Task WriteAsync(IThemeStorage storage, string file, string content)
     {
         try
@@ -47,7 +47,8 @@ public static class ThemeFileExtensions
         }
         catch (PlatformException ex)
         {
-            throw new ThemeValidationException([$"{GetRefusedError(file)} The platform said: {ex.Message}"]);
+            // the platform throws the same exception for every refusal, so its own words tell which one it is
+            throw new ThemeValidationException([$"{file}: the platform did not store the file: {ex.Message}"]);
         }
     }
 

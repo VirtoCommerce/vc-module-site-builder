@@ -91,15 +91,15 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
     /// <summary>The values a browser loads or runs, wherever they stand: URLs and the script properties and functions.</summary>
     protected virtual void CheckValues(IList<LineToken> tokens, List<CssError> errors)
     {
-        var open = new Stack<string>();
+        var open = new OpenBlocks();
         for (var i = 0; i < tokens.Count; i++)
         {
             CheckValue(tokens, i, open, errors);
-            TrackOpen(open, tokens[i].Token);
+            open.Track(tokens[i].Token);
         }
     }
 
-    private void CheckValue(IList<LineToken> tokens, int index, Stack<string> open, List<CssError> errors)
+    private void CheckValue(IList<LineToken> tokens, int index, OpenBlocks open, List<CssError> errors)
     {
         var (token, line) = tokens[index];
         switch (token.Kind)
@@ -125,9 +125,9 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         }
     }
 
-    private void CheckString(string value, int line, Stack<string> open, List<CssError> errors)
+    private void CheckString(string value, int line, OpenBlocks open, List<CssError> errors)
     {
-        if (open.Count > 0 && CustomSectionCssValidator.ImageFunctions.Contains(open.Peek()))
+        if (open.IsInnermostImage)
         {
             CheckUrl(value, line, errors);
         }
@@ -137,30 +137,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         }
     }
 
-    // as a browser nests blocks: a closing token that is not the innermost one's is a token like another
-    private static void TrackOpen(Stack<string> open, Token token)
-    {
-        switch (token.Kind)
-        {
-            case TokenKind.Function:
-                open.Push(token.Value.ToLowerInvariant());
-                break;
-            case TokenKind.OpenParen:
-                open.Push("(");
-                break;
-            case TokenKind.OpenSquare:
-                open.Push("[");
-                break;
-            case TokenKind.OpenCurly:
-                open.Push("{");
-                break;
-            case TokenKind.CloseParen or TokenKind.CloseSquare or TokenKind.CloseCurly when ClosesInnermost(open, token.Kind):
-                open.Pop();
-                break;
-        }
-    }
-
-    protected virtual void CheckFunction(IList<LineToken> tokens, int index, Stack<string> open, List<CssError> errors)
+    protected virtual void CheckFunction(IList<LineToken> tokens, int index, OpenBlocks open, List<CssError> errors)
     {
         var (token, line) = tokens[index];
         var name = token.Value.ToLowerInvariant();
@@ -171,7 +148,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
 
         // a custom function, --x(), is resolved late too, as the custom sections' check takes it
         if ((CustomSectionCssValidator.LateValueFunctions.Contains(name) || name.StartsWith("--", StringComparison.Ordinal)) &&
-            open.Any(CustomSectionCssValidator.ImageFunctions.Contains))
+            open.ImageCount > 0)
         {
             errors.Add(new CssError(line, UrlRule, $"{name}() inside an image function, whose URL is then not known on save"));
         }
@@ -201,14 +178,6 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
             errors.Add(new CssError(line, ForbiddenRule, "\"javascript:\" is not allowed anywhere in the CSS"));
         }
     }
-
-    private static bool ClosesInnermost(Stack<string> open, TokenKind kind) =>
-        open.TryPeek(out var innermost) && kind switch
-        {
-            TokenKind.CloseSquare => innermost == "[",
-            TokenKind.CloseCurly => innermost == "{",
-            _ => innermost is not ("[" or "{"),
-        };
 
     private static Token? NextNonWhitespace(IList<LineToken> tokens, int index)
     {
@@ -252,6 +221,55 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
     }
 
     protected readonly record struct CssError(int Line, string Rule, string Message);
+
+    /// <summary>The functions and brackets open at a token, as a browser nests them, and how many of them are image functions.</summary>
+    protected sealed class OpenBlocks
+    {
+        private readonly Stack<string> _open = new();
+
+        public int ImageCount { get; private set; }
+
+        public bool IsInnermostImage => _open.TryPeek(out var innermost) && IsImage(innermost);
+
+        // a closing token that is not the innermost one's is a token like another
+        public void Track(Token token)
+        {
+            switch (token.Kind)
+            {
+                case TokenKind.Function:
+                    Push(token.Value.ToLowerInvariant());
+                    break;
+                case TokenKind.OpenParen:
+                    Push("(");
+                    break;
+                case TokenKind.OpenSquare:
+                    Push("[");
+                    break;
+                case TokenKind.OpenCurly:
+                    Push("{");
+                    break;
+                case TokenKind.CloseParen or TokenKind.CloseSquare or TokenKind.CloseCurly when ClosesInnermost(token.Kind):
+                    ImageCount -= IsImage(_open.Pop()) ? 1 : 0;
+                    break;
+            }
+        }
+
+        private void Push(string name)
+        {
+            _open.Push(name);
+            ImageCount += IsImage(name) ? 1 : 0;
+        }
+
+        private bool ClosesInnermost(TokenKind kind) =>
+            _open.TryPeek(out var innermost) && kind switch
+            {
+                TokenKind.CloseSquare => innermost == "[",
+                TokenKind.CloseCurly => innermost == "{",
+                _ => innermost is not ("[" or "{"),
+            };
+
+        private static bool IsImage(string name) => CustomSectionCssValidator.ImageFunctions.Contains(name);
+    }
 
     /// <summary>The rules of the CSS, read as a browser reads a style sheet; a rule that fails is skipped to its end and the reading goes on.</summary>
     private sealed class Parser(IList<LineToken> tokens, string name, List<CssError> errors)
