@@ -79,10 +79,18 @@ describe("the scene's document", () => {
   it("takes an own design's CSS as built, not a built-in one's, and marks the dark scheme", () => {
     const doc = sceneDocument({ kit: KIT, design: "sb-acme", designCss: 'html[data-design="sb-acme"] .vc-button { color: teal; }', look: LOOK, dark: true });
 
-    expect(doc).toContain('<html lang="en" data-design="sb-acme" class="dark">');
+    expect(doc).toContain('<html lang="en" data-design="sb-acme" data-preset="sb-acme" class="dark">');
     expect(doc).toContain("color: teal");
     expect(doc).not.toContain("border-radius: 99px");
     expect(doc).not.toContain("<base");
+  });
+
+  it("names the preset shown, whose rules the storefront's CSS scopes to it: an own design's is its own", () => {
+    const html = (design: string, preset?: string) => sceneDocument({ kit: KIT, design, look: LOOK, preset }).split("\n")[1];
+
+    expect(html("soft", "coffee")).toBe('<html lang="en" data-design="soft" data-preset="coffee">');
+    expect(html("sb-acme", "coffee")).toBe('<html lang="en" data-design="sb-acme" data-preset="sb-acme">');
+    expect(html("soft", 'a"b')).toBe('<html lang="en" data-design="soft" data-preset="a&quot;b">');
   });
 
   it("keeps a style sheet from closing its element", () => {
@@ -233,6 +241,7 @@ describe("the scenes", () => {
 
     const scene = await drawn;
     expect("srcdoc" in scene && scene.srcdoc).toContain(KIT.designs.soft);
+    expect("srcdoc" in scene && scene.srcdoc).toContain('data-preset="default"');
     scope.stop();
   });
 

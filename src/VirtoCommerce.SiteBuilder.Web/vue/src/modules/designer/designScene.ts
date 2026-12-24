@@ -58,6 +58,8 @@ export interface SceneParts {
   /** The own design's CSS as last built; a built-in design's comes with the kit. */
   designCss?: string;
   look: SceneLook;
+  /** The preset a built-in design shows over, whose rules the kit's CSS scopes to its name; an own design's preset has the design's name. */
+  preset?: string;
   /** An own design's fonts, from its design.json, linked unless the look's CSS holds them; a built-in one's come with the kit. */
   fonts?: string[];
   /** The storefront's address, which the kit's relative URLs resolve against. */
@@ -66,11 +68,12 @@ export interface SceneParts {
 }
 
 /** The scene's document: the kit's markup, styled by the storefront's CSS, the design's own and its look, as the storefront would. */
-export function sceneDocument({ kit, design, designCss, look, fonts, base, dark }: SceneParts): string {
+export function sceneDocument({ kit, design, designCss, look, preset, fonts, base, dark }: SceneParts): string {
   const css = isOwnDesign(design) ? (designCss ?? "") : (kit.designs[design] ?? "");
+  const presetName = isOwnDesign(design) ? design : preset;
   return [
     "<!DOCTYPE html>",
-    `<html lang="en" data-design="${attribute(design)}"${dark ? ' class="dark"' : ""}>`,
+    `<html lang="en" data-design="${attribute(design)}"${presetName ? ` data-preset="${attribute(presetName)}"` : ""}${dark ? ' class="dark"' : ""}>`,
     "<head>",
     '<meta charset="utf-8">',
     base && isWebUrl(base) ? `<base href="${attribute(base)}">` : "",
