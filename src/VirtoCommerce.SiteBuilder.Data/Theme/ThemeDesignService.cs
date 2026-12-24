@@ -150,7 +150,7 @@ public class ThemeDesignService(
 
                 drafts.Insert(0, (ThemeDesignFiles.GetMetaFile(request.Theme),
                     ThemeDesignState.SerializeMeta(title ?? design?.Title, design?.Base, design?.Created ?? GetCreated())));
-                if (GetChoiceForNewDesign(designs, request.Theme) is { } choice)
+                if (GetChoiceForNewDesign(designs) is { } choice)
                 {
                     drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(choice)));
                 }
@@ -162,7 +162,8 @@ public class ThemeDesignService(
 
             if (request.DryRun)
             {
-                var preview = ToNewSources(designs, request.Theme, title ?? design?.Title, design?.Base, files, null);
+                var isShown = design is not { HasDesign: true } && IsNewDesignShown(designs, request.Theme);
+                var preview = ToNewSources(designs, request.Theme, title ?? design?.Title, design?.Base, files, isShown ? request.Theme : null);
                 preview.IsLive = design is { IsLive: true };
                 preview.Stale = design?.IsBuiltFrom(preview.SourcesHash) != true;
 
@@ -297,11 +298,12 @@ public class ThemeDesignService(
             }
 
             // a new design has no CSS until the designer's preview builds it, and is the one the store is to show unless the choice is kept
-            var choice = request.KeepChoice ? GetKeptChoice(designs) : name;
             if (request.DryRun)
             {
-                return ToNewSources(designs, name, title, baseDesign, files, choice);
+                return ToNewSources(designs, name, title, baseDesign, files, request.KeepChoice ? null : name);
             }
+
+            var choice = request.KeepChoice ? GetKeptChoice(designs) : ThemeDesignState.SerializeChoice(name);
 
             var drafts = new List<(string File, string Content)>
             {
@@ -310,7 +312,7 @@ public class ThemeDesignService(
             };
             if (choice != null)
             {
-                drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(choice)));
+                drafts.Add((ThemeDesignFiles.ChoiceFile, choice));
             }
 
             await WriteDraftsAsync(storeId, storage, drafts, lockToken, cancellationToken);
@@ -652,9 +654,14 @@ public class ThemeDesignService(
         var drafts = new List<(string File, string Content)> { (ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(deleted: true)) };
 
         // shown as the only one, it is chosen, so the store shows its base and not another design that becomes the only one
-        if (designs.Choice == null && designs.Shown == design)
+        if (designs.IsNothingChosen && designs.Shown == design)
         {
             drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(design.Name)));
+        }
+        // one of two, none shown, it leaves an only one, which the store would show unasked
+        else if (designs.IsNothingChosen && designs.Shown == null && designs.Active.Count(x => x != design) == 1)
+        {
+            drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeDefaultChoice()));
         }
 
         return WriteDraftsAsync(storeId, storage, drafts, cancellationToken, requestToken);
@@ -736,10 +743,9 @@ public class ThemeDesignService(
             var copyTitle = title ?? GetCopyTitle(source);
             var name = ThemeDesignFiles.GetFreeName(copyTitle, designs.Designs.Select(x => x.Name).ToHashSet(StringComparer.Ordinal));
             var files = ThemeDesignFiles.RenameDesign(source.Files, source.Name, name);
-            var kept = GetKeptChoice(designs);
             if (dryRun)
             {
-                return ToNewSources(designs, name, copyTitle, source.Base, files, kept);
+                return ToNewSources(designs, name, copyTitle, source.Base, files, null);
             }
 
             var drafts = new List<(string File, string Content)>
@@ -747,9 +753,9 @@ public class ThemeDesignService(
                 (ThemeDesignFiles.GetMetaFile(name), ThemeDesignState.SerializeMeta(copyTitle, source.Base, GetCreated())),
                 (ThemeDesignFiles.GetSourcesFile(name), ThemeDesignState.SerializeSources(files)),
             };
-            if (kept != null)
+            if (GetKeptChoice(designs) is { } kept)
             {
-                drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(kept)));
+                drafts.Add((ThemeDesignFiles.ChoiceFile, kept));
             }
 
             await WriteDraftsAsync(storeId, storage, drafts, lockToken, cancellationToken);
@@ -808,28 +814,43 @@ public class ThemeDesignService(
     }
 
     /// <summary>
-    /// The design to choose with a new one saved by its sources: the new one when the theme had none to show of its own, the one it showed as the
-    /// only one so the new one does not take its place; null to leave the choice.
+    /// The design to choose with a new one saved by its sources: the one the store showed as the only one, so the new one does not take its place;
+    /// null to leave the choice. What was chosen stays; with nothing chosen, the theme's first design is shown as the only one.
     /// </summary>
-    protected virtual string GetChoiceForNewDesign(ThemeDesigns designs, string name)
+    protected virtual string GetChoiceForNewDesign(ThemeDesigns designs)
     {
-        if (designs.Active.Count == 0)
-        {
-            return ThemeDesignFiles.IsBuiltInName(designs.Choice) ? name : null;
-        }
+        ArgumentNullException.ThrowIfNull(designs);
 
-        return designs.Choice == null ? designs.Only?.Name : null;
+        return designs.IsNothingChosen ? designs.Only?.Name : null;
+    }
+
+    /// <summary>Whether the store is to show a new design once its sources are saved: as the only one with nothing chosen, or as the one chosen.</summary>
+    protected virtual bool IsNewDesignShown(ThemeDesigns designs, string name)
+    {
+        ArgumentNullException.ThrowIfNull(designs);
+
+        return designs.IsNothingChosen ? designs.Active.Count == 0 : string.Equals(designs.Choice, name, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// The choice that keeps the store showing what it shows once another design is added: the only design it shows with none chosen, which would
-    /// no longer be the only one; null when nothing is to be written. With no own design and none chosen, a new one becomes the one shown.
+    /// The content of <see cref="ThemeDesignFiles.ChoiceFile"/> that keeps the store showing what it shows once another design is added: with
+    /// nothing chosen, the theme's only design, or the storefront's default when it has none; null when nothing is to be written.
     /// </summary>
     protected virtual string GetKeptChoice(ThemeDesigns designs)
     {
         ArgumentNullException.ThrowIfNull(designs);
 
-        return designs.Choice == null ? designs.Shown?.Name : null;
+        if (!designs.IsNothingChosen)
+        {
+            return null;
+        }
+
+        if (designs.Shown is { } shown)
+        {
+            return ThemeDesignState.SerializeChoice(shown.Name);
+        }
+
+        return designs.Active.Count == 0 ? ThemeDesignState.SerializeDefaultChoice() : null;
     }
 
     /// <summary>A new design past the store's limit is refused: deleted ones count until the publication removes them.</summary>

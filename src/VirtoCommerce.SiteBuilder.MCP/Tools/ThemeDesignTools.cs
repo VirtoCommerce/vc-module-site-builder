@@ -141,7 +141,8 @@ public class ThemeDesignTools(
     [Authorize(Theme)]
     [Description("Save one own design of a store's theme as a draft: every file of its folder, which replaces the folder. delete_design deletes " +
         "the design instead: restore_theme_design brings it back until the theme is published (publish_theme), and nothing does after. A design the theme has not is made, with an " +
-        "empty base_hash, within the store's limit of designs; title names it or renames one, and title without files only renames it. Read it " +
+        "empty base_hash, within the store's limit of designs; the store shows it only when it is the theme's only own design and none was ever " +
+        "chosen: call choose_theme_design to show it otherwise. title names it or renames one, and title without files only renames it. Read it " +
         "first with get_theme_design and pass its sources_hash as base_hash; a save over sources changed since is refused. The files are checked " +
         "(paths, sizes, the theme name, the presets, the fonts of design.json and the shape of styles.json); the CSS is not built here: the storefront's preview in the " +
         "designer builds it, and the theme cannot be published before. Returns the changed files; call it with dryRun first to show them.")]
@@ -181,6 +182,11 @@ public class ThemeDesignTools(
             Theme = delete_design ? null : name ?? current.Theme,
             DryRun = dryRun,
         };
+        if (delete_design && await GetNothingToDeleteErrorAsync(store_id, name, current, cancellationToken) is { } nothingToDelete)
+        {
+            return dryRun ? WithErrors(change, [nothingToDelete]) : throw new McpException(nothingToDelete);
+        }
+
         var renamed = title != null && !string.Equals(title, current.Title, StringComparison.Ordinal);
         if (renamed)
         {
@@ -238,7 +244,7 @@ public class ThemeDesignTools(
     [Description("Make a new own design of a store's theme as a draft, named after its title: from the storefront's example of a built-in design " +
         "(base, as soft or classic) with the theme's colors and styles, as the store shows it, which becomes the design the store is to show, or as a copy of another own design (copy_of), which leaves " +
         "the choice as it is. The theme keeps as many designs as the store's limit, deleted ones counted until the next publication. The new " +
-        "design has no CSS until the designer's preview builds it. Returns it as get_theme_design does; change it with edit_theme_design. Call it with " +
+        "design has no CSS until the designer's preview builds it. Returns its theme name and sources_hash, which edit_theme_design takes to change it. Call it with " +
         "dryRun first to show the design it makes.")]
     public async Task<ThemeDesignChange> CreateThemeDesign(
         RequestContext<CallToolRequestParams> context,
@@ -535,6 +541,26 @@ public class ThemeDesignTools(
         {
             return [ex.Message];
         }
+    }
+
+    // a design whose files do not read has no sources here, yet it is listed and can be deleted
+    private async Task<string> GetNothingToDeleteErrorAsync(string storeId, string name, ThemeDesignSources current, CancellationToken cancellationToken)
+    {
+        if (current.Theme != null)
+        {
+            return null;
+        }
+
+        if (name == null)
+        {
+            return $"The theme of store '{storeId}' has no design of its own to delete, or several: name the one to delete in theme; list_theme_designs lists them.";
+        }
+
+        var list = await themeDesignService.ListAsync(storeId, cancellationToken);
+
+        return list.Designs.Any(x => string.Equals(x.Name, name, StringComparison.Ordinal))
+            ? null
+            : $"The theme of store '{storeId}' has no design \"{name}\", so nothing was deleted; list_theme_designs lists its designs.";
     }
 
     // a dry run answers what the call would refuse as its errors, as edit_theme_design does, and no next step

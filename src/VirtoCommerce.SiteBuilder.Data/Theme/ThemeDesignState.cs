@@ -16,6 +16,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 public sealed class ThemeDesignState
 {
     private const string NameKey = "name";
+    private const string DefaultKey = "default";
     private const string TitleKey = "title";
     private const string BaseKey = "base";
     private const string CreatedKey = "created";
@@ -203,16 +204,28 @@ public sealed class ThemeDesignState
     /// <summary>The content of <see cref="ThemeDesignFiles.ChoiceFile"/>.</summary>
     public static string SerializeChoice(string name) => new JObject { [NameKey] = name }.ToString(Formatting.None);
 
-    /// <summary>The name in the content of <see cref="ThemeDesignFiles.ChoiceFile"/>; null for none or one that is not a design's name.</summary>
-    public static string ReadChoice(string content, out bool damaged)
+    /// <summary>The content of <see cref="ThemeDesignFiles.ChoiceFile"/> that chooses the storefront's default, which has no name.</summary>
+    public static string SerializeDefaultChoice() => new JObject { [DefaultKey] = true }.ToString(Formatting.None);
+
+    /// <summary>The name in the content of <see cref="ThemeDesignFiles.ChoiceFile"/>; null for none, the storefront's default or one that is not a design's name.</summary>
+    /// <param name="isDefault">True when the content chooses the storefront's default.</param>
+    public static string ReadChoice(string content, out bool isDefault, out bool damaged)
     {
+        isDefault = false;
         damaged = false;
         if (content == null || ThemeTemplateDeletion.IsTombstone(content))
         {
             return null;
         }
 
-        var name = ParseObject(content) is { } choice ? ThemeJson.GetString(choice, NameKey) : null;
+        var choice = ParseObject(content);
+        if (choice is { Count: 1 } && choice[DefaultKey] is JValue { Value: true })
+        {
+            isDefault = true;
+            return null;
+        }
+
+        var name = choice == null ? null : ThemeJson.GetString(choice, NameKey);
         if (!ThemeDesignFiles.IsBuiltInName(name) && !ThemeDesignFiles.IsName(name))
         {
             damaged = true;

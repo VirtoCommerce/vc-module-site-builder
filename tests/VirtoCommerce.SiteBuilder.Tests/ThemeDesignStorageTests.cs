@@ -561,6 +561,77 @@ public sealed class ThemeDesignStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task PublishAsync_ChosenDesignWithoutABaseDeleted_NeverShowsTheOnlyOneLeft()
+    {
+        await PutLiveDesignAsync();
+        var catalog = await SaveCatalogAsync();
+        var service = CreateService();
+        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
+        await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = Name }, Ct);
+        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
+
+        // the copy is not built, which would refuse its publication were it shown
+        await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
+        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Next", KeepChoice = true }, Ct);
+        await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
+
+        Assert.Equal("""{"default":true}""", _storage.Files[Theme("design/choice.json")]);
+        var list = await service.ListAsync(StoreId, Ct);
+        Assert.Equal((null, null), (list.Choice.Draft, list.Choice.Live));
+        Assert.Null(JObject.Parse((await CreateSnapshotService().GetPublishedAsync(StoreId, "en-US", Ct)).Content)["design"]?.Value<string>("name"));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_OneOfTwoWithNothingChosen_LeavesTheOtherNotShown()
+    {
+        await PutLiveDesignAsync();
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
+        _storage.Files.Remove(Theme("design/choice.json-draft"));
+        Assert.Null((await service.ListAsync(StoreId, Ct)).Choice.Draft);
+
+        await service.DeleteAsync(StoreId, copy.Theme, copy.SourcesHash, Ct);
+
+        Assert.Null((await service.ListAsync(StoreId, Ct)).Choice.Draft);
+    }
+
+    [Fact]
+    public async Task CreateAsync_KeepChoiceOfTheFirstDesign_LeavesTheStorefrontsDefault()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var request = new ThemeDesignCreateRequest { Base = "soft", Title = "Acme", KeepChoice = true, DryRun = true };
+
+        Assert.Null((await service.CreateAsync(StoreId, request, Ct)).Choice);
+        request.DryRun = false;
+
+        Assert.Null((await service.CreateAsync(StoreId, request, Ct)).Choice);
+        Assert.Null((await service.ListAsync(StoreId, Ct)).Choice.Draft);
+    }
+
+    [Theory]
+    [InlineData(null, Name)]
+    [InlineData("""{"name":"soft"}""", "soft")]
+    [InlineData("""{"default":true}""", null)]
+    public async Task SaveSourcesAsync_NewDesign_LeavesWhatWasChosen(string choice, string expected)
+    {
+        if (choice != null)
+        {
+            _storage.Files[Theme("design/choice.json")] = choice;
+        }
+
+        var service = CreateService();
+        var request = SourcesRequest(string.Empty);
+        request.DryRun = true;
+        var preview = await service.SaveSourcesAsync(StoreId, request, Ct);
+        request.DryRun = false;
+        var saved = await service.SaveSourcesAsync(StoreId, request, Ct);
+
+        Assert.Equal((expected, expected), (preview.Choice, saved.Choice));
+    }
+
+    [Fact]
     public async Task RestoreAsync_DeletedDesign_ComesBackChosenAsItWas()
     {
         await PutLiveDesignAsync();

@@ -13,11 +13,23 @@ public sealed class ThemeDesigns
     {
     }
 
-    /// <summary>The design the store is to show, its draft over the live file: a built-in design, as "soft", or an own one; null for none.</summary>
+    /// <summary>
+    /// The design the store is to show, its draft over the live file: a built-in design, as "soft", or an own one; null for none or the
+    /// storefront's default, which <see cref="IsNothingChosen"/> tells apart.
+    /// </summary>
     public string Choice { get; private set; }
 
-    /// <summary>The design the store shows by the live file alone; null for none.</summary>
+    /// <summary>The design the store shows by the live file alone; null for none or the storefront's default.</summary>
     public string LiveChoice { get; private set; }
+
+    /// <summary>
+    /// Nobody chose a design, so the store shows the theme's only own one; false when the storefront's default is chosen, which stays shown
+    /// whatever own designs there are.
+    /// </summary>
+    public bool IsNothingChosen { get; private set; }
+
+    /// <summary><see cref="IsNothingChosen"/> by the live file alone.</summary>
+    public bool IsNothingChosenLive { get; private set; }
 
     /// <summary>The theme's own designs, deleted ones too, the oldest first.</summary>
     public IList<ThemeDesignState> Designs { get; } = new List<ThemeDesignState>();
@@ -39,7 +51,7 @@ public sealed class ThemeDesigns
     {
         get
         {
-            if (Choice == null)
+            if (IsNothingChosen)
             {
                 // none chosen shows the theme's own design when it has one only
                 return Only;
@@ -83,7 +95,7 @@ public sealed class ThemeDesigns
             }
 
             var live = Designs.Where(x => x.IsLive).ToList();
-            if (LiveChoice == null)
+            if (IsNothingChosenLive)
             {
                 return live.Count == 1 ? live[0].Name : null;
             }
@@ -173,8 +185,10 @@ public sealed class ThemeDesigns
             Drafts[ThemeDesignFiles.ChoiceFile] = draft;
         }
 
-        Choice = ThemeDesignState.ReadChoice(draft ?? live, out var damaged);
-        LiveChoice = ThemeDesignState.ReadChoice(live, out _);
+        Choice = ThemeDesignState.ReadChoice(draft ?? live, out var isDefault, out var damaged);
+        IsNothingChosen = Choice == null && !isDefault;
+        LiveChoice = ThemeDesignState.ReadChoice(live, out var isLiveDefault, out _);
+        IsNothingChosenLive = LiveChoice == null && !isLiveDefault;
         if (damaged)
         {
             DamagedFiles.Add(ThemeDesignFiles.ChoiceFile);

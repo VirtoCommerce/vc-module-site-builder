@@ -705,7 +705,12 @@ at most 50, then `and N more`; the rule is one of these:
 
 Without the file a theme with exactly one own design shows it, and any other theme the storefront's default (no
 `design`). Naming an own design that is deleted, the store shows the design's base, or the default when the base is
-not a built-in design; a publication then writes that base as the choice, or removes the file.
+not a built-in design; a publication then writes that base as the choice, or the default as `{ "default": true }`.
+
+`{ "default": true }` chooses the storefront's default, whatever own designs the theme has, and the services answer it as
+a `null` choice. It is written where a design nobody chose would otherwise go live as the only one: by that publication,
+by a design created with `keepChoice: true` when nothing was chosen and the theme had no design, and by the deletion of
+one of two designs when nothing was chosen.
 
 - `PUT theme/design/choice` writes the choice; a built-in name the catalog does not offer, or an own name that is not
   one of the theme's designs or is deleted, is refused with 400.
@@ -715,8 +720,10 @@ not a built-in design; a publication then writes that base as the choice, or rem
   opens it without choosing it), and has no CSS until the designer's preview builds it. With `copyOf` instead of `base`
   it copies that own design under a new name, renamed the same way; the title defaults to the copied one's with
   " (copy)", the choice stays, and the copy has no CSS until it is built. A kept choice that was the only design shown
-  with none chosen is written, so the store goes on showing it; with no own design and none chosen, the new one is
-  the only design and the store shows it.
+  with none chosen is written, so the store goes on showing it; with no own design and none chosen, the storefront's
+  default is written.
+- `PUT theme/sources` of a design the theme has not leaves what was chosen as it is; the new design is shown only when
+  nothing was chosen and it is the theme's only one. `PUT theme/design/choice` chooses it.
   Each creation counts against the store's `SiteBuilder.Store.DesignLimit` (50 by default), deleted designs included
   until a publication removes them.
 - `PATCH theme/design` changes a design's title in the draft of its `meta.json`; its name stays, as its CSS is scoped

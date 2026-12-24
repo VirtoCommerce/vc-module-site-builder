@@ -716,12 +716,13 @@ public class ThemePublisher(
             }
         }
 
-        // a deleted design chosen leaves the choice to the design it shows meanwhile: its base, or the storefront's default
+        // a deleted design chosen leaves the choice to the design it shows meanwhile: its base, or the storefront's default, which is written
+        // too, as with nothing chosen the theme's only design left would go live unasked
         if (designs.Find(designs.Choice) is { IsActive: false })
         {
             source.Drafts[ThemeDesignFiles.ChoiceFile] = designs.ShownBuiltIn is { } shown
                 ? ThemeDesignState.SerializeChoice(shown)
-                : ThemeTemplateDeletion.Tombstone;
+                : ThemeDesignState.SerializeDefaultChoice();
         }
 
         // a built-in design shown leaves the own ones out of the snapshot: they are neither shown nor checked, though their drafts go live
@@ -751,7 +752,7 @@ public class ThemePublisher(
     protected virtual void LeaveOutDamagedDesign(ThemeSource source, ThemeDesigns designs, ThemeDesignState design, IList<string> damaged)
     {
         // with none chosen the store shows the theme's only design
-        var shown = designs.Choice == null
+        var shown = designs.IsNothingChosen
             ? designs.Designs.Count(x => !x.IsDeleted) == 1
             : string.Equals(designs.Choice, design.Name, StringComparison.Ordinal);
         if (shown)

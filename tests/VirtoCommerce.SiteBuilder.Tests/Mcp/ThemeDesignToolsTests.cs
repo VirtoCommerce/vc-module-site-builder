@@ -102,6 +102,19 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         Assert.Equal(Sources, restored.Files);
     }
 
+    [Fact]
+    public async Task EditThemeDesign_DeleteOfAMissingDesign_SaysThereIsNone()
+    {
+        await SaveDesignAsync();
+
+        var result = await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, theme = "sb-none", base_hash = "", delete_design = true });
+        var change = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, theme = "sb-none", base_hash = "", delete_design = true, dryRun = true }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Contains("has no design \"sb-none\"", result.Error, StringComparison.Ordinal);
+        Assert.Contains("has no design \"sb-none\"", Assert.Single(change.Errors), StringComparison.Ordinal);
+    }
+
     private async Task<string> SaveDesignAsync()
     {
         await _context.SeedThemeAsync(StoreA);
