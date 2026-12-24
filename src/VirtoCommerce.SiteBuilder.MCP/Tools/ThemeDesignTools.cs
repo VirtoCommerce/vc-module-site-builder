@@ -130,7 +130,7 @@ public class ThemeDesignTools(
             Tokens = ReadCatalogPart(storefront, "tokens"),
             Example = hasDesign ? null : ReadExample(storefront),
         };
-        view.RebuildNeeded = hasDesign && !sources.Stale && frontendVersion != null && !string.Equals(view.BuiltWith, frontendVersion, StringComparison.Ordinal);
+        view.RebuildNeeded = hasDesign && !sources.Stale && IsBuiltWithOther(view.BuiltWith, frontendVersion);
         view.NextStep = GetNextStep(view, storefront != null);
 
         return view;
@@ -173,7 +173,7 @@ public class ThemeDesignTools(
 
         await EnsureCanEditAsync(context.User, store_id);
 
-        var name = GetTheme(theme) ?? GetThemeOfFiles(files);
+        var name = GetThemeToEdit(theme, files);
         var current = await themeDesignService.GetSourcesAsync(store_id, name, cancellationToken);
         var change = CreateEditChange(store_id, name ?? current.Theme, delete_design, dryRun);
         if (delete_design && await GetNothingToDeleteErrorAsync(store_id, name, current, cancellationToken) is { } nothingToDelete)
@@ -477,8 +477,8 @@ public class ThemeDesignTools(
         return change;
     }
 
-    private static string GetThemeOfFiles(Dictionary<string, string> files) =>
-        files is { Count: > 0 } ? ThemeDesignFiles.GetName(files.Keys) : null;
+    private static string GetThemeToEdit(string theme, Dictionary<string, string> files) =>
+        GetTheme(theme) ?? (files is { Count: > 0 } ? ThemeDesignFiles.GetName(files.Keys) : null);
 
     private static ThemeDesignChange CreateEditChange(string storeId, string theme, bool isDeletion, bool dryRun) =>
         new()
@@ -607,6 +607,9 @@ public class ThemeDesignTools(
             ? string.Equals(baseHash, current.SourcesHash ?? string.Empty, StringComparison.Ordinal)
             : ThemeDesignFiles.CanReplaceSources(baseHash, current.SourcesHash, files);
 
+    private static bool IsBuiltWithOther(string builtWith, string frontendVersion) =>
+        frontendVersion != null && !string.Equals(builtWith, frontendVersion, StringComparison.Ordinal);
+
     private static string GetTheme(string theme) => string.IsNullOrWhiteSpace(theme) ? null : theme.Trim();
 
     private async Task<ThemeDesignChange> DescribeDryRunAsync(ThemeDesignChange change, ThemeDesignSources current, string name,
@@ -722,16 +725,11 @@ public class ThemeDesignTools(
         return result.Count > 0 ? result : null;
     }
 
-    // the example of soft, which the storefront's older versions name the example, else of the first built-in design it has one for
     [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
         Justification = "null leaves the field out of the answer: the storefront has no example.")]
     private static Dictionary<string, string> ReadExample(JsonObject storefront)
     {
-        var examples = storefront?[ThemeDesignFiles.CatalogExamplesKey] as JsonObject;
-        var example = examples?["soft"] as JsonObject
-            ?? storefront?[ThemeDesignFiles.CatalogExampleKey] as JsonObject
-            ?? examples?.Select(x => x.Value).OfType<JsonObject>().FirstOrDefault();
-        if (example == null)
+        if (FindExample(storefront) is not { } example)
         {
             return null;
         }
@@ -746,6 +744,16 @@ public class ThemeDesignTools(
         }
 
         return files;
+    }
+
+    // the example of soft, which the storefront's older versions name the example, else of the first built-in design it has one for
+    private static JsonObject FindExample(JsonObject storefront)
+    {
+        var examples = storefront?[ThemeDesignFiles.CatalogExamplesKey] as JsonObject;
+
+        return examples?["soft"] as JsonObject
+            ?? storefront?[ThemeDesignFiles.CatalogExampleKey] as JsonObject
+            ?? examples?.Select(x => x.Value).OfType<JsonObject>().FirstOrDefault();
     }
 
     private static string GetString(JsonNode node) =>

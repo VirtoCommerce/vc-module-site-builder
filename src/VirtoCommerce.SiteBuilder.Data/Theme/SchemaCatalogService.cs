@@ -87,6 +87,9 @@ public class SchemaCatalogService(IThemeStorageFactory themeStorageFactory) : IS
 
     protected virtual bool IsValidHash(string hash) => SiteBuilderContentPaths.IsCatalogHash(hash);
 
+    private static bool IsMalformedMap(JToken schemas) =>
+        schemas is { Type: not JTokenType.Null } && (schemas is not JObject map || map.Properties().Any(x => x.Value is not JObject));
+
     protected virtual JObject ParseCatalog(string catalogJson)
     {
         JObject catalog;
@@ -99,8 +102,7 @@ public class SchemaCatalogService(IThemeStorageFactory themeStorageFactory) : IS
             throw new ArgumentException("The catalog is not a JSON object.", nameof(catalogJson));
         }
 
-        var malformed = SchemaKinds.FirstOrDefault(kind =>
-            catalog[kind] is { Type: not JTokenType.Null } schemas && (schemas is not JObject map || map.Properties().Any(x => x.Value is not JObject)));
+        var malformed = SchemaKinds.FirstOrDefault(kind => IsMalformedMap(catalog[kind]));
         if (malformed != null)
         {
             throw new ArgumentException($"The catalog's \"{malformed}\" must name a schema object for each key.", nameof(catalogJson));

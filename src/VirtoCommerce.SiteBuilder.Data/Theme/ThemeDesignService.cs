@@ -163,9 +163,7 @@ public class ThemeDesignService(
 
         if (design is not { HasDesign: true })
         {
-            var choice = GetChoiceForNewDesign(designs) is { } kept ? ThemeDesignState.SerializeChoice(kept) : null;
-
-            return GetNewDesignDrafts(name, ThemeDesignState.SerializeMeta(title ?? design?.Title, design?.Base, design?.Created ?? GetCreated()), files, choice);
+            return GetFirstSourcesDrafts(designs, design, name, files, title);
         }
 
         (string File, string Content) sources = (ThemeDesignFiles.GetSourcesFile(name), ThemeDesignState.SerializeSources(files));
@@ -173,6 +171,18 @@ public class ThemeDesignService(
         return title == null || string.Equals(title, design.Title, StringComparison.Ordinal)
             ? [sources]
             : [(ThemeDesignFiles.GetMetaFile(name), design.SerializeMeta(title: title)), sources];
+    }
+
+    /// <summary>The drafts of the first sources under a name, with what the store has of the design and the choice the new design keeps.</summary>
+    /// <param name="design">Null for a new design.</param>
+    /// <param name="title">Null leaves the title.</param>
+    protected virtual IList<(string File, string Content)> GetFirstSourcesDrafts(ThemeDesigns designs, ThemeDesignState design, string name,
+        IDictionary<string, string> files, string title)
+    {
+        var choice = GetChoiceForNewDesign(designs) is { } kept ? ThemeDesignState.SerializeChoice(kept) : null;
+        var meta = ThemeDesignState.SerializeMeta(title ?? design?.Title, design?.Base, design?.Created ?? GetCreated());
+
+        return GetNewDesignDrafts(name, meta, files, choice);
     }
 
     /// <summary>The drafts that make a design: what the owner calls it, its sources, and the choice when it changes.</summary>
@@ -333,10 +343,14 @@ public class ThemeDesignService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return string.IsNullOrWhiteSpace(request.CopyOf)
-            ? CreateFromBuiltInAsync(storeId, request, cancellationToken)
-            : CopyAsync(storeId, request.CopyOf.Trim(), string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(), request.DryRun,
-                cancellationToken);
+        if (string.IsNullOrWhiteSpace(request.CopyOf))
+        {
+            return CreateFromBuiltInAsync(storeId, request, cancellationToken);
+        }
+
+        var title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
+
+        return CopyAsync(storeId, request.CopyOf.Trim(), title, request.DryRun, cancellationToken);
     }
 
     /// <summary>
