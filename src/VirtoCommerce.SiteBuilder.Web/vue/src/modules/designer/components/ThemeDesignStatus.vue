@@ -1,9 +1,8 @@
 <template>
-  <div
-    class="pd-design"
-    role="status"
-  >
-    <VcHint :class="{ 'pd-design__error': status === 'failed' || status === 'unread' }">{{ message }}</VcHint>
+  <div class="pd-design">
+    <div role="status">
+      <VcHint :class="{ 'pd-design__error': status === 'failed' || status === 'unread' }">{{ message }}</VcHint>
+    </div>
     <p
       v-if="design.error.value"
       class="pd-design__error"

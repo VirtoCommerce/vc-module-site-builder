@@ -95,6 +95,8 @@ public class ThemePublisher(
             throw new ThemeValidationException([.. errors]);
         }
 
+        await CheckFileExtensionsAsync(source);
+
         if (!HasPaletteDraft(source))
         {
             foreach (var error in ValidatePalette(source, catalog))

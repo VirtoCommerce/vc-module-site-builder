@@ -12,6 +12,8 @@ it("says that the design couldn't be loaded, and reads it again on a click", asy
   await design.load("store-1");
   const wrapper = mount(ThemeDesignStatus, { props: { design, connected: true } });
   expect(wrapper.text()).toContain("The design couldn't be loaded.");
+  // a live region with the button in it would read the button with every change
+  expect(wrapper.get('[role="status"]').text()).toBe("The design couldn't be loaded.");
 
   platform.on("GET", SOURCES, { theme: "sb-acme", files: { "designs/sb-acme/index.scss": "a{}" }, sourcesHash: "h1", stale: false });
   await wrapper.get("button").trigger("click");

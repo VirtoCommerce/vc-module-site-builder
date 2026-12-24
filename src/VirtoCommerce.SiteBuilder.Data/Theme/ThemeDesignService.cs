@@ -54,7 +54,8 @@ public class ThemeDesignService(
                 "The save names no version of the sources it replaces: read them and send their sourcesHash as baseHash, or an empty text when the theme has no design.");
         }
 
-        var files = request.Files ?? new Dictionary<string, string>();
+        // no files delete the design, so a body that leaves them out is not taken for that
+        var files = request.Files ?? throw new ThemeValidationException(["files: missing; send every file of the design, or {} to delete it."]);
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         // the publication takes the same lock: the sources it checks are those it puts live
