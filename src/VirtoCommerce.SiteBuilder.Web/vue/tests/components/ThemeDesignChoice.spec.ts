@@ -53,10 +53,19 @@ describe("renaming a design", () => {
     expect([input.element.value, input.element.selectionStart, input.element.selectionEnd]).toEqual(["Acme", 0, 4]);
   });
 
+  it("names its icon buttons", async () => {
+    const { wrapper } = await mountChoice();
+
+    expect(wrapper.findAll(".pd-design-choice__rename button").map((x) => [x.text(), x.attributes("aria-label")])).toEqual([
+      ["", "Save name"],
+      ["", "Cancel"],
+    ]);
+  });
+
   it("gives the focus back to the menu's button on Cancel", async () => {
     const { wrapper } = await mountChoice();
 
-    await wrapper.findAll(".pd-design-choice__rename button")[1].trigger("click");
+    await wrapper.find("[data-design-rename-cancel]").trigger("click");
     await flushPromises();
 
     expect(document.activeElement).toBe(more(wrapper).element);

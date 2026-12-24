@@ -184,21 +184,24 @@
             />
             <div class="pd-design-choice__actions">
               <VcButton
-                size="sm"
+                size="icon-sm"
+                icon="lucide-check"
+                :title="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.SAVE_NAME')"
+                :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.SAVE_NAME')"
                 :disabled="!canRename"
                 :loading="design.acting.value"
                 data-design-rename-save
                 @click="rename(card.name)"
-              >
-                {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.SAVE_NAME") }}
-              </VcButton>
+              />
               <VcButton
-                size="sm"
+                size="icon-sm"
                 variant="secondary"
+                icon="lucide-x"
+                :title="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.CANCEL')"
+                :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.CANCEL')"
+                data-design-rename-cancel
                 @click="closeRename(card.name)"
-              >
-                {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CANCEL") }}
-              </VcButton>
+              />
             </div>
           </div>
         </li>
