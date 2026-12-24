@@ -8,7 +8,7 @@ import {
   templateStatus,
   themeErrors,
   themePublishButton,
-  themePublishLines,
+  themePublishChanges,
   type ThemeStatus,
 } from "../src/modules/designer/themePublication";
 
@@ -103,28 +103,29 @@ test("themeErrors lists what a refused theme save or publication names", () => {
   assert.deepEqual(themeErrors(500, body), []);
 });
 
-test("themePublishLines names each own design changed, and the deleted ones once", () => {
-  const own = (name: string) => ({ "sb-acme": "Acme", "sb-spring": "Spring" })[name];
+test("themePublishChanges names each own design changed or deleted once, apart from the theme's parts", () => {
+  const designs: Record<string, { label: string; deleted: boolean }> = {
+    "sb-acme": { label: "Acme", deleted: false },
+    "sb-spring": { label: "Spring", deleted: false },
+    "sb-gone": { label: "Gone", deleted: true },
+  };
   const drafts = [
     "design/choice.json",
     "design/sb-acme/sources.json",
     "design/sb-acme/build.json",
     "design/sb-spring/meta.json",
     "design/sb-gone/meta.json",
-    "design/sb-old/meta.json",
+    "design/sb-gone/sources.json",
+    "design/sb-unread/meta.json",
     "config/palette.json",
+    "templates/product.json",
   ];
 
-  const lines = themePublishLines(status(drafts), { shown: "Acme", own });
+  const changes = themePublishChanges(status(drafts), { shown: "Acme", own: (name) => designs[name] });
 
-  assert.deepEqual(
-    lines.filter((x) => /PUBLISH_CONFIRM\.(?:OWN_)?DESIGN/.test(x.key)),
-    [
-      { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN", params: { name: "Acme" } },
-      { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN", params: { name: "Acme" } },
-      { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN", params: { name: "Spring" } },
-      { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN_DELETED" },
-    ],
-  );
-  assert.equal(lines.some((x) => x.key.endsWith(".OTHER")), false);
+  assert.deepEqual(changes.design, { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN", params: { name: "Acme" } });
+  assert.deepEqual(changes.changed, ["Acme", "Spring", "sb-unread"]);
+  assert.deepEqual(changes.deleted, ["Gone"]);
+  assert.equal(changes.parts.length, 2);
+  assert.deepEqual(changes.parts[1], { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.TEMPLATES", params: { count: 1 } });
 });

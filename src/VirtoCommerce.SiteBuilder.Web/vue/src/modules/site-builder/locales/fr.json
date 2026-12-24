@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Aperçu en tant que client : l'aperçu n'accepte aucun clic, même avec l'inspecteur désactivé."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "Publier le thème de la boutique ? Il s'applique à toutes les pages de la boutique : {parts}.",
+        "QUESTION": "Publier le thème de la boutique ? Il s'applique à toutes les pages de la boutique.",
         "SITE_SHOWS": "Le site affichera : {name}.",
         "SITE_SHOWS_DEFAULT": "Le site affichera le design par défaut de la vitrine.",
-        "DESIGN": "Design : {name}",
-        "DESIGN_DEFAULT": "Design : celui par défaut de la boutique",
-        "OWN_DESIGN": "Modifications du design « {name} »",
-        "OWN_DESIGN_DELETED": "Design personnalisé supprimé",
+        "DESIGN": "Design : {name}.",
+        "DESIGN_DEFAULT": "Design : celui par défaut de la boutique.",
+        "DESIGNS_CHANGED": "Designs modifiés : {names}.",
+        "DESIGNS_DELETED": "Designs supprimés : {names}.",
+        "CHANGES": "Modifications du thème : {parts}.",
         "TEMPLATES": "Modèles : {count}",
         "OTHER": "Autres fichiers : {count}"
       }

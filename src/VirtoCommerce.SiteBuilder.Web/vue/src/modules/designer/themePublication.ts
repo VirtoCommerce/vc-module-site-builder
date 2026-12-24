@@ -66,10 +66,21 @@ export function themeErrors(status: number, body: string): string[] {
   }
 }
 
-/** A line of what a theme publication puts live: a translation key and its values. */
+/** A translation key and its values. */
 export interface ThemePublishLine {
   key: string;
   params?: Record<string, string | number>;
+}
+
+/** What a theme publication puts live. */
+export interface ThemePublishChanges {
+  /** The design the store comes to show, when the choice of it changes. */
+  design?: ThemePublishLine;
+  /** The own designs changed and deleted, as the owner calls them. */
+  changed: string[];
+  deleted: string[];
+  /** Each part of the look, and the templates and other files by their count. */
+  parts: ThemePublishLine[];
 }
 
 const DESIGN_CHOICE_FILE = "design/choice.json";
@@ -77,41 +88,39 @@ const DESIGN_CHOICE_FILE = "design/choice.json";
 const DESIGN_FILE = /^design\/(sb-[a-z0-9]+(?:-[a-z0-9]+)*)\/(?:meta|sources|build)\.json$/;
 
 /**
- * What the theme's drafts put live, for the confirmation of a publication: the design the store shows, each own design changed, each part of
- * the look, and the templates and other files by their count.
- * @param design The design the drafts show, by the name the designer gives it, none: the storefront's default; and how it names an own
- * design, none for one deleted.
+ * What the theme's drafts put live, for the confirmation of a publication.
+ * @param design The design the drafts show, by the name the designer gives it, none: the storefront's default; and the own designs as read,
+ * deleted ones too: one not among them goes by its folder's name.
  */
-export function themePublishLines(
+export function themePublishChanges(
   status: ThemeStatus | undefined,
-  design: { shown?: string; own?: (name: string) => string | undefined },
-): ThemePublishLine[] {
+  design: { shown?: string; own?: (name: string) => { label: string; deleted: boolean } | undefined },
+): ThemePublishChanges {
   const drafts = new Set(status?.drafts ?? []);
-  const lines: ThemePublishLine[] = [];
+  const changes: ThemePublishChanges = { changed: [], deleted: [], parts: [] };
   if (drafts.delete(DESIGN_CHOICE_FILE)) {
-    lines.push(design.shown ? { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN", params: { name: design.shown } } : { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN_DEFAULT" });
+    changes.design = design.shown
+      ? { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN", params: { name: design.shown } }
+      : { key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGN_DEFAULT" };
   }
-  const changed = new Set<string>();
+  const names = new Set<string>();
   for (const file of [...drafts]) {
     const name = DESIGN_FILE.exec(file)?.[1];
     if (!name) continue;
     drafts.delete(file);
-    changed.add(name);
+    names.add(name);
   }
-  let deleted = false;
-  for (const name of changed) {
-    const label = design.own?.(name);
-    if (label) lines.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN", params: { name: label } });
-    else deleted = true;
+  for (const name of names) {
+    const own = design.own?.(name);
+    (own?.deleted ? changes.deleted : changes.changed).push(own?.label ?? name);
   }
-  if (deleted) lines.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OWN_DESIGN_DELETED" });
   for (const part of THEME_PARTS) {
     // the parts' paths are the theme's, as "<theme>/config/palette.json"; the drafts' are in it
-    if (drafts.delete(THEME_FILES[part]("").slice(1))) lines.push({ key: PART_LABELS[part] });
+    if (drafts.delete(THEME_FILES[part]("").slice(1))) changes.parts.push({ key: PART_LABELS[part] });
   }
   const templates = [...drafts].filter((x) => x.startsWith("templates/"));
   templates.forEach((x) => drafts.delete(x));
-  if (templates.length) lines.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.TEMPLATES", params: { count: templates.length } });
-  if (drafts.size) lines.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OTHER", params: { count: drafts.size } });
-  return lines;
+  if (templates.length) changes.parts.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.TEMPLATES", params: { count: templates.length } });
+  if (drafts.size) changes.parts.push({ key: "SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.OTHER", params: { count: drafts.size } });
+  return changes;
 }

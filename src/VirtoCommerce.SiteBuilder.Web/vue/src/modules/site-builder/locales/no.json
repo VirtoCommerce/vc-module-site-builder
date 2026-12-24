@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Forhåndsvisning som kunde: forhåndsvisningen tar ikke imot klikk, heller ikke med inspektøren slått av."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "Publisere butikkens tema? Det gjelder alle sider i butikken: {parts}.",
+        "QUESTION": "Publisere butikkens tema? Det gjelder alle sider i butikken.",
         "SITE_SHOWS": "Nettstedet viser: {name}.",
         "SITE_SHOWS_DEFAULT": "Nettstedet viser butikkfrontens standarddesign.",
-        "DESIGN": "Design: {name}",
-        "DESIGN_DEFAULT": "Design: butikkens standard",
-        "OWN_DESIGN": "Endringer i designet «{name}»",
-        "OWN_DESIGN_DELETED": "Eget design slettet",
+        "DESIGN": "Design: {name}.",
+        "DESIGN_DEFAULT": "Design: butikkens standard.",
+        "DESIGNS_CHANGED": "Endrede design: {names}.",
+        "DESIGNS_DELETED": "Slettede design: {names}.",
+        "CHANGES": "Endringer i temaet: {parts}.",
         "TEMPLATES": "Maler: {count}",
         "OTHER": "Andre filer: {count}"
       }

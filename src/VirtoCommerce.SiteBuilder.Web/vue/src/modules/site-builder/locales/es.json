@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Vista previa como cliente: la vista previa no acepta clics, ni siquiera con el inspector desactivado."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "¿Publicar el tema de la tienda? Se aplica en todas las páginas de la tienda: {parts}.",
+        "QUESTION": "¿Publicar el tema de la tienda? Se aplica en todas las páginas de la tienda.",
         "SITE_SHOWS": "El sitio mostrará: {name}.",
         "SITE_SHOWS_DEFAULT": "El sitio mostrará el diseño predeterminado de la tienda.",
-        "DESIGN": "Diseño: {name}",
-        "DESIGN_DEFAULT": "Diseño: el predeterminado de la tienda",
-        "OWN_DESIGN": "Cambios en el diseño «{name}»",
-        "OWN_DESIGN_DELETED": "Diseño propio eliminado",
+        "DESIGN": "Diseño: {name}.",
+        "DESIGN_DEFAULT": "Diseño: el predeterminado de la tienda.",
+        "DESIGNS_CHANGED": "Diseños modificados: {names}.",
+        "DESIGNS_DELETED": "Diseños eliminados: {names}.",
+        "CHANGES": "Cambios en el tema: {parts}.",
         "TEMPLATES": "Plantillas: {count}",
         "OTHER": "Otros archivos: {count}"
       }

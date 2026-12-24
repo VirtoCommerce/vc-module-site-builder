@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Anteprima come cliente: l'anteprima non accetta clic, nemmeno con l'ispettore disattivato."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "Pubblicare il tema del negozio? Si applica a ogni pagina del negozio: {parts}.",
+        "QUESTION": "Pubblicare il tema del negozio? Si applica a ogni pagina del negozio.",
         "SITE_SHOWS": "Il sito mostrerà: {name}.",
         "SITE_SHOWS_DEFAULT": "Il sito mostrerà il design predefinito dello storefront.",
-        "DESIGN": "Design: {name}",
-        "DESIGN_DEFAULT": "Design: quello predefinito del negozio",
-        "OWN_DESIGN": "Modifiche al design \"{name}\"",
-        "OWN_DESIGN_DELETED": "Design personalizzato eliminato",
+        "DESIGN": "Design: {name}.",
+        "DESIGN_DEFAULT": "Design: quello predefinito del negozio.",
+        "DESIGNS_CHANGED": "Design modificati: {names}.",
+        "DESIGNS_DELETED": "Design eliminati: {names}.",
+        "CHANGES": "Modifiche al tema: {parts}.",
         "TEMPLATES": "Modelli: {count}",
         "OTHER": "Altri file: {count}"
       }

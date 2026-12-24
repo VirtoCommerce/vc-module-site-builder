@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Förhandsgranskning som kund: förhandsgranskningen tar inte emot klick, inte ens med inspektören avstängd."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "Publicera butikens tema? Det gäller alla sidor i butiken: {parts}.",
+        "QUESTION": "Publicera butikens tema? Det gäller alla sidor i butiken.",
         "SITE_SHOWS": "Webbplatsen visar: {name}.",
         "SITE_SHOWS_DEFAULT": "Webbplatsen visar butikens standarddesign.",
-        "DESIGN": "Design: {name}",
-        "DESIGN_DEFAULT": "Design: butikens standard",
-        "OWN_DESIGN": "Ändringar i designen \"{name}\"",
-        "OWN_DESIGN_DELETED": "Egen design borttagen",
+        "DESIGN": "Design: {name}.",
+        "DESIGN_DEFAULT": "Design: butikens standard.",
+        "DESIGNS_CHANGED": "Ändrade designer: {names}.",
+        "DESIGNS_DELETED": "Borttagna designer: {names}.",
+        "CHANGES": "Ändringar i temat: {parts}.",
         "TEMPLATES": "Mallar: {count}",
         "OTHER": "Andra filer: {count}"
       }

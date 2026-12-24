@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Podgląd jako klient: podgląd nie przyjmuje kliknięć, nawet przy wyłączonym inspektorze."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "Opublikować motyw sklepu? Obowiązuje na każdej stronie sklepu: {parts}.",
+        "QUESTION": "Opublikować motyw sklepu? Obowiązuje na każdej stronie sklepu.",
         "SITE_SHOWS": "Witryna pokaże: {name}.",
         "SITE_SHOWS_DEFAULT": "Witryna pokaże domyślny projekt sklepu.",
-        "DESIGN": "Projekt: {name}",
-        "DESIGN_DEFAULT": "Projekt: domyślny sklepu",
-        "OWN_DESIGN": "Zmiany w projekcie „{name}”",
-        "OWN_DESIGN_DELETED": "Usunięty własny projekt",
+        "DESIGN": "Projekt: {name}.",
+        "DESIGN_DEFAULT": "Projekt: domyślny sklepu.",
+        "DESIGNS_CHANGED": "Zmienione projekty: {names}.",
+        "DESIGNS_DELETED": "Usunięte projekty: {names}.",
+        "CHANGES": "Zmiany w motywie: {parts}.",
         "TEMPLATES": "Szablony: {count}",
         "OTHER": "Inne pliki: {count}"
       }

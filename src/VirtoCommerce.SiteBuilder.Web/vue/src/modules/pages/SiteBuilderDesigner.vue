@@ -774,7 +774,7 @@ import {
   type HistoryVersion,
   type ThemePart,
 } from "../designer/history";
-import { publishActions, themeErrors, themePublishButton, themePublishLines } from "../designer/themePublication";
+import { publishActions, themeErrors, themePublishButton, themePublishChanges, type ThemePublishLine } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "../designer/types";
 import { deletedTemplateKeys, draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted } from "../designer/templateDrafts";
@@ -1627,17 +1627,26 @@ function confirmThemePublication() {
   const choice = themeDesign.choice.value;
   const own = (name: string) => {
     const stored = themeDesign.list.value?.designs.find((x) => x.name === name);
-    return stored && !stored.deleted ? themeDesign.label(name) : undefined;
+    return stored && { label: themeDesign.label(name), deleted: stored.deleted };
   };
-  const lines = themePublishLines(designer.themeStatus.value, { shown: choice ? themeDesign.label(choice) : undefined, own });
-  const parts = lines.map((line) => t(line.key, line.params ?? {})).join("; ");
-  const question = t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.QUESTION", { parts });
+  const { design, changed, deleted, parts } = themePublishChanges(designer.themeStatus.value, { shown: choice ? themeDesign.label(choice) : undefined, own });
+  const line = ({ key, params }: ThemePublishLine) => t(key, params ?? {});
+  const sentences = [t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.QUESTION")];
   const designs = themeDesign.list.value && (themeDesign.designs.value.length || themeDesign.list.value.designs.length);
-  if (!designs || previewing.value) return showConfirmation(question);
-  const shows = choice
-    ? t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS", { name: themeDesign.label(choice) })
-    : t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS_DEFAULT");
-  return showConfirmation(`${question} ${shows}`);
+  // the design the site will show says a change of it as well
+  if (designs && !previewing.value) {
+    sentences.push(
+      choice
+        ? t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS", { name: themeDesign.label(choice) })
+        : t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS_DEFAULT"),
+    );
+  } else if (design) {
+    sentences.push(line(design));
+  }
+  if (changed.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_CHANGED", { names: changed.join(", ") }));
+  if (deleted.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_DELETED", { names: deleted.join(", ") }));
+  if (parts.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGES", { parts: parts.map(line).join(", ") }));
+  return showConfirmation(sentences.join(" "));
 }
 
 async function publishTheme() {

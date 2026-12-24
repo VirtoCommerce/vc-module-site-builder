@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Previewing as a customer: the preview takes no clicks, even with the inspector off."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "Publish the store theme? It goes live on every page of the store: {parts}.",
+        "QUESTION": "Publish the store theme? It goes live on every page of the store.",
         "SITE_SHOWS": "The site will show: {name}.",
         "SITE_SHOWS_DEFAULT": "The site will show the storefront's default design.",
-        "DESIGN": "Design: {name}",
-        "DESIGN_DEFAULT": "Design: the storefront's default",
-        "OWN_DESIGN": "Changes to the design \"{name}\"",
-        "OWN_DESIGN_DELETED": "Own design deleted",
+        "DESIGN": "Design: {name}.",
+        "DESIGN_DEFAULT": "Design: the storefront's default.",
+        "DESIGNS_CHANGED": "Changed designs: {names}.",
+        "DESIGNS_DELETED": "Deleted designs: {names}.",
+        "CHANGES": "Theme changes: {parts}.",
         "TEMPLATES": "Templates: {count}",
         "OTHER": "Other files: {count}"
       }

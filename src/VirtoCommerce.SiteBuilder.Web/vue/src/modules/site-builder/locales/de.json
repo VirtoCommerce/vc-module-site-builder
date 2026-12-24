@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Vorschau als Kunde: Die Vorschau nimmt keine Klicks an, auch nicht bei ausgeschaltetem Inspektor."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "Das Shop-Theme veröffentlichen? Es gilt dann auf jeder Seite des Shops: {parts}.",
+        "QUESTION": "Das Shop-Theme veröffentlichen? Es gilt dann auf jeder Seite des Shops.",
         "SITE_SHOWS": "Die Website zeigt: {name}.",
         "SITE_SHOWS_DEFAULT": "Die Website zeigt das Standard-Design der Storefront.",
-        "DESIGN": "Design: {name}",
-        "DESIGN_DEFAULT": "Design: Standard der Storefront",
-        "OWN_DESIGN": "Änderungen am Design „{name}“",
-        "OWN_DESIGN_DELETED": "Eigenes Design gelöscht",
+        "DESIGN": "Design: {name}.",
+        "DESIGN_DEFAULT": "Design: Standard der Storefront.",
+        "DESIGNS_CHANGED": "Geänderte Designs: {names}.",
+        "DESIGNS_DELETED": "Gelöschte Designs: {names}.",
+        "CHANGES": "Änderungen am Theme: {parts}.",
         "TEMPLATES": "Vorlagen: {count}",
         "OTHER": "Weitere Dateien: {count}"
       }

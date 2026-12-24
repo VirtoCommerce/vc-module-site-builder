@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Visualizando como cliente: a visualização não aceita cliques, mesmo com o inspetor desligado."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "Publicar o tema da loja? Ele vale para todas as páginas da loja: {parts}.",
+        "QUESTION": "Publicar o tema da loja? Ele vale para todas as páginas da loja.",
         "SITE_SHOWS": "O site mostrará: {name}.",
         "SITE_SHOWS_DEFAULT": "O site mostrará o design padrão da loja.",
-        "DESIGN": "Design: {name}",
-        "DESIGN_DEFAULT": "Design: o padrão da loja",
-        "OWN_DESIGN": "Alterações no design \"{name}\"",
-        "OWN_DESIGN_DELETED": "Design próprio excluído",
+        "DESIGN": "Design: {name}.",
+        "DESIGN_DEFAULT": "Design: o padrão da loja.",
+        "DESIGNS_CHANGED": "Designs alterados: {names}.",
+        "DESIGNS_DELETED": "Designs excluídos: {names}.",
+        "CHANGES": "Alterações no tema: {parts}.",
         "TEMPLATES": "Modelos: {count}",
         "OTHER": "Outros arquivos: {count}"
       }

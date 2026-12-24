@@ -1682,3 +1682,45 @@ describe("the theme's custom section types", () => {
     expect(page.lastDraft()?.theme).not.toHaveProperty("customSections");
   });
 });
+
+describe("confirming a publication of the theme", () => {
+  const design = (name: string, title: string, deleted = false) => ({ name, title, base: "soft", sourcesHash: `${name}-hash`, status: "changed", deleted });
+
+  async function publish(drafts: string[]) {
+    popup.confirm = false;
+    fakePlatform()
+      .on("GET", `/api/stores/${STORE}`, { id: STORE, dynamicProperties: [{ name: "DefaultThemeName", values: [{ value: "default" }] }] })
+      .on("GET", GROUP, { id: "g1", storeId: STORE, name: "About", status: "Published" })
+      .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
+      .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
+      .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts })
+      .on("GET", "/api/site-builder/theme/designs", {
+        designs: [design("sb-aurora", "Aurora"), design("sb-walk", "Walk test"), design("sb-old", "Old one", true)],
+        choice: { draft: "sb-aurora", live: "soft" },
+        limit: 20,
+      })
+      .on("GET", "/api/site-builder/theme/sources", { theme: "sb-aurora", files: {}, sourcesHash: "sb-aurora-hash", stale: false })
+      .install();
+    blade.param.value = "g1";
+    const wrapper = shallowMount(SiteBuilderDesigner, { global: { plugins: [await routerAt("/")], stubs: { VcBlade: false } } });
+    await flushPromises();
+    await toolbarItem(wrapper, "publish-theme").clickHandler!();
+    return popup.showConfirmation.mock.lastCall;
+  }
+
+  it("names the design the site will show once, then the designs changed and deleted, and the theme's other changes", async () => {
+    const asked = await publish([
+      "design/choice.json",
+      "design/sb-aurora/sources.json",
+      "design/sb-walk/meta.json",
+      "design/sb-old/meta.json",
+      "config/palette.json",
+      "templates/product.json",
+    ]);
+
+    expect(asked).toEqual([
+      "Publish the store theme? It goes live on every page of the store. The site will show: Aurora. Changed designs: Aurora, Walk test. Deleted designs: Old one. Theme changes: Light colors, Templates: 1.",
+    ]);
+  });
+});

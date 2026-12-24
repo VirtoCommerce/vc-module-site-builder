@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "顧客としてプレビュー中: インスペクターがオフでもプレビューはクリックを受け付けません。"
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "ストアのテーマを公開しますか？ストアのすべてのページに反映されます：{parts}。",
+        "QUESTION": "ストアのテーマを公開しますか？ストアのすべてのページに反映されます。",
         "SITE_SHOWS": "サイトに表示されるデザイン：{name}。",
         "SITE_SHOWS_DEFAULT": "サイトにはストアフロントの既定のデザインが表示されます。",
-        "DESIGN": "デザイン：{name}",
-        "DESIGN_DEFAULT": "デザイン：ストアの既定",
-        "OWN_DESIGN": "デザイン「{name}」の変更",
-        "OWN_DESIGN_DELETED": "独自デザインの削除",
+        "DESIGN": "デザイン：{name}。",
+        "DESIGN_DEFAULT": "デザイン：ストアの既定。",
+        "DESIGNS_CHANGED": "変更されたデザイン：{names}。",
+        "DESIGNS_DELETED": "削除されたデザイン：{names}。",
+        "CHANGES": "テーマの変更：{parts}。",
         "TEMPLATES": "テンプレート：{count}",
         "OTHER": "その他のファイル：{count}"
       }

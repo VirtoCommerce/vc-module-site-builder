@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "תצוגה מקדימה בתור לקוח: התצוגה המקדימה אינה מקבלת לחיצות, גם כשהבודק כבוי."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "לפרסם את ערכת הנושא של החנות? היא תחול על כל דפי החנות: {parts}.",
+        "QUESTION": "לפרסם את ערכת הנושא של החנות? היא תחול על כל דפי החנות.",
         "SITE_SHOWS": "האתר יציג: {name}.",
         "SITE_SHOWS_DEFAULT": "האתר יציג את עיצוב ברירת המחדל של חזית החנות.",
-        "DESIGN": "עיצוב: {name}",
-        "DESIGN_DEFAULT": "עיצוב: ברירת המחדל של החנות",
-        "OWN_DESIGN": "שינויים בעיצוב \"{name}\"",
-        "OWN_DESIGN_DELETED": "העיצוב שלך נמחק",
+        "DESIGN": "עיצוב: {name}.",
+        "DESIGN_DEFAULT": "עיצוב: ברירת המחדל של החנות.",
+        "DESIGNS_CHANGED": "עיצובים ששונו: {names}.",
+        "DESIGNS_DELETED": "עיצובים שנמחקו: {names}.",
+        "CHANGES": "שינויים בערכת הנושא: {parts}.",
         "TEMPLATES": "תבניות: {count}",
         "OTHER": "קבצים אחרים: {count}"
       }

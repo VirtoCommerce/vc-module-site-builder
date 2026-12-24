@@ -821,13 +821,14 @@
         "CLICKS_BLOCKED": "Esikatselu asiakkaana: esikatselu ei ota vastaan napsautuksia, ei edes tarkastimen ollessa pois päältä."
       },
       "PUBLISH_CONFIRM": {
-        "QUESTION": "Julkaistaanko kaupan teema? Se tulee voimaan kaupan jokaisella sivulla: {parts}.",
+        "QUESTION": "Julkaistaanko kaupan teema? Se tulee voimaan kaupan jokaisella sivulla.",
         "SITE_SHOWS": "Sivusto näyttää: {name}.",
         "SITE_SHOWS_DEFAULT": "Sivusto näyttää kaupan oletusdesignin.",
-        "DESIGN": "Design: {name}",
-        "DESIGN_DEFAULT": "Design: kaupan oletus",
-        "OWN_DESIGN": "Muutokset designiin \"{name}\"",
-        "OWN_DESIGN_DELETED": "Oma design poistettu",
+        "DESIGN": "Design: {name}.",
+        "DESIGN_DEFAULT": "Design: kaupan oletus.",
+        "DESIGNS_CHANGED": "Muutetut designit: {names}.",
+        "DESIGNS_DELETED": "Poistetut designit: {names}.",
+        "CHANGES": "Teeman muutokset: {parts}.",
         "TEMPLATES": "Mallipohjat: {count}",
         "OTHER": "Muut tiedostot: {count}"
       }
