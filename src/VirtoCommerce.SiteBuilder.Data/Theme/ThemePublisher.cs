@@ -703,8 +703,17 @@ public class ThemePublisher(
             source.InvalidFiles.Add(file);
         }
 
-        // sources or a title a write cut short are not published, nor taken for the deletion of the design: they are saved again; a build cut
-        // short reads as none, which the design the store shows is refused for below
+        LeaveOutDamagedDesigns(source, designs);
+        AddDeletions(source, designs);
+        AddShownDesign(source, designs);
+    }
+
+    /// <summary>
+    /// Sources or a title a write cut short are not published, nor taken for the deletion of the design: they are saved again. A build cut short
+    /// reads as none, which the design the store shows is refused for by <see cref="ValidateDesign"/>.
+    /// </summary>
+    protected virtual void LeaveOutDamagedDesigns(ThemeSource source, ThemeDesigns designs)
+    {
         foreach (var design in designs.Designs.Where(x => !x.IsDeleted))
         {
             var damaged = design.DamagedFiles
@@ -715,28 +724,35 @@ public class ThemePublisher(
                 LeaveOutDamagedDesign(source, designs, design, damaged);
             }
         }
+    }
 
-        foreach (var deleted in designs.Designs.Where(x => x.IsDeleted))
+    /// <summary>
+    /// The files of the deleted designs go. One of them chosen leaves the choice to the design it shows meanwhile: its base, or the storefront's
+    /// default, which is written too, as with nothing chosen the theme's only design left would go live unasked.
+    /// </summary>
+    protected virtual void AddDeletions(ThemeSource source, ThemeDesigns designs)
+    {
+        foreach (var file in designs.Designs.Where(x => x.IsDeleted).SelectMany(x => x.StoredFiles))
         {
-            foreach (var file in deleted.StoredFiles)
-            {
-                source.Drafts[file] = ThemeTemplateDeletion.Tombstone;
-            }
+            source.Drafts[file] = ThemeTemplateDeletion.Tombstone;
         }
 
-        // a deleted design chosen leaves the choice to the design it shows meanwhile: its base, or the storefront's default, which is written
-        // too, as with nothing chosen the theme's only design left would go live unasked
         if (designs.Find(designs.Choice) is { IsActive: false })
         {
             source.Drafts[ThemeDesignFiles.ChoiceFile] = designs.ShownBuiltIn is { } shown
                 ? ThemeDesignState.SerializeChoice(shown)
                 : ThemeDesignState.SerializeDefaultChoice();
         }
+    }
 
-        // a built-in design shown leaves the own ones out of the snapshot: they are neither shown nor checked, though their drafts go live
-        if (designs.ShownBuiltIn != null)
+    /// <summary>
+    /// The design the snapshot gets. A built-in one leaves the own ones out of it: they are neither shown nor checked, though their drafts go live.
+    /// </summary>
+    protected virtual void AddShownDesign(ThemeSource source, ThemeDesigns designs)
+    {
+        if (designs.ShownBuiltIn is { } builtIn)
         {
-            source.BuiltInDesign = designs.ShownBuiltIn;
+            source.BuiltInDesign = builtIn;
             return;
         }
 
@@ -791,9 +807,7 @@ public class ThemePublisher(
     {
         if (source.BuiltInDesign != null)
         {
-            return ThemeDesignFiles.GetDesigns(catalog).Contains(source.BuiltInDesign, StringComparer.Ordinal)
-                ? []
-                : [$"design: the storefront has no built-in design \"{source.BuiltInDesign}\": update it, or choose another design"];
+            return ValidateBuiltInDesign(source.BuiltInDesign, catalog);
         }
 
         var design = source.Design;
@@ -814,27 +828,12 @@ public class ThemePublisher(
             return errors;
         }
 
-        // the styles stand for the theme's while the design is shown, so they pass the checks the theme's pass
-        var palette = GetPaletteTokens(catalog);
-        var paletteTokens = (palette.Light ?? []).Concat(palette.Dark ?? []).ToHashSet(StringComparer.Ordinal);
-        errors.AddRange(ThemeDesignFiles.ValidateStyles(design.Name, design.Files, catalog, paletteTokens.Count > 0 ? paletteTokens : null, urlPolicy.IsAssetUrl)
-            .Select(x => $"design: {x}"));
-
-        // the server cannot build the CSS: a design chosen unbuilt, or changed since its build, would go live without its look
-        var shown = design.Title ?? design.Name;
-        if (design.Css == null || design.Build == null)
+        if (GetBuildError(design) is { } buildError)
         {
-            return [$"design: the design \"{shown}\" the store is to show is not built: {ThemeDesignFiles.OpenDesignerHint} and open the design " +
-                    "there, whose preview builds its CSS from its sources and saves it; then publish again"];
+            return [buildError];
         }
 
-        if (!string.Equals(design.Build.SourcesHash, design.SourcesHash, StringComparison.Ordinal) ||
-            !string.Equals(design.Build.CssHash, ThemeDesignFiles.ComputeHash(design.Css), StringComparison.Ordinal))
-        {
-            return [$"design: the design \"{shown}\" the store is to show changed since its CSS was built: {ThemeDesignFiles.OpenDesignerHint} " +
-                    "and open the design there to build it again; then publish again"];
-        }
-
+        errors.AddRange(ValidateDesignStyles(design, catalog, urlPolicy));
         errors.AddRange(new ThemeCssValidator(urlPolicy).Validate(design.Css, design.Name).Select(x => $"design: the theme's CSS: {x}"));
 
         CheckFrontendVersion(design, GetFrontendVersion(catalog), errors);
@@ -846,6 +845,44 @@ public class ThemePublisher(
         }
 
         return errors;
+    }
+
+    protected virtual IList<string> ValidateBuiltInDesign(string name, JObject catalog) =>
+        ThemeDesignFiles.GetDesigns(catalog).Contains(name, StringComparer.Ordinal)
+            ? []
+            : [$"design: the storefront has no built-in design \"{name}\": update it, or choose another design"];
+
+    /// <summary>The styles stand for the theme's while the design is shown, so they pass the checks the theme's pass.</summary>
+    protected virtual IEnumerable<string> ValidateDesignStyles(ThemeDesignSource design, JObject catalog, CustomSectionUrlPolicy urlPolicy)
+    {
+        var palette = GetPaletteTokens(catalog);
+        var paletteTokens = (palette.Light ?? []).Concat(palette.Dark ?? []).ToHashSet(StringComparer.Ordinal);
+
+        return ThemeDesignFiles.ValidateStyles(design.Name, design.Files, catalog, paletteTokens.Count > 0 ? paletteTokens : null, urlPolicy.IsAssetUrl)
+            .Select(x => $"design: {x}");
+    }
+
+    /// <summary>
+    /// The server cannot build the CSS: a design chosen unbuilt, or changed since its build, would go live without its look. Null when the CSS is
+    /// built from the design's sources.
+    /// </summary>
+    protected virtual string GetBuildError(ThemeDesignSource design)
+    {
+        var shown = design.Title ?? design.Name;
+        if (design.Css == null || design.Build == null)
+        {
+            return $"design: the design \"{shown}\" the store is to show is not built: {ThemeDesignFiles.OpenDesignerHint} and open the design " +
+                   "there, whose preview builds its CSS from its sources and saves it; then publish again";
+        }
+
+        if (!string.Equals(design.Build.SourcesHash, design.SourcesHash, StringComparison.Ordinal) ||
+            !string.Equals(design.Build.CssHash, ThemeDesignFiles.ComputeHash(design.Css), StringComparison.Ordinal))
+        {
+            return $"design: the design \"{shown}\" the store is to show changed since its CSS was built: {ThemeDesignFiles.OpenDesignerHint} " +
+                   "and open the design there to build it again; then publish again";
+        }
+
+        return null;
     }
 
     private static void CheckFrontendVersion(ThemeDesignSource design, string frontendVersion, List<string> errors)

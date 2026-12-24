@@ -6,6 +6,7 @@ import {
   type Capability,
   type DesignerMessage,
   type Loaded,
+  type PreviewEvent,
   type Resolved,
   type SceneKit,
   type SceneLook,
@@ -88,17 +89,32 @@ export function createPreviewChannel(options: PreviewChannelOptions) {
     if (!event) return;
     if (event.type === "loaded") return handshake(event.loaded);
     if (!loaded.value) return;
-    if (event.type === "select") options.onSelect?.({ sectionId: event.sectionId, ...(event.blockId ? { blockId: event.blockId } : {}) });
-    else if (event.type === "hover") options.onHover?.(event.sectionId);
-    else if (event.type === "edit") {
-      const { type: _type, ...edit } = event;
-      if (can("inline-edit")) options.onEdit?.(edit);
-    } else if (event.type === "authRenew") options.onAuthRenew?.(event.userId);
-    else if (event.type === "themeBuilt") options.onThemeBuilt?.(event.built);
-    else if (event.type === "sceneKit") options.onSceneKit?.(event.kit);
-    else if (event.type === "sceneLook") options.onSceneLook?.(event.look);
-    else if (event.type === "presets") options.onPresets?.(event.presets);
-    else options.onResolved?.(event.resolved);
+    deliver(event);
+  }
+
+  function deliver(event: Exclude<PreviewEvent, { type: "loaded" }>) {
+    switch (event.type) {
+      case "select":
+        return options.onSelect?.({ sectionId: event.sectionId, ...(event.blockId ? { blockId: event.blockId } : {}) });
+      case "hover":
+        return options.onHover?.(event.sectionId);
+      case "edit": {
+        const { type: _type, ...edit } = event;
+        return can("inline-edit") ? options.onEdit?.(edit) : undefined;
+      }
+      case "authRenew":
+        return options.onAuthRenew?.(event.userId);
+      case "themeBuilt":
+        return options.onThemeBuilt?.(event.built);
+      case "sceneKit":
+        return options.onSceneKit?.(event.kit);
+      case "sceneLook":
+        return options.onSceneLook?.(event.look);
+      case "presets":
+        return options.onPresets?.(event.presets);
+      case "resolved":
+        return options.onResolved?.(event.resolved);
+    }
   }
 
   return { connected, unsupported, loaded, can, send, frameLoaded, receive };

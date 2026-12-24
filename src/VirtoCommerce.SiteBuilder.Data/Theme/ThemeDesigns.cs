@@ -121,10 +121,15 @@ public sealed class ThemeDesigns
     public ThemeDesignState Find(string name) => name == null ? null : Designs.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.Ordinal));
 
     /// <param name="includeDrafts">False reads the live files only, as a storefront gets them.</param>
-    public static async Task<ThemeDesigns> ReadAsync(IThemeStorage storage, bool includeDrafts)
+    public static Task<ThemeDesigns> ReadAsync(IThemeStorage storage, bool includeDrafts)
     {
         ArgumentNullException.ThrowIfNull(storage);
 
+        return ReadCoreAsync(storage, includeDrafts);
+    }
+
+    private static async Task<ThemeDesigns> ReadCoreAsync(IThemeStorage storage, bool includeDrafts)
+    {
         var result = new ThemeDesigns();
         result.ReadChoice(includeDrafts ? await storage.ReadAsync(storage.GetDraftPath(ThemeDesignFiles.ChoiceFile)) : null,
             await storage.ReadAsync(ThemeDesignFiles.ChoiceFile));
@@ -160,10 +165,15 @@ public sealed class ThemeDesigns
     }
 
     /// <summary>The design files that have a draft, by the path in the theme folder of the live file each replaces, reading as few as it can.</summary>
-    public static async Task<IList<string>> ListDraftsAsync(IThemeStorage storage)
+    public static Task<IList<string>> ListDraftsAsync(IThemeStorage storage)
     {
         ArgumentNullException.ThrowIfNull(storage);
 
+        return ListDraftsCoreAsync(storage);
+    }
+
+    private static async Task<IList<string>> ListDraftsCoreAsync(IThemeStorage storage)
+    {
         var result = new List<string>();
         var files = (await storage.ListFilesAsync(ThemeStorage.DesignFolder)).ToHashSet(StringComparer.Ordinal);
         if (files.Contains(GetFileName(storage.GetDraftPath(ThemeDesignFiles.ChoiceFile))))

@@ -45,11 +45,16 @@ public sealed class ThemeDesignLegacy
 
     /// <param name="folders">The designs that have a folder: the files it holds whole are left out.</param>
     /// <param name="includeDrafts">False reads the live files only.</param>
-    public static async Task<ThemeDesignLegacy> ReadAsync(IThemeStorage storage, ICollection<string> folders, bool includeDrafts)
+    public static Task<ThemeDesignLegacy> ReadAsync(IThemeStorage storage, ICollection<string> folders, bool includeDrafts)
     {
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(folders);
 
+        return ReadCoreAsync(storage, folders, includeDrafts);
+    }
+
+    private static async Task<ThemeDesignLegacy> ReadCoreAsync(IThemeStorage storage, ICollection<string> folders, bool includeDrafts)
+    {
         var result = new ThemeDesignLegacy();
 
         // one listing tells a theme of today, which has none of the files, without reading them
@@ -113,11 +118,17 @@ public sealed class ThemeDesignLegacy
     /// <param name="requestToken">The token of the request the lock was taken for.</param>
     /// <returns>Whether there was anything to move.</returns>
     /// <exception cref="ThemeValidationException">The platform refuses a file.</exception>
-    public static async Task<bool> MoveAsync(IThemeStorage storage, IFileExtensionService fileExtensionService, CancellationToken cancellationToken,
+    public static Task<bool> MoveAsync(IThemeStorage storage, IFileExtensionService fileExtensionService, CancellationToken cancellationToken,
         CancellationToken requestToken)
     {
         ArgumentNullException.ThrowIfNull(storage);
 
+        return MoveCoreAsync(storage, fileExtensionService, cancellationToken, requestToken);
+    }
+
+    private static async Task<bool> MoveCoreAsync(IThemeStorage storage, IFileExtensionService fileExtensionService, CancellationToken cancellationToken,
+        CancellationToken requestToken)
+    {
         var folders = (await storage.ListFoldersAsync(ThemeStorage.DesignFolder)).Where(ThemeDesignFiles.IsName).ToHashSet(StringComparer.Ordinal);
         var legacy = await ReadAsync(storage, folders, includeDrafts: true);
         if (legacy.IsEmpty)
@@ -193,6 +204,12 @@ public sealed class ThemeDesignLegacy
             return;
         }
 
+        ReadDraft(live, draft, buildDraft);
+    }
+
+    private void ReadDraft((string Name, string Title, string Base, IDictionary<string, string> Files)? live,
+        (string Name, string Title, string Base, IDictionary<string, string> Files) draft, string buildDraft)
+    {
         if (live is { } replaced && replaced.Name != draft.Name)
         {
             MarkDeleted(replaced.Name, replaced.Title, replaced.Base);
@@ -202,7 +219,7 @@ public sealed class ThemeDesignLegacy
         Drafts[ThemeDesignFiles.GetSourcesFile(draft.Name)] = ThemeDesignState.SerializeSources(draft.Files);
 
         // the deletion of a build is of the live one, which is another design's under another name
-        if (buildDraft != null && (!ThemeTemplateDeletion.IsTombstone(buildDraft) || draft.Name == name))
+        if (buildDraft != null && (!ThemeTemplateDeletion.IsTombstone(buildDraft) || draft.Name == live?.Name))
         {
             Drafts[ThemeDesignFiles.GetBuildFile(draft.Name)] = buildDraft;
         }

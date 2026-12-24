@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -64,6 +65,15 @@ public static class ThemeDesignFiles
     public const string CatalogExamplesKey = "examples";
 
     private const string NamePrefix = "sb-";
+
+    // each part of the catalog's "theme" is optional: what one that is there must be
+    private static readonly (string Key, Func<JToken, bool> IsValid, string Expected)[] _catalogThemeRules =
+    [
+        (CatalogFrontendVersionKey, IsCatalogVersion, $"a version of at most {MaxBuiltWithLength} characters"),
+        (CatalogExampleKey, x => IsNull(x) || IsFolder(x), "the content of each file by its path"),
+        (CatalogDesignsKey, x => IsNull(x) || IsListOfDesigns(x), "a list of the names of the storefront's designs, as \"classic\""),
+        (CatalogExamplesKey, x => IsNull(x) || IsFolderOfEachDesign(x), "a folder, the content of each file by its path, by the name of each design"),
+    ];
 
     /// <summary>The name of the example folder, which a new design renames to its own.</summary>
     public const string ExampleName = "sb-example";
@@ -383,6 +393,8 @@ public static class ThemeDesignFiles
     }
 
     /// <summary>The design's styles as the snapshot carries them, as the theme's are; <c>null</c> without the file or a value in it.</summary>
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means the design sets no styles, so the snapshot leaves the field out.")]
     public static JObject ReadStyles(IDictionary<string, string> files, string name) =>
         files != null && files.TryGetValue(GetStylesPath(name), out var content) ? ThemeStyles.Read(TryParse(content)) : null;
 
@@ -393,6 +405,8 @@ public static class ThemeDesignFiles
             : [];
 
     /// <summary>A preset of the folder as the snapshot gives it: its colors.</summary>
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means the design has no such preset file, so the snapshot leaves the preset out.")]
     public static Dictionary<string, string> ReadPreset(IDictionary<string, string> files, string path) =>
         files.TryGetValue(path, out var content) ? ThemePaletteValues.ReadColors(TryParse(content)) : null;
 
@@ -415,6 +429,8 @@ public static class ThemeDesignFiles
     /// The folder an own design based on the built-in one starts from, named <see cref="ExampleName"/>; the catalog's "example", of before
     /// "examples", is the copy of <see cref="LegacyExampleBase"/>. <c>null</c> when the catalog has none.
     /// </summary>
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means the catalog has no example; an empty one is there and fails the checks of a design.")]
     public static Dictionary<string, string> GetExample(JObject catalog, string builtInName)
     {
         if (catalog?[CatalogThemeKey] is not JObject theme)
@@ -443,38 +459,26 @@ public static class ThemeDesignFiles
             return "is not an object";
         }
 
-        if (value[CatalogFrontendVersionKey] is { } version && !IsCatalogVersion(version))
-        {
-            return $"\"{CatalogFrontendVersionKey}\" is not a version of at most {MaxBuiltWithLength} characters";
-        }
-
-        if (value[CatalogExampleKey] is { Type: not JTokenType.Null } example && !IsCatalogExample(example))
-        {
-            return $"\"{CatalogExampleKey}\" is not the content of each file by its path";
-        }
-
-        if (value[CatalogDesignsKey] is { Type: not JTokenType.Null } designs &&
-            (designs is not JArray names || names.Any(x => x.Type != JTokenType.String || !IsBuiltInName((string)x))))
-        {
-            return $"\"{CatalogDesignsKey}\" is not a list of the names of the storefront's designs, as \"classic\"";
-        }
-
-        if (value[CatalogExamplesKey] is { Type: not JTokenType.Null } examples &&
-            (examples is not JObject folders ||
-             folders.Properties().Any(x => x.Value is not JObject files || files.Properties().Any(y => y.Value.Type != JTokenType.String))))
-        {
-            return $"\"{CatalogExamplesKey}\" is not a folder, the content of each file by its path, by the name of each design";
-        }
-
-        return null;
+        return _catalogThemeRules
+            .Where(x => value[x.Key] is { } part && !x.IsValid(part))
+            .Select(x => $"\"{x.Key}\" is not {x.Expected}")
+            .FirstOrDefault();
     }
 
     private static bool IsCatalogVersion(JToken version) =>
         version.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)version) && ((string)version).Length <= MaxBuiltWithLength &&
         !((string)version).Any(char.IsControl);
 
-    private static bool IsCatalogExample(JToken example) =>
-        example is JObject files && files.Properties().All(x => x.Value.Type == JTokenType.String);
+    private static bool IsNull(JToken value) => value.Type == JTokenType.Null;
+
+    private static bool IsFolder(JToken value) =>
+        value is JObject files && files.Properties().All(x => x.Value.Type == JTokenType.String);
+
+    private static bool IsListOfDesigns(JToken value) =>
+        value is JArray names && names.All(x => x.Type == JTokenType.String && IsBuiltInName((string)x));
+
+    private static bool IsFolderOfEachDesign(JToken value) =>
+        value is JObject folders && folders.Properties().All(x => IsFolder(x.Value));
 
     /// <summary>
     /// A Google Fonts style sheet. The storefront loads it as a style sheet, which no check of the design's CSS sees, so no other host is taken:
@@ -657,6 +661,8 @@ public static class ThemeDesignFiles
         }
     }
 
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means there is no content or it is not JSON; an empty object is a valid, empty file.")]
     private static JToken TryParse(string content)
     {
         try

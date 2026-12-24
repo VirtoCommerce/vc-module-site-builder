@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
@@ -378,6 +379,8 @@ public sealed class ThemeDesignState
         Build = result;
     }
 
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means the file holds no folder and is damaged; an empty folder is a design without sources.")]
     private static Dictionary<string, string> ReadFiles(JObject sources)
     {
         if (sources[FilesKey] is not JObject files || files.Properties().Any(x => x.Value.Type != JTokenType.String))
@@ -388,6 +391,8 @@ public sealed class ThemeDesignState
         return files.Properties().ToDictionary(x => x.Name, x => (string)x.Value, StringComparer.Ordinal);
     }
 
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means there is no content or it is not a JSON object; an empty object is a valid, empty file.")]
     private static JObject ParseObject(string content)
     {
         try
