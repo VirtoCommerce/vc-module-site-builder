@@ -101,11 +101,15 @@ public sealed class ThemeDesignLegacy
 
     /// <summary>
     /// Writes the files each design's folder lacks, its drafts included, and removes the legacy files then; a failure removes what was written, so
-    /// the legacy files hold the design still.
+    /// the legacy files hold the design still. With the lock lost nothing is removed: the folder may be another server's by now, and the next write
+    /// finishes the move.
     /// </summary>
+    /// <param name="cancellationToken">The theme lock's token.</param>
+    /// <param name="requestToken">The token of the request the lock was taken for.</param>
     /// <returns>Whether there was anything to move.</returns>
     /// <exception cref="ThemeValidationException">The platform refuses a file.</exception>
-    public static async Task<bool> MoveAsync(IThemeStorage storage, IFileExtensionService fileExtensionService)
+    public static async Task<bool> MoveAsync(IThemeStorage storage, IFileExtensionService fileExtensionService, CancellationToken cancellationToken,
+        CancellationToken requestToken)
     {
         ArgumentNullException.ThrowIfNull(storage);
 
@@ -126,13 +130,20 @@ public sealed class ThemeDesignLegacy
         {
             foreach (var (file, content) in files)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 written.Add(file);
                 await ThemeFileExtensions.WriteAsync(storage, file, content);
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch
         {
-            await storage.RemoveAsync(written);
+            if (!ThemeStorage.IsLockLost(cancellationToken, requestToken))
+            {
+                await storage.RemoveAsync(written);
+            }
+
             throw;
         }
 

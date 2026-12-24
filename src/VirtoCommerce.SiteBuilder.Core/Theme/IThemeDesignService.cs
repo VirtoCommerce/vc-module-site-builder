@@ -60,11 +60,12 @@ public interface IThemeDesignService
     /// storefront's default.
     /// </summary>
     /// <exception cref="ThemeValidationException">The theme has no own design.</exception>
+    /// <exception cref="Models.SiteBuilderContentVersionRequiredException"><paramref name="baseHash"/> is null for a design that has a hash.</exception>
     /// <exception cref="Models.SiteBuilderContentConflictException">The sources changed since <paramref name="baseHash"/>.</exception>
     Task<ThemeDesignSources> DeleteAsync(string storeId, string baseHash, CancellationToken cancellationToken = default);
 
     /// <param name="theme">The own design, as "sb-acme"; null for the one the store shows, or the only one. A deleted one stays as it is.</param>
-    /// <param name="baseHash">The design's sources hash the deletion was asked at; null deletes it whatever it holds.</param>
+    /// <param name="baseHash">The design's sources hash the deletion was asked at; null or an empty text for a broken one, which has none.</param>
     Task<ThemeDesignSources> DeleteAsync(string storeId, string theme, string baseHash, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -83,10 +84,13 @@ public interface IThemeDesignService
     /// its CSS to the live one built from them. Its title stays.
     /// </summary>
     /// <param name="theme">The own design, as "sb-acme"; null for the one the store shows, or the only one.</param>
-    /// <param name="baseHash">The design's sources hash the reset was asked at; null resets it whatever it holds.</param>
+    /// <param name="baseHash">The design's sources hash the reset was asked at.</param>
     /// <param name="dryRun">True checks the call and answers the sources it would leave, without writing.</param>
     /// <exception cref="ThemeValidationException">The theme has no such design, it is deleted, or it was never published.</exception>
-    /// <exception cref="Models.SiteBuilderContentConflictException">The sources changed since <paramref name="baseHash"/>.</exception>
+    /// <exception cref="Models.SiteBuilderContentVersionRequiredException"><paramref name="baseHash"/> is null.</exception>
+    /// <exception cref="Models.SiteBuilderContentConflictException">
+    /// The sources changed since <paramref name="baseHash"/>, and are not the live ones.
+    /// </exception>
     Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, bool dryRun, CancellationToken cancellationToken = default);
 
     /// <summary>The checks <see cref="SaveSourcesAsync"/> runs on a folder, without saving it: the errors, empty when it passes.</summary>

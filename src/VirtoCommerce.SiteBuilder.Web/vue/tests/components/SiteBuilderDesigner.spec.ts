@@ -1734,6 +1734,21 @@ describe("the theme's custom section types", () => {
       expect(page.posted.mock.calls.at(-1)?.[0]).toMatchObject({ type: "themeSources", files });
     });
 
+    it("whose sources changed meanwhile (412) keeps the look's edits over those sources, which the next save sends", async () => {
+      const page = await openWithDesign();
+      platform
+        .on("PUT", "/api/site-builder/theme/sources", status(412))
+        .on("GET", "/api/site-builder/theme/sources", { ...DESIGN, files: { "designs/sb-acme/index.scss": "b{}" }, sourcesHash: "h2" });
+      const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };
+      look.setColor("light", "color_primary_500", "#ff0000");
+      await flushPromises();
+
+      await toolbarItem(page.wrapper, "save").clickHandler!();
+      await flushPromises();
+
+      expect(look.pendingDesign()).toMatchObject({ baseHash: "h2", files: { "designs/sb-acme/index.scss": "b{}" } });
+    });
+
     it("whose look the server refuses leaves the page's own changes to be saved", async () => {
       const page = await openWithDesign();
       platform.on("PUT", "/api/site-builder/theme/sources", status(500)).on("POST", "/api/site-builder/designer/save", { eTag: '"v2"' });

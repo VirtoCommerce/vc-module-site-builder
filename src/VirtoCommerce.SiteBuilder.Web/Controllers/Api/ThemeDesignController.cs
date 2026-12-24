@@ -233,8 +233,8 @@ public class ThemeDesignController(
     }
 
     /// <summary>
-    /// Deletes an own design as a draft, which can be brought back until the next theme publication. Answers 409 when its sources changed since
-    /// <paramref name="baseHash"/>.
+    /// Deletes an own design as a draft, which can be brought back until the next theme publication. Answers 412 when its sources changed since
+    /// <paramref name="baseHash"/>, and 428 without it, unless the design is broken and has none.
     /// </summary>
     [HttpDelete("theme/design")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
@@ -242,7 +242,8 @@ public class ThemeDesignController(
     [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
     public Task<ActionResult<ThemeDesignSources>> DeleteDesign([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string theme = null,
         CancellationToken cancellationToken = default)
     {
@@ -266,7 +267,7 @@ public class ThemeDesignController(
 
     /// <summary>
     /// Discards the changes of an own design since the last theme publication: its sources go back to the live ones, and its title stays.
-    /// Answers 409 when its sources changed since <paramref name="baseHash"/>.
+    /// Answers 412 when its sources changed since <paramref name="baseHash"/> and are not the live ones, and 428 without it.
     /// </summary>
     [HttpPost("theme/design/reset")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
@@ -274,7 +275,8 @@ public class ThemeDesignController(
     [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
     public Task<ActionResult<ThemeDesignSources>> ResetDesignLook([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string theme = null,
         CancellationToken cancellationToken = default)
     {
@@ -366,9 +368,13 @@ public class ThemeDesignController(
         {
             return BadRequest(new { error = ex.Message, errors = ex.Errors });
         }
+        catch (SiteBuilderContentVersionRequiredException ex)
+        {
+            return StatusCode(StatusCodes.Status428PreconditionRequired, new { error = ex.Message });
+        }
         catch (SiteBuilderContentConflictException ex)
         {
-            return Conflict(new { error = ex.Message });
+            return StatusCode(StatusCodes.Status412PreconditionFailed, new { error = ex.Message });
         }
     }
 

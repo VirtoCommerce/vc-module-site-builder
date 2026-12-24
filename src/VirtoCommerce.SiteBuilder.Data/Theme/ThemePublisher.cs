@@ -190,7 +190,7 @@ public class ThemePublisher(
 
         if (includeDrafts)
         {
-            await MoveLegacyDesignAsync(storage);
+            await MoveLegacyDesignAsync(storage, cancellationToken, requestToken);
         }
 
         var source = await GetThemeSourceAsync(storage, includeDrafts);
@@ -769,7 +769,8 @@ public class ThemePublisher(
     }
 
     /// <summary>The design of a theme of before its several designs moves to its folder before a publication reads the drafts.</summary>
-    protected virtual Task MoveLegacyDesignAsync(IThemeStorage storage) => ThemeDesignLegacy.MoveAsync(storage, fileExtensionService);
+    protected virtual Task MoveLegacyDesignAsync(IThemeStorage storage, CancellationToken cancellationToken, CancellationToken requestToken) =>
+        ThemeDesignLegacy.MoveAsync(storage, fileExtensionService, cancellationToken, requestToken);
 
     /// <summary>
     /// The design must be the sources' and built from them, by the storefront the catalog is of: the server cannot build its CSS, so it checks

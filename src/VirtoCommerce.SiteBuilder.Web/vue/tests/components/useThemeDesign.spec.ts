@@ -101,6 +101,18 @@ describe("the open own design", () => {
     expect([design.status.value, design.locked.value]).toEqual(["building", false]);
   });
 
+  it("is read again when its deletion is refused because it changed meanwhile (412)", async () => {
+    const { design, platform } = await openAcme();
+    platform
+      .on("DELETE", DESIGN, status(412))
+      .on("GET", SOURCES, { theme: "sb-acme", files: { a: "2" }, sourcesHash: "h2", stale: false });
+
+    expect(await design.remove("sb-acme")).toBe(false);
+    await flushPromises();
+
+    expect(design.design.value?.sourcesHash).toBe("h2");
+  });
+
   it("is not shown as building once an edit goes back to an earlier saved look", async () => {
     const { design, platform } = await openAcme();
     const first = await designSourcesHash({ a: "1" });

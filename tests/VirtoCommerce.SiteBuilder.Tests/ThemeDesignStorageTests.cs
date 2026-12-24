@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
 using VirtoCommerce.AssetsModule.Core.Services;
+using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.Exceptions;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SiteBuilder.Core;
@@ -497,8 +498,8 @@ public sealed class ThemeDesignStorageTests : IDisposable
         _store.Settings.Add(new ObjectSettingEntry(ModuleConstants.Settings.StoreLevelSettings.DesignLimit) { Value = 1 });
         await SaveCatalogAsync();
         var service = CreateService();
-        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
-        await service.DeleteAsync(StoreId, null, Ct);
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+        await service.DeleteAsync(StoreId, created.SourcesHash, Ct);
         _storage.Written.Clear();
 
         var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
@@ -535,9 +536,9 @@ public sealed class ThemeDesignStorageTests : IDisposable
     {
         var catalog = await SaveCatalogAsync();
         var service = CreateService();
-        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
 
-        var deleted = await service.DeleteAsync(StoreId, null, Ct);
+        var deleted = await service.DeleteAsync(StoreId, created.SourcesHash, Ct);
         Assert.Equal(("soft", "sb-acme"), (deleted.Choice, deleted.Deleted.Theme));
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
 
@@ -551,7 +552,7 @@ public sealed class ThemeDesignStorageTests : IDisposable
     {
         await PutLiveDesignAsync();
         var service = CreateService();
-        await service.DeleteAsync(StoreId, null, Ct);
+        await service.DeleteAsync(StoreId, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
 
         var restored = await service.RestoreAsync(StoreId, Ct);
 
@@ -701,8 +702,8 @@ public sealed class ThemeDesignStorageTests : IDisposable
     {
         await SaveCatalogAsync();
         var service = CreateService();
-        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
-        await service.DeleteAsync(StoreId, null, Ct);
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+        await service.DeleteAsync(StoreId, created.SourcesHash, Ct);
         _storage.Written.Clear();
 
         var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
@@ -745,13 +746,13 @@ public sealed class ThemeDesignStorageTests : IDisposable
     {
         await SaveCatalogAsync();
         var service = CreateService();
-        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
         var other = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Other" }, Ct);
 
         Assert.Equal(("Acme", "sb-other"), ((await service.GetSourcesAsync(StoreId, Name, Ct)).Title, other.Choice));
         Assert.Null((await service.GetSourcesAsync(StoreId, "sb-none", Ct)).Theme);
 
-        var deleted = await service.DeleteAsync(StoreId, Name, null, Ct);
+        var deleted = await service.DeleteAsync(StoreId, Name, created.SourcesHash, Ct);
         Assert.Equal(Name, deleted.Deleted.Theme);
         Assert.Equal("sb-other", deleted.Choice);
         await Assert.ThrowsAsync<ThemeValidationException>(() =>
@@ -779,6 +780,7 @@ public sealed class ThemeDesignStorageTests : IDisposable
         var reset = await service.ResetLookAsync(StoreId, Name, saved.SourcesHash, dryRun: false, Ct);
 
         Assert.Equal(Sources, reset.Files);
+        Assert.Equal(reset.SourcesHash, (await service.ResetLookAsync(StoreId, Name, saved.SourcesHash, dryRun: false, Ct)).SourcesHash);
         Assert.Equal(("Acme spring", false), (reset.Title, reset.Stale));
         Assert.False(_storage.Files.ContainsKey(Theme("design/sb-acme/sources.json-draft")));
         Assert.False(_storage.Files.ContainsKey(Theme("design/sb-acme/build.json-draft")));
@@ -815,7 +817,7 @@ public sealed class ThemeDesignStorageTests : IDisposable
         Assert.Equal(Sources["assets/presets/sb-acme.json"], reset.Files["assets/presets/sb-acme.json"]);
         Assert.Empty(_storage.Written);
 
-        await service.DeleteAsync(StoreId, Name, null, Ct);
+        await service.DeleteAsync(StoreId, Name, saved.SourcesHash, Ct);
         _storage.Written.Clear();
 
         Assert.Equal(Name, (await service.RestoreAsync(StoreId, Name, dryRun: true, Ct)).Theme);
@@ -840,7 +842,7 @@ public sealed class ThemeDesignStorageTests : IDisposable
         Assert.Equal("Acme", (await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", DryRun = true }, Ct)).Title);
         Assert.Empty(_storage.Written);
 
-        await service.DeleteAsync(StoreId, Name, null, Ct);
+        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
         _storage.Written.Clear();
         await Assert.ThrowsAsync<ThemeValidationException>(() => service.SaveSourcesAsync(StoreId, edited, Ct));
         await Assert.ThrowsAsync<ThemeValidationException>(() =>
@@ -859,6 +861,44 @@ public sealed class ThemeDesignStorageTests : IDisposable
         var error = JObject.FromObject(Assert.IsType<BadRequestObjectResult>(result.Result).Value!).Value<string>("error");
         Assert.StartsWith("theme:", error, StringComparison.Ordinal);
         Assert.Empty(_storage.Written);
+    }
+
+    [Theory]
+    [InlineData(null, StatusCodes.Status428PreconditionRequired)]
+    [InlineData("", StatusCodes.Status412PreconditionFailed)]
+    [InlineData("0123", StatusCodes.Status412PreconditionFailed)]
+    public async Task DeleteAndReset_WithoutTheVersionHeld_AreRefusedAndWriteNothing(string baseHash, int status)
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;"), Ct);
+        _storage.Written.Clear();
+        var controller = CreateController(service);
+
+        var deleted = await controller.DeleteDesign(StoreId, baseHash, Name, Ct);
+        var reset = await controller.ResetDesignLook(StoreId, baseHash, Name, Ct);
+
+        Assert.Equal(status, Assert.IsType<ObjectResult>(deleted.Result).StatusCode);
+        Assert.Equal(status, Assert.IsType<ObjectResult>(reset.Result).StatusCode);
+        Assert.Empty(_storage.Written);
+    }
+
+    [Fact]
+    public async Task LegacyDesign_LockLostInTheMove_RemovesNothingAndTheNextWriteFinishesTheMove()
+    {
+        await PutLegacyDesignAsync();
+        var service = CreateService();
+        _storage.BeforeWrite = _ => _lock.LoseHeldLocks();
+
+        await Assert.ThrowsAsync<DistributedLockLostException>(() =>
+            service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme spring" }, Ct));
+
+        _storage.BeforeWrite = null;
+        Assert.Contains(_storage.Files.Keys, x => x.Contains("/design/sb-acme/", StringComparison.Ordinal));
+        Assert.True(_storage.Files.ContainsKey(Theme("design/sources.json")));
+        await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme spring" }, Ct);
+        Assert.Equal(Sources, (await service.GetSourcesAsync(StoreId, Ct)).Files);
+        Assert.False(_storage.Files.ContainsKey(Theme("design/sources.json")));
     }
 
     private ThemeDesignService CreateService(IFileExtensionService fileExtensions = null) =>

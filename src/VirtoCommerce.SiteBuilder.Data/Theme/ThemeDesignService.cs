@@ -41,6 +41,9 @@ public class ThemeDesignService(
     private const string ConflictMessage =
         "The theme's sources were saved by someone else since they were read: read them again and apply the changes to them.";
 
+    private const string VersionRequiredMessage =
+        "The request names no version of the design: read it and send its sourcesHash as baseHash.";
+
     public virtual async Task<ThemeDesignList> ListAsync(string storeId, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
@@ -375,8 +378,13 @@ public class ThemeDesignService(
                     : $"The theme has no design \"{theme}\"."]);
             }
 
-            // a broken design has no hash, which an empty one asks for
-            if (baseHash != null && !string.Equals(baseHash, design.SourcesHash ?? string.Empty, StringComparison.Ordinal))
+            // a broken design has no hash, so its deletion names none
+            if (baseHash == null && design.SourcesHash != null)
+            {
+                throw new SiteBuilderContentVersionRequiredException(VersionRequiredMessage);
+            }
+
+            if (!string.Equals(baseHash ?? string.Empty, design.SourcesHash ?? string.Empty, StringComparison.Ordinal))
             {
                 throw new SiteBuilderContentConflictException(
                     "The theme's sources were saved by someone else since they were read: read them again before deleting the design.");
@@ -426,6 +434,11 @@ public class ThemeDesignService(
     public virtual async Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, bool dryRun,
         CancellationToken cancellationToken = default)
     {
+        if (baseHash == null)
+        {
+            throw new SiteBuilderContentVersionRequiredException(VersionRequiredMessage);
+        }
+
         return await ExecuteAsync(storeId, dryRun, cancellationToken, async (storage, designs, lockToken) =>
         {
             var design = theme == null ? designs.Default : designs.Find(theme);
@@ -436,7 +449,10 @@ public class ThemeDesignService(
                     : GetNoDesignError(design, theme)]);
             }
 
-            if (baseHash != null && !string.Equals(baseHash, design.SourcesHash, StringComparison.Ordinal))
+            // sources that are the live ones already pass: a reset sent again has nothing left to discard
+            var live = (await ThemeDesigns.ReadAsync(storage, includeDrafts: false)).Find(design.Name);
+            if (!string.Equals(baseHash, design.SourcesHash, StringComparison.Ordinal) &&
+                !string.Equals(live?.SourcesHash, design.SourcesHash, StringComparison.Ordinal))
             {
                 throw new SiteBuilderContentConflictException(ConflictMessage);
             }
@@ -446,7 +462,6 @@ public class ThemeDesignService(
                 throw new ThemeValidationException([$"The design \"{design.Title ?? design.Name}\" is deleted: bring it back first to change it."]);
             }
 
-            var live = (await ThemeDesigns.ReadAsync(storage, includeDrafts: false)).Find(design.Name);
             if (live is not { HasDesign: true })
             {
                 throw new ThemeValidationException([$"The design \"{design.Title ?? design.Name}\" was never published, so it has nothing published to go back to."]);
@@ -656,7 +671,7 @@ public class ThemeDesignService(
             ThemeStorage.GetLockResource(storeId),
             async lockToken =>
             {
-                await ThemeDesignLegacy.MoveAsync(storage, fileExtensionService);
+                await ThemeDesignLegacy.MoveAsync(storage, fileExtensionService, lockToken, cancellationToken);
 
                 return await action(storage, await ThemeDesigns.ReadAsync(storage, includeDrafts: true), lockToken);
             },

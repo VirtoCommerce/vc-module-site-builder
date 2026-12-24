@@ -1403,7 +1403,7 @@ async function saveDesignLook(): Promise<boolean> {
     keptEdits.flush();
     return true;
   } catch (e) {
-    if (e instanceof ApiError && e.status === 409) {
+    if (e instanceof ApiError && e.status === 412) {
       const storeId = designer.storeId.value;
       const next = storeId ? await themeDesign.load(storeId) : undefined;
       if (next) look.rebaseDesign(next);

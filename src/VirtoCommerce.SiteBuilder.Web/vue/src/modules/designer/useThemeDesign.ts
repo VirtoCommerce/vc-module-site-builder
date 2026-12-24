@@ -218,7 +218,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       if (id !== storeId) return false;
       actionErrors.value = e instanceof ApiError ? themeErrors(e.status, e.body) : [];
       // the sources changed since they were read: those stored are shown instead
-      if (e instanceof ApiError && e.status === 409) void load(id);
+      if (e instanceof ApiError && e.status === 412) void load(id);
       return false;
     } finally {
       acting.value = false;
@@ -246,7 +246,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   /**
    * Saves the own design's folder as the Theme tab edited its look; the answer is the sources as they are now, whose CSS is then built and
-   * saved. Throws the server's refusal, a 409 when the sources changed since `baseHash`, as by an agent.
+   * saved. Throws the server's refusal, a 412 when the sources changed since `baseHash`, as by an agent.
    */
   async function saveSources(save: { theme: string; files: Record<string, string>; baseHash: string }): Promise<ThemeDesign | undefined> {
     const id = storeId;
