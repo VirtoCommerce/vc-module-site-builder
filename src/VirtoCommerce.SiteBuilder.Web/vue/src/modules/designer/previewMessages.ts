@@ -69,11 +69,11 @@ export interface SceneKit {
   html: string;
   /** The storefront's style sheets but its theme's and its designs'. */
   css: string;
-  /** The addresses of its style sheets of other origins, whose rules the preview cannot read: the scene links them. */
+  /** The addresses of its style sheets the CSS does not hold, as those of other origins, which the preview cannot read: the scene links them. */
   cssHrefs: string[];
   /** Each built-in design's CSS by its name. */
   designs: Record<string, string>;
-  /** The style sheets of a built-in design's fonts, by its name, which its CSS does not load. */
+  /** The style sheets of a built-in design's fonts, by its name, which its CSS does not hold: the scene links them. */
   designFonts: Record<string, string[]>;
 }
 
@@ -107,6 +107,8 @@ export interface SceneLookMessage {
   /** Without it, the design has no dark scheme. */
   darkPreset?: Record<string, string>;
   styles?: ThemeStyles;
+  /** An own design's fonts, from its design.json, for the CSS to hold; a storefront that does not know the field leaves them out of it. */
+  fonts?: string[];
 }
 
 export interface Handshake {

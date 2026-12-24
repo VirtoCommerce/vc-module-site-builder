@@ -405,17 +405,22 @@ and shows such a design by its name.
 | Designer sends | Storefront answers with data |
 |---|---|
 | `{ type: "sceneKit" }`, once per storefront version | `{ builtWith: string, html: string, css: string, cssHrefs?: string[], designs: Record<string, string>, designFonts?: Record<string, string[]> }` |
-| `{ type: "sceneLook", id: string, preset: Record<string, string>, darkPreset?: Record<string, string>, styles?: object }` | `{ id: string, css: string }` |
+| `{ type: "sceneLook", id: string, preset: Record<string, string>, darkPreset?: Record<string, string>, styles?: object, fonts?: string[] }` | `{ id: string, css: string }` |
 | `{ type: "presets" }`, in the handshake of a new document | `{ presets: { name: string, light: Record<string, string>, dark?: Record<string, string> }[], active?: string }` |
 
 - `sceneKit`: the scene's markup, rendered by the storefront's components; its CSS without the theme's variables and
-  the shown design's (`cssHrefs`: the style sheets of another origin it cannot read); each built-in design's CSS by name
-  and the style sheets of its fonts.
-- `sceneLook`: the variables of a palette and of `styles.json`, and the `@import`s of its fonts, as CSS. The designer
+  the shown design's; each built-in design's CSS by name. The font files the scene needs are in the CSS as data URLs, as
+  the frame has no origin of its own to load them from. `cssHrefs` and `designFonts` name only the style sheets the CSS
+  does not hold, for the scene to link: those of another origin the storefront cannot read, and the Google Fonts it
+  could not embed. An older storefront embeds none and names them all.
+- `sceneLook`: the variables of a palette and of `styles.json`, and the fonts, as CSS: embedded as in the kit, with an
+  `@import` for a style sheet that could not be. `fonts`, optional: the own design's `design.json` fonts
+  (`https://fonts.googleapis.com/` URLs only; others are ignored), which the CSS then holds too. The designer
   sends a design's palette over the preset `presets` names `active` (the store's palette for a built-in design, an own
   design's presets for it), as the storefront applies them; `darkPreset` only when the palette has dark colors.
 - The designer draws a scene in a sandboxed frame from the kit, the design's CSS (an own design's as last built,
-  `GET api/site-builder/theme/design/css`) and the look, and links an own design's fonts from its `design.json`.
+  `GET api/site-builder/theme/design/css`) and the look. It links an own design's font only when the look's CSS has
+  neither its families' `@font-face` nor its `@import`, as from an older storefront, which ignores `fonts`.
 - `presets`: the presets the storefront bundles, in its order, and the one the store's palette goes over.
 
 ## Inline editing

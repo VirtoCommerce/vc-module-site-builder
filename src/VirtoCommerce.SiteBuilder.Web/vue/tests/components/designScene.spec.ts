@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref } from "vue";
-import { basePreset, ownDesignLook, sceneDocument, sceneLookFiles, sceneLookRequest, sceneMarkup } from "../../src/modules/designer/designScene";
+import { basePreset, fontsToLink, ownDesignLook, sceneDocument, sceneLookFiles, sceneLookRequest, sceneMarkup } from "../../src/modules/designer/designScene";
 import { parsePreviewMessage, type DesignerMessage, type SceneKit, type StorefrontPresets } from "../../src/modules/designer/previewMessages";
+import * as api from "../../src/modules/designer/api";
 import { useDesignScenes } from "../../src/modules/designer/useDesignScenes";
 
 const KIT: SceneKit = {
@@ -58,6 +59,21 @@ describe("the scene's document", () => {
 
     expect(doc).toContain('href="https://fonts.googleapis.com/css2?family=Lora"');
     expect(doc).not.toContain("Manrope");
+  });
+
+  it("links no font of an own design that the look's CSS holds or imports", () => {
+    const lora = "https://fonts.googleapis.com/css2?family=Lora:wght@400;700&display=swap";
+    const pair = "https://fonts.googleapis.com/css2?family=Open+Sans&family=Inter";
+    const face = (family: string) => `@font-face { font-family: ${family}; src: url("data:font/woff2;base64,AA=="); }`;
+
+    expect(fontsToLink([lora, pair], ":root {}")).toEqual([lora, pair]);
+    expect(fontsToLink([lora, pair], face("'Lora'") + face('"Open Sans"'))).toEqual([pair]);
+    expect(fontsToLink([lora, pair], face("Lora") + face("'Open Sans'") + face("Inter"))).toEqual([]);
+    expect(fontsToLink([lora], `@import url("${lora}");`)).toEqual([]);
+
+    const doc = sceneDocument({ kit: KIT, design: "sb-acme", designCss: "", look: { id: "scene-1", css: face("'Lora'"), fonts: [] }, fonts: [lora] });
+    expect(doc).toContain("data:font/woff2;base64,AA==");
+    expect(doc).not.toContain("<link");
   });
 
   it("takes an own design's CSS as built, not a built-in one's, and marks the dark scheme", () => {
@@ -162,7 +178,7 @@ describe("the preview's scene messages", () => {
 });
 
 describe("the scenes", () => {
-  function setup() {
+  function setup(folder?: Record<string, string>) {
     const sent: DesignerMessage[] = [];
     const draws = ref(false);
     const presets = ref<StorefrontPresets | undefined>(PRESETS);
@@ -175,6 +191,7 @@ describe("the scenes", () => {
         send: (message) => sent.push(message),
         storeLook: () => ({ palette: { light: { color_primary_500: "#f00" } }, styles: null }),
         presets: () => presets.value,
+        openFolder: () => folder,
         storefrontUrl: () => "https://shop.example/",
       }),
     )!;
@@ -216,6 +233,24 @@ describe("the scenes", () => {
 
     const scene = await drawn;
     expect("srcdoc" in scene && scene.srcdoc).toContain(KIT.designs.soft);
+    scope.stop();
+  });
+
+  it("asks for an own design's look with its fonts, and links them when an older storefront leaves them out", async () => {
+    const lora = "https://fonts.googleapis.com/css2?family=Lora";
+    vi.spyOn(api, "loadThemeDesignCss").mockResolvedValue(".a {}");
+    const { sent, draws, scenes, scope } = setup({ "designs/sb-acme/design.json": JSON.stringify({ fonts: [lora] }) });
+    draws.value = true;
+    await nextTick();
+    scenes.onKit(KIT);
+
+    const drawn = scenes.scene("sb-acme");
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ type: "sceneLook", fonts: [lora] }));
+    const request = sent.at(-1);
+    scenes.onLook({ id: request?.type === "sceneLook" ? request.id : "", css: ":root {}", fonts: [] });
+
+    const scene = await drawn;
+    expect("srcdoc" in scene && scene.srcdoc).toContain(`href="${lora}"`);
     scope.stop();
   });
 

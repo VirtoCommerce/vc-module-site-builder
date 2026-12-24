@@ -38,6 +38,19 @@ const isWebUrl = (value: string) => {
   }
 };
 
+const fontFamily = (name: string) => name.trim().replace(/^["']|["']$/g, "").toLowerCase();
+
+/** The font style sheets the look's CSS neither holds nor imports: the answer does not name them, and an older storefront leaves them all out. */
+export function fontsToLink(fonts: string[], css: string): string[] {
+  const held = new Set([...css.matchAll(/@font-face\s*\{[^}]*?font-family\s*:\s*([^;}]+)/gi)].map(([, name]) => fontFamily(name)));
+  const imported = new Set([...css.matchAll(/@import\s+url\(\s*["']?([^"')]+)["']?\s*\)/gi)].map(([, href]) => href));
+  return fonts.filter(isWebUrl).filter((font) => {
+    const { href, searchParams } = new URL(font);
+    const families = searchParams.getAll("family").map((x) => fontFamily(x.split(":")[0]));
+    return !imported.has(href) && !(families.length && families.every((x) => held.has(x)));
+  });
+}
+
 export interface SceneParts {
   kit: SceneKit;
   /** A built-in design's name or an own design's slug. */
@@ -45,7 +58,7 @@ export interface SceneParts {
   /** The own design's CSS as last built; a built-in design's comes with the kit. */
   designCss?: string;
   look: SceneLook;
-  /** An own design's fonts, from its design.json; a built-in one's come with the kit. */
+  /** An own design's fonts, from its design.json, linked unless the look's CSS holds them; a built-in one's come with the kit. */
   fonts?: string[];
   /** The storefront's address, which the kit's relative URLs resolve against. */
   base?: string;
@@ -63,7 +76,7 @@ export function sceneDocument({ kit, design, designCss, look, fonts, base, dark 
     base && isWebUrl(base) ? `<base href="${attribute(base)}">` : "",
     // The document has the platform page's cross-origin embedder policy: a style sheet of another origin loads over CORS; one that fails
     // leaves the scene in fallback fonts.
-    ...[...kit.cssHrefs, ...(isOwnDesign(design) ? (fonts ?? []) : (kit.designFonts[design] ?? [])), ...look.fonts].filter(isWebUrl).map((href) => `<link rel="stylesheet" crossorigin="anonymous" href="${attribute(href)}">`),
+    ...[...kit.cssHrefs, ...(isOwnDesign(design) ? fontsToLink(fonts ?? [], look.css) : (kit.designFonts[design] ?? [])), ...look.fonts].filter(isWebUrl).map((href) => `<link rel="stylesheet" crossorigin="anonymous" href="${attribute(href)}">`),
     styleElement(kit.css),
     styleElement(css),
     styleElement(look.css),
@@ -96,9 +109,10 @@ export function sceneLookRequest(
   base: StorefrontPreset | undefined,
   palette: Palette | null | undefined,
   styles: ThemeStyles | null | undefined,
+  fonts?: string[],
 ): Omit<SceneLookMessage, "type" | "id"> {
   const dark = palette ? palette.dark && { ...base?.dark, ...palette.dark } : base?.dark;
-  return { preset: { ...base?.light, ...palette?.light }, ...(dark ? { darkPreset: dark } : {}), ...(styles ? { styles } : {}) };
+  return { preset: { ...base?.light, ...palette?.light }, ...(dark ? { darkPreset: dark } : {}), ...(styles ? { styles } : {}), ...(fonts?.length ? { fonts } : {}) };
 }
 
 /** An own design's look from its folder: its presets, its styles.json and the fonts of its design.json. */

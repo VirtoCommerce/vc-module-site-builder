@@ -145,7 +145,7 @@ export function useDesignScenes(options: DesignScenesOptions) {
     if (!presets) return { unavailable: "unsupported" };
     const ownLook = own && ownDesignLook(design, own.files);
     const { palette, styles } = ownLook ?? options.storeLook();
-    const [current, look] = await Promise.all([waitForKit(), askLook(sceneLookRequest(basePreset(presets), palette, styles))]);
+    const [current, look] = await Promise.all([waitForKit(), askLook(sceneLookRequest(basePreset(presets), palette, styles, ownLook?.fonts))]);
     if (!current || !look) return { unavailable: "unsupported" };
     return {
       srcdoc: sceneDocument({ kit: current, design, designCss: own?.css, look, fonts: ownLook?.fonts, base: options.storefrontUrl(), dark: options.dark?.() }),
