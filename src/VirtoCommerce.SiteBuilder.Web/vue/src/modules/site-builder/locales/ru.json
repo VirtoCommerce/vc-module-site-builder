@@ -567,6 +567,7 @@
           "STORE_DESIGN": "Дизайн магазина",
           "LIVE": "Опубликован",
           "UNPUBLISHED": "Неопубликованные изменения",
+          "UNPUBLISHED_SHORT": "Черновик",
           "DELETED_LIST": "Удалённые ({count})",
           "DELETED_NOTICE": "Дизайн «{name}» удалён",
           "DELETED_WARNING": "Дизайн «{name}» удалён. После публикации на сайте будет {store}.",

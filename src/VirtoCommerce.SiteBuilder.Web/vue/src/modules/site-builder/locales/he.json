@@ -567,6 +567,7 @@
           "STORE_DESIGN": "עיצוב החנות",
           "LIVE": "מפורסם",
           "UNPUBLISHED": "שינויים שלא פורסמו",
+          "UNPUBLISHED_SHORT": "טיוטה",
           "DELETED_LIST": "נמחקו ({count})",
           "DELETED_NOTICE": "העיצוב \"{name}\" נמחק",
           "DELETED_WARNING": "העיצוב \"{name}\" מחוק. אחרי הפרסום האתר יציג את {store}.",

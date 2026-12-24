@@ -567,6 +567,7 @@
           "STORE_DESIGN": "Kaupan design",
           "LIVE": "Julkaistu",
           "UNPUBLISHED": "Julkaisemattomia muutoksia",
+          "UNPUBLISHED_SHORT": "Luonnos",
           "DELETED_LIST": "Poistetut ({count})",
           "DELETED_NOTICE": "Design \"{name}\" poistettu",
           "DELETED_WARNING": "Design \"{name}\" on poistettu. Julkaisun jälkeen sivusto näyttää designin {store}.",

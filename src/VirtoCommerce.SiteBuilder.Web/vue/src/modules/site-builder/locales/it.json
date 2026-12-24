@@ -567,6 +567,7 @@
           "STORE_DESIGN": "Design del negozio",
           "LIVE": "Pubblicato",
           "UNPUBLISHED": "Modifiche non pubblicate",
+          "UNPUBLISHED_SHORT": "Bozza",
           "DELETED_LIST": "Eliminati ({count})",
           "DELETED_NOTICE": "Design \"{name}\" eliminato",
           "DELETED_WARNING": "Il design \"{name}\" è eliminato. Dopo la pubblicazione, il sito mostra {store}.",

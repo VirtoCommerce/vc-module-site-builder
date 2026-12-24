@@ -567,6 +567,7 @@
           "STORE_DESIGN": "商店设计",
           "LIVE": "已发布",
           "UNPUBLISHED": "未发布的更改",
+          "UNPUBLISHED_SHORT": "草稿",
           "DELETED_LIST": "已删除 ({count})",
           "DELETED_NOTICE": "已删除设计“{name}”",
           "DELETED_WARNING": "设计“{name}”已删除。发布后，网站显示 {store}。",

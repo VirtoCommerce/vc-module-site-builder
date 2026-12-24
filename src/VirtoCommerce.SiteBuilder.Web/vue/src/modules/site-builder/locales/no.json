@@ -567,6 +567,7 @@
           "STORE_DESIGN": "Butikkens design",
           "LIVE": "Publisert",
           "UNPUBLISHED": "Upubliserte endringer",
+          "UNPUBLISHED_SHORT": "Utkast",
           "DELETED_LIST": "Slettet ({count})",
           "DELETED_NOTICE": "Designet «{name}» er slettet",
           "DELETED_WARNING": "Designet «{name}» er slettet. Etter publisering viser nettstedet {store}.",

@@ -567,6 +567,7 @@
           "STORE_DESIGN": "تصميم المتجر",
           "LIVE": "منشور",
           "UNPUBLISHED": "تغييرات غير منشورة",
+          "UNPUBLISHED_SHORT": "مسودة",
           "DELETED_LIST": "المحذوفة ({count})",
           "DELETED_NOTICE": "تم حذف التصميم \"{name}\"",
           "DELETED_WARNING": "التصميم \"{name}\" محذوف. بعد النشر، يعرض الموقع {store}.",

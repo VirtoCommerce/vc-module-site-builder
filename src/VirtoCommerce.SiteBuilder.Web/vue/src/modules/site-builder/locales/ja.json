@@ -567,6 +567,7 @@
           "STORE_DESIGN": "ストアのデザイン",
           "LIVE": "公開中",
           "UNPUBLISHED": "未公開の変更",
+          "UNPUBLISHED_SHORT": "下書き",
           "DELETED_LIST": "削除済み ({count})",
           "DELETED_NOTICE": "デザイン「{name}」を削除しました",
           "DELETED_WARNING": "デザイン「{name}」は削除されています。公開後、サイトには {store} が表示されます。",

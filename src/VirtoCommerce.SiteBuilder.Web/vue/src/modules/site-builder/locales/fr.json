@@ -567,6 +567,7 @@
           "STORE_DESIGN": "Design de la boutique",
           "LIVE": "En ligne",
           "UNPUBLISHED": "Modifications non publiées",
+          "UNPUBLISHED_SHORT": "Brouillon",
           "DELETED_LIST": "Supprimés ({count})",
           "DELETED_NOTICE": "Design « {name} » supprimé",
           "DELETED_WARNING": "Le design « {name} » est supprimé. Après publication, le site affiche {store}.",

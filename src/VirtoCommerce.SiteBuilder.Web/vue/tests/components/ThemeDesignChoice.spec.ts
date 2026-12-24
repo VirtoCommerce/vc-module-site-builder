@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { effectScope } from "vue";
@@ -168,26 +167,26 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened }
 }
 
 describe("the design cards", () => {
-  // jsdom lays nothing out, so the rules are read as written
-  const styles = readFileSync("src/modules/designer/components/ThemeDesignChoice.vue", "utf8").split("<style")[1];
-
-  it("stand two in a row, the one renamed across both", async () => {
+  it("hold what they shorten in full: the name and the mark of unpublished changes", async () => {
     const { wrapper } = await mountGallery();
     const card = wrapper.find('[data-design-card="sb-acme"]');
-    expect(card.classes()).not.toContain("pd-design-choice__card--renaming");
+    const mark = card.find('[data-design-marker="changes"]');
 
-    await card.find('[data-design-action="rename"]').trigger("click");
-
-    expect(card.classes()).toContain("pd-design-choice__card--renaming");
-    expect(styles).toMatch(/&__cards \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    expect(styles).toMatch(/&--renaming \{\s*grid-column: 1 \/ -1;/);
+    expect(card.find("[data-design-open] [title]").attributes("title")).toBe("Acme");
+    expect(card.find("[data-design-open]").text()).toBe("Acme");
+    expect([mark.text(), mark.attributes("title")]).toEqual(["Unpublished", "Unpublished changes"]);
   });
+});
 
-  it("let the store's button wrap on a line of its own", async () => {
-    const { wrapper } = await mountGallery({ opened: "sb-acme" });
+describe("the line on the storefront's default design", () => {
+  it.each([
+    ["shows while the store has no design", {}, [], true],
+    ["gives way to the warning, which says the same", { live: "sb-acme" }, ["sb-acme"], false],
+  ])("%s", async (_, choice, deleted, shown) => {
+    const { wrapper } = await mountGallery({ choice, deleted });
 
-    expect(wrapper.find('[data-design-card="sb-acme"] [data-design-use]').classes()).toContain("pd-design-choice__use");
-    expect(styles).toMatch(/&__use \{\s*--button-sm-height: auto;\s*flex: 0 0 100%;/);
+    expect(wrapper.find("[data-design-default]").exists()).toBe(shown);
+    expect(wrapper.find("[data-design-warnings]").exists()).toBe(!shown);
   });
 });
 

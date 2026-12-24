@@ -15,7 +15,6 @@
           :class="{
             'pd-design-choice__card--open': card.open,
             'pd-design-choice__card--broken': card.broken,
-            'pd-design-choice__card--renaming': renaming === card.name,
           }"
           :data-design-card="card.name"
         >
@@ -39,20 +38,23 @@
             :data-design-open="card.name"
             @click="open(card.name)"
           >
-            <span class="pd-design-choice__name">{{ card.label }}</span>
-            <span class="pd-design-choice__kind">
-              {{ $t(card.own ? "SITE_BUILDER.DESIGNER.THEME.DESIGN.OWN" : "SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT_IN") }}
+            <span
+              class="pd-design-choice__name pd-design-choice__name--short"
+              :title="card.label"
+            >
+              {{ card.label }}
             </span>
           </button>
-          <ul
-            v-if="card.markers.length"
-            class="pd-design-choice__markers"
-          >
+          <ul class="pd-design-choice__markers">
+            <li class="pd-design-choice__kind">
+              {{ $t(card.own ? "SITE_BUILDER.DESIGNER.THEME.DESIGN.OWN" : "SITE_BUILDER.DESIGNER.THEME.DESIGN.BUILT_IN") }}
+            </li>
             <li
               v-for="marker in card.markers"
               :key="marker"
               class="pd-design-choice__marker"
               :class="`pd-design-choice__marker--${marker}`"
+              :title="marker === 'changes' ? $t('SITE_BUILDER.DESIGNER.THEME.DESIGN.UNPUBLISHED') : undefined"
               :data-design-marker="marker"
             >
               {{ $t(MARKERS[marker]) }}
@@ -92,7 +94,7 @@
           </div>
           <div
             v-else-if="design.maySave && (card.useForStore || card.own)"
-            class="pd-design-choice__actions"
+            class="pd-design-choice__footer"
           >
             <VcButton
               v-if="card.useForStore"
@@ -104,7 +106,10 @@
             >
               <span class="pd-design-choice__use-label">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE") }}</span>
             </VcButton>
-            <template v-if="card.own">
+            <div
+              v-if="card.own"
+              class="pd-design-choice__actions pd-design-choice__actions--icons"
+            >
               <VcButton
                 v-for="action in card.broken ? brokenActions : ownActions"
                 :key="action.id"
@@ -117,7 +122,7 @@
                 :data-design-action="action.id"
                 @click="act(action.id, card)"
               />
-            </template>
+            </div>
           </div>
         </li>
       </ul>
@@ -201,7 +206,12 @@
             class="pd-design-choice__deleted-item"
             :data-design-deleted-item="item.name"
           >
-            <span class="pd-design-choice__deleted-name">{{ item.label }}</span>
+            <span
+              class="pd-design-choice__name pd-design-choice__name--short pd-design-choice__name--deleted"
+              :title="item.label"
+            >
+              {{ item.label }}
+            </span>
             <VcButton
               v-if="design.maySave"
               size="sm"
@@ -218,7 +228,7 @@
       </div>
     </div>
     <VcHint
-      v-if="design.list.value && !design.choice.value"
+      v-if="design.list.value && !design.choice.value && !warnings.length"
       data-design-default
     >
       {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DEFAULT") }}
@@ -314,7 +324,7 @@ type Marker = "store" | "live" | "changes" | "broken";
 const MARKERS: Record<Marker, string> = {
   store: "SITE_BUILDER.DESIGNER.THEME.DESIGN.STORE_DESIGN",
   live: "SITE_BUILDER.DESIGNER.THEME.DESIGN.LIVE",
-  changes: "SITE_BUILDER.DESIGNER.THEME.DESIGN.UNPUBLISHED",
+  changes: "SITE_BUILDER.DESIGNER.THEME.DESIGN.UNPUBLISHED_SHORT",
   broken: "SITE_BUILDER.DESIGNER.THEME.DESIGN.BROKEN_MARK",
 };
 
@@ -549,10 +559,6 @@ async function create() {
     &--broken {
       border-style: dashed;
     }
-
-    &--renaming {
-      grid-column: 1 / -1;
-    }
   }
 
   &__picture {
@@ -560,10 +566,8 @@ async function create() {
   }
 
   &__open {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 4px;
+    display: block;
+    padding: 4px 4px 0;
     border: 0;
     border-radius: 4px;
     background: transparent;
@@ -581,29 +585,44 @@ async function create() {
     min-width: 0;
     font-weight: 600;
     overflow-wrap: anywhere;
+
+    &--short {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    &--deleted {
+      font-weight: inherit;
+    }
   }
 
   &__kind {
     color: var(--neutrals-500);
     font-size: 12px;
+    line-height: 18px;
   }
 
   &__markers {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 2px 6px;
     margin: 0;
     padding: 0 4px;
     list-style: none;
   }
 
   &__marker {
+    box-sizing: border-box;
+    max-width: 100%;
     padding: 0 6px;
-    border-radius: 999px;
+    border-radius: 4px;
     background: var(--neutrals-100);
     color: var(--neutrals-700);
     font-size: 11px;
     line-height: 18px;
+    overflow-wrap: anywhere;
 
     &--store {
       background: var(--primary-50);
@@ -632,6 +651,13 @@ async function create() {
     gap: 4px;
   }
 
+  &__footer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: auto;
+  }
+
   &__box {
     display: flex;
     flex-direction: column;
@@ -650,12 +676,16 @@ async function create() {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+
+    // under the name
+    &--icons {
+      padding-inline-start: 4px;
+    }
   }
 
   &__use {
     --button-sm-height: auto;
 
-    flex: 0 0 100%;
     min-width: 0;
     min-height: 32px;
   }
@@ -732,12 +762,30 @@ async function create() {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    // five rows
-    max-height: 184px;
+    max-height: 240px;
     margin: 0;
     padding: 4px;
     overflow-y: auto;
     list-style: none;
+
+    // styled, the bar stays in sight where the system hides an idle one
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+      border-radius: 3px;
+      background: var(--neutrals-100);
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border-radius: 3px;
+      background: var(--neutrals-400);
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-width: thin;
+    }
   }
 
   &__deleted-item {
@@ -746,11 +794,6 @@ async function create() {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-  }
-
-  &__deleted-name {
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
 
   &__errors {

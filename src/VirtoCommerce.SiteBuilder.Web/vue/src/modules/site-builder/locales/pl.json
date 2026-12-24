@@ -567,6 +567,7 @@
           "STORE_DESIGN": "Projekt sklepu",
           "LIVE": "Opublikowany",
           "UNPUBLISHED": "Nieopublikowane zmiany",
+          "UNPUBLISHED_SHORT": "Szkic",
           "DELETED_LIST": "Usunięte ({count})",
           "DELETED_NOTICE": "Usunięto projekt „{name}”",
           "DELETED_WARNING": "Projekt „{name}” jest usunięty. Po publikacji witryna pokaże {store}.",

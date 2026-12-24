@@ -567,6 +567,7 @@
           "STORE_DESIGN": "Store's design",
           "LIVE": "Live",
           "UNPUBLISHED": "Unpublished changes",
+          "UNPUBLISHED_SHORT": "Unpublished",
           "DELETED_LIST": "Deleted ({count})",
           "DELETED_NOTICE": "Design \"{name}\" deleted",
           "DELETED_WARNING": "The design \"{name}\" is deleted. After Publish, the site shows {store}.",

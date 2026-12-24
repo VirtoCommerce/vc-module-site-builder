@@ -567,6 +567,7 @@
           "STORE_DESIGN": "Butikens design",
           "LIVE": "Publicerad",
           "UNPUBLISHED": "Opublicerade ändringar",
+          "UNPUBLISHED_SHORT": "Utkast",
           "DELETED_LIST": "Borttagna ({count})",
           "DELETED_NOTICE": "Designen \"{name}\" har tagits bort",
           "DELETED_WARNING": "Designen \"{name}\" är borttagen. Efter publicering visar webbplatsen {store}.",
