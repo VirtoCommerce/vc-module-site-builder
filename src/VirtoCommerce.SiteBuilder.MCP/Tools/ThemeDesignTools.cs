@@ -152,7 +152,7 @@ public class ThemeDesignTools(
         string baseHash)
     {
         var errors = new List<string>();
-        if (!string.Equals(baseHash, current.SourcesHash ?? string.Empty, StringComparison.Ordinal))
+        if (!ThemeDesignFiles.CanReplaceSources(baseHash, current.SourcesHash, files))
         {
             errors.Add("The theme's sources changed since base_hash: read them again with get_theme_design and apply the changes to them.");
         }

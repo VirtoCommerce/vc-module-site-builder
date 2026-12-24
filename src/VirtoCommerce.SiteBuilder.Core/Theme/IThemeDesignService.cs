@@ -10,7 +10,8 @@ public interface IThemeDesignService
 
     /// <summary>Under the store's theme lock, replaces the drafts of the sources with the folder; no files delete the design.</summary>
     /// <exception cref="ThemeValidationException">The folder fails the checks: nothing is written.</exception>
-    /// <exception cref="Models.SiteBuilderContentConflictException">The sources changed since <see cref="ThemeDesignSourcesSaveRequest.BaseHash"/>.</exception>
+    /// <exception cref="Models.SiteBuilderContentVersionRequiredException"><see cref="ThemeDesignSourcesSaveRequest.BaseHash"/> is null.</exception>
+    /// <exception cref="Models.SiteBuilderContentConflictException">The sources changed since <see cref="ThemeDesignSourcesSaveRequest.BaseHash"/>, and are not the folder already.</exception>
     Task<ThemeDesignSources> SaveSourcesAsync(string storeId, ThemeDesignSourcesSaveRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Under the store's theme lock, checks the CSS and saves it as the draft built from the stored sources.</summary>

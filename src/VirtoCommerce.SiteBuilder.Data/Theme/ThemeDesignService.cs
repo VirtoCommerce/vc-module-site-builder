@@ -48,16 +48,13 @@ public class ThemeDesignService(
     private async Task<ThemeDesignSources> SaveSourcesCoreAsync(string storeId, ThemeDesignSourcesSaveRequest request,
         CancellationToken cancellationToken)
     {
-        var files = request.Files ?? new Dictionary<string, string>();
-        if (files.Count > 0)
+        if (request.BaseHash == null)
         {
-            var errors = ValidateSources(request.Theme, files);
-            if (errors.Count > 0)
-            {
-                throw new ThemeValidationException([.. errors]);
-            }
+            throw new SiteBuilderContentVersionRequiredException(
+                "The save names no version of the sources it replaces: read them and send their sourcesHash as baseHash, or an empty text when the theme has no design.");
         }
 
+        var files = request.Files ?? new Dictionary<string, string>();
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         // the publication takes the same lock: the sources it checks are those it puts live
@@ -66,10 +63,16 @@ public class ThemeDesignService(
             async lockToken =>
             {
                 var state = await ThemeDesignState.ReadAsync(storage, includeDrafts: true);
-                if (request.BaseHash != null && !string.Equals(request.BaseHash, state.SourcesHash ?? string.Empty, StringComparison.Ordinal))
+                if (!ThemeDesignFiles.CanReplaceSources(request.BaseHash, state.SourcesHash, files))
                 {
                     throw new SiteBuilderContentConflictException(
                         "The theme's sources were saved by someone else since they were read: read them again and apply the changes to them.");
+                }
+
+                var errors = files.Count > 0 ? ValidateSources(request.Theme, files) : [];
+                if (errors.Count > 0)
+                {
+                    throw new ThemeValidationException([.. errors]);
                 }
 
                 // the whole folder is one file, so a save is one write; without a design its CSS is of nothing
