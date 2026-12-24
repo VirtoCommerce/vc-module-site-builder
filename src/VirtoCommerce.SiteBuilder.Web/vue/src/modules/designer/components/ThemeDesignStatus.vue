@@ -27,8 +27,26 @@
       </li>
     </ul>
     <template v-if="design.hints.value.length">
-      <p class="pd-design__hints-title">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.HINTS") }}</p>
-      <ul class="pd-design__problems">
+      <button
+        type="button"
+        class="pd-design__toggle"
+        :aria-expanded="hintsShown"
+        :aria-controls="`${id}-hints`"
+        data-design-hints
+        @click="hintsShown = !hintsShown"
+      >
+        <span>{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.HINTS") }} {{ design.hints.value.length }}</span>
+        <VcIcon
+          icon="lucide-chevron-down"
+          size="s"
+          class="pd-design__chevron"
+        />
+      </button>
+      <ul
+        v-show="hintsShown"
+        :id="`${id}-hints`"
+        class="pd-design__problems"
+      >
         <li
           v-for="(hint, index) in design.hints.value"
           :key="index"
@@ -74,9 +92,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
-import { VcButton, VcHint } from "@vc-shell/framework/ui";
+import { VcButton, VcHint, VcIcon } from "@vc-shell/framework/ui";
 import type { ThemeDesignState } from "../useThemeDesign";
 
 const props = defineProps<{
@@ -86,6 +104,9 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n({ useScope: "global" });
+
+const id = useId();
+const hintsShown = ref(false);
 
 const status = computed(() => props.design.status.value);
 
@@ -154,10 +175,30 @@ const message = computed(() => {
     }
   }
 
-  &__hints-title {
-    margin: 0;
+  &__toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    padding: 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
     color: var(--neutrals-600);
     font-size: 13px;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  &__chevron {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    color: var(--neutrals-500);
+
+    .pd-design__toggle[aria-expanded="true"] & {
+      transform: rotate(180deg);
+    }
   }
 
   &__place {
