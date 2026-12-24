@@ -89,14 +89,14 @@ describe("starting the colors from a storefront preset", () => {
 
   it("makes the preset the store's palette while a built-in design is open, as one step to undo", () => {
     const look = lookOf(undefined);
-    expect(look.hasPreset(COFFEE, "coffee")).toBe(true);
+    expect(look.presetShown({ presets: [COFFEE], active: "coffee" })).toBe("coffee");
 
     look.setColor("light", "color_primary_500", "#ff0000");
     look.applyPreset(COFFEE);
 
     expect(look.look.value.light).toEqual({ color_primary_500: "#6f4e37" });
     expect(look.look.value.dark).toEqual({ color_primary_500: "#c8a27a" });
-    expect(look.hasPreset(COFFEE, "default")).toBe(true);
+    expect(look.presetShown({ presets: [COFFEE], active: "default" })).toBe("coffee");
 
     look.undoColors();
     expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000" });
@@ -111,5 +111,21 @@ describe("starting the colors from a storefront preset", () => {
     expect(JSON.parse(pending.files[LIGHT])).toEqual({ color_primary_500: "#6f4e37", color_vc_focus: "#123456" });
     expect(look.look.value.dark).toEqual({ color_primary_500: "#111111" });
     expect(look.pending()).toEqual([]);
+  });
+
+  it("shows one preset of those that look the same: the storefront's active one, else the first", () => {
+    const presets = [
+      { name: "coffee", light: { color_primary_500: "#6f4e37" } },
+      { name: "default", light: { color_primary_500: "#F99E24" } },
+      { name: "mercury", light: { color_primary_500: "#f99e24" } },
+    ];
+    const look = lookOf(acme({ color_primary_500: "#f99e24" }));
+
+    expect(look.presetShown({ presets, active: "default" })).toBe("default");
+    expect(look.presetShown({ presets, active: "mercury" })).toBe("mercury");
+    expect(look.presetShown({ presets, active: "coffee" })).toBe("default");
+
+    look.setColor("light", "color_primary_500", "#ff0000");
+    expect(look.presetShown({ presets, active: "default" })).toBeUndefined();
   });
 });

@@ -4,7 +4,7 @@ import type { PendingThemeFile } from "./designerSave";
 import { THEME_FILES } from "./history";
 import { clone, isRecord, parseJson } from "./json";
 import { addFont, readStyles, removeFont, setShadow, setStyleToken, stylesFile, type StyleTokens, type ThemeFont, type ThemeStyles } from "./themeStyles";
-import type { ColorScheme, StorefrontPreset } from "./previewMessages";
+import type { ColorScheme, StorefrontPreset, StorefrontPresets } from "./previewMessages";
 import { LOOK_FILES, brandFile, lookDraft, lookFileContent, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
 import { designLookPaths, type ThemeDesign } from "./themeDesign";
 import type { EditsSource } from "./useKeptEdits";
@@ -219,14 +219,24 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     put(scope.value ? { ...current, light: { ...current.light, ...light }, dark: { ...current.dark, ...dark } } : { ...current, light, dark });
   }
 
-  /** Whether the colors are the preset's, as far as it sets them; a built-in design without a palette shows the store's own preset. */
-  function hasPreset(preset: StorefrontPreset, active?: string): boolean {
+  /** Whether the colors are the preset's, as far as it sets them. */
+  function hasPreset(preset: StorefrontPreset): boolean {
     const current = look.value;
-    if (!scope.value && !Object.keys(current.light).length && !Object.keys(current.dark).length) return preset.name === active;
     const matches = (scheme: ColorScheme, colors: Record<string, string>) =>
       Object.entries(colors).every(([token, color]) => current[scheme][token]?.toLowerCase() === color.toLowerCase());
     const light = presetColors("light", preset.light);
     return Object.keys(light).length > 0 && matches("light", light) && matches("dark", presetColors("dark", preset.dark));
+  }
+
+  /**
+   * The one preset the colors are, by its name: the storefront's active one when several look the same. A built-in design without a palette
+   * shows the active one.
+   */
+  function presetShown({ presets, active }: StorefrontPresets): string | undefined {
+    const { light, dark } = look.value;
+    if (!scope.value && !Object.keys(light).length && !Object.keys(dark).length) return active;
+    const names = presets.filter(hasPreset).map((x) => x.name);
+    return names.find((x) => x === active) ?? names[0];
   }
 
   function undoColors() {
@@ -352,7 +362,7 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     styles,
     applyGenerated,
     applyPreset,
-    hasPreset,
+    presetShown,
     canUndoColors,
     undoColors,
     revert,

@@ -189,8 +189,8 @@
               <button
                 type="button"
                 class="pd-theme__preset"
-                :class="{ 'pd-theme__preset--on': look.hasPreset(preset, presets.active) }"
-                :aria-pressed="look.hasPreset(preset, presets.active)"
+                :class="{ 'pd-theme__preset--on': preset.name === presetShown }"
+                :aria-pressed="preset.name === presetShown"
                 :data-preset="preset.name"
                 @click="look.applyPreset(preset)"
               >
@@ -428,6 +428,7 @@ const presetSwatches = (preset: StorefrontPreset) => {
   const colors = (scheme.value === "dark" && preset.dark) || preset.light;
   return PRESET_SWATCHES.filter((token) => colors[token]).map((token) => ({ token, value: colors[token] }));
 };
+const presetShown = computed(() => props.presets && props.look.presetShown(props.presets));
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);
 const families = computed(() => (tokens.value.length ? paletteFamilies(tokens.value, props.look.look.value[scheme.value]) : []));
 const hasColors = (part: ColorScheme) => Object.keys(props.look.look.value[part]).length > 0;
