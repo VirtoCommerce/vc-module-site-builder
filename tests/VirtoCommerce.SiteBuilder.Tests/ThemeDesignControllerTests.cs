@@ -317,6 +317,21 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     }
 
     [Fact]
+    public async Task GetDesignCss_BuiltDesign_IsAStyleSheetAndNotFoundForAnother()
+    {
+        await PutLiveDesignAsync();
+        var controller = CreateController(CreateService());
+
+        var content = Assert.IsType<ContentResult>(await controller.GetDesignCss(StoreId, Name, Ct));
+        var missing = await controller.GetDesignCss(StoreId, "sb-none", Ct);
+
+        Assert.Equal(Css, content.Content);
+        Assert.StartsWith("text/css", content.ContentType, StringComparison.Ordinal);
+        Assert.Equal("nosniff", controller.Response.Headers.XContentTypeOptions);
+        Assert.IsType<NotFoundResult>(missing);
+    }
+
+    [Fact]
     public async Task RenameDesign_SourcesChangedSinceBaseHash_IsPreconditionFailed()
     {
         await PutLiveDesignAsync();
@@ -373,6 +388,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     [
         (await controller.ListDesigns(storeId, Ct)).Result,
         (await controller.GetSources(storeId, cancellationToken: Ct)).Result,
+        await controller.GetDesignCss(storeId, cancellationToken: Ct),
     ];
 
     private static async Task<List<ActionResult>> WriteAllAsync(ThemeDesignController controller, string storeId, bool withBody)

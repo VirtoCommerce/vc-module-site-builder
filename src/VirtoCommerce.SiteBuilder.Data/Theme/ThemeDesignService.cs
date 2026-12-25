@@ -688,6 +688,16 @@ public class ThemeDesignService(
         }, cancellationToken);
     }
 
+    public virtual async Task<string> GetDesignCssAsync(string storeId, string theme, CancellationToken cancellationToken = default)
+    {
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
+        var design = theme == null
+            ? (await ThemeDesigns.ReadForAsync(storage, null)).Default
+            : await ThemeDesigns.ReadOneAsync(storage, theme, includeDrafts: true);
+
+        return design is { HasDesign: true } ? design.Css : null;
+    }
+
     /// <summary>
     /// Writes the drafts of design files, each as <see cref="ThemeDesignState.WriteDraftAsync"/> does, once the platform's whitelist allows
     /// every one; a failure puts back the drafts written before it.

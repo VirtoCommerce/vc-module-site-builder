@@ -43,6 +43,20 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Fact]
+    public async Task GetDesignCssAsync_BuiltDesign_IsItsLastCssAndNoneForAnother()
+    {
+        var service = CreateService();
+        var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        Assert.Null(await service.GetDesignCssAsync(StoreId, "sb-acme", Ct));
+
+        await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
+
+        Assert.Equal(Css, await service.GetDesignCssAsync(StoreId, "sb-acme", Ct));
+        Assert.Equal(Css, await service.GetDesignCssAsync(StoreId, null, Ct));
+        Assert.Null(await service.GetDesignCssAsync(StoreId, "sb-other", Ct));
+    }
+
+    [Fact]
     public async Task SaveCssAsync_Css_IsOneDraftWithWhatItWasBuiltFrom()
     {
         var service = CreateService();
@@ -591,6 +605,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         var service = CreateService();
 
         Assert.Equal(Name, (await service.GetSourcesAsync(StoreId, Name, Ct)).Theme);
+        Assert.Equal(Css, await service.GetDesignCssAsync(StoreId, Name, Ct));
 
         Assert.False(IsOtherDesignRead());
     }
