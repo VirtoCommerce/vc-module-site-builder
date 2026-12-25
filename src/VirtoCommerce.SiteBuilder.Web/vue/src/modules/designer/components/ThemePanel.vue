@@ -1,5 +1,17 @@
 <template>
   <div class="pd-theme">
+    <p
+      class="pd-theme__scope"
+      data-theme-scope
+    >
+      <VcIcon
+        icon="lucide-store"
+        size="s"
+        class="pd-theme__icon"
+      />
+      <span>{{ $t("SITE_BUILDER.DESIGNER.THEME.SCOPE") }}</span>
+    </p>
+
     <details
       v-if="design && (design.status.value || design.designs.value.length)"
       class="pd-theme__group"
@@ -96,13 +108,6 @@
           class="pd-theme__chevron"
         />
       </summary>
-      <VcHint
-        v-if="locked && sharedBy"
-        class="pd-theme__styles-scope"
-        data-look-scope
-      >
-        {{ $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_SHARED", { names: sharedBy }) }}
-      </VcHint>
       <div
         v-if="!look.loadError.value"
         class="pd-theme__fields"
@@ -136,10 +141,39 @@
         >
           {{ $t("SITE_BUILDER.DESIGNER.WHITE_LABELING") }}
         </VcHint>
+        <div
+          v-if="ownDesign || sharedBy"
+          class="pd-theme__look-scope"
+          data-look-scope
+        >
+          <VcHint>
+            {{
+              ownDesign
+                ? $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_DESIGN_COLORS", { name: ownDesign })
+                : $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_SHARED", { names: sharedBy })
+            }}
+          </VcHint>
+          <VcButton
+            v-if="resettable"
+            size="sm"
+            variant="secondary"
+            data-reset-design-look
+            @click="emit('resetDesignLook')"
+          >
+            {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.RESET_LOOK") }}
+          </VcButton>
+        </div>
         <VcHint v-if="!tokens.length">{{ $t("SITE_BUILDER.DESIGNER.THEME.TOKENS_PENDING") }}</VcHint>
         <VcHint v-else-if="scheme === 'dark' && !hasColors('dark')">{{ $t("SITE_BUILDER.DESIGNER.THEME.NO_DARK") }}</VcHint>
         <VcHint v-else-if="scheme === 'dark' && !hasColors('light')">{{ $t("SITE_BUILDER.DESIGNER.THEME.DARK_NEEDS_LIGHT") }}</VcHint>
         <VcHint v-else>{{ $t("SITE_BUILDER.DESIGNER.THEME.PALETTE_HINT") }}</VcHint>
+        <ThemePresets
+          v-if="tokens.length && presets?.presets.length"
+          :look="look"
+          :presets="presets"
+          :scheme="scheme"
+          :own-design="ownDesign"
+        />
         <div
           v-if="tokens.length"
           class="pd-theme__generate"
@@ -274,16 +308,20 @@
         />
       </summary>
       <VcHint
-        v-if="locked && sharedBy"
+        v-if="ownDesign || sharedBy"
         class="pd-theme__styles-scope"
         data-look-scope
       >
-        {{ $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_SHARED", { names: sharedBy }) }}
+        {{
+          ownDesign
+            ? $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_DESIGN_STYLES", { name: ownDesign })
+            : $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_SHARED", { names: sharedBy })
+        }}
       </VcHint>
-      <!-- made anew, as a value typed out of range would hold the store's Save while its field is out of reach -->
+      <!-- made anew for another look: a value typed out of range is this one's, and would hold the other's Save -->
       <StylesPanel
         v-if="!look.loadError.value"
-        :key="String(locked)"
+        :key="`${locked}/${look.design.value?.theme}`"
         class="pd-theme__fields"
         :inert="locked || undefined"
         :look="look"
@@ -300,7 +338,7 @@ import { VcButton, VcColorInput, VcHint, VcIcon } from "@vc-shell/framework/ui";
 import * as api from "../api";
 import { PALETTE_CHECK_DEBOUNCE_MS, failureCount, failureRows, type PaletteCheck } from "../paletteContrast";
 import type { ThemeLookState } from "../useThemeLook";
-import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens } from "../previewMessages";
+import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens, type StorefrontPresets } from "../previewMessages";
 import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel } from "../themeLook";
 import { designLabel } from "../themeDesign";
 import { brandField, isOverridden } from "../whiteLabeling";
@@ -310,6 +348,7 @@ import ImageField from "./ImageField.vue";
 import StylesPanel from "./StylesPanel.vue";
 import ThemeDesignChoice from "./ThemeDesignChoice.vue";
 import ThemeDesignStatus from "./ThemeDesignStatus.vue";
+import ThemePresets from "./ThemePresets.vue";
 import type { ThemeDesignState } from "../useThemeDesign";
 import type { DesignScenes } from "../useDesignScenes";
 
@@ -324,18 +363,30 @@ const props = defineProps<{
   previewConnected?: boolean;
   /** Draws each design's small scene. */
   scenes?: DesignScenes;
+  /** The storefront's color presets, which the colors can start from; none until the preview gives them. */
+  presets?: StorefrontPresets;
 }>();
 
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
 
 const emit = defineEmits<{
-  /** Open a design for the preview to show. */
+  /** Take the own design back to how it was published. */
+  resetDesignLook: [];
+  /** Open a design for the preview to show and the Theme tab to edit. */
   openDesign: [name: string];
 }>();
 
-// The colors and styles here are the store's look, not an own design's.
-const locked = computed(() => !!props.design?.locked.value);
+// The colors and styles edited are the open own design's, else the theme's, which its built-in designs share.
+const ownDesign = computed(() => {
+  const edited = props.look.design.value;
+  return edited ? edited.title || designLabel(edited.theme) : undefined;
+});
 const sharedBy = computed(() => (props.design?.designs.value ?? []).map(designLabel).join(", "));
+// Only a published design has a look to go back to, and only one who may change the design takes it back.
+const resettable = computed(() => !!props.look.design.value?.isLive && !!props.design?.maySave);
+
+// Without the open design's sources, an edit would be of the store's look.
+const locked = computed(() => !!props.design?.locked.value);
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);
@@ -384,32 +435,57 @@ onBeforeUnmount(() => scheduleCheck.cancel());
 const failingRows = computed(() => failureRows(contrast.value?.failures ?? [], scheme.value));
 const otherFailing = computed(() => failureCount(contrast.value?.failures ?? [], scheme.value === "light" ? "dark" : "light"));
 
+// Whose colors the tab edits: the open own design's, else the store's.
+const colorsOf = () => `${props.storeId}/${props.look.design.value?.theme ?? ""}`;
 const brandColors = ref<{ primary: string | null; secondary: string | null }>({ primary: null, secondary: null });
+// The primary put in the field for the owner; one typed or generated from is kept.
+let offeredPrimary: string | null | undefined = null;
+// The second color is never filled in: the generator would take the design's old one along with a new primary.
 watch(
-  () => props.look.loaded.value,
-  (loaded) => {
-    if (loaded && !brandColors.value.primary) brandColors.value.primary = props.look.look.value.light.color_primary_500 ?? null;
+  [colorsOf, () => props.look.look.value.light.color_primary_500 ?? null] as const,
+  ([owner, primary], [oldOwner]) => {
+    if (owner !== oldOwner) brandColors.value = { primary, secondary: null };
+    else if (brandColors.value.primary === offeredPrimary) brandColors.value.primary = primary;
+    else return;
+    offeredPrimary = primary;
   },
   { immediate: true },
 );
 const generating = ref(false);
 const generateFailed = ref(false);
+let generateRun = 0;
+// Another design's or store's colors: what is still on its way was generated for the ones left.
+watch(
+  colorsOf,
+  () => {
+    generateRun++;
+    generating.value = false;
+    generateFailed.value = false;
+  },
+  { flush: "sync" },
+);
 async function generate() {
   const { primary, secondary } = brandColors.value;
   if (!primary || !props.storeId || !props.paletteTokens) return;
+  offeredPrimary = undefined;
+  const run = ++generateRun;
+  const owner = colorsOf();
+  // the owner is compared too, as the watcher stops once the panel is closed
+  const isCurrent = () => run === generateRun && owner === colorsOf();
   generating.value = true;
   generateFailed.value = false;
   try {
     const generated = await api.generatePalette(props.storeId, props.paletteTokens, primary, secondary);
+    if (!isCurrent()) return;
     props.look.applyGenerated(generated);
     // The generator's own failures show at once; the check that follows adds the pairs it could not check.
     checkRun++;
     contrast.value = generated.check;
     contrastFailed.value = false;
   } catch {
-    generateFailed.value = true;
+    if (isCurrent()) generateFailed.value = true;
   } finally {
-    generating.value = false;
+    if (isCurrent()) generating.value = false;
   }
 }
 </script>
@@ -420,6 +496,25 @@ async function generate() {
   flex-direction: column;
   gap: 8px;
   padding: 8px;
+
+  &__scope {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--neutrals-100);
+    color: var(--neutrals-700);
+    font-size: 13px;
+  }
+
+  &__look-scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
 
   &__styles-scope {
     padding: 0 8px;

@@ -4,6 +4,7 @@ import { effectScope, markRaw, ref } from "vue";
 import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
 import { PaletteTokensKey, PickAssetKey } from "../../src/modules/designer/types";
 import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/modules/designer/paletteContrast";
+import type { ThemeDesign } from "../../src/modules/designer/themeDesign";
 import type { StyleTokens } from "../../src/modules/designer/themeStyles";
 import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
@@ -85,20 +86,30 @@ describe("ThemePanel: an own design open", () => {
     return design;
   }
 
-  it("lets nothing be edited, as the edits would go to the store's look, and says whose the colors and styles are", async () => {
+  it("lets nothing be edited without the design's sources, as the edits would go to the store's look", async () => {
     const { wrapper } = await mountPanel();
     const fields = () => wrapper.find("[data-look-colors]").attributes("inert");
-    const scopes = () => wrapper.findAll("[data-look-scope]").map((x) => x.text());
     expect(fields()).toBeUndefined();
-    expect(scopes()).toEqual([]);
 
     const design = await openOwnDesign(wrapper);
     expect(fields()).toBeDefined();
-    expect(scopes()).toEqual(Array(2).fill("Shared by the built-in designs: Classic, Soft."));
 
     await design.open("soft");
     expect(fields()).toBeUndefined();
+  });
+
+  it("says whose the colors and styles are", async () => {
+    const { wrapper, look } = await mountPanel();
+    const scopes = () => wrapper.findAll("[data-look-scope]").map((x) => x.text());
     expect(scopes()).toEqual([]);
+
+    const design = await openOwnDesign(wrapper);
+    await design.open("soft");
+    expect(scopes()).toEqual(Array(2).fill("Shared by the built-in designs: Classic, Soft."));
+
+    look.setDesign({ theme: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false });
+    await flushPromises();
+    expect(scopes()).toEqual(['Colors of the design "Acme": only it shows them.', 'Fonts and styles of the design "Acme": only it shows them.']);
   });
 
   it("drops a style typed out of range, which would hold the store's Save while its field is out of reach", async () => {
@@ -109,6 +120,20 @@ describe("ThemePanel: an own design open", () => {
     expect(look.styles.outOfRange.value).toBeDefined();
 
     await openOwnDesign(wrapper);
+    expect(look.styles.outOfRange.value).toBeUndefined();
+  });
+
+  it("drops a style typed out of range in a design once another takes its place", async () => {
+    const { wrapper, look } = await mountPanel();
+    await wrapper.setProps({ styleTokens: { vc_radius: { type: "length", level: "basic" } } satisfies StyleTokens });
+    const own = (theme: string): ThemeDesign => ({ theme, title: theme, files: {}, sourcesHash: `${theme}-h1`, stale: false });
+    look.setDesign(own("sb-acme"));
+    await flushPromises();
+    await wrapper.find('[data-style-token="vc_radius"] input').setValue("200");
+    expect(look.styles.outOfRange.value).toBeDefined();
+
+    look.setDesign(own("sb-spring"));
+    await flushPromises();
     expect(look.styles.outOfRange.value).toBeUndefined();
   });
 });
@@ -349,5 +374,201 @@ describe("ThemePanel: styles", () => {
 
     expect(pick).toHaveBeenCalledWith([".woff2", ".woff", ".ttf", ".otf"]);
     expect(look.look.value.styles.fonts).toEqual([{ source: "file", family: "Acme", files: [{ url: "https://cdn.test/acme.woff2", weight: 400 }] }]);
+  });
+});
+
+describe("ThemePanel: presets", () => {
+  it("offers the storefront's presets with the store's one pressed, and a click puts another's colors in the palette", async () => {
+    const look = scope.run(() => useThemeLook())!;
+    await look.load(STORE, "default");
+    const presets = {
+      presets: [
+        { name: "default", light: { color_primary_500: "#F99E24" } },
+        { name: "black-gold", light: { color_primary_500: "#c9a227", color_neutral_50: "#fafafa" }, dark: { color_primary_500: "#e0c068" } },
+      ],
+      active: "default",
+    };
+    const wrapper = mount(ThemePanel, { props: { look, storeId: STORE, paletteTokens: TOKENS, presets } });
+    await settle();
+    const pressed = () => wrapper.findAll("[data-preset]").map((x) => [x.text(), x.attributes("aria-pressed")]);
+
+    expect(wrapper.text()).toContain("Start from a preset");
+    expect(pressed()).toEqual([
+      ["Default", "true"],
+      ["Black gold", "false"],
+    ]);
+
+    await wrapper.find('[data-preset="black-gold"]').trigger("click");
+
+    expect(look.look.value.light).toEqual({ color_primary_500: "#c9a227", color_neutral_50: "#fafafa" });
+    expect(look.look.value.dark).toEqual({ color_primary_500: "#e0c068" });
+    expect(pressed()).toEqual([
+      ["Default", "false"],
+      ["Black gold", "true"],
+    ]);
+  });
+});
+
+describe("ThemePanel: an own design among the presets", () => {
+  it("comes first with its colors, and one entry at most is pressed", async () => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign({
+      theme: "sb-aurora",
+      title: "Aurora",
+      choice: "sb-aurora",
+      files: { "assets/presets/sb-aurora.json": JSON.stringify({ color_primary_500: "#8b3dff" }) },
+      sourcesHash: "h1",
+      stale: false,
+    });
+    const presets = [
+      { name: "violet", light: { color_primary_500: "#8B3DFF" } },
+      { name: "coffee", light: { color_primary_500: "#6f4e37", color_neutral_50: "#fafafa" } },
+    ];
+    await wrapper.setProps({ presets: { presets, active: "violet" } });
+    const entries = () => wrapper.findAll("[data-preset]");
+    const pressed = () => entries().filter((x) => x.attributes("aria-pressed") === "true").map((x) => x.text());
+
+    expect(entries().map((x) => x.text())).toEqual(["Aurora", "Violet", "Coffee"]);
+    expect(entries()[0].attributes("title")).toBe("Aurora");
+    expect(entries()[0].findAll(".pd-theme-presets__chip")).toHaveLength(1);
+    expect(pressed()).toEqual(["Aurora"]);
+
+    await entries()[2].trigger("click");
+    expect(pressed()).toEqual(["Coffee"]);
+
+    look.setColor("light", "color_neutral_50", "#eeeeee");
+    await settle();
+    expect(pressed()).toEqual([]);
+
+    await entries()[0].trigger("click");
+    expect(pressed()).toEqual(["Aurora"]);
+    expect(look.look.value.light).toEqual({ color_primary_500: "#8b3dff" });
+
+    look.setDesign(undefined);
+    await settle();
+    expect(entries().map((x) => x.text())).toEqual(["Violet", "Coffee"]);
+  });
+});
+
+describe("ThemePanel: generating from the brand colors", () => {
+  const GENERATE = "/api/site-builder/theme/palette";
+  const own = (theme: string, light: Record<string, string>): ThemeDesign => ({
+    theme,
+    title: theme,
+    choice: theme,
+    files: { [`assets/presets/${theme}.json`]: JSON.stringify(light) },
+    sourcesHash: `${theme}-hash`,
+    stale: false,
+  });
+  const AURORA = own("sb-aurora", { color_primary_500: "#8b3dff", color_secondary_500: "#00c2a8" });
+  const WALK = own("sb-walk", { color_primary_500: "#7f22fe" });
+
+  const field = (wrapper: VueWrapper, label: string) => wrapper.find<HTMLInputElement>(`.pd-theme__generate input[aria-label="${label}"]`);
+  const fields = (wrapper: VueWrapper) => [field(wrapper, "Primary color").element.value, field(wrapper, "Second color (optional)").element.value];
+  const generateButton = (wrapper: VueWrapper) => wrapper.findAll("button").find((x) => x.text() === "Generate")!;
+
+  it("shows the open design's primary, and the store's once none is open, and leaves the second color empty", async () => {
+    const { wrapper, look } = await mountPanel();
+    expect(fields(wrapper)).toEqual(["#f99e24", ""]);
+
+    look.setDesign(AURORA);
+    await settle();
+    expect(fields(wrapper)).toEqual(["#8b3dff", ""]);
+
+    await field(wrapper, "Second color (optional)").setValue("#00ff00");
+
+    look.setDesign(WALK);
+    await settle();
+    expect(fields(wrapper)).toEqual(["#7f22fe", ""]);
+
+    look.setDesign(undefined);
+    await settle();
+    expect(fields(wrapper)).toEqual(["#f99e24", ""]);
+  });
+
+  it("follows a preset put into the open design, and keeps the colors the owner generated from", async () => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign(WALK);
+    look.applyPreset({ name: "coffee", light: { color_primary_500: "#6f4e37" } });
+    await settle();
+    expect(fields(wrapper)).toEqual(["#6f4e37", ""]);
+
+    await field(wrapper, "Primary color").setValue("#123456");
+    await generateButton(wrapper).trigger("click");
+    await settle();
+
+    expect(look.look.value.light.color_primary_500).toBe("#a25c27");
+    expect(fields(wrapper)).toEqual(["#123456", ""]);
+  });
+
+  it("generates from a new primary alone, without the design's old secondary", async () => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign(AURORA);
+    await settle();
+
+    await field(wrapper, "Primary color").setValue("#0000ff");
+    await generateButton(wrapper).trigger("click");
+    await settle();
+
+    const sent = platform.to(GENERATE, "POST").map((x) => x.body as { primary: string; secondary?: string | null });
+    expect(sent.map((x) => [x.primary, x.secondary ?? null])).toEqual([["#0000ff", null]]);
+  });
+
+  it("keeps the colors typed through an Undo of the generated ones and an edit of a token", async () => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign(AURORA);
+    await settle();
+    await field(wrapper, "Primary color").setValue("#123456");
+    await field(wrapper, "Second color (optional)").setValue("#654321");
+    await generateButton(wrapper).trigger("click");
+    await settle();
+
+    look.undoColors();
+    await settle();
+    expect(look.look.value.light.color_primary_500).toBe("#8b3dff");
+    expect(fields(wrapper)).toEqual(["#123456", "#654321"]);
+
+    look.setColor("light", "color_primary_500", "#ff0000");
+    look.setColor("light", "color_secondary_500", "#00ff00");
+    await settle();
+    expect(fields(wrapper)).toEqual(["#123456", "#654321"]);
+  });
+
+  it.each(["answers", "fails"])("leaves the design opened meanwhile alone when the generator %s late", async (outcome) => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign(AURORA);
+    await settle();
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => (finish = resolve));
+    platform.on("POST", GENERATE, async () => {
+      await waiting;
+      return outcome === "fails" ? new Response("", { status: 500 }) : { light: { color_primary_500: "#a25c27" }, dark: {}, failures: [] };
+    });
+    await generateButton(wrapper).trigger("click");
+    expect(generateButton(wrapper).attributes("aria-busy")).toBe("true");
+
+    look.setDesign(WALK);
+    await settle();
+    expect(generateButton(wrapper).attributes("aria-busy")).toBeUndefined();
+    finish();
+    await settle();
+
+    expect(look.look.value.light).toEqual({ color_primary_500: "#7f22fe" });
+    expect(look.dirty.value).toBe(false);
+    expect(look.canUndoColors.value).toBe(false);
+    expect(wrapper.find(".pd-theme__error").exists()).toBe(false);
+  });
+
+  it("has nothing to undo in a design opened after another's colors were edited", async () => {
+    const { look } = await mountPanel();
+    look.setDesign(AURORA);
+    look.setColor("light", "color_primary_500", "#ff0000");
+    expect(look.canUndoColors.value).toBe(true);
+
+    look.setDesign(WALK);
+    look.undoColors();
+
+    expect(look.canUndoColors.value).toBe(false);
+    expect(look.look.value.light).toEqual({ color_primary_500: "#7f22fe" });
   });
 });
