@@ -15,6 +15,7 @@ using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Data.Validation;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.PageStatuses;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security;
@@ -30,8 +31,6 @@ public class SiteBuilderPreviewAccessService(
     ISiteBuilderPageSearchService pageSearchService,
     IGroupedPageSearchService groupedPageSearchService) : ISiteBuilderPreviewAccessService
 {
-    private ITimeLimitedDataProtector Protector => dataProtectionProvider.CreateProtector(PreviewAuth.PageLinkPurpose).ToTimeLimitedDataProtector();
-
     public virtual Task<SiteBuilderOperationResult<PreviewPageLink>> CreatePageLinkAsync(PreviewPageLinkOperationRequest request, ClaimsPrincipal user,
         CancellationToken cancellationToken = default)
     {
@@ -90,7 +89,7 @@ public class SiteBuilderPreviewAccessService(
         var ticket = new PageLinkTicket { StoreId = storeId, PageId = pageId };
 
         var link = AbstractTypeFactory<PreviewPageLink>.TryCreateInstance();
-        link.PageId = PreviewAuth.PageLinkPrefix + Protector.Protect(JsonConvert.SerializeObject(ticket), PreviewAuth.PageLinkLifetime);
+        link.PageId = PreviewAuth.PageLinkPrefix + Protect(PreviewAuth.PageLinkPurpose, ticket);
         link.ExpiresInSeconds = (int)PreviewAuth.PageLinkLifetime.TotalSeconds;
 
         return link;
@@ -103,19 +102,70 @@ public class SiteBuilderPreviewAccessService(
             return null;
         }
 
-        PageLinkTicket ticket;
+        var ticket = Unprotect<PageLinkTicket>(PreviewAuth.PageLinkPurpose, linkPageId[PreviewAuth.PageLinkPrefix.Length..]);
+
+        // a link made for one store does not open another store's pages
+        return ticket != null && storeId.EqualsIgnoreCase(ticket.StoreId) ? ticket.PageId.EmptyToNull() : null;
+    }
+
+    public virtual Task<SiteBuilderOperationResult<PreviewThemeLink>> CreateThemeLinkAsync(PreviewThemeLinkOperationRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return CreateThemeLinkInternalAsync(request, user, cancellationToken);
+    }
+
+    private async Task<SiteBuilderOperationResult<PreviewThemeLink>> CreateThemeLinkInternalAsync(PreviewThemeLinkOperationRequest request, ClaimsPrincipal user,
+        CancellationToken cancellationToken)
+    {
+        var storeRequest = new SiteBuilderStoreRequest { StoreId = request.StoreId };
+        if ((await authorizationService.CheckStoreOperationAsync(user, storeRequest)
+             ?? await authorizationService.CheckStoreOperationAsync(user, storeRequest, Permissions.Theme)
+             ?? await storeRequestValidator.CheckOperationRequestAsync(storeRequest, request.BindingErrors, cancellationToken)) is { } refused)
+        {
+            return refused.As<PreviewThemeLink>();
+        }
+
+        if (request.Theme != null && !ThemeDesignFiles.IsName(request.Theme) && !ThemeDesignFiles.IsBuiltInName(request.Theme))
+        {
+            return SiteBuilderOperationResult.Invalid("theme: not the name of a design.").As<PreviewThemeLink>();
+        }
+
+        var link = AbstractTypeFactory<PreviewThemeLink>.TryCreateInstance();
+        link.Link = Protect(PreviewAuth.ThemeLinkPurpose, new ThemeLinkTicket { StoreId = request.StoreId, Theme = request.Theme });
+        link.ExpiresInSeconds = (int)PreviewAuth.PageLinkLifetime.TotalSeconds;
+
+        return SiteBuilderOperationResult.Success(link);
+    }
+
+    public virtual bool TryReadThemeLink(string storeId, string link, out string theme)
+    {
+        var ticket = string.IsNullOrEmpty(storeId) || string.IsNullOrEmpty(link) ? null : Unprotect<ThemeLinkTicket>(PreviewAuth.ThemeLinkPurpose, link);
+        var isOfStore = ticket != null && storeId.EqualsIgnoreCase(ticket.StoreId);
+        theme = isOfStore ? ticket.Theme : null;
+
+        return isOfStore;
+    }
+
+    private string Protect(string purpose, object ticket) =>
+        GetProtector(purpose).Protect(JsonConvert.SerializeObject(ticket), PreviewAuth.PageLinkLifetime);
+
+    /// <returns><c>null</c> for a text that was not protected for <paramref name="purpose"/>, or has expired.</returns>
+    private T Unprotect<T>(string purpose, string text)
+        where T : class
+    {
         try
         {
-            ticket = JsonConvert.DeserializeObject<PageLinkTicket>(Protector.Unprotect(linkPageId[PreviewAuth.PageLinkPrefix.Length..], out _));
+            return JsonConvert.DeserializeObject<T>(GetProtector(purpose).Unprotect(text, out _));
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException or JsonException)
         {
             return null;
         }
-
-        // a link made for one store does not open another store's pages
-        return ticket != null && storeId.EqualsIgnoreCase(ticket.StoreId) ? ticket.PageId.EmptyToNull() : null;
     }
+
+    private ITimeLimitedDataProtector GetProtector(string purpose) => dataProtectionProvider.CreateProtector(purpose).ToTimeLimitedDataProtector();
 
     public virtual async Task<bool> CanPreviewAsync(ClaimsPrincipal user, string storeId)
     {
@@ -235,5 +285,12 @@ public class SiteBuilderPreviewAccessService(
         public string StoreId { get; set; }
 
         public string PageId { get; set; }
+    }
+
+    private sealed class ThemeLinkTicket
+    {
+        public string StoreId { get; set; }
+
+        public string Theme { get; set; }
     }
 }

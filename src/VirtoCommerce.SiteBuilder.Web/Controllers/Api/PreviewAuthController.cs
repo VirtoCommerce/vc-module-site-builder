@@ -60,4 +60,29 @@ public class PreviewAuthController(IPreviewAuthCodeService previewAuthCodeServic
 
         return (await previewAccessService.CreatePageLinkAsync(operationRequest, User, cancellationToken)).ToActionResult();
     }
+
+    /// <summary>
+    /// What the storefront reads the look of the store's theme by its drafts with (<c>GET api/site-builder/theme/preview</c>), until it expires.
+    /// For an editor who reads the store's theme.
+    /// </summary>
+    [HttpPost("theme-link")]
+    [ProducesResponseType(typeof(PreviewThemeLink), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PreviewThemeLink>> CreateThemeLink([FromBody] PreviewThemeLinkRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request == null)
+        {
+            return BadRequest(new { error = "The request has no body." });
+        }
+
+        var operationRequest = new PreviewThemeLinkOperationRequest
+        {
+            StoreId = request.StoreId,
+            Theme = request.Theme,
+            BindingErrors = ModelState.GetBindingErrors(),
+        };
+
+        return (await previewAccessService.CreateThemeLinkAsync(operationRequest, User, cancellationToken)).ToActionResult();
+    }
 }
