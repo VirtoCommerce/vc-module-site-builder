@@ -65,6 +65,7 @@ public class EndpointPermissionsTests
         // builder:preview-as can be scoped to the store, so the action checks it; the store's preview users are checked there too.
         [(typeof(PreviewAuthController), nameof(PreviewAuthController.CreateCode))] = NoPolicy,
         [(typeof(PreviewAuthController), nameof(PreviewAuthController.CreatePageLink))] = NoPolicy,
+        [(typeof(PreviewAuthController), nameof(PreviewAuthController.CreateThemeLink))] = NoPolicy,
         [(typeof(SiteBuilderAssetsController), nameof(SiteBuilderAssetsController.Search))] = PlatformPermissions.AssetRead,
         [(typeof(SiteBuilderAssetsController), nameof(SiteBuilderAssetsController.SearchReferences))] = NoPolicy,
         [(typeof(SiteBuilderPageController), nameof(SiteBuilderPageController.SearchGroups))] = NoPolicy,
@@ -103,6 +104,20 @@ public class EndpointPermissionsTests
         [(typeof(ThemeController), nameof(ThemeController.GetCatalog))] = NoPolicy,
         [(typeof(ThemeController), nameof(ThemeController.GeneratePalette))] = Permissions.Theme,
         [(typeof(ThemeController), nameof(ThemeController.CheckPalette))] = Permissions.Theme,
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.ListDesigns))] = Permissions.Theme,
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetSources))] = Permissions.Theme,
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.SaveSources))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.SaveCss))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.SaveChoice))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.CreateDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.RenameDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.DeleteDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.RestoreDesign))] = $"{Permissions.Update} + {Permissions.Theme}",
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.ResetDesignLook))] = $"{Permissions.Update} + {Permissions.Theme}",
+        // a storefront loads a published theme's CSS as it loads the snapshot that names it
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetPublishedCss))] = Anonymous,
+        // the signed link it takes stands for the editor who asked for it
+        [(typeof(ThemeDesignController), nameof(ThemeDesignController.GetPreview))] = Anonymous,
     };
 
     private static readonly HashSet<(Type Controller, string Action)> AnonymousCallbacks =
@@ -110,6 +125,8 @@ public class EndpointPermissionsTests
         (typeof(GitContentSetupController), nameof(GitContentSetupController.AppNew)),
         (typeof(GitContentSetupController), nameof(GitContentSetupController.AppCreated)),
         (typeof(GitContentSetupController), nameof(GitContentSetupController.AppInstalled)),
+        (typeof(ThemeDesignController), nameof(ThemeDesignController.GetPublishedCss)),
+        (typeof(ThemeDesignController), nameof(ThemeDesignController.GetPreview)),
     ];
 
     public static TheoryData<Type, string, string> ListedActions()
@@ -141,7 +158,7 @@ public class EndpointPermissionsTests
     }
 
     [Fact]
-    public void Controllers_OnlyTheGitHubAppCallbacks_AreOpenToAnonymousCallers()
+    public void Controllers_OnlyTheGitHubAppCallbacksAndPublishedThemeCss_AreOpenToAnonymousCallers()
     {
         Assert.All(Controllers, controller => Assert.True(controller.IsDefined(typeof(AuthorizeAttribute), inherit: true)));
         Assert.All(Controllers, controller => Assert.Empty(controller.GetCustomAttributes(inherit: true).OfType<IAllowAnonymous>()));

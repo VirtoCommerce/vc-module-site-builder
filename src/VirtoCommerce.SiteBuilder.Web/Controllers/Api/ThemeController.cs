@@ -8,11 +8,13 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Web.Extensions;
+using VirtoCommerce.SiteBuilder.Web.Models;
 using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api;
@@ -39,9 +41,17 @@ public class ThemeController(
     [ProducesResponseType(typeof(ThemePublicationPointer), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<ThemePublicationPointer>> Publish([FromQuery] string storeId, [FromQuery] string catalogHash, CancellationToken cancellationToken = default)
+    [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+    public async Task<ActionResult<ThemePublicationPointer>> Publish([FromQuery] string storeId, [FromQuery] string catalogHash,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ThemePublishRequest body = null, CancellationToken cancellationToken = default)
     {
-        var request = new ThemePublishOperationRequest { StoreId = storeId, CatalogHash = catalogHash, BindingErrors = ModelState.GetBindingErrors() };
+        var request = new ThemePublishOperationRequest
+        {
+            StoreId = storeId,
+            CatalogHash = catalogHash,
+            ExpectedVersions = body?.ExpectedVersions,
+            BindingErrors = ModelState.GetBindingErrors(),
+        };
 
         return (await themeOperationService.PublishAsync(request, User, cancellationToken)).ToActionResult();
     }

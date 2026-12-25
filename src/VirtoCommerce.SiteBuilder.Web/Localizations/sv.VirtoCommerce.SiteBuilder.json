@@ -123,6 +123,10 @@
           "title": "Git-arkiv",
           "description": "Ett befintligt GitHub-arkiv (owner/name) för den här butikens sidor. Lämna tomt för att använda butikens eget arkiv, som Site Builder skapar i den konfigurerade organisationen."
         },
+        "DesignLimit": {
+          "title": "Egna designer per butik",
+          "description": "Hur många egna designer webbplatsbyggaren behåller för den här butiken; borttagna räknas med till nästa publicering. Att skapa, duplicera eller lägga till en design utöver detta avvisas."
+        },
         "PreviewUserIds": {
           "title": "Användar-IDn för förhandsgranskning",
           "description": "Lista med användar-IDn för förhandsgranskningsimitation (ett per rad)"
