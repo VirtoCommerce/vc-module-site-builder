@@ -634,7 +634,7 @@ Paths are relative to the design's folder, as the storefront keeps its own desig
 | `designs/{name}/index.scss` | the design's entry; required |
 | `designs/{name}/design.json` | `{ "fonts": string[] }`, the style sheets of its fonts: `https://fonts.googleapis.com/` URLs only, as no check sees a style sheet; a font file of the store's asset library goes in an `@font-face` of the design; optional |
 | `designs/{name}/_tokens.scss` | the shape tokens |
-| `designs/{name}/styles.json` | the design's fonts and basic styles, `{ "fonts": [...], "tokens": {...}, "shadow": ... }` as the theme's `config/styles.json`; optional |
+| `designs/{name}/styles.json` | the design's fonts and basic styles, `{ "fonts": [...], "tokens": {...}, "shadow": ... }` as the theme's `config/styles.json`, which the designer's Theme tab edits for this design; optional |
 | `designs/{name}/blocks/*.scss`, `designs/{name}/dark/*.scss` | the looks of the blocks and their dark values |
 
 - The name is `sb-`, then lowercase letters, digits and single hyphens (`^sb-[a-z0-9]+(-[a-z0-9]+)*$`), at most 40

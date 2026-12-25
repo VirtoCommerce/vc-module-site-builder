@@ -406,7 +406,7 @@ public class ThemeDesignTools(
     [McpPermission(Read)]
     [Authorize(Update)]
     [Authorize(Theme)]
-    [Description("Discard the unpublished changes of an own design: every file of it goes back to the " +
+    [Description("Discard the unpublished changes of an own design, as the designer's Theme tab does: every file of it goes back to the " +
         "published one, and only its title stays. A design never published has nothing to go " +
         "back to, and a deleted one is brought back first with restore_theme_design. Read it first with get_theme_design and pass its " +
         "sources_hash as base_hash; a reset over sources changed since is refused. Call it with dryRun first to show the files it changes. " + DraftOnly)]

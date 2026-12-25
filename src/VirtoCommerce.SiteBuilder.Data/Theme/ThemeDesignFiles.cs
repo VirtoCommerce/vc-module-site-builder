@@ -48,7 +48,7 @@ public static class ThemeDesignFiles
     public const string DesignFile = "design.json";
     public const string TokensFile = "_tokens.scss";
 
-    /// <summary>The design's fonts and basic styles, in the format of the theme's config/styles.json.</summary>
+    /// <summary>The design's fonts and basic styles, in the format of the theme's config/styles.json, which the designer's Theme tab edits.</summary>
     public const string StylesFile = "styles.json";
     public const string FontsKey = "fonts";
 
