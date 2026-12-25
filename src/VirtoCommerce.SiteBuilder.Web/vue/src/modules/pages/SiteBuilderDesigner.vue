@@ -89,6 +89,8 @@
           :design="previewing ? undefined : themeDesign"
           :preview-connected="bridge.connected.value"
           :scenes="scenes"
+          :presets="storefrontPresets"
+          @reset-design-look="designLook.reset"
           @open-design="openDesign"
         />
         <SharedPanel
@@ -779,6 +781,7 @@ import SharedPanel from "../designer/components/SharedPanel.vue";
 import { useSharedComponentDesigner } from "../site-builder/composables/usePageDesigner";
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
+import { useDesignLook } from "../designer/useDesignLook";
 import { useThemePublication } from "../designer/useThemePublication";
 import { useThemeDesign } from "../designer/useThemeDesign";
 import { useDesignScenes } from "../designer/useDesignScenes";
@@ -809,7 +812,8 @@ const { hasAccess } = usePermissions();
 const mayEditTheme = hasAccess(PERMISSIONS.theme);
 const mayEditTemplates = hasAccess(PERMISSIONS.templates);
 designer.groupsEditable.value = mayEditTheme;
-const look = useThemeLook();
+// The tokens the storefront's panel shows are those the tab edits of an own design's presets; the rest of them it keeps.
+const look = useThemeLook({ paletteTokens: () => designer.handshake.value?.paletteTokens });
 const modes = [
   { id: "sections", icon: "lucide-layout-list", label: "SITE_BUILDER.DESIGNER.SECTIONS" },
   { id: "theme", icon: "lucide-palette", label: "SITE_BUILDER.DESIGNER.THEME.TITLE" },
@@ -849,6 +853,8 @@ if (maximized) maximized.value = true;
 const fullView = useLocalStorage("vc-page-designer-full-view", false);
 const designerShown = computed(() => !designer.loadError.value && !archived.value && !openFailed.value);
 const unsaved = computed(() => designerShown.value && (designer.dirty.value || look.dirty.value || rules.dirty.value));
+/** Closing the designer or opening another document in it loses edits: also those of a deleted design, which no Save takes. */
+const losesEdits = computed(() => unsaved.value || (designerShown.value && look.waitingDesigns.value.length > 0));
 // Full view hides the blade's header, and only the designer's own bar has a way out of it.
 const fullViewOn = computed(() => fullView.value && designerShown.value);
 // The shell's narrow mode folds a blade's toolbar into a floating button, so the designer's bar carries the actions while the preview shows.
@@ -1027,6 +1033,7 @@ const themeDesign = useThemeDesign({
   send: (message) => bridge.send(message),
   frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
   maySave: mayEditTheme && hasAccess(PERMISSIONS.update),
+  leave: (): Promise<boolean> => designLook.leave(),
   onSaved: () => void designer.refreshThemeStatus(),
   designs: () => catalogDesigns(bridge.loaded.value?.catalog),
   catalogHash: () => designer.handshake.value?.hash,
@@ -1038,9 +1045,17 @@ watch(
     if (mayEditTheme && designer.storeId.value) void themeDesign.load(designer.storeId.value);
   },
 );
-const { open: openDesign } = themeDesign;
+const designLook = useDesignLook({
+  look,
+  design: themeDesign,
+  storeId: () => designer.storeId.value,
+  flushKept: () => keptEdits.flush(),
+  notifyFailure,
+  notifyForbidden,
+});
+const { open: openDesign } = designLook;
 
-// The storefront's color presets, one of which its look goes over; a storefront without them never answers.
+// The storefront's color presets, which the Theme tab's colors start from; a storefront without them never answers.
 const storefrontPresets = shallowRef<StorefrontPresets>();
 
 const bridge = usePreviewBridge({
@@ -1105,10 +1120,10 @@ const bridge = usePreviewBridge({
   },
 });
 
-// An own design's scene changes with its sources and its CSS; those of the open one are here.
+// The open own design's scene shows its look as edited; its CSS is the one last saved. Any other's changes with its sources and its CSS.
 const openDesignFolder = (theme: string) => {
   const open = themeDesign.design.value;
-  return open?.theme === theme ? open.files : undefined;
+  return open?.theme === theme ? (look.designPreview.value ?? open.files) : undefined;
 };
 const storedRevision = (theme: string) => {
   const stored = themeDesign.list.value?.designs.find((x) => x.name === theme);
@@ -1316,11 +1331,7 @@ provide(PickAssetKey, (acceptedTypes) => {
 
 const save = async (options: SaveOptions = {}) => {
   // Ctrl+S saves while a styles field still shows text its token did not take.
-  const outOfRange = look.styles.outOfRange.value;
-  if (outOfRange) {
-    notification.error(t("SITE_BUILDER.DESIGNER.THEME.STYLE_RANGE_SAVE", { style: outOfRange }));
-    return;
-  }
+  if (designLook.refusesOutOfRange()) return;
   try {
     await saveChanges(options);
   } finally {
@@ -1342,6 +1353,8 @@ function notifyFailure(heading: string, e: unknown) {
 
 /** `told`: the conflict a merge without asking answers, so that the editor learns what the other side changed. */
 async function saveChanges(options: SaveOptions = {}, told?: SaveConflict) {
+  // a design's look refused says so itself and stays unsaved: the page and the store's files are saved all the same
+  await designLook.save();
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
   keptEdits.flush();
@@ -2015,6 +2028,7 @@ async function discardDrafts(choice: { page: boolean; theme: DiscardThemePart[] 
   } catch {
     failed = true;
   }
+  look.revert();
   try {
     await reloadAll({ templateList: !!removedTemplate });
   } finally {
@@ -2185,10 +2199,10 @@ const barActions = computed(() =>
     }),
 );
 
-useBeforeUnload(unsaved);
+useBeforeUnload(losesEdits);
 // Returning true keeps the blade open.
 onBeforeClose(async () => {
-  if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.DISCARD")))) return true;
+  if (losesEdits.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.DISCARD")))) return true;
   keptEdits.giveUp();
   return false;
 });
@@ -2453,7 +2467,7 @@ async function enterTemplate() {
  * of the one opened are offered. `open` answers false when it opened nothing, which leaves the edits and their copies as they were.
  */
 async function leaveFor(open: () => Promise<boolean>) {
-  if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
+  if (losesEdits.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
   await leave(open);
 }
 
@@ -2547,7 +2561,7 @@ async function deleteTemplateKey(key: string) {
   // Deleted elsewhere: the refreshed switcher shows it so.
   if (deletedTemplates.value.includes(key)) return;
   // The default template opens in place of the open one, which drops every unsaved edit.
-  const dropsUnsaved = isOpen() && unsaved.value;
+  const dropsUnsaved = isOpen() && losesEdits.value;
   const question = t(deleteConfirmation(designer.themeStatus.value, theme, path), { name });
   if (!(await showConfirmation(dropsUnsaved ? t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_UNSAVED", { question }) : question))) return;
   let published: boolean;

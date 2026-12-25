@@ -1,6 +1,6 @@
-import { isRecord, isText } from "./json";
+import { byCodeUnit, isRecord, isText } from "./json";
 import { themeErrors } from "./themePublication";
-import type { ThemeSourcesMessage } from "./previewMessages";
+import { sha256, type ThemeSourcesMessage } from "./previewMessages";
 
 /** The server's limit of a design's name. */
 export const TITLE_MAX_LENGTH = 60;
@@ -25,6 +25,8 @@ export interface ThemeDesign {
   build?: ThemeDesignBuild;
   /** The CSS is missing or was built from other sources. */
   stale: boolean;
+  /** A publication put the design live, so it can go back to how it was published. */
+  isLive?: boolean;
 }
 
 /**
@@ -79,7 +81,7 @@ export const replacedDesigns = (list: ThemeDesignList | undefined): string[] =>
   (list?.designs ?? []).filter((x) => x.deleted && (x.name === list?.choice.deleted || x.name === list?.choice.live)).map((x) => x.name);
 
 export const themeDesignUrl = (
-  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "design/css" | "designs",
+  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "design/reset" | "design/css" | "designs",
   storeId: string,
   query: Record<string, string> = {},
 ) => `/api/site-builder/theme/${part}?${new URLSearchParams({ storeId, ...query })}`;
@@ -93,6 +95,15 @@ export const designLookPaths = (theme: string) => ({
   dark: `assets/presets/${theme}.dark.json`,
   styles: `designs/${theme}/styles.json`,
 });
+
+/** The hash of a folder as the server and the preview take it: SHA-256 of each path and content, ordered by path, so a build answers it. */
+export const designSourcesHash = (files: Record<string, string>): Promise<string> =>
+  sha256(
+    Object.keys(files)
+      .sort(byCodeUnit)
+      .map((path) => `${path}\0${files[path]}\0`)
+      .join(""),
+  );
 
 /** How the designer names a design by its name alone: a built-in one as "Soft", an own one by its slug. */
 export function designLabel(name: string): string {
@@ -127,6 +138,7 @@ export function parseThemeDesign(body: unknown): ThemeDesign {
     sourcesHash: typeof value.sourcesHash === "string" ? value.sourcesHash : "",
     ...(build ? { build } : {}),
     stale: value.stale === true,
+    ...(value.isLive === true ? { isLive: true } : {}),
   };
 }
 

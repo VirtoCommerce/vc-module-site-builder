@@ -419,7 +419,7 @@ interface ThemeBuilt {
 
 ## Design gallery
 
-The Theme tab shows each design as a small static scene.
+The Theme tab shows each design as a small static scene, and starts the colors from one of the storefront's presets.
 A storefront that draws scenes announces the capability `design-scene`; the designer asks nothing of one without it
 and shows such a design by its name.
 
