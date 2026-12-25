@@ -17,6 +17,7 @@ templates/*.json                  catalog and page templates
 sections/header-group.json        header
 sections/footer-group.json        footer
 custom-sections/                  custom section types
+design/                           theme design: sources, built CSS, the design the store shows, a deleted one to bring back
 catalogs/                         schema catalogs the storefront sent
 snapshots/                        published themes, per language
 ```
