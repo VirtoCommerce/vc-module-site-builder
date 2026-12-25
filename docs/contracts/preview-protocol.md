@@ -258,6 +258,16 @@ draft, as the storefront's `page` query does. For a draft, the designer first as
 Protection keys, and opens the page's draft in that store only, for one hour. A signed-in caller with `builder:read`
 in the store gets drafts without a link.
 
+The theme of that tab comes from the public snapshot. `POST /api/site-builder/preview-auth/theme-link`
+(`{ storeId, theme? }` → `{ link, expiresInSeconds }`) signs a link to the saved drafts of its look. It asks for
+`builder:read` and `builder:theme` in the store; `theme` is the design to show, and without it the link shows the one
+chosen in the store's draft. `GET /api/site-builder/theme/preview?storeId&link` answers `design`, `palette` and `styles`
+in the format of the snapshot's parts of the same names; an own design also carries `sourcesHash`, `builtWith` and, in
+`css`, its CSS, as no published file holds it.
+For a link that is missing, expired or of another store, and for an own design whose CSS is not built from its sources,
+the answer is 404. The link carries saved drafts only, and only the look: the header, the footer and the templates stay
+the published ones.
+
 ## Preview to designer
 
 | Type | Data | When |
