@@ -7,10 +7,12 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json.Linq;
+using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Validation;
 using VirtoCommerce.SiteBuilder.Web.Controllers.Api;
+using VirtoCommerce.SiteBuilder.Web.Models;
 using Xunit;
 using Permissions = VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 
@@ -27,7 +29,7 @@ public class ThemeControllerTests
     {
         var controller = Controller(new FakeAuthorizationService("s2", Permissions.Read, Permissions.Update, Permissions.Publish, Permissions.Theme));
 
-        Assert.IsType<ForbidResult>((await controller.Publish("s1", "abcdefgh", Ct)).Result);
+        Assert.IsType<ForbidResult>((await controller.Publish("s1", "abcdefgh", cancellationToken: Ct)).Result);
         Assert.IsType<ForbidResult>((await controller.GetStatus("s1", Ct)).Result);
         Assert.IsType<ForbidResult>((await controller.SaveCatalog("s1", Ct)).Result);
         Assert.IsType<ForbidResult>(await controller.GetCatalog("s1", null, Ct));
@@ -45,7 +47,7 @@ public class ThemeControllerTests
     {
         var controller = Controller(new FakeAuthorizationService(true));
 
-        Assert.IsType<BadRequestObjectResult>((await controller.Publish(storeId, "abcdefgh", Ct)).Result);
+        Assert.IsType<BadRequestObjectResult>((await controller.Publish(storeId, "abcdefgh", cancellationToken: Ct)).Result);
         Assert.IsType<BadRequestObjectResult>((await controller.GetStatus(storeId, Ct)).Result);
         Assert.IsType<BadRequestObjectResult>((await controller.SaveCatalog(storeId, Ct)).Result);
         Assert.IsType<BadRequestObjectResult>(await controller.GetCatalog(storeId, null, Ct));
@@ -156,11 +158,32 @@ public class ThemeControllerTests
     }
 
     [Fact]
+    public async Task Publish_WithTheVersionsReviewed_PublishesOnlyThose()
+    {
+        var versions = new Dictionary<string, string> { ["default/config/palette.json"] = "\"v1\"" };
+
+        await Controller(new FakeAuthorizationService(true)).Publish("s1", "abcdefgh", new ThemePublishRequest { ExpectedVersions = versions }, Ct);
+
+        Assert.Equal(versions, _services.ExpectedVersions);
+    }
+
+    [Fact]
+    public async Task Publish_DraftsChangedSinceTheReview_IsPreconditionFailed()
+    {
+        _services.ChangedSinceReview = true;
+        var body = new ThemePublishRequest { ExpectedVersions = new Dictionary<string, string>() };
+
+        var response = await Controller(new FakeAuthorizationService(true)).Publish("s1", "abcdefgh", body, Ct);
+
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, Assert.IsType<ObjectResult>(response.Result).StatusCode);
+    }
+
+    [Fact]
     public async Task Publish_Published_WritesThePublicationJson()
     {
         var controller = Controller(new FakeAuthorizationService(true));
 
-        Assert.Equal("""{"publication":1}""", PlatformJson.SerializeBody(await controller.Publish("s1", "abcdefgh", Ct)));
+        Assert.Equal("""{"publication":1}""", PlatformJson.SerializeBody(await controller.Publish("s1", "abcdefgh", cancellationToken: Ct)));
     }
 
     [Fact]
@@ -245,6 +268,10 @@ public class ThemeControllerTests
     {
         public List<string> Calls { get; } = [];
 
+        public IDictionary<string, string> ExpectedVersions { get; private set; }
+
+        public bool ChangedSinceReview { get; set; }
+
         public Task<int> PublishAsync(string storeId, string catalogHash, ClaimsPrincipal user, CancellationToken cancellationToken = default) =>
             PublishAsync(storeId, catalogHash, null, user, cancellationToken);
 
@@ -252,6 +279,12 @@ public class ThemeControllerTests
             CancellationToken cancellationToken = default)
         {
             Calls.Add($"publish {storeId}");
+            ExpectedVersions = expectedVersions;
+            if (ChangedSinceReview && expectedVersions != null)
+            {
+                throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.ThemeDraftsMessage);
+            }
+
             return Task.FromResult(1);
         }
 

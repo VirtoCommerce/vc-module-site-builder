@@ -392,7 +392,7 @@ public class ThemeOperationServiceTests
         await SeedThemeAsync();
         _storage.Files[Theme(Palette + "-draft")] = FailingPalette;
 
-        var result = await Controller().Publish(StoreId, _catalog, Ct);
+        var result = await Controller().Publish(StoreId, _catalog, cancellationToken: Ct);
 
         var error = $"config/palette.json: {FailingPair}";
         Assert.Equal($$"""{"error":"The theme is not valid: {{error}}","errors":["{{error}}"]}""",
@@ -404,7 +404,7 @@ public class ThemeOperationServiceTests
     {
         await SeedThemeAsync();
 
-        var result = await Controller().Publish(StoreId, _catalog, Ct);
+        var result = await Controller().Publish(StoreId, _catalog, cancellationToken: Ct);
 
         Assert.Equal("""{"publication":1}""", PlatformJson.SerializeBody(result));
     }
