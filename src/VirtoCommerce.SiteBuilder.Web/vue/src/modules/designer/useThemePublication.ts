@@ -53,6 +53,18 @@ export function useThemePublication({ designer, design, versionShown, notifyFail
     return designer.themeStatus.value?.draftVersions;
   }
 
+  /** False when the drafts are no longer those confirmed, as when an agent saved one. */
+  async function send(confirmed: NonNullable<Awaited<ReturnType<typeof draftVersions>>>): Promise<boolean> {
+    try {
+      const publication = await designer.publishTheme(confirmed);
+      if (publication !== undefined) notification.success(t("SITE_BUILDER.DESIGNER.THEME_PUBLISHED", { publication }));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 412) return false;
+      notifyFailure(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_FAILED"), e);
+    }
+    return true;
+  }
+
   /** False when the owner did not confirm it, so that nothing was sent. */
   async function publishTheme(): Promise<boolean> {
     let changedMeanwhile = false;
@@ -63,17 +75,8 @@ export function useThemePublication({ designer, design, versionShown, notifyFail
         return true;
       }
       if (!(await confirmPublication(changedMeanwhile))) return false;
-      try {
-        const publication = await designer.publishTheme(confirmed);
-        if (publication !== undefined) notification.success(t("SITE_BUILDER.DESIGNER.THEME_PUBLISHED", { publication }));
-        return true;
-      } catch (e) {
-        if (!(e instanceof ApiError && e.status === 412)) {
-          notifyFailure(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_FAILED"), e);
-          return true;
-        }
-      }
-      // the drafts are not those confirmed, as when an agent saved one: the user is asked about them as they are now, the status being read again
+      if (await send(confirmed)) return true;
+      // the user is asked about the drafts as they are now, the status being read again
       changedMeanwhile = true;
       if (designer.storeId.value) await design.load(designer.storeId.value);
       if (!designer.themeStatus.value?.drafts.length) {

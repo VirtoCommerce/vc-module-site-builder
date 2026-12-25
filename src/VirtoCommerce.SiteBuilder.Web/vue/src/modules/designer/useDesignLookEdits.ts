@@ -115,14 +115,14 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
   function read(next: ThemeDesign & { theme: string }) {
     const paths = designLookPaths(next.theme);
     const hidden = { light: {}, dark: {} } as DesignScope["hidden"];
-    const colors = { light: {}, dark: {} } as SchemeColors;
+    const editable = { light: {}, dark: {} } as SchemeColors;
     for (const scheme of SCHEMES) {
       const preset = parseJson(next.files[paths[scheme]]);
       const shown = readColors(preset);
-      colors[scheme] = Object.fromEntries(Object.entries(shown).filter(([token]) => shownToken(scheme, token)));
-      hidden[scheme] = isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([token]) => !(token in colors[scheme]))) : {};
+      editable[scheme] = Object.fromEntries(Object.entries(shown).filter(([token]) => shownToken(scheme, token)));
+      hidden[scheme] = isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([token]) => !(token in editable[scheme]))) : {};
     }
-    const saved: DesignLook = { ...colors, styles: readStyles(parseJson(next.files[paths.styles])) };
+    const saved: DesignLook = { ...editable, styles: readStyles(parseJson(next.files[paths.styles])) };
     scope.value = { theme: next.theme, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, hidden, saved };
     look.value = clone(saved);
     giveKept();
