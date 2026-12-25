@@ -328,6 +328,34 @@ describe("starting the colors from a storefront preset", () => {
     expect(look.pending()).toEqual([]);
   });
 
+  it("takes the color a preset's var() names, as a saved palette holds plain colors only", () => {
+    const look = effectScope().run(() => useThemeLook())!;
+    look.setDesign(acme({ color_primary_500: "#000000" }));
+    const preset = {
+      name: "melon",
+      light: { color_primary_500: "#6f4e37", color_info_500: "#0000ff" },
+      dark: {
+        color_neutral_100: "#372f2f",
+        color_search_chip_bg: "var(--color-neutral-100)",
+        color_badge_bg: "var( --color-info-500 )",
+        color_chain: "var(--color-search-chip-bg)",
+        color_missing: "var(--color-nowhere)",
+        color_loop: "var(--color-loop)",
+      },
+    };
+
+    look.applyPreset(preset);
+
+    expect(JSON.parse(look.pendingDesign()!.files[DARK])).toEqual({
+      color_primary_500: "#111111",
+      color_neutral_100: "#372f2f",
+      color_search_chip_bg: "#372f2f",
+      color_badge_bg: "#0000ff",
+      color_chain: "#372f2f",
+    });
+    expect(look.presetShown({ presets: [preset], active: "default" })).toBe("melon");
+  });
+
   it("shows one preset of those that look the same: the storefront's active one, else the first", () => {
     const presets = [
       { name: "coffee", light: { color_primary_500: "#6f4e37" } },

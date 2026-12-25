@@ -66,6 +66,21 @@ export function readBrand(file: unknown, settingsData?: unknown): Brand {
 export const readColors = (file: unknown): Record<string, string> =>
   isRecord(file) ? (Object.fromEntries(Object.entries(file).filter(([, value]) => isText(value))) as Record<string, string>) : {};
 
+const COLOR_REFERENCE = /^var\(\s*--([\w-]+)\s*\)$/;
+
+/**
+ * A preset's colors with each `var(--color-...)` replaced by the color it names in `scope`: a saved palette holds plain colors only. One that
+ * names no color there is left out.
+ */
+export function plainColors(colors: Record<string, string>, scope: Record<string, string> = colors): Record<string, string> {
+  const resolve = (value: string | undefined, seen: string[] = []): string | undefined => {
+    const token = value?.trim().match(COLOR_REFERENCE)?.[1].replace(/-/g, "_");
+    if (!token) return value;
+    return seen.includes(token) ? undefined : resolve(scope[token], [...seen, token]);
+  };
+  return readColors(Object.fromEntries(Object.entries(colors).map(([token, value]) => [token, resolve(value)])));
+}
+
 export const brandFile = (brand: Brand): Brand =>
   Object.fromEntries(BRAND_FIELDS.map((field) => [field, brand[field]?.trim()]).filter(([, value]) => !!value)) as Brand;
 

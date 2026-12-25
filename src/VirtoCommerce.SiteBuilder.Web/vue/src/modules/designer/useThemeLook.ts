@@ -5,7 +5,7 @@ import { THEME_FILES } from "./history";
 import { clone, isRecord } from "./json";
 import { addFont, readStyles, removeFont, setShadow, setStyleToken, type StyleTokens, type ThemeFont, type ThemeStyles } from "./themeStyles";
 import type { ColorScheme, StorefrontPreset, StorefrontPresets } from "./previewMessages";
-import { LOOK_FILES, brandFile, lookDraft, lookFileContent, lookFiles, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
+import { LOOK_FILES, brandFile, lookDraft, lookFileContent, lookFiles, plainColors, readBrand, readColors, type BrandField, type ThemeLook } from "./themeLook";
 import type { ThemeDesign } from "./themeDesign";
 import { useDesignLookEdits, type KeptDesign } from "./useDesignLookEdits";
 import type { EditsSource } from "./useKeptEdits";
@@ -129,8 +129,11 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     lastEdited = undefined;
   }
 
-  const presetColors = (scheme: ColorScheme, colors: Record<string, string> | undefined) =>
-    Object.fromEntries(Object.entries(colors ?? {}).filter(([token]) => shownToken(scheme, token)));
+  // The storefront sets the dark colors over the light ones, so a dark color may name a light one.
+  const presetColors = (scheme: ColorScheme, { light, dark = {} }: StorefrontPreset) => {
+    const colors = scheme === "dark" ? plainColors(dark, { ...light, ...dark }) : plainColors(light);
+    return Object.fromEntries(Object.entries(colors).filter(([token]) => shownToken(scheme, token)));
+  };
 
   /**
    * Starts the colors from a storefront preset, light and dark, as one step to undo: they become the store's palette while a built-in design is
@@ -138,8 +141,8 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
    */
   function applyPreset(preset: StorefrontPreset) {
     const current = look.value;
-    const light = presetColors("light", preset.light);
-    const dark = presetColors("dark", preset.dark);
+    const light = presetColors("light", preset);
+    const dark = presetColors("dark", preset);
     steps.value = withStep(steps.value, current);
     lastEdited = undefined;
     put(own.look.value ? { ...current, light: { ...current.light, ...light }, dark: { ...current.dark, ...dark } } : { ...current, light, dark });
@@ -158,8 +161,8 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     const current = look.value;
     const matches = (scheme: ColorScheme, colors: Record<string, string>) =>
       Object.entries(colors).every(([token, color]) => current[scheme][token]?.toLowerCase() === color.toLowerCase());
-    const light = presetColors("light", preset.light);
-    return Object.keys(light).length > 0 && matches("light", light) && matches("dark", presetColors("dark", preset.dark));
+    const light = presetColors("light", preset);
+    return Object.keys(light).length > 0 && matches("light", light) && matches("dark", presetColors("dark", preset));
   }
 
   /**
