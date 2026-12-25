@@ -591,7 +591,9 @@
           "NAME": "Nazwa",
           "NAME_PLACEHOLDER": "Wiosenna wyprzedaż",
           "CREATE": "Utwórz",
-          "ACTION_FAILED": "Projekt nie został zmieniony. Spróbuj ponownie."
+          "ACTION_FAILED": "Projekt nie został zmieniony. Spróbuj ponownie.",
+          "SCENE_UNAVAILABLE": "Brak podglądu: podglądany sklep nie rysuje tego projektu.",
+          "SCENE_NOT_BUILT": "Podgląd pojawi się po zbudowaniu CSS projektu."
         },
         "SCOPE_SHARED": "Wspólne dla wbudowanych projektów: {names}."
       },

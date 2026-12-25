@@ -306,6 +306,11 @@ export async function loadThemeDesign(storeId: string, theme: string): Promise<T
   return parseThemeDesign(await jsonOf(await call(themeDesignUrl("sources", storeId, { theme }))));
 }
 
+/** The CSS last built of an own design, its draft over the live one; undefined when it has none. */
+export async function loadThemeDesignCss(storeId: string, theme: string): Promise<string | undefined> {
+  return (await find(themeDesignUrl("design/css", storeId, { theme })))?.text();
+}
+
 /** The server checks the CSS and that it was built from the sources it stores before it keeps it as the design's draft. */
 export async function saveThemeDesignCss(
   storeId: string,

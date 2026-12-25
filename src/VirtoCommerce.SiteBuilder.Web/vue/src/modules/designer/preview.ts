@@ -8,6 +8,9 @@ import {
   type Loaded,
   type PreviewEvent,
   type Resolved,
+  type SceneKit,
+  type SceneLook,
+  type StorefrontPresets,
   type TextEdit,
   type ThemeBuilt,
 } from "./previewMessages";
@@ -25,6 +28,9 @@ export interface PreviewChannelOptions {
   onResolved?: (resolved: Resolved) => void;
   onAuthRenew?: (userId: string) => void;
   onThemeBuilt?: (built: ThemeBuilt) => void;
+  onSceneKit?: (kit: SceneKit) => void;
+  onSceneLook?: (look: SceneLook) => void;
+  onPresets?: (presets: StorefrontPresets) => void;
 }
 
 /**
@@ -100,6 +106,12 @@ export function createPreviewChannel(options: PreviewChannelOptions) {
         return options.onAuthRenew?.(event.userId);
       case "themeBuilt":
         return options.onThemeBuilt?.(event.built);
+      case "sceneKit":
+        return options.onSceneKit?.(event.kit);
+      case "sceneLook":
+        return options.onSceneLook?.(event.look);
+      case "presets":
+        return options.onPresets?.(event.presets);
       case "resolved":
         return options.onResolved?.(event.resolved);
     }

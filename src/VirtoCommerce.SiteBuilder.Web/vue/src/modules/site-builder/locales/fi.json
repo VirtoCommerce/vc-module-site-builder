@@ -591,7 +591,9 @@
           "NAME": "Nimi",
           "NAME_PLACEHOLDER": "Kevätale",
           "CREATE": "Luo",
-          "ACTION_FAILED": "Designia ei muutettu. Yritä uudelleen."
+          "ACTION_FAILED": "Designia ei muutettu. Yritä uudelleen.",
+          "SCENE_UNAVAILABLE": "Ei esikatselua: esikatseltu verkkokauppa ei piirrä tätä mallia.",
+          "SCENE_NOT_BUILT": "Esikatselu näkyy, kun mallin CSS on koottu."
         },
         "SCOPE_SHARED": "Yhteinen sisäänrakennetuille malleille: {names}."
       },

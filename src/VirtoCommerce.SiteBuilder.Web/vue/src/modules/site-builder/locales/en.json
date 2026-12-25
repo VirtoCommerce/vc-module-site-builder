@@ -591,7 +591,9 @@
           "NAME": "Name",
           "NAME_PLACEHOLDER": "Spring sale",
           "CREATE": "Create",
-          "ACTION_FAILED": "The design wasn't changed. Try again."
+          "ACTION_FAILED": "The design wasn't changed. Try again.",
+          "SCENE_UNAVAILABLE": "No preview: the storefront previewed doesn't draw this design.",
+          "SCENE_NOT_BUILT": "The preview shows once the design's CSS is built."
         },
         "SCOPE_SHARED": "Shared by the built-in designs: {names}."
       },

@@ -79,13 +79,20 @@ export const replacedDesigns = (list: ThemeDesignList | undefined): string[] =>
   (list?.designs ?? []).filter((x) => x.deleted && (x.name === list?.choice.deleted || x.name === list?.choice.live)).map((x) => x.name);
 
 export const themeDesignUrl = (
-  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "designs",
+  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "design/css" | "designs",
   storeId: string,
   query: Record<string, string> = {},
 ) => `/api/site-builder/theme/${part}?${new URLSearchParams({ storeId, ...query })}`;
 
 /** The own design's name, by its slug: a theme design's names start with "sb-", a built-in design's never do. */
 export const isOwnDesign = (name: string | undefined) => !!name?.startsWith("sb-");
+
+/** The files of an own design's folder that hold its look: its light and dark presets and its fonts and basic styles. */
+export const designLookPaths = (theme: string) => ({
+  light: `assets/presets/${theme}.json`,
+  dark: `assets/presets/${theme}.dark.json`,
+  styles: `designs/${theme}/styles.json`,
+});
 
 /** How the designer names a design by its name alone: a built-in one as "Soft", an own one by its slug. */
 export function designLabel(name: string): string {

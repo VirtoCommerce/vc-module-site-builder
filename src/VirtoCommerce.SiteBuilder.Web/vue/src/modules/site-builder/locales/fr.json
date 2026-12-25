@@ -591,7 +591,9 @@
           "NAME": "Nom",
           "NAME_PLACEHOLDER": "Soldes de printemps",
           "CREATE": "Créer",
-          "ACTION_FAILED": "Le design n'a pas été modifié. Réessayez."
+          "ACTION_FAILED": "Le design n'a pas été modifié. Réessayez.",
+          "SCENE_UNAVAILABLE": "Pas d'aperçu : la vitrine prévisualisée ne dessine pas ce design.",
+          "SCENE_NOT_BUILT": "L'aperçu s'affiche une fois le CSS du design généré."
         },
         "SCOPE_SHARED": "Partagé par les designs intégrés : {names}."
       },

@@ -591,7 +591,9 @@
           "NAME": "名称",
           "NAME_PLACEHOLDER": "春季促销",
           "CREATE": "创建",
-          "ACTION_FAILED": "设计未更改。请重试。"
+          "ACTION_FAILED": "设计未更改。请重试。",
+          "SCENE_UNAVAILABLE": "无预览：正在预览的店面无法绘制此设计。",
+          "SCENE_NOT_BUILT": "设计的 CSS 构建完成后即显示预览。"
         },
         "SCOPE_SHARED": "由内置设计共享：{names}。"
       },
