@@ -591,7 +591,9 @@
           "NAME": "Name",
           "NAME_PLACEHOLDER": "Frühjahrsaktion",
           "CREATE": "Erstellen",
-          "ACTION_FAILED": "Das Design wurde nicht geändert. Versuchen Sie es erneut."
+          "ACTION_FAILED": "Das Design wurde nicht geändert. Versuchen Sie es erneut.",
+          "SCENE_UNAVAILABLE": "Keine Vorschau: Die angezeigte Storefront zeichnet dieses Design nicht.",
+          "SCENE_NOT_BUILT": "Die Vorschau erscheint, sobald das CSS des Designs erstellt ist."
         },
         "SCOPE_SHARED": "Gemeinsam für die integrierten Designs: {names}."
       },

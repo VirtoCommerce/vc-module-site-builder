@@ -60,6 +60,7 @@
           :key="card.name"
           :card="card"
           :design="design"
+          :scenes="scenes"
           @open="open(card.name)"
           @remove="remove(card.name)"
         />
@@ -110,10 +111,13 @@ import ThemeDesignDeleted from "./ThemeDesignDeleted.vue";
 import ThemeDesignNotice from "./ThemeDesignNotice.vue";
 import type { DesignCard, ThemeDesignSummary } from "../themeDesign";
 import type { ThemeDesignState } from "../useThemeDesign";
+import type { DesignScenes } from "../useDesignScenes";
 
 const props = defineProps<{
   /** The theme's designs and the one open, whose storefront offers built-in designs. */
   design: ThemeDesignState;
+  /** Draws each design's small scene; without it the designs show by name only. */
+  scenes?: DesignScenes;
 }>();
 
 const emit = defineEmits<{

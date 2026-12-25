@@ -9,7 +9,7 @@ import { readStyleTokens, type StyleTokens, type ThemeStyles } from "./themeStyl
 
 export const PREVIEW_PROTOCOL = 2;
 
-export type Capability = "templates" | "layouts" | "groups" | "inline-edit" | "color-scheme" | "inspector";
+export type Capability = "templates" | "layouts" | "groups" | "inline-edit" | "color-scheme" | "inspector" | "design-scene";
 
 export interface ConditionDescriptor {
   name: string;
@@ -59,6 +59,56 @@ export interface ThemeBuilt {
   /** Style rules of the storefront's own designs that the CSS breaks: shown, never a reason not to save it. */
   hints: ThemeViolation[];
   error?: string;
+}
+
+/** What every design's small scene is made of, as the storefront renders and styles itself. */
+export interface SceneKit {
+  /** The storefront's version, as a build's `builtWith`. */
+  builtWith: string;
+  /** The scene's markup, rendered by the storefront's own components. */
+  html: string;
+  /** The storefront's style sheets but its theme's and its designs'. */
+  css: string;
+  /** The addresses of its style sheets the CSS does not hold, as those of other origins, which the preview cannot read: the scene links them. */
+  cssHrefs: string[];
+  /** Each built-in design's CSS by its name. */
+  designs: Record<string, string>;
+  /** The style sheets of a built-in design's fonts, by its name, which its CSS does not hold: the scene links them. */
+  designFonts: Record<string, string[]>;
+}
+
+/** A color preset the storefront bundles. */
+export interface StorefrontPreset {
+  name: string;
+  light: Record<string, string>;
+  /** Without it, the preset has no dark theme. */
+  dark?: Record<string, string>;
+}
+
+export interface StorefrontPresets {
+  presets: StorefrontPreset[];
+  /** The preset the store's palette goes over. */
+  active?: string;
+}
+
+/** A design's colors, fonts and basic styles as CSS, as the storefront writes them. */
+export interface SceneLook {
+  id: string;
+  css: string;
+  /** The style sheets of its fonts, which a storefront may give apart from the CSS. */
+  fonts: string[];
+}
+
+/** Asks for a design's look as CSS: its palette over the storefront's active preset, the dark one, and its styles. */
+export interface SceneLookMessage {
+  type: "sceneLook";
+  id: string;
+  preset: Record<string, string>;
+  /** Without it, the design has no dark scheme. */
+  darkPreset?: Record<string, string>;
+  styles?: ThemeStyles;
+  /** An own design's fonts, from its design.json, for the CSS to hold; a storefront that does not know the field leaves them out of it. */
+  fonts?: string[];
 }
 
 export interface Handshake {
@@ -139,7 +189,10 @@ export type DesignerMessage =
   | DraftMessage
   | RenderMessage
   | { type: "hover"; sectionId: string | null }
-  | ThemeSourcesMessage;
+  | ThemeSourcesMessage
+  | { type: "sceneKit" }
+  | SceneLookMessage
+  | { type: "presets" };
 
 export interface TemplateChoice {
   template: string;
@@ -174,7 +227,10 @@ export type PreviewEvent =
   | ({ type: "edit" } & TextEdit)
   | { type: "resolved"; resolved: Resolved }
   | { type: "authRenew"; userId: string }
-  | { type: "themeBuilt"; built: ThemeBuilt };
+  | { type: "themeBuilt"; built: ThemeBuilt }
+  | { type: "sceneKit"; kit: SceneKit }
+  | { type: "sceneLook"; look: SceneLook }
+  | { type: "presets"; presets: StorefrontPresets };
 
 const isSchemas = (data: unknown): data is Schemas & Record<string, unknown> =>
   isRecord(data) && SCHEMA_KINDS.every((kind) => isRecord(data[kind])) && (data.templates === undefined || isRecord(data.templates));
@@ -256,6 +312,50 @@ function parseThemeBuilt(data: unknown): PreviewEvent | undefined {
   return { type: "themeBuilt", built };
 }
 
+const isTextRecord = (value: unknown): value is Record<string, string> => isRecord(value) && Object.values(value).every((x) => typeof x === "string");
+
+const isTextListRecord = (value: unknown): value is Record<string, string[]> => isRecord(value) && Object.values(value).every(isTextList);
+
+function parseSceneKit(data: unknown): PreviewEvent | undefined {
+  if (
+    !isRecord(data) ||
+    typeof data.builtWith !== "string" ||
+    typeof data.html !== "string" ||
+    typeof data.css !== "string" ||
+    !isTextRecord(data.designs) ||
+    (data.cssHrefs !== undefined && !isTextList(data.cssHrefs)) ||
+    (data.designFonts !== undefined && !isTextListRecord(data.designFonts))
+  )
+    return undefined;
+  const designFonts = Object.fromEntries(Object.entries(data.designFonts ?? {}).map(([name, hrefs]) => [name, [...hrefs]]));
+  return {
+    type: "sceneKit",
+    kit: {
+      builtWith: data.builtWith,
+      html: data.html,
+      css: data.css,
+      cssHrefs: [...(data.cssHrefs ?? [])],
+      designs: { ...data.designs },
+      designFonts,
+    },
+  };
+}
+
+function parseSceneLook(data: unknown): PreviewEvent | undefined {
+  if (!isRecord(data) || !isText(data.id) || typeof data.css !== "string" || (data.fonts !== undefined && !isTextList(data.fonts))) return undefined;
+  return { type: "sceneLook", look: { id: data.id, css: data.css, fonts: data.fonts ?? [] } };
+}
+
+const isPreset = (value: unknown): value is StorefrontPreset =>
+  isRecord(value) && isText(value.name) && isTextRecord(value.light) && (value.dark === undefined || isTextRecord(value.dark));
+
+function parsePresets(data: unknown): PreviewEvent | undefined {
+  if (!isRecord(data) || !Array.isArray(data.presets) || (data.active !== undefined && typeof data.active !== "string")) return undefined;
+  // a preset the designer cannot read is left out
+  const presets = data.presets.filter(isPreset).map(({ name, light, dark }) => ({ name, light: { ...light }, ...(dark ? { dark: { ...dark } } : {}) }));
+  return { type: "presets", presets: { presets, ...(data.active ? { active: data.active } : {}) } };
+}
+
 function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
   switch (type) {
     case "loaded": {
@@ -276,6 +376,12 @@ function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
       return isRecord(data) && isText(data.userId) ? { type, userId: data.userId } : undefined;
     case "themeBuilt":
       return parseThemeBuilt(data);
+    case "sceneKit":
+      return parseSceneKit(data);
+    case "sceneLook":
+      return parseSceneLook(data);
+    case "presets":
+      return parsePresets(data);
     default:
       return undefined;
   }

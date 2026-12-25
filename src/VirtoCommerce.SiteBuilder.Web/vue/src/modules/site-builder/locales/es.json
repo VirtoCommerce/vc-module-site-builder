@@ -591,7 +591,9 @@
           "NAME": "Nombre",
           "NAME_PLACEHOLDER": "Rebajas de primavera",
           "CREATE": "Crear",
-          "ACTION_FAILED": "El diseño no se ha cambiado. Inténtelo de nuevo."
+          "ACTION_FAILED": "El diseño no se ha cambiado. Inténtelo de nuevo.",
+          "SCENE_UNAVAILABLE": "Sin vista previa: la tienda previsualizada no dibuja este diseño.",
+          "SCENE_NOT_BUILT": "La vista previa aparece cuando se compila el CSS del diseño."
         },
         "SCOPE_SHARED": "Compartido por los diseños integrados: {names}."
       },

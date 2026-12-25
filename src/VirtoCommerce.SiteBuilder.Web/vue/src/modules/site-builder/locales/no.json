@@ -591,7 +591,9 @@
           "NAME": "Navn",
           "NAME_PLACEHOLDER": "Vårsalg",
           "CREATE": "Lag",
-          "ACTION_FAILED": "Designet ble ikke endret. Prøv igjen."
+          "ACTION_FAILED": "Designet ble ikke endret. Prøv igjen.",
+          "SCENE_UNAVAILABLE": "Ingen forhåndsvisning: butikkfronten som forhåndsvises, tegner ikke dette designet.",
+          "SCENE_NOT_BUILT": "Forhåndsvisningen vises når designets CSS er bygget."
         },
         "SCOPE_SHARED": "Felles for de innebygde designene: {names}."
       },

@@ -88,6 +88,7 @@
           :overridden="whiteLabeled"
           :design="previewing ? undefined : themeDesign"
           :preview-connected="bridge.connected.value"
+          :scenes="scenes"
           @open-design="openDesign"
         />
         <SharedPanel
@@ -689,6 +690,7 @@ import {
   type RenderMessage,
   type Resolved,
   type RulesPick,
+  type StorefrontPresets,
 } from "../designer/previewMessages";
 import {
   loadStorefront,
@@ -779,6 +781,8 @@ import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMis
 import { useThemeLook } from "../designer/useThemeLook";
 import { useThemePublication } from "../designer/useThemePublication";
 import { useThemeDesign } from "../designer/useThemeDesign";
+import { useDesignScenes } from "../designer/useDesignScenes";
+import { sceneLookFiles } from "../designer/designScene";
 import { catalogDesigns, isOwnDesign } from "../designer/themeDesign";
 import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
@@ -1036,6 +1040,9 @@ watch(
 );
 const { open: openDesign } = themeDesign;
 
+// The storefront's color presets, one of which its look goes over; a storefront without them never answers.
+const storefrontPresets = shallowRef<StorefrontPresets>();
+
 const bridge = usePreviewBridge({
   frame,
   url,
@@ -1067,6 +1074,8 @@ const bridge = usePreviewBridge({
       render: versionView?.render ?? render({ scroll: newDocument }),
     }),
     ...themeDesign.handshake(),
+    // a new document may be another storefront, with other presets
+    ...(newDocument || !storefrontPresets.value ? [{ type: "presets" as const }] : []),
   ],
   onSelect: (event) => {
     if (designer.isLocked(event.sectionId)) return refuseLocked();
@@ -1081,6 +1090,9 @@ const bridge = usePreviewBridge({
   onThemeBuilt: (built) => {
     if (!versionView) themeDesign.onBuilt(built);
   },
+  onSceneKit: (kit) => scenes.onKit(kit),
+  onSceneLook: (answer) => scenes.onLook(answer),
+  onPresets: (presets) => (storefrontPresets.value = presets),
   onEdit: ({ itemId, path, value, cultureName: language }) => {
     // A version shown is look-only: what is typed there is not the page's.
     if (versionView) return;
@@ -1091,6 +1103,31 @@ const bridge = usePreviewBridge({
     selectedInPreview = true;
     designer.selection.value = target;
   },
+});
+
+// An own design's scene changes with its sources and its CSS; those of the open one are here.
+const openDesignFolder = (theme: string) => {
+  const open = themeDesign.design.value;
+  return open?.theme === theme ? open.files : undefined;
+};
+const storedRevision = (theme: string) => {
+  const stored = themeDesign.list.value?.designs.find((x) => x.name === theme);
+  return stored && JSON.stringify([stored.sourcesHash, stored.stale]);
+};
+const scenes = useDesignScenes({
+  storeId: () => designer.storeId.value,
+  draws: () => (bridge.connected.value ? !!bridge.loaded.value?.capabilities.includes("design-scene") : undefined),
+  frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
+  send: (message) => bridge.send(message),
+  storeLook: () => ({ palette: look.draft.value?.palette ?? null, styles: look.draft.value?.styles ?? null }),
+  presets: () => storefrontPresets.value,
+  openFolder: openDesignFolder,
+  ownRevision: (theme) => {
+    const folder = openDesignFolder(theme);
+    return folder ? JSON.stringify([themeDesign.design.value?.build?.sourcesHash ?? "", sceneLookFiles(theme, folder)]) : storedRevision(theme);
+  },
+  storefrontUrl: () => storefront.value?.url,
+  dark: () => colorScheme.value === "dark",
 });
 
 function designerSchemas(storefrontCatalog: Schemas): Schemas {

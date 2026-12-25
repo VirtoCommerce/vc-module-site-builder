@@ -22,6 +22,7 @@
         <ThemeDesignChoice
           v-if="design.designs.value.length"
           :design="design"
+          :scenes="scenes"
           @open="emit('openDesign', $event)"
         />
         <ThemeDesignStatus
@@ -310,6 +311,7 @@ import StylesPanel from "./StylesPanel.vue";
 import ThemeDesignChoice from "./ThemeDesignChoice.vue";
 import ThemeDesignStatus from "./ThemeDesignStatus.vue";
 import type { ThemeDesignState } from "../useThemeDesign";
+import type { DesignScenes } from "../useDesignScenes";
 
 const props = defineProps<{
   look: ThemeLookState;
@@ -320,6 +322,8 @@ const props = defineProps<{
   /** The theme's design, whose CSS the preview builds; its block shows while the theme has one. */
   design?: ThemeDesignState;
   previewConnected?: boolean;
+  /** Draws each design's small scene. */
+  scenes?: DesignScenes;
 }>();
 
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });

@@ -316,6 +316,7 @@ chosen or published one is an own design, and warns when the saved look is not t
 | `resolved` | see below | after every `render`, and when the page's data changes the choice |
 | `authRenew` | `{ userId: string }` | its exchanged token is within 60 seconds of `expires_in`, or an exchange failed (it then renders as an anonymous visitor until the next `auth`) |
 | `themeBuilt` | see [Theme design](#theme-design) | after each `themeSources`, once the CSS is built or the build failed |
+| `sceneKit`, `sceneLook`, `presets` | see [Design gallery](#design-gallery) | in answer to the designer's message of the same type |
 
 The designer answers `authRenew` with an `auth` carrying a new code for that user, unless the editor has picked another
 since. A renewal asked for within a code's lifetime of the last code means the exchange failed: the designer answers it
@@ -415,6 +416,33 @@ interface ThemeBuilt {
   one built from other sources than it holds; the designer shows its errors. Only an editor with `builder:update` and `builder:theme` saves a build.
 - The Theme tab shows whether the CSS is built, being built, stale, built by another storefront version than the
   preview's (a publication then refuses it: rebuild needed), or failed, with a Rebuild button.
+
+## Design gallery
+
+The Theme tab shows each design as a small static scene.
+A storefront that draws scenes announces the capability `design-scene`; the designer asks nothing of one without it
+and shows such a design by its name.
+
+| Designer sends | Storefront answers with data |
+|---|---|
+| `{ type: "sceneKit" }`, once per storefront version | `{ builtWith: string, html: string, css: string, cssHrefs?: string[], designs: Record<string, string>, designFonts?: Record<string, string[]> }` |
+| `{ type: "sceneLook", id: string, preset: Record<string, string>, darkPreset?: Record<string, string>, styles?: object, fonts?: string[] }` | `{ id: string, css: string }` |
+| `{ type: "presets" }`, in the handshake of a new document | `{ presets: { name: string, light: Record<string, string>, dark?: Record<string, string> }[], active?: string }` |
+
+- `sceneKit`: the scene's markup, rendered by the storefront's components; its CSS without the theme's variables and
+  the shown design's; each built-in design's CSS by name. The font files the scene needs are in the CSS as data URLs, as
+  the frame has no origin of its own to load them from. `cssHrefs` and `designFonts` name only the style sheets the CSS
+  does not hold, for the scene to link: those of another origin the storefront cannot read, and the Google Fonts it
+  could not embed. An older storefront embeds none and names them all.
+- `sceneLook`: the variables of a palette and of `styles.json`, and the fonts, as CSS: embedded as in the kit, with an
+  `@import` for a style sheet that could not be. `fonts`, optional: the own design's `design.json` fonts
+  (`https://fonts.googleapis.com/` URLs only; others are ignored), which the CSS then holds too. The designer
+  sends a design's palette over the preset `presets` names `active` (the store's palette for a built-in design, an own
+  design's presets for it), as the storefront applies them; `darkPreset` only when the palette has dark colors.
+- The designer draws a scene in a sandboxed frame from the kit, the design's CSS (an own design's as last built,
+  `GET api/site-builder/theme/design/css`) and the look. It links an own design's font only when the look's CSS has
+  neither its families' `@font-face` nor its `@import`, as from an older storefront, which ignores `fonts`.
+- `presets`: the presets the storefront bundles, in its order, and the one the store's palette goes over.
 
 ## Inline editing
 

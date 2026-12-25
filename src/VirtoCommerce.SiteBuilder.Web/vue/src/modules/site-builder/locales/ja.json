@@ -591,7 +591,9 @@
           "NAME": "名前",
           "NAME_PLACEHOLDER": "春のセール",
           "CREATE": "作成",
-          "ACTION_FAILED": "デザインは変更されませんでした。もう一度お試しください。"
+          "ACTION_FAILED": "デザインは変更されませんでした。もう一度お試しください。",
+          "SCENE_UNAVAILABLE": "プレビューなし: プレビュー中のストアフロントはこのデザインを描画しません。",
+          "SCENE_NOT_BUILT": "デザインの CSS がビルドされるとプレビューが表示されます。"
         },
         "SCOPE_SHARED": "組み込みデザインで共有: {names}。"
       },

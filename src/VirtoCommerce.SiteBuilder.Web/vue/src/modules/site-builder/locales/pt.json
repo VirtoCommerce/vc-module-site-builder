@@ -591,7 +591,9 @@
           "NAME": "Nome",
           "NAME_PLACEHOLDER": "Promoção de primavera",
           "CREATE": "Criar",
-          "ACTION_FAILED": "O design não foi alterado. Tente novamente."
+          "ACTION_FAILED": "O design não foi alterado. Tente novamente.",
+          "SCENE_UNAVAILABLE": "Sem pré-visualização: a loja pré-visualizada não desenha este design.",
+          "SCENE_NOT_BUILT": "A pré-visualização aparece quando o CSS do design é gerado."
         },
         "SCOPE_SHARED": "Compartilhado pelos designs integrados: {names}."
       },

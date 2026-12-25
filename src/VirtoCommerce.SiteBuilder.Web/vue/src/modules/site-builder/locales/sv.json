@@ -591,7 +591,9 @@
           "NAME": "Namn",
           "NAME_PLACEHOLDER": "Vårrea",
           "CREATE": "Skapa",
-          "ACTION_FAILED": "Designen ändrades inte. Försök igen."
+          "ACTION_FAILED": "Designen ändrades inte. Försök igen.",
+          "SCENE_UNAVAILABLE": "Ingen förhandsvisning: butiken som förhandsvisas ritar inte den här designen.",
+          "SCENE_NOT_BUILT": "Förhandsvisningen visas när designens CSS är byggd."
         },
         "SCOPE_SHARED": "Delas av de inbyggda designerna: {names}."
       },

@@ -591,7 +591,9 @@
           "NAME": "Nome",
           "NAME_PLACEHOLDER": "Saldi di primavera",
           "CREATE": "Crea",
-          "ACTION_FAILED": "Il design non è stato modificato. Riprova."
+          "ACTION_FAILED": "Il design non è stato modificato. Riprova.",
+          "SCENE_UNAVAILABLE": "Nessuna anteprima: lo storefront in anteprima non disegna questo design.",
+          "SCENE_NOT_BUILT": "L'anteprima appare quando il CSS del design è compilato."
         },
         "SCOPE_SHARED": "Condiviso dai design integrati: {names}."
       },
