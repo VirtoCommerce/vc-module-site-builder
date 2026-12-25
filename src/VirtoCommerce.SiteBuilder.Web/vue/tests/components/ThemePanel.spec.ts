@@ -420,13 +420,15 @@ describe("ThemePanel: generating from the brand colors", () => {
   const fields = (wrapper: VueWrapper) => [field(wrapper, "Primary color").element.value, field(wrapper, "Second color (optional)").element.value];
   const generateButton = (wrapper: VueWrapper) => wrapper.findAll("button").find((x) => x.text() === "Generate")!;
 
-  it("shows the open design's colors in both fields, and the store's once none is open", async () => {
+  it("shows the open design's primary, and the store's once none is open, and leaves the second color empty", async () => {
     const { wrapper, look } = await mountPanel();
     expect(fields(wrapper)).toEqual(["#f99e24", ""]);
 
     look.setDesign(AURORA);
     await settle();
-    expect(fields(wrapper)).toEqual(["#8b3dff", "#00c2a8"]);
+    expect(fields(wrapper)).toEqual(["#8b3dff", ""]);
+
+    await field(wrapper, "Second color (optional)").setValue("#00ff00");
 
     look.setDesign(WALK);
     await settle();
@@ -450,6 +452,39 @@ describe("ThemePanel: generating from the brand colors", () => {
 
     expect(look.look.value.light.color_primary_500).toBe("#a25c27");
     expect(fields(wrapper)).toEqual(["#123456", ""]);
+  });
+
+  it("generates from a new primary alone, without the design's old secondary", async () => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign(AURORA);
+    await settle();
+
+    await field(wrapper, "Primary color").setValue("#0000ff");
+    await generateButton(wrapper).trigger("click");
+    await settle();
+
+    const sent = platform.to(GENERATE, "POST").map((x) => x.body as { primary: string; secondary?: string | null });
+    expect(sent.map((x) => [x.primary, x.secondary ?? null])).toEqual([["#0000ff", null]]);
+  });
+
+  it("keeps the colors typed through an Undo of the generated ones and an edit of a token", async () => {
+    const { wrapper, look } = await mountPanel();
+    look.setDesign(AURORA);
+    await settle();
+    await field(wrapper, "Primary color").setValue("#123456");
+    await field(wrapper, "Second color (optional)").setValue("#654321");
+    await generateButton(wrapper).trigger("click");
+    await settle();
+
+    look.undoColors();
+    await settle();
+    expect(look.look.value.light.color_primary_500).toBe("#8b3dff");
+    expect(fields(wrapper)).toEqual(["#123456", "#654321"]);
+
+    look.setColor("light", "color_primary_500", "#ff0000");
+    look.setColor("light", "color_secondary_500", "#00ff00");
+    await settle();
+    expect(fields(wrapper)).toEqual(["#123456", "#654321"]);
   });
 
   it.each(["answers", "fails"])("leaves the design opened meanwhile alone when the generator %s late", async (outcome) => {
