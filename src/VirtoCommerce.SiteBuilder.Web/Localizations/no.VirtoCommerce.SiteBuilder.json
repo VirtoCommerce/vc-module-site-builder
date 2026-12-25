@@ -123,6 +123,10 @@
           "title": "Git-repositorium",
           "description": "Et eksisterende GitHub-repositorium (owner/name) for sidene i denne butikken. La feltet stå tomt for å bruke butikkens eget repositorium, som Site Builder oppretter i den konfigurerte organisasjonen."
         },
+        "DesignLimit": {
+          "title": "Egne design per butikk",
+          "description": "Hvor mange egne design nettstedbyggeren beholder for denne butikken; slettede telles med til neste publisering. Å opprette, duplisere eller legge til et design utover dette avvises."
+        },
         "PreviewUserIds": {
           "title": "Bruker-IDer for forhåndsvisning",
           "description": "Liste over bruker-IDer for forhåndsvisning som en annen bruker (én per linje)"

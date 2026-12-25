@@ -358,6 +358,7 @@ namespace VirtoCommerce.SiteBuilder.Core
                         yield return PreviewUserIds;
                         yield return GitContentEnabled;
                         yield return GitContentRepository;
+                        yield return DesignLimit;
                     }
                 }
             }

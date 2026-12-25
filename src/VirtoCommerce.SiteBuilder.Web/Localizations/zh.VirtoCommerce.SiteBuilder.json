@@ -123,6 +123,10 @@
           "title": "Git 仓库",
           "description": "用于此商店页面的现有 GitHub 仓库 (owner/name)。留空则使用 Site Builder 在配置的组织中为该商店创建的专属仓库。"
         },
+        "DesignLimit": {
+          "title": "每个商店的自有设计数",
+          "description": "网站构建器为此商店保留的自有设计数量，已删除的设计在下次发布前仍计入。超出此数量时，创建、复制或添加设计将被拒绝。"
+        },
         "PreviewUserIds": {
           "title": "预览用户ID",
           "description": "用于页面预览模拟的用户ID列表（每行一个）"
