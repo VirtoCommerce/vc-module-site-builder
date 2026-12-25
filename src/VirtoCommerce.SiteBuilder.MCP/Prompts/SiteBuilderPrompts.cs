@@ -101,6 +101,52 @@ public static class SiteBuilderPrompts
             """;
     }
 
+    [McpServerPrompt(Name = "design_theme")]
+    [Description("Design the storefront's theme as one folder of sources in the storefront's format, starting from the storefront's example.")]
+    public static string DesignTheme(
+        [Description("How the store should look, for example 'calm, rounded, a deep green brand color and a serif for the headings'.")] string brief = null,
+        [Description("Store id.")] string store_id = null)
+    {
+        return $"""
+            Help me design the theme{StoreClause(store_id)}{(string.IsNullOrEmpty(brief) ? "" : $": \"{brief}\"")}. If you do not know the store yet, ask me first.
+
+            A design is one folder of sources in the storefront's format. Its name is "sb-" and lowercase letters, digits and hyphens, at most 40 characters:
+            - assets/presets/<theme>.json and <theme>.dark.json: the light and dark colors; assets/presets/<theme>.scss: more preset styles, if any.
+            - designs/<theme>/index.scss: the entry, which imports the rest; design.json: "fonts", links to Google Fonts style sheets, if any;
+              a font file of the asset library goes in an @font-face of the design instead.
+            - designs/<theme>/_tokens.scss: the shape tokens; blocks/*.scss: how the blocks look; dark/*.scss: their dark values.
+            - designs/<theme>/styles.json: the fonts, style tokens and text shadow of this design, in the format of
+              the theme's config/styles.json; keep what the owner set there and in the presets unless asked to change it.
+            A file is at most 256 KiB, the folder at most 2 MiB.
+
+            The CSS the storefront builds from it must keep these rules, or the theme cannot be published:
+            - Styles go in the layers theme, vc.design.app, vc.design.kit and vc.preset only; outside a layer only @charset and @keyframes.
+              Inside a layer: @media, @supports, @container, @keyframes and @font-face.
+            - Every selector starts with html[data-design="<theme>"] (in vc.preset html[data-preset="<theme>"]). That first compound may hold more
+              conditions on html, such as .dark for dark values; only it is checked.
+            - url(), image-set() and src name files of the store's asset library or data: images (svg+xml, png, webp, gif, jpeg) only.
+            - No expression(, behavior:, -moz-binding or javascript:, comments included (inside a longer name, as scroll-behavior:, is fine),
+              and at most 1 MiB of CSS.
+
+            1. Call list_theme_designs{ArgumentClause(store_id)}: the theme keeps several own designs. Read the one to change with get_theme_design
+               and its theme; for a new one, create_theme_design makes it from a built-in design or as a copy, or the example (sb-example) of
+               get_theme_design is the starting point: rename sb-example in its paths and its content to the new name. Use only the layers, blocks
+               and tokens get_theme_design lists: they are what the storefront takes.
+            2. Propose the design: its name, the light and dark colors, the fonts, the shape and how the blocks look. Blocks take colors from the
+               preset's tokens (var(--...)), never as values of their own.
+            3. When I agree, call edit_theme_design with every file, base_hash (sources_hash of step 1) and dryRun, fix every error and call it again
+               until it answers none; then save it.
+            4. Ask me to open the theme in the designer: its preview builds the CSS from the sources and saves it, or lists the rules a file breaks,
+               with the line. Fix those with edit_theme_design.
+            5. Call get_publish_readiness{ArgumentClause(store_id)} and theme true: it says while the CSS is still to be built.
+
+            Do not publish: when I ask, call publish_theme with dryRun, show me the preview, then call it with its expected_versions; it waits for
+            a second person's approval.
+
+            {ChangeRules}
+            """;
+    }
+
     [McpServerPrompt(Name = "translate_site")]
     [Description("Bring the site to a language: find the missing and outdated translations and translate them.")]
     public static string TranslateSite(
