@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -23,6 +24,8 @@ public static class ThemeJson
         Parse(json) as JObject ?? throw new JsonReaderException("The JSON document is not an object.");
 
     /// <returns><c>null</c> for no content, or one that is not JSON.</returns>
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means there is no JSON to read, which an empty token would not say.")]
     internal static JToken TryParse(string content)
     {
         try
