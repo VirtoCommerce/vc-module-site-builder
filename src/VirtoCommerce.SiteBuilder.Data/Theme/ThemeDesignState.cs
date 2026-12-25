@@ -253,6 +253,16 @@ public sealed class ThemeDesignState
         return content.ToString(Formatting.None);
     }
 
+    /// <summary>The content of a file of <see cref="ThemeDesignFiles.PublishedFolder"/>.</summary>
+    public static string SerializePublishedCss(string css) => new JObject { [CssKey] = css }.ToString(Formatting.None);
+
+    /// <summary>The CSS of a file of <see cref="ThemeDesignFiles.PublishedFolder"/>; null for none, or one that is not what it should be.</summary>
+    public static string ReadPublishedCss(string content) => ThemeJson.TryParse(content) is JObject published ? ThemeJson.GetString(published, CssKey) : null;
+
+    /// <summary>A design file's draft that deletes it: the publication removes the live file.</summary>
+    public static bool IsDeletion(string file, string content) =>
+        ThemeDesignFiles.IsDesignFile(file) && ThemeTemplateDeletion.IsTombstone(content);
+
     // the draft, when drafts are read and there is one, else the live file; null for none, a deletion or a file that is not a JSON object
     private async Task<JObject> ReadFileAsync(Func<string, bool, Task<string>> read, string file, bool includeDrafts)
     {

@@ -226,6 +226,34 @@ public sealed class ThemeDesigns
         }
     }
 
+    /// <summary>The design files that have a draft, by the path in the theme folder of the live file each replaces, reading as few as it can.</summary>
+    public static Task<IList<string>> ListDraftsAsync(IThemeStorage storage)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+
+        return ListDraftsCoreAsync(storage);
+    }
+
+    private static async Task<IList<string>> ListDraftsCoreAsync(IThemeStorage storage)
+    {
+        var result = new List<string>();
+        var files = (await storage.ListFilesAsync(ThemeStorage.DesignFolder)).ToHashSet(StringComparer.Ordinal);
+        if (files.Contains(GetFileName(storage.GetDraftPath(ThemeDesignFiles.ChoiceFile))))
+        {
+            result.Add(ThemeDesignFiles.ChoiceFile);
+        }
+
+        foreach (var name in (await ListNamesAsync(storage)).Order(StringComparer.Ordinal))
+        {
+            var folderFiles = (await storage.ListFilesAsync(ThemeDesignFiles.GetFolder(name))).ToHashSet(StringComparer.Ordinal);
+            result.AddRange(ThemeDesignFiles.GetFolderFiles(name).Where(x => folderFiles.Contains(GetFileName(storage.GetDraftPath(x)))));
+        }
+
+        return result;
+    }
+
+    private static string GetFileName(string path) => path[(path.LastIndexOf('/') + 1)..];
+
     private void ReadChoice(string draft, string live)
     {
         if (draft != null)

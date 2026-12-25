@@ -166,7 +166,12 @@ public class ThemeOperationService(
         foreach (var draft in publication.Drafts)
         {
             var change = preview.AddObject(ThemeFile, draft.Path, draft.ETag);
-            if (draft.Deleted)
+            if (draft.Deleted && ThemeDesignFiles.IsDesignFile(SiteBuilderContentPaths.GetPathInTheme(draft.Path)))
+            {
+                // the design's sources go with it: its own files, which no page names
+                change.AddField(Status, Published, Removed);
+            }
+            else if (draft.Deleted)
             {
                 change.AddField(Status, Published, Removed);
                 preview.Warnings.Add(ThemeStorage.IsBuiltInTemplate(ThemeTemplateMainSections.GetTemplateKey(SiteBuilderContentPaths.GetPathInTheme(draft.Path)))
