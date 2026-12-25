@@ -1,6 +1,6 @@
 ---
 name: vue-shell-dev
-description: Helps develop features in the Vue 3 UI (vue/: the Admin Shell plugin and the standalone shell). Understands @vc-shell/framework patterns, Composition API, auto-generated API client, and Vite build setup. Use when working on the Vue shell module navigation, pages, or composables.
+description: 'Helps develop features in the Vue 3 UI (vue/: the Admin Shell plugin and the standalone shell). Understands @vc-shell/framework patterns, Composition API, auto-generated API client, and Vite build setup. Use when working on the Vue shell module navigation, pages, or composables.'
 tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
