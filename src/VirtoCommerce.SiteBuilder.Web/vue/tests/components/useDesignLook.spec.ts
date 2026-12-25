@@ -1,0 +1,275 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { describe, expect, it } from "vitest";
+import { defineComponent } from "vue";
+import { useDesignLook } from "../../src/modules/designer/useDesignLook";
+import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
+import { useThemeLook } from "../../src/modules/designer/useThemeLook";
+import { fakePlatform, status } from "./support/fakePlatform";
+import { notification, popup } from "./support/vcShell";
+
+const DESIGN = "/api/site-builder/theme/design";
+const SOURCES = "/api/site-builder/theme/sources";
+const PRIMARY = "color_primary_500";
+const RED = { [PRIMARY]: "#ff0000" };
+const BLACK = { [PRIMARY]: "#000000" };
+
+/** A theme of two own designs, whose sources a PUT over the version read changes. */
+async function openAcme() {
+  const designs = Object.fromEntries(
+    ["sb-acme", "sb-beta"].map((name) => [name, { version: 1, deleted: false, files: { [`assets/presets/${name}.json`]: JSON.stringify(BLACK) } as Record<string, string> }]),
+  );
+  const hash = (name: string) => `${name}-h${designs[name].version}`;
+  const sources = (name: string) => ({ theme: name, title: name, files: designs[name].files, sourcesHash: hash(name), stale: false, isLive: true });
+  const write = (name: string, files = designs[name].files) => {
+    designs[name].version++;
+    designs[name].files = files;
+    return sources(name);
+  };
+  const platform = fakePlatform()
+    .on("GET", "/api/site-builder/theme/designs", () => ({
+      designs: Object.keys(designs).map((name) => ({ name, title: name, sourcesHash: hash(name), status: "changed", deleted: designs[name].deleted })),
+      choice: { draft: designs["sb-acme"]?.deleted !== false ? "sb-beta" : "sb-acme" },
+      limit: 20,
+    }))
+    .on("GET", SOURCES, ({ query }) => sources(query.theme))
+    .on("PUT", SOURCES, ({ body }) => {
+      const { theme, files, baseHash } = body as { theme: string; files: Record<string, string>; baseHash: string };
+      return baseHash === hash(theme) ? write(theme, files) : status(412);
+    })
+    .on("DELETE", DESIGN, ({ query }) => {
+      designs[query.theme].deleted = true;
+      return { theme: null, files: {}, stale: false };
+    })
+    .on("POST", `${DESIGN}/restore`, ({ query }) => {
+      designs[query.theme].deleted = false;
+      return sources(query.theme);
+    })
+    .on("POST", `${DESIGN}/reset`, () => write("sb-acme"))
+    .on("POST", DESIGN, () => {
+      designs["sb-new"] = { version: 1, deleted: false, files: {} };
+      return sources("sb-new");
+    })
+    .install();
+
+  let page!: { look: ReturnType<typeof useThemeLook>; design: ReturnType<typeof useThemeDesign>; designLook: ReturnType<typeof useDesignLook> };
+  mount(
+    defineComponent({
+      setup() {
+        const look = useThemeLook({ paletteTokens: () => ({ light: [PRIMARY, "color_accent_500"], dark: [PRIMARY] }) });
+        const leave = (): Promise<boolean> => page.designLook.leave();
+        const design = useThemeDesign({
+          builds: () => true,
+          connected: () => false,
+          send: () => {},
+          frontendVersion: () => undefined,
+          designs: () => ["classic", "soft"],
+          catalogHash: () => undefined,
+          maySave: true,
+          leave,
+        });
+        const designLook = useDesignLook({
+          look,
+          design,
+          storeId: () => "B2B-store",
+          flushKept: () => {},
+          notifyFailure: (heading) => notification.error(heading),
+          notifyForbidden: () => {},
+        });
+        page = { look, design, designLook };
+        return () => null;
+      },
+    }),
+  );
+  await page.design.load("B2B-store");
+  await flushPromises();
+  expect(page.look.design.value?.theme).toBe("sb-acme");
+  const puts = () => platform.to(SOURCES, "PUT").map((x) => x.body as { theme: string; baseHash: string; files: Record<string, string> });
+  return { ...page, platform, designs, write, puts, hold: (method: string, path: string, answer: () => unknown) => holdAnswer(platform, method, path, answer) };
+}
+
+/** The next answers wait to be released. */
+function holdAnswer(platform: ReturnType<typeof fakePlatform>, method: string, path: string, answer: () => unknown) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  platform.on(method, path, async () => {
+    await held;
+    return answer();
+  });
+  return release;
+}
+
+describe("the unsaved edits of an open design that is deleted", () => {
+  it("are back, with the design open, once the deletion is undone", async () => {
+    const { look, design } = await openAcme();
+    look.setColor("light", PRIMARY, "#ff0000");
+
+    await design.remove("sb-acme");
+    await flushPromises();
+    expect(design.opened.value).toBe("sb-beta");
+    expect(look.look.value.light).toEqual(BLACK);
+    expect(look.waitingDesigns.value).toEqual(["sb-acme"]);
+
+    await design.restore("sb-acme");
+    await flushPromises();
+    expect(design.opened.value).toBe("sb-acme");
+    expect(look.look.value.light).toEqual(RED);
+    expect(look.pendingDesign()?.baseHash).toBe("sb-acme-h1");
+  });
+
+  it("are kept as well when it is deleted elsewhere, as by an agent", async () => {
+    const { look, design, designs } = await openAcme();
+    look.setColor("light", PRIMARY, "#ff0000");
+
+    designs["sb-acme"].deleted = true;
+    await design.load("B2B-store");
+    await flushPromises();
+    designs["sb-acme"].deleted = false;
+    await design.load("B2B-store");
+    await flushPromises();
+
+    expect(look.design.value?.theme).toBe("sb-acme");
+    expect(look.look.value.light).toEqual(RED);
+  });
+
+  it("wait while the design open meanwhile has edits of its own", async () => {
+    const { look, design } = await openAcme();
+    look.setColor("light", PRIMARY, "#ff0000");
+    await design.remove("sb-acme");
+    await flushPromises();
+    look.setColor("light", PRIMARY, "#00ff00");
+
+    await design.restore("sb-acme");
+    await flushPromises();
+
+    expect(design.opened.value).toBe("sb-beta");
+    expect(look.look.value.light).toEqual({ [PRIMARY]: "#00ff00" });
+    expect(look.waitingDesigns.value).toEqual(["sb-acme"]);
+  });
+
+  it("go once a publication removes the design", async () => {
+    const { look, design, designs } = await openAcme();
+    look.setColor("light", PRIMARY, "#ff0000");
+    await design.remove("sb-acme");
+    await flushPromises();
+
+    delete designs["sb-acme"];
+    await design.load("B2B-store");
+    await flushPromises();
+
+    expect(look.waitingDesigns.value).toEqual([]);
+  });
+});
+
+describe("edits made while a new design is being created", () => {
+  it("are saved to the design they belong to before the new one opens", async () => {
+    const { look, design, designs, hold, puts } = await openAcme();
+    const release = hold("POST", DESIGN, () => {
+      designs["sb-new"] = { version: 1, deleted: false, files: {} };
+      return { theme: "sb-new", files: {}, sourcesHash: "sb-new-h1", stale: false };
+    });
+    const created = design.create("soft", "New");
+    await flushPromises();
+    look.setColor("light", PRIMARY, "#ff0000");
+
+    release();
+    await created;
+    await flushPromises();
+
+    expect(puts().map((x) => [x.theme, JSON.parse(x.files["assets/presets/sb-acme.json"])])).toEqual([["sb-acme", RED]]);
+    expect(design.opened.value).toBe("sb-new");
+  });
+
+  it("keep their design open when their save is refused", async () => {
+    const { look, design, write, hold, designs } = await openAcme();
+    const release = hold("POST", DESIGN, () => {
+      designs["sb-new"] = { version: 1, deleted: false, files: {} };
+      return { theme: "sb-new", files: {}, sourcesHash: "sb-new-h1", stale: false };
+    });
+    const created = design.create("soft", "New");
+    await flushPromises();
+    look.setColor("light", PRIMARY, "#ff0000");
+    write("sb-acme");
+
+    release();
+    expect(await created).toBe(true);
+    await flushPromises();
+
+    expect(design.opened.value).toBe("sb-acme");
+    expect(look.look.value.light).toEqual(RED);
+    expect(design.list.value?.designs.map((x) => x.name)).toContain("sb-new");
+  });
+});
+
+describe("taking a design back to how it was published", () => {
+  it("drops the edits once the server did it", async () => {
+    const { look, designLook } = await openAcme();
+    look.setColor("light", PRIMARY, "#ff0000");
+    popup.showConfirmation.mockResolvedValue(true);
+
+    await designLook.reset();
+
+    expect(look.look.value.light).toEqual(BLACK);
+    expect(look.dirty.value).toBe(false);
+  });
+
+  it("keeps the edits when the server refuses", async () => {
+    const { look, designLook, platform } = await openAcme();
+    platform.on("POST", `${DESIGN}/reset`, () => status(500));
+    look.setColor("light", PRIMARY, "#ff0000");
+    popup.showConfirmation.mockResolvedValue(true);
+
+    await designLook.reset();
+
+    expect(platform.to(`${DESIGN}/reset`, "POST")).toHaveLength(1);
+    expect(look.look.value.light).toEqual(RED);
+  });
+});
+
+describe("a second save while the first is on its way", () => {
+  it("waits for it, and goes over the sources it wrote", async () => {
+    const { look, designLook, write, hold, puts, platform } = await openAcme();
+    const files = { "assets/presets/sb-acme.json": JSON.stringify(RED) };
+    const release = hold("PUT", SOURCES, () => write("sb-acme", files));
+    look.setColor("light", PRIMARY, "#ff0000");
+    const first = designLook.save();
+    look.setColor("light", PRIMARY, "#00ff00");
+    const second = designLook.save();
+    await flushPromises();
+    expect(puts()).toHaveLength(1);
+
+    platform.on("PUT", SOURCES, ({ body }) => ((body as { baseHash: string }).baseHash === "sb-acme-h2" ? write("sb-acme", (body as { files: Record<string, string> }).files) : status(412)));
+    release();
+
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(puts().map((x) => x.baseHash)).toEqual(["sb-acme-h1", "sb-acme-h2"]);
+    expect(notification.error).not.toHaveBeenCalled();
+    expect(look.dirty.value).toBe(false);
+  });
+
+  it("is not sent when the first is refused, for the user to see what changed first", async () => {
+    const { look, designLook, write, puts } = await openAcme();
+    write("sb-acme");
+    look.setColor("light", PRIMARY, "#ff0000");
+
+    expect(await Promise.all([designLook.save(), designLook.save()])).toEqual([false, false]);
+
+    expect(puts()).toHaveLength(1);
+    expect(look.pendingDesign()?.baseHash).toBe("sb-acme-h2");
+  });
+});
+
+describe("a style field with a value out of range", () => {
+  it.each(["opening", "creating", "copying"])("stops %s another design, and is named", async (action) => {
+    const { look, design, designLook, platform } = await openAcme();
+    look.styles.markOutOfRange("Button radius");
+
+    if (action === "opening") await designLook.open("sb-beta");
+    else if (action === "creating") await design.create("soft", "New");
+    else await design.copy("sb-beta", "Copy");
+    await flushPromises();
+
+    expect(design.opened.value).toBe("sb-acme");
+    expect(platform.to(DESIGN, "POST")).toHaveLength(0);
+    expect(notification.error).toHaveBeenCalledWith("Nothing was saved: Button radius is out of range. Correct or clear it, then save.");
+  });
+});

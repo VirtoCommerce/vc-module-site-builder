@@ -7,13 +7,16 @@ import {
   listThemeDesigns,
   loadThemeDesign,
   renameThemeDesign,
+  resetThemeDesignLook,
   restoreThemeDesign,
   saveThemeDesignChoice,
   saveThemeDesignCss,
+  saveThemeDesignSources,
 } from "./api";
 import {
   cssRefusal,
   designLabel,
+  designSourcesHash,
   isOwnDesign,
   themeSourcesMessage,
   type ThemeDesign,
@@ -36,13 +39,15 @@ export interface ThemeDesignOptions {
   /** The hash of the catalog previewed, which the server checks a choice and a new design against. */
   catalogHash: () => string | undefined;
   maySave: boolean;
+  /** Before a new design opens in the place of the open one: saves the open one's edits; false: they were refused, so it stays open. */
+  leave?: () => Promise<boolean>;
   /** The CSS was saved as the design's draft, so the theme's drafts changed. */
   onSaved?: () => void;
 }
 
 /**
- * The theme's designs and the one open in the designer, which the preview shows; the store shows the one chosen, which opening another does
- * not change. The preview builds an own design's CSS from the sources it is sent, and the CSS it built from the sources
+ * The theme's designs and the one open in the designer, which the preview shows and the Theme tab edits; the store shows the one chosen, which
+ * opening another does not change. The preview builds an own design's CSS from the sources it is sent, and the CSS it built from the sources
  * the server stores is saved as the design's draft, which the next theme publication puts live.
  */
 export function useThemeDesign(options: ThemeDesignOptions) {
@@ -70,6 +75,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   // Only the latest save's answer is shown; the build it saves is not saved twice while it runs.
   let saves = 0;
   const savingBuild = shallowRef<ThemeBuilt>();
+  // The hash of the folder last sent as edited and not saved: its build is shown, never saved.
+  let previewHash: string | undefined;
+  let previews = 0;
 
   function reset() {
     building.value = false;
@@ -84,6 +92,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     const message = options.builds() ? themeSourcesMessage(design.value) : undefined;
     if (!message) return undefined;
     reset();
+    previewHash = undefined;
+    previews++;
     building.value = true;
     return message;
   }
@@ -98,6 +108,26 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     if (!options.connected()) return;
     const message = take();
     if (message) options.send(message);
+  }
+
+  /**
+   * Has the preview build the design as edited in the Theme tab and not saved, so that the edit shows; its violations show too, but its CSS
+   * is not saved, as the server keeps only CSS built from the sources it stores. Without files, the stored sources are built again.
+   */
+  async function preview(files: Record<string, string> | undefined) {
+    const current = design.value;
+    if (!current?.theme || !options.connected() || !options.builds()) return;
+    if (!files) {
+      if (previewHash) rebuild();
+      return;
+    }
+    const request = ++previews;
+    const hash = await designSourcesHash(files);
+    if (request !== previews || design.value?.theme !== current.theme || hash === previewHash) return;
+    reset();
+    previewHash = hash;
+    building.value = true;
+    options.send({ type: "themeSources", theme: current.theme, files });
   }
 
   /** An own design the list has, neither deleted nor broken, which can be open. */
@@ -146,11 +176,12 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   /** No own design is open: what the preview builds stops showing. */
   function close() {
     design.value = undefined;
+    previewHash = undefined;
     readFailed.value = false;
     reset();
   }
 
-  /** Opens a design for the preview to show; the design the store shows stays. */
+  /** Opens a design for the preview to show and the Theme tab to edit; the design the store shows stays. */
   async function open(name: string | undefined) {
     const id = storeId;
     if (!id || (name === opened.value && !readFailed.value) || !openable(name)) return;
@@ -168,6 +199,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     }
   }
 
+  const leave = async () => !options.leave || (await options.leave());
+
   /** A write of the designs' drafts, after which they are read again; `opens` opens the design written, as a new one. */
   async function act(write: (id: string) => Promise<ThemeDesign>, opens = false): Promise<boolean> {
     const id = storeId;
@@ -175,9 +208,12 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     acting.value = true;
     actionErrors.value = undefined;
     try {
+      if (opens && !(await leave())) return false;
       const next = await write(id);
+      // edits made to the open design meanwhile are saved too; refused, it stays open and the design written is in the list
+      const left = opens && (await leave());
       if (id !== storeId) return false;
-      if (opens && next.theme && next.theme !== opened.value) {
+      if (left && next.theme && next.theme !== opened.value) {
         opened.value = next.theme;
         close();
       }
@@ -206,11 +242,32 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const rename = (name: string, title: string) => act((id) => renameThemeDesign(id, name, title, summary(name)?.sourcesHash));
   const remove = (name: string) => act((id) => deleteThemeDesign(id, summary(name)?.sourcesHash ?? "", name));
   const restore = (name: string) => act((id) => restoreThemeDesign(id, name));
+  /** Takes the open own design back to how it was published, dropping all that was saved of it since but its name. */
+  const resetLook = () => act((id) => resetThemeDesignLook(id, design.value?.theme ?? "", design.value?.sourcesHash ?? ""));
 
   /** The design the store shows by the drafts; unset: the storefront's default. */
   const choice = computed(() => list.value?.choice.draft);
   /** How the designer names a design: an own one by the name the owner gave it. */
   const label = (name: string) => summary(name)?.title ?? designLabel(name);
+
+  /**
+   * Saves the own design's folder as the Theme tab edited its look; the answer is the sources as they are now, whose CSS is then built and
+   * saved. Throws the server's refusal, a 412 when the sources changed since `baseHash`, as by an agent.
+   */
+  async function saveSources(edited: { theme: string; files: Record<string, string>; baseHash: string }): Promise<ThemeDesign | undefined> {
+    const id = storeId;
+    if (!id || !options.maySave) return undefined;
+    const next = await saveThemeDesignSources(id, edited.theme, edited.files, edited.baseHash);
+    if (id !== storeId) return undefined;
+    if (opened.value === edited.theme) {
+      // a read on its way has the sources of before
+      sourceReads++;
+      readFailed.value = false;
+      show(next);
+    }
+    options.onSaved?.();
+    return next;
+  }
 
   const designs = computed(() => options.designs());
   // deleted designs count until a publication removes them, as the server counts them
@@ -220,15 +277,15 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   function onBuilt(built: ThemeBuilt) {
     const current = design.value;
     if (!current?.theme || built.theme !== current.theme) return;
-    // a late answer for sources sent before the last ones; a build that failed has no hash and shows its error
-    const other = built.sourcesHash !== current.sourcesHash;
-    if (other && built.sourcesHash) return;
+    // a late answer for sources or edits sent before the last ones; a build that failed has no hash and shows its error
+    const edited = built.sourcesHash !== current.sourcesHash;
+    if (edited && built.sourcesHash && built.sourcesHash !== previewHash) return;
     building.value = false;
     violations.value = built.violations;
     hints.value = built.hints;
     error.value = built.error;
     refused.value = undefined;
-    if (other || built.error || built.violations.length || !built.css || !options.maySave) return;
+    if (edited || built.error || built.violations.length || !built.css || !options.maySave) return;
     const saved = current.build;
     if (!current.stale && saved?.sourcesHash === built.sourcesHash && saved.builtWith === built.builtWith) return;
     if (savingBuild.value?.sourcesHash === built.sourcesHash && savingBuild.value.builtWith === built.builtWith) return;
@@ -276,8 +333,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   const frontendVersion = computed(() => options.frontendVersion());
 
-  /** Colors and styles are edited of the store's look only: an own design open locks them, or its edits would go to that look. */
-  const locked = computed(() => isOwnDesign(opened.value) || (readFailed.value && !list.value));
+  /** The open own design's sources are not here, or which design is open is not known: its look has nothing to be edited over. */
+  const locked = computed(() => (isOwnDesign(opened.value) && !design.value?.theme) || (readFailed.value && !list.value));
 
   return {
     list: shallowReadonly(list),
@@ -309,6 +366,10 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     rename,
     remove,
     restore,
+    resetLook,
+    saveSources,
+    preview,
+    openable,
   };
 }
 

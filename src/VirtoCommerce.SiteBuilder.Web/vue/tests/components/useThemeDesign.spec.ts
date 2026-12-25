@@ -1,6 +1,7 @@
 import { flushPromises } from "@vue/test-utils";
 import { effectScope } from "vue";
 import { describe, expect, it, vi } from "vitest";
+import { designSourcesHash } from "../../src/modules/designer/themeDesign";
 import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { fakePlatform, status } from "./support/fakePlatform";
 
@@ -47,7 +48,7 @@ describe("the open own design", () => {
   const DESIGN = "/api/site-builder/theme/design";
   const SOURCES = "/api/site-builder/theme/sources";
 
-  async function openAcme() {
+  async function openAcme(leave?: () => Promise<boolean>) {
     const platform = fakePlatform()
       .on("GET", "/api/site-builder/theme/designs", { designs: [summary("sb-acme"), summary("sb-spring")], choice: { draft: "sb-acme" }, limit: 20 })
       .on("GET", SOURCES, ({ query }: { query: Record<string, string> }) => ({ theme: query.theme, files: { a: "1" }, sourcesHash: `${query.theme}-hash`, stale: false }))
@@ -62,13 +63,32 @@ describe("the open own design", () => {
         designs: () => ["classic", "soft"],
         catalogHash: () => "abc12345",
         maySave: true,
+        leave,
       }),
     )!;
     await design.load(STORE);
     return { design, platform };
   }
 
-  it("says that it could not be read, and is read when opened again, with the store's look locked", async () => {
+  it("has its unsaved edits saved before a new design takes its place, and stays when they are refused", async () => {
+    const steps: string[] = [];
+    let saved = false;
+    const { design, platform } = await openAcme(async () => {
+      steps.push(`leave after ${platform.to(DESIGN, "POST").length} writes`);
+      return saved;
+    });
+
+    expect(await design.create("soft", "Spring")).toBe(false);
+    expect(platform.to(DESIGN, "POST")).toHaveLength(0);
+    expect(design.opened.value).toBe("sb-acme");
+
+    saved = true;
+    expect(await design.create("soft", "Spring")).toBe(true);
+    expect(steps).toEqual(["leave after 0 writes", "leave after 0 writes", "leave after 1 writes"]);
+    expect(design.opened.value).toBe("sb-spring");
+  });
+
+  it("says that it could not be read, locks its look, and is read when opened again", async () => {
     const { design, platform } = await openAcme();
     platform.on("GET", SOURCES, status(500));
     await design.open("sb-spring");
@@ -78,7 +98,7 @@ describe("the open own design", () => {
     await design.open("sb-spring");
 
     expect(design.design.value?.theme).toBe("sb-spring");
-    expect([design.status.value, design.locked.value]).toEqual(["building", true]);
+    expect([design.status.value, design.locked.value]).toEqual(["building", false]);
   });
 
   it("is renamed over the version it is listed at, and read again when it changed meanwhile (412)", async () => {
@@ -106,6 +126,45 @@ describe("the open own design", () => {
     await flushPromises();
 
     expect(design.design.value?.sourcesHash).toBe("h2");
+  });
+
+  it("stays open when the save of the one open before is answered late", async () => {
+    const { design, platform } = await openAcme();
+    let answer!: () => void;
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    platform.on("PUT", SOURCES, async () => {
+      await waiting;
+      return { theme: "sb-acme", files: { a: "2" }, sourcesHash: "second", stale: false };
+    });
+    const saving = design.saveSources({ theme: "sb-acme", files: { a: "2" }, baseHash: "sb-acme-hash" });
+    await design.open("sb-spring");
+
+    answer();
+
+    expect((await saving)?.sourcesHash).toBe("second");
+    expect(design.design.value?.theme).toBe("sb-spring");
+  });
+
+  it("is not shown as building once an edit goes back to an earlier saved look", async () => {
+    const { design, platform } = await openAcme();
+    const first = await designSourcesHash({ a: "1" });
+    platform
+      .on("GET", SOURCES, { theme: "sb-acme", files: { a: "1" }, sourcesHash: first, stale: false })
+      .on("PUT", SOURCES, { theme: "sb-acme", files: { a: "2" }, sourcesHash: "second", stale: false })
+      .on("PUT", CSS, {});
+    await design.load(STORE);
+    const built = (sourcesHash: string) =>
+      design.onBuilt({ type: "themeBuilt", theme: "sb-acme", sourcesHash, builtWith: "2.40.0", css: "a{}", violations: [], hints: [] } as never);
+    built(first);
+    await design.saveSources({ theme: "sb-acme", files: { a: "2" }, baseHash: first });
+    built("second");
+    await flushPromises();
+
+    await design.preview({ a: "1" });
+    expect(design.status.value).toBe("building");
+    built(first);
+
+    expect(design.status.value).toBe("built");
   });
 });
 
