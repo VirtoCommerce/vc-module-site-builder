@@ -13,7 +13,16 @@
       class="pd-design-card__picture"
       @click="open"
     >
-      <div class="pd-design-card__no-picture">
+      <DesignScene
+        v-if="scenes && !card.broken"
+        :design="card.name"
+        :scene="scenes.scene"
+        :revision="scenes.revision(card.name)"
+      />
+      <div
+        v-else
+        class="pd-design-card__no-picture"
+      >
         <span
           v-if="card.broken"
           :id="`${id}-broken`"
@@ -152,12 +161,16 @@ import { useI18n } from "vue-i18n";
 import { usePopup } from "@vc-shell/framework";
 import { VcButton, VcDropdown, VcIcon, VcInput } from "@vc-shell/framework/ui";
 import { TITLE_MAX_LENGTH } from "../themeDesign";
+import DesignScene from "./DesignScene.vue";
 import type { DesignCard, DesignMarker } from "../themeDesign";
 import type { ThemeDesignState } from "../useThemeDesign";
+import type { DesignScenes } from "../useDesignScenes";
 
 const props = defineProps<{
   card: DesignCard;
   design: ThemeDesignState;
+  /** Draws the design's small scene; without it the design shows by name only. */
+  scenes?: DesignScenes;
 }>();
 
 const emit = defineEmits<{
@@ -286,12 +299,12 @@ async function act(action: OwnAction["id"]) {
     }
   }
 
-  // high enough for the markers over it
+  // as large as a scene
   &__no-picture {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 26px;
+    aspect-ratio: 3 / 2;
     border-radius: 4px;
     background: var(--neutrals-100);
     color: var(--danger-700);
