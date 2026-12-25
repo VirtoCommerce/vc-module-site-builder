@@ -224,7 +224,8 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         var readiness = await CheckAsync(Reader(), new { theme = true, store_id = StoreA });
 
         var finding = Assert.Single(readiness.Findings, x => x.Id == "nothing-to-publish");
-        Assert.Contains("create_section_type and change_section_type", finding.Fix, StringComparison.Ordinal);
+        Assert.Contains("edit_theme_draft, edit_theme_design, edit_template, edit_template_rules, create_section_type and change_section_type",
+            finding.Fix, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -263,7 +264,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         Assert.Contains("a custom section type the theme does not hold, holds only as a draft or holds with unpublished changes", tool.Description,
             StringComparison.Ordinal);
         Assert.Contains("a section type that starts with custom- but is not a valid name", tool.Description, StringComparison.Ordinal);
-        Assert.Contains("palette, styles and custom section types",
+        Assert.Contains("palette, styles, custom section types and design",
             tool.InputSchema.GetProperty("properties").GetProperty("theme").GetProperty("description").GetString(), StringComparison.Ordinal);
     }
 

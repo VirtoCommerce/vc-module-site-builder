@@ -205,8 +205,10 @@ public class DraftTools(
     {
         if (!status.Drafts.Contains(pathInTheme, StringComparer.OrdinalIgnoreCase))
         {
+            // a design's drafts are its own tools' to change
+            var drafts = status.Drafts.Where(x => !ThemeDesignFiles.IsDesignFile(x)).ToList();
             throw new McpException($"'{path}' has no unpublished changes, so there is nothing to discard. The files with drafts: " +
-                $"{(status.Drafts.Count == 0 ? "none" : string.Join(", ", status.Drafts))}.");
+                $"{(drafts.Count == 0 ? "none" : string.Join(", ", drafts))}.");
         }
     }
 
