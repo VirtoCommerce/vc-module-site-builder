@@ -16,7 +16,7 @@ using StoreLevelSettings = VirtoCommerce.SiteBuilder.Core.ModuleConstants.Settin
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
-/// The designs of a store's theme (<see cref="ThemeDesignFiles"/>): the sources of each own design, which the designer edits,
+/// The designs of a store's theme (<see cref="ThemeDesignFiles"/>): the sources of each own design, which the designer and the AI tools edit,
 /// and the CSS the storefront's preview builds from them. The server cannot build the CSS, so it checks what it is sent: the sources by their
 /// shape, the CSS by <see cref="ThemeCssValidator"/>, and that the CSS was built from the sources it holds. Each write is a draft of a file of a
 /// design's folder (<see cref="ThemeDesignState"/>) or of the design the store shows, a built-in design of the storefront or an own one; a

@@ -399,6 +399,8 @@ internal sealed class McpTestContext : IAsyncDisposable
             .AddSingleton<ICustomSectionService>(CustomSections.Object)
             .AddSingleton(Previews.Object)
             .AddSingleton<IThemeTemplateService>(new ThemeTemplateService(ThemeStorage, TemplatePageReferences.Object, Lock, Blobs))
+            .AddSingleton<IThemeDesignService>(new ThemeDesignService(ThemeStorage, Lock, Stores, TestServices.CustomSectionUrlPolicy(),
+                TestServices.FileExtensions(), NullLogger<ThemeDesignService>.Instance, new SchemaCatalogService(ThemeStorage)))
             .AddSingleton<IThemeOperationService>(provider => new ThemeOperationService(provider.GetRequiredService<IAuthorizationService>(),
                 RequestValidators.Stores(StoreA, StoreB, StoreC), CreateThemePublisher(), SavedVersions,
                 provider.GetRequiredService<IThemeTemplateService>()))

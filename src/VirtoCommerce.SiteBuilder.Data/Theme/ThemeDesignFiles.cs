@@ -270,6 +270,19 @@ public static class ThemeDesignFiles
     public static bool IsCssStoreId(string storeId) =>
         storeId != null && StoreIdPattern.IsMatch(storeId) && !storeId.Contains("..", StringComparison.Ordinal);
 
+    /// <summary>The name of the design the files are, taken from its entry, "designs/&lt;name&gt;/index.scss"; <c>null</c> when there is not exactly one.</summary>
+    public static string GetName(IEnumerable<string> paths)
+    {
+        var names = paths
+            .Select(x => x.Split('/'))
+            .Where(x => x.Length == 3 && x[0] == DesignsFolder && x[2] == IndexFile)
+            .Select(x => x[1])
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        return names.Count == 1 ? names[0] : null;
+    }
+
     /// <summary>
     /// A new design's folder that looks as the store does: the theme's colors, the content of its palette files, over the design's presets, and
     /// the theme's styles as the design's own. A file without a value leaves the folder as it is.
