@@ -300,6 +300,8 @@ answer in place of the snapshot's; `colorScheme` applies only with such an answe
 missing, expired or of another store, and for an own design whose CSS is not built from its sources, the answer is 404
 and the tab shows the published design. The link carries saved drafts only, and only the look: the header, the footer
 and the templates stay the published ones. A storefront that does not know the two parameters ignores them.
+When the platform signs no such link, the designer opens the tab without it if neither the design open nor the store's
+chosen or published one is an own design, and warns when the saved look is not the published one; else it opens none.
 
 ## Preview to designer
 

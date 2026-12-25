@@ -338,6 +338,7 @@
       "OPEN_PREVIEW": "Podgląd",
       "OPEN_PREVIEW_FAILED": "Nie udało się otworzyć podglądu.",
       "OPEN_PREVIEW_NOT_BUILT": "Otwarty tu projekt nie został jeszcze zbudowany, dlatego podgląd pokazuje opublikowany. Odśwież podgląd, gdy zostanie zbudowany.",
+      "OPEN_PREVIEW_PUBLISHED_LOOK": "Nie udało się przekazać do podglądu zapisanego projektu, kolorów i stylów, dlatego pokazuje on opublikowane.",
       "CONFLICT": "Ta strona została zmieniona podczas jej edycji. Otwórz ją ponownie, aby pobrać najnowszą wersję; Twoje zmiany nie zostały zapisane.",
       "NO_VERSION": "Nie można zapisać tej strony: jej wersja jest nieznana. Otwórz ją ponownie i spróbuj jeszcze raz.",
       "KEPT_EDITS": {

@@ -778,7 +778,7 @@ import {
   type HistoryVersion,
   type ThemePart,
 } from "../designer/history";
-import { publishActions, themeErrors, themePublishButton, themePublishChanges, type ThemePublishLine } from "../designer/themePublication";
+import { hasThemeDraft, publishActions, themeErrors, themePublishButton, themePublishChanges, type ThemePublishLine } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "../designer/types";
 import { deletedTemplateKeys, draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted } from "../designer/templateDrafts";
@@ -1777,9 +1777,30 @@ function openPreview() {
   }
 }
 
+/** An own design is open or is the store's, or that is not known, so a tab without the look's link could show another design. */
+function ownDesignInvolved() {
+  const list = themeDesign.list.value;
+  return !list || themeDesign.status.value === "unread" || [themeDesign.opened.value, list.choice.draft, list.choice.live].some(isOwnDesign);
+}
+
+/** The published look is not the saved one: another built-in design is open, or the theme's colors or styles have drafts. */
+function savedLookUnpublished() {
+  const status = designer.themeStatus.value;
+  const theme = themeName.value;
+  if (!status || !theme || themeDesign.opened.value !== themeDesign.list.value?.choice.live) return true;
+  return (["palette", "darkPalette", "styles"] as const).some((part) => hasThemeDraft(status, theme, THEME_FILES[part](theme)));
+}
+
 async function signStorefrontPreview(storeId: string, href: string) {
   const signed = await signPreviewUrl(storeId, href);
-  return mayEditTheme ? signThemePreviewUrl(storeId, signed, themeDesign.opened.value, colorScheme.value) : signed;
+  if (!mayEditTheme) return signed;
+  try {
+    return await signThemePreviewUrl(storeId, signed, themeDesign.opened.value, colorScheme.value);
+  } catch (e) {
+    if (ownDesignInvolved()) throw e;
+    if (savedLookUnpublished()) notification.warning(t("SITE_BUILDER.DESIGNER.OPEN_PREVIEW_PUBLISHED_LOOK"));
+    return signed;
+  }
 }
 
 // A browser opens a tab only right on the click, so the tab is opened first and sent to the preview link once the server made it.

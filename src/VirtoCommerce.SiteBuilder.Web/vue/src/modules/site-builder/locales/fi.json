@@ -338,6 +338,7 @@
       "OPEN_PREVIEW": "Esikatselu",
       "OPEN_PREVIEW_FAILED": "Esikatselua ei voitu avata.",
       "OPEN_PREVIEW_NOT_BUILT": "Tässä avattua ulkoasua ei ole vielä koostettu, joten esikatselu näyttää julkaistun. Lataa esikatselu uudelleen, kun se on koostettu.",
+      "OPEN_PREVIEW_PUBLISHED_LOOK": "Tallennettua ulkoasua, värejä ja tyylejä ei voitu välittää esikatseluun, joten se näyttää julkaistut.",
       "CONFLICT": "Tätä sivua muutettiin, kun muokkasit sitä. Avaa se uudelleen saadaksesi uusimman version; muutoksiasi ei tallennettu.",
       "NO_VERSION": "Tätä sivua ei voi tallentaa: sen versio on tuntematon. Avaa se uudelleen ja yritä uudelleen.",
       "KEPT_EDITS": {

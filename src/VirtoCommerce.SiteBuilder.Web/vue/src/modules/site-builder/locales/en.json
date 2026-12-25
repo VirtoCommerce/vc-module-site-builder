@@ -338,6 +338,7 @@
       "OPEN_PREVIEW": "Preview",
       "OPEN_PREVIEW_FAILED": "The preview could not be opened.",
       "OPEN_PREVIEW_NOT_BUILT": "The design open here is not built yet, so the preview shows the published one. Reload the preview once it is built.",
+      "OPEN_PREVIEW_PUBLISHED_LOOK": "The saved design, colors and styles could not be passed to the preview, so it shows the published ones.",
       "CONFLICT": "This page changed while you were editing it. Reopen it to get the latest version; your changes weren't saved.",
       "NO_VERSION": "This page can't be saved: its version is unknown. Reopen it and try again.",
       "KEPT_EDITS": {

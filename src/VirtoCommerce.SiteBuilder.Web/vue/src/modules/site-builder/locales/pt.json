@@ -338,6 +338,7 @@
       "OPEN_PREVIEW": "Visualizar",
       "OPEN_PREVIEW_FAILED": "Não foi possível abrir a visualização.",
       "OPEN_PREVIEW_NOT_BUILT": "O design aberto aqui ainda não foi compilado, por isso a visualização mostra o publicado. Recarregue a visualização quando estiver compilado.",
+      "OPEN_PREVIEW_PUBLISHED_LOOK": "Não foi possível passar para a visualização o design, as cores e os estilos salvos, por isso ela mostra os publicados.",
       "CONFLICT": "Esta página foi alterada enquanto você a editava. Reabra-a para obter a versão mais recente; suas alterações não foram salvas.",
       "NO_VERSION": "Não é possível salvar esta página: a versão dela é desconhecida. Reabra-a e tente novamente.",
       "KEPT_EDITS": {

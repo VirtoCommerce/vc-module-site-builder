@@ -338,6 +338,7 @@
       "OPEN_PREVIEW": "Anteprima",
       "OPEN_PREVIEW_FAILED": "Impossibile aprire l'anteprima.",
       "OPEN_PREVIEW_NOT_BUILT": "Il design aperto qui non è ancora stato compilato, quindi l'anteprima mostra quello pubblicato. Ricarica l'anteprima quando sarà compilato.",
+      "OPEN_PREVIEW_PUBLISHED_LOOK": "Non è stato possibile passare all'anteprima il design, i colori e gli stili salvati, quindi mostra quelli pubblicati.",
       "CONFLICT": "Questa pagina è cambiata mentre la modificavi. Riaprila per ottenere l’ultima versione; le tue modifiche non sono state salvate.",
       "NO_VERSION": "Impossibile salvare questa pagina: la sua versione è sconosciuta. Riaprila e riprova.",
       "KEPT_EDITS": {

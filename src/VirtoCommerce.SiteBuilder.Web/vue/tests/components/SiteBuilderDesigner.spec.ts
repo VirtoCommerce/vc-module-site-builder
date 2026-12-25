@@ -1704,6 +1704,7 @@ describe("the theme's custom section types", () => {
     describe("opened in a new tab", () => {
       const PAGE_LINK = "/api/site-builder/preview-auth/page-link";
       const THEME_LINK = "/api/site-builder/preview-auth/theme-link";
+      const DESIGNS = "/api/site-builder/theme/designs";
 
       async function clickPreview(page: Awaited<ReturnType<typeof openPage>>) {
         const tab = { opener: window as unknown, location: { replace: vi.fn() }, close: vi.fn() };
@@ -1754,6 +1755,44 @@ describe("the theme's custom section types", () => {
         expect(tab.location.replace).not.toHaveBeenCalled();
         expect(tab.close).toHaveBeenCalled();
         expect(notification.error).toHaveBeenCalledWith("The preview could not be opened.");
+      });
+
+      it.each([
+        ["the design list could not be read", status(500)],
+        ["the store shows an own design to customers", { designs: [], choice: { draft: "soft", live: "sb-acme" }, limit: 20 }],
+      ])("closes with an error too when %s", async (_, designs) => {
+        const page = await openPage([]);
+        platform.on("GET", DESIGNS, designs).on("POST", PAGE_LINK, { pageId: "preview.page" }).on("POST", THEME_LINK, status(500));
+        await page.designer.refreshThemeStatus();
+        await flushPromises();
+
+        const tab = await clickPreview(page);
+
+        expect(tab.location.replace).not.toHaveBeenCalled();
+        expect(tab.close).toHaveBeenCalled();
+        expect(notification.error).toHaveBeenCalledWith("The preview could not be opened.");
+      });
+
+      it.each([
+        ["without a word when all of its look is published", [], { draft: "soft", live: "soft" }, false],
+        ["without a word when the store never chose a design", ["config/brand.json"], {}, false],
+        ["with a warning when its colors have a draft", ["config/palette.json"], {}, true],
+        ["with a warning when its styles have a draft", ["config/styles.json"], {}, true],
+        ["with a warning when the built-in design open is not the published one", [], { draft: "soft", live: "classic" }, true],
+      ])("opens by the ordinary link when the look's cannot be signed in a store with no own design, %s", async (_, drafts, choice, warns) => {
+        const page = await openPage(drafts);
+        platform.on("GET", DESIGNS, { designs: [], choice, limit: 20 }).on("POST", PAGE_LINK, { pageId: "preview.page" }).on("POST", THEME_LINK, status(500));
+        await page.designer.refreshThemeStatus();
+        await flushPromises();
+
+        const tab = await clickPreview(page);
+
+        expect(tab.location.replace.mock.calls).toEqual([["https://shop.test/designer-preview?pageId=preview.page"]]);
+        expect(tab.close).not.toHaveBeenCalled();
+        expect(notification.error).not.toHaveBeenCalled();
+        expect(notification.warning.mock.calls.map(([text]) => text)).toEqual(
+          warns ? ["The saved design, colors and styles could not be passed to the preview, so it shows the published ones."] : [],
+        );
       });
 
       it("takes the look to the page a template is shown on, which has no page id to sign", async () => {
