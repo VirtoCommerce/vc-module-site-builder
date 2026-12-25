@@ -128,11 +128,17 @@ public class ThemeDesignService(
     }
 
     /// <summary>A save of no files, which deletes the design; one deleted already stays as it is.</summary>
-    protected virtual async Task<ThemeDesignSources> DeleteBySourcesAsync(string storeId, IThemeStorage storage, ThemeDesigns designs, ThemeDesignState design,
+    protected virtual Task<ThemeDesignSources> DeleteBySourcesAsync(string storeId, IThemeStorage storage, ThemeDesigns designs, ThemeDesignState design,
         bool dryRun, CancellationToken cancellationToken, CancellationToken requestToken)
     {
         ArgumentNullException.ThrowIfNull(design);
 
+        return DeleteBySourcesInternalAsync(storeId, storage, designs, design, dryRun, cancellationToken, requestToken);
+    }
+
+    private async Task<ThemeDesignSources> DeleteBySourcesInternalAsync(string storeId, IThemeStorage storage, ThemeDesigns designs,
+        ThemeDesignState design, bool dryRun, CancellationToken cancellationToken, CancellationToken requestToken)
+    {
         IList<(string File, string Content)> drafts = design.IsDeleted ? [] : GetDeletionDrafts(designs, design);
         if (dryRun)
         {
