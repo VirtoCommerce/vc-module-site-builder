@@ -4,8 +4,7 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
 /// <summary>
 /// The designs of a theme as its storage holds them: each own design in its folder (<see cref="ThemeDesignState"/>), and the design the store
-/// shows in <see cref="ThemeDesignFiles.ChoiceFile"/>, its draft over the live file. A theme of before its several designs is read from its
-/// legacy files (<see cref="ThemeDesignLegacy"/>) until a write moves them.
+/// shows in <see cref="ThemeDesignFiles.ChoiceFile"/>, its draft over the live file.
 /// </summary>
 public sealed class ThemeDesigns
 {
@@ -39,9 +38,6 @@ public sealed class ThemeDesigns
 
     /// <summary>The choice when it is not what it should be, by its path in the theme folder.</summary>
     public IList<string> DamagedFiles { get; } = new List<string>();
-
-    /// <summary>The legacy files, which a write under the theme lock moves to the design's folder.</summary>
-    public ThemeDesignLegacy Legacy { get; private set; }
 
     /// <summary>The own designs the store can show and the designer edit.</summary>
     public IEnumerable<ThemeDesignState> Active => Designs.Where(x => x.IsActive);
@@ -130,38 +126,104 @@ public sealed class ThemeDesigns
 
     private static async Task<ThemeDesigns> ReadCoreAsync(IThemeStorage storage, bool includeDrafts)
     {
+        var result = await ReadChoiceAsync(storage, includeDrafts);
+        result.AddDesigns(await ReadDesignsAsync(storage, await ListNamesAsync(storage), includeDrafts));
+
+        return result;
+    }
+
+    /// <summary>
+    /// The choice with only the designs an answer about one of them needs: the one of <paramref name="name"/> and the one chosen. With nothing
+    /// chosen, or for null and a choice that shows no own design, the answer depends on which others there are, so it reads all of them.
+    /// </summary>
+    /// <param name="name">Null for <see cref="Default"/>.</param>
+    public static Task<ThemeDesigns> ReadForAsync(IThemeStorage storage, string name)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+
+        return ReadForCoreAsync(storage, name);
+    }
+
+    private static async Task<ThemeDesigns> ReadForCoreAsync(IThemeStorage storage, string name)
+    {
+        var result = await ReadChoiceAsync(storage, includeDrafts: true);
+        if (!result.IsNothingChosen)
+        {
+            var names = new[] { name, result.Choice }.Where(ThemeDesignFiles.IsName).Distinct(StringComparer.Ordinal);
+            result.AddDesigns(await ReadDesignsAsync(storage, names, includeDrafts: true));
+            if (name != null || result.Shown != null)
+            {
+                return result;
+            }
+        }
+
+        return await ReadCoreAsync(storage, includeDrafts: true);
+    }
+
+    /// <summary>The own design of <paramref name="name"/> alone; null when the theme has none.</summary>
+    /// <param name="includeDrafts">False reads the live files only, as a storefront gets them.</param>
+    public static Task<ThemeDesignState> ReadOneAsync(IThemeStorage storage, string name, bool includeDrafts)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+
+        return ReadOneCoreAsync(storage, name, includeDrafts);
+    }
+
+    private static async Task<ThemeDesignState> ReadOneCoreAsync(IThemeStorage storage, string name, bool includeDrafts) =>
+        ThemeDesignFiles.IsName(name) ? (await ReadDesignsAsync(storage, [name], includeDrafts)).FirstOrDefault() : null;
+
+    /// <summary>The designs after a write of <paramref name="files"/>: those are read again with their drafts, the other designs stay as read.</summary>
+    /// <param name="files">The files written, by the path in the theme folder of the live file.</param>
+    public Task<ThemeDesigns> ReadAgainAsync(IThemeStorage storage, IEnumerable<string> files)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(files);
+
+        return ReadAgainCoreAsync(storage, files);
+    }
+
+    private async Task<ThemeDesigns> ReadAgainCoreAsync(IThemeStorage storage, IEnumerable<string> files)
+    {
+        var names = files.Select(ThemeDesignFiles.GetNameOfFile).Where(x => x != null).ToHashSet(StringComparer.Ordinal);
+        var result = await ReadChoiceAsync(storage, includeDrafts: true);
+        var written = await ReadDesignsAsync(storage, names, includeDrafts: true);
+        result.AddDesigns(Designs.Where(x => !names.Contains(x.Name)).Concat(written));
+
+        return result;
+    }
+
+    private static async Task<ThemeDesigns> ReadChoiceAsync(IThemeStorage storage, bool includeDrafts)
+    {
         var result = new ThemeDesigns();
         result.ReadChoice(includeDrafts ? await storage.ReadAsync(storage.GetDraftPath(ThemeDesignFiles.ChoiceFile)) : null,
             await storage.ReadAsync(ThemeDesignFiles.ChoiceFile));
 
-        var folders = (await storage.ListFoldersAsync(ThemeStorage.DesignFolder)).Where(ThemeDesignFiles.IsName).ToHashSet(StringComparer.Ordinal);
-        result.Legacy = await ThemeDesignLegacy.ReadAsync(storage, folders, includeDrafts);
+        return result;
+    }
 
+    private static async Task<List<string>> ListNamesAsync(IThemeStorage storage) =>
+        (await storage.ListFoldersAsync(ThemeStorage.DesignFolder)).Where(ThemeDesignFiles.IsName).Distinct(StringComparer.Ordinal).ToList();
+
+    private static async Task<List<ThemeDesignState>> ReadDesignsAsync(IThemeStorage storage, IEnumerable<string> names, bool includeDrafts)
+    {
         // each design is a few reads: the designs are read at once
-        var designs = await Task.WhenAll(folders.Union(result.Legacy.Names, StringComparer.Ordinal).Select(name =>
-            ThemeDesignState.ReadAsync(name, includeDrafts, async (file, draft) =>
-            {
-                var content = await result.Legacy.ReadAsync(file, draft);
-                if (content != null || !folders.Contains(name))
-                {
-                    return content;
-                }
-
-                return await storage.ReadAsync(draft ? storage.GetDraftPath(file) : file);
-            })));
+        var designs = await Task.WhenAll(names.Select(name =>
+            ThemeDesignState.ReadAsync(name, includeDrafts, (file, draft) => storage.ReadAsync(draft ? storage.GetDraftPath(file) : file))));
 
         // a folder a publication emptied, as a file system keeps it, holds no design
-        foreach (var design in designs.Where(x => x.StoredFiles.Any())
-                     .OrderBy(x => x.Created ?? string.Empty, StringComparer.Ordinal).ThenBy(x => x.Name, StringComparer.Ordinal))
+        return designs.Where(x => x.StoredFiles.Any()).ToList();
+    }
+
+    private void AddDesigns(IEnumerable<ThemeDesignState> designs)
+    {
+        foreach (var design in designs.OrderBy(x => x.Created ?? string.Empty, StringComparer.Ordinal).ThenBy(x => x.Name, StringComparer.Ordinal))
         {
-            result.Designs.Add(design);
+            Designs.Add(design);
             foreach (var (file, draft) in design.Drafts)
             {
-                result.Drafts[file] = draft;
+                Drafts[file] = draft;
             }
         }
-
-        return result;
     }
 
     /// <summary>The design files that have a draft, by the path in the theme folder of the live file each replaces, reading as few as it can.</summary>
@@ -181,15 +243,11 @@ public sealed class ThemeDesigns
             result.Add(ThemeDesignFiles.ChoiceFile);
         }
 
-        var folders = (await storage.ListFoldersAsync(ThemeStorage.DesignFolder)).Where(ThemeDesignFiles.IsName).ToHashSet(StringComparer.Ordinal);
-        foreach (var name in folders.Order(StringComparer.Ordinal))
+        foreach (var name in (await ListNamesAsync(storage)).Order(StringComparer.Ordinal))
         {
             var folderFiles = (await storage.ListFilesAsync(ThemeDesignFiles.GetFolder(name))).ToHashSet(StringComparer.Ordinal);
             result.AddRange(ThemeDesignFiles.GetFolderFiles(name).Where(x => folderFiles.Contains(GetFileName(storage.GetDraftPath(x)))));
         }
-
-        var legacy = await ThemeDesignLegacy.ReadAsync(storage, folders, includeDrafts: true);
-        result.AddRange(legacy.Drafts.Keys.Except(result, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList());
 
         return result;
     }

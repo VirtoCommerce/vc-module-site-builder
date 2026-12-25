@@ -90,7 +90,7 @@
           :preview-connected="bridge.connected.value"
           :scenes="scenes"
           :presets="storefrontPresets"
-          @reset-design-look="resetDesignLook"
+          @reset-design-look="designLook.reset"
           @open-design="openDesign"
         />
         <SharedPanel
@@ -354,25 +354,10 @@
               {{ action.label }}
             </VcButton>
           </div>
-          <p
-            v-if="viewing || used"
-            ref="viewingBar"
-            class="pd__viewing"
-            role="status"
-            tabindex="-1"
-            data-design-viewing
-            @blur="using = false"
-          >
-            <span>{{ viewing ?? used }}</span>
-            <VcButton
-              v-if="viewing && themeDesign.maySave"
-              size="xs"
-              :disabled="themeDesign.acting.value"
-              @click="useOpenedDesign"
-            >
-              {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_FOR_STORE") }}
-            </VcButton>
-          </p>
+          <ThemeDesignViewing
+            :design="themeDesign"
+            :version-shown="!!previewing"
+          />
         </div>
         <div class="pd__stage">
           <div
@@ -651,7 +636,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, h, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, h, inject, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, watchEffect } from "vue";
 import { useEventListener, useLocalStorage, useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -778,7 +763,7 @@ import {
   type HistoryVersion,
   type ThemePart,
 } from "../designer/history";
-import { hasThemeDraft, publishActions, themeErrors, themePublishButton, themePublishChanges, type ThemePublishLine } from "../designer/themePublication";
+import { hasThemeDraft, publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "../designer/types";
 import { deletedTemplateKeys, draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted } from "../designer/templateDrafts";
@@ -790,15 +775,18 @@ import EntityPicker from "../designer/components/EntityPicker.vue";
 import RulesPanel from "../designer/components/RulesPanel.vue";
 import SectionTree from "../designer/components/SectionTree.vue";
 import SettingsPanel from "../designer/components/SettingsPanel.vue";
+import ThemeDesignViewing from "../designer/components/ThemeDesignViewing.vue";
 import ThemePanel from "../designer/components/ThemePanel.vue";
 import SharedPanel from "../designer/components/SharedPanel.vue";
 import { useSharedComponentDesigner } from "../site-builder/composables/usePageDesigner";
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
+import { useDesignLook } from "../designer/useDesignLook";
+import { useThemePublication } from "../designer/useThemePublication";
 import { useThemeDesign } from "../designer/useThemeDesign";
 import { useDesignScenes } from "../designer/useDesignScenes";
 import { sceneLookFiles } from "../designer/designScene";
-import { catalogDesigns, designLabel, isOwnDesign } from "../designer/themeDesign";
+import { catalogDesigns, isOwnDesign } from "../designer/themeDesign";
 import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, brandFile, tokenLabel, type BrandField } from "../designer/themeLook";
@@ -865,6 +853,8 @@ if (maximized) maximized.value = true;
 const fullView = useLocalStorage("vc-page-designer-full-view", false);
 const designerShown = computed(() => !designer.loadError.value && !archived.value && !openFailed.value);
 const unsaved = computed(() => designerShown.value && (designer.dirty.value || look.dirty.value || rules.dirty.value));
+/** Closing the designer or opening another document in it loses edits: also those of a deleted design, which no Save takes. */
+const losesEdits = computed(() => unsaved.value || (designerShown.value && look.waitingDesigns.value.length > 0));
 // Full view hides the blade's header, and only the designer's own bar has a way out of it.
 const fullViewOn = computed(() => fullView.value && designerShown.value);
 // The shell's narrow mode folds a blade's toolbar into a floating button, so the designer's bar carries the actions while the preview shows.
@@ -1043,7 +1033,7 @@ const themeDesign = useThemeDesign({
   send: (message) => bridge.send(message),
   frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
   maySave: mayEditTheme && hasAccess(PERMISSIONS.update),
-  leave: () => saveDesignLook(),
+  leave: (): Promise<boolean> => designLook.leave(),
   onSaved: () => void designer.refreshThemeStatus(),
   designs: () => catalogDesigns(bridge.loaded.value?.catalog),
   catalogHash: () => designer.handshake.value?.hash,
@@ -1055,59 +1045,15 @@ watch(
     if (mayEditTheme && designer.storeId.value) void themeDesign.load(designer.storeId.value);
   },
 );
-// While an own design is open, the Theme tab edits its colors and styles.
-watch(
-  () => themeDesign.design.value,
-  (design) => look.setDesign(design?.theme ? design : undefined),
-  { immediate: true },
-);
-
-/** Opens a design once the open one's colors and styles as edited are saved: they belong to that one. */
-async function openDesign(name: string) {
-  if (await saveDesignLook()) await themeDesign.open(name);
-}
-
-// Kept edits given back of a design not open: it opens, unless the open one has edits of its own.
-watch(
-  () => (themeDesign.list.value ? look.waitingDesign.value : undefined),
-  (name) => {
-    if (name && !look.designPreview.value) void themeDesign.open(name);
-  },
-);
-
-// The design open is not the one the store shows: the preview is not what a publication puts live.
-const viewing = computed(() => {
-  const opened = themeDesign.opened.value;
-  if (previewing.value || !themeDesign.list.value || !opened || opened === themeDesign.choice.value) return undefined;
-  const choice = themeDesign.choice.value;
-  return choice
-    ? t("SITE_BUILDER.DESIGNER.THEME.DESIGN.VIEWING", { name: themeDesign.label(opened), store: themeDesign.label(choice) })
-    : t("SITE_BUILDER.DESIGNER.THEME.DESIGN.VIEWING_DEFAULT", { name: themeDesign.label(opened) });
+const designLook = useDesignLook({
+  look,
+  design: themeDesign,
+  storeId: () => designer.storeId.value,
+  flushKept: () => keptEdits.flush(),
+  notifyFailure,
+  notifyForbidden,
 });
-
-// The button goes once the store takes the design: the bar stays to say so and hold the focus, until that moves on.
-const using = ref(false);
-const viewingBar = ref<HTMLElement>();
-const used = computed(() => {
-  const choice = themeDesign.choice.value;
-  return using.value && !viewing.value && choice ? t("SITE_BUILDER.DESIGNER.THEME.DESIGN.STORE_DESIGN_NAME", { name: themeDesign.label(choice) }) : undefined;
-});
-
-async function useOpenedDesign() {
-  const opened = themeDesign.opened.value;
-  if (!opened) return;
-  using.value = true;
-  if (!(await themeDesign.choose(opened))) {
-    using.value = false;
-    return;
-  }
-  await nextTick();
-  viewingBar.value?.focus();
-}
-// Its colors and styles as edited show once the preview has built the design with them: not on every keystroke.
-const previewDesignLook = debounce((files: Record<string, string> | undefined) => void themeDesign.preview(files), 400);
-watch(() => look.designPreview.value, previewDesignLook);
-onBeforeUnmount(() => previewDesignLook.cancel());
+const { open: openDesign } = designLook;
 
 // The storefront's color presets, which the Theme tab's colors start from; a storefront without them never answers.
 const storefrontPresets = shallowRef<StorefrontPresets>();
@@ -1385,11 +1331,7 @@ provide(PickAssetKey, (acceptedTypes) => {
 
 const save = async (options: SaveOptions = {}) => {
   // Ctrl+S saves while a styles field still shows text its token did not take.
-  const outOfRange = look.styles.outOfRange.value;
-  if (outOfRange) {
-    notification.error(t("SITE_BUILDER.DESIGNER.THEME.STYLE_RANGE_SAVE", { style: outOfRange }));
-    return;
-  }
+  if (designLook.refusesOutOfRange()) return;
   try {
     await saveChanges(options);
   } finally {
@@ -1409,44 +1351,10 @@ function notifyFailure(heading: string, e: unknown) {
   else notification.error(h("div", [h("p", heading), h("ul", { style: ERROR_LIST_STYLE }, errors.map((x) => h("li", x)))]), { timeout: false });
 }
 
-/**
- * Saves the own design's colors and styles as edited, with the sources they were made over; false when that was refused. Refused because
- * the sources changed elsewhere, as by an agent, the edits stay over the sources as they are now, for a save that puts them over that.
- */
-async function saveDesignLook(): Promise<boolean> {
-  const pending = look.pendingDesign();
-  if (!pending) return true;
-  try {
-    const next = await themeDesign.saveSources(pending);
-    if (next) pending.saved(next);
-    keptEdits.flush();
-    return true;
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 412) {
-      const storeId = designer.storeId.value;
-      const next = storeId ? await themeDesign.load(storeId) : undefined;
-      if (next) look.rebaseDesign(next);
-      notification.error(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.LOOK_CONFLICT"), { timeout: false });
-    } else if (e instanceof ApiError && e.status === 403) notifyForbidden(["styles"]);
-    else notifyFailure(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.LOOK_SAVE_FAILED"), e);
-    return false;
-  }
-}
-
-/** Takes the own design back to how it was published, its unsaved edits included. */
-async function resetDesignLook() {
-  const edited = look.design.value;
-  if (!edited) return;
-  const name = edited.title || designLabel(edited.theme, themeDesign.design.value);
-  if (!(await showConfirmation(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_RESET_LOOK", { name })))) return;
-  look.revertDesign();
-  await themeDesign.resetLook();
-}
-
 /** `told`: the conflict a merge without asking answers, so that the editor learns what the other side changed. */
 async function saveChanges(options: SaveOptions = {}, told?: SaveConflict) {
   // a design's look refused says so itself and stays unsaved: the page and the store's files are saved all the same
-  await saveDesignLook();
+  await designLook.save();
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
   keptEdits.flush();
@@ -1651,58 +1559,10 @@ function notifyForbidden(changed: HistoryFile[]) {
   else notification.error(t("SITE_BUILDER.DESIGNER.SAVE_FORBIDDEN", { parts: refused.map((part) => t(partLabel(part, template))).join(", ") }));
 }
 
-// What goes live, by the theme's drafts, for the owner to confirm: the store's design is the whole store's, whichever is open.
-function confirmThemePublication(changedMeanwhile: boolean) {
-  const choice = themeDesign.choice.value;
-  const own = (name: string) => {
-    const stored = themeDesign.list.value?.designs.find((x) => x.name === name);
-    return stored && { label: themeDesign.label(name), deleted: stored.deleted };
-  };
-  const { design, changed, deleted, parts } = themePublishChanges(designer.themeStatus.value, { shown: choice ? themeDesign.label(choice) : undefined, own });
-  const line = ({ key, params }: ThemePublishLine) => t(key, params ?? {});
-  const sentences = [t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.QUESTION")];
-  if (changedMeanwhile) sentences.unshift(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGED_MEANWHILE"));
-  const designs = themeDesign.list.value && (themeDesign.designs.value.length || themeDesign.list.value.designs.length);
-  // the design the site will show says a change of it as well
-  if (designs && !previewing.value) {
-    sentences.push(
-      choice
-        ? t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS", { name: themeDesign.label(choice) })
-        : t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS_DEFAULT"),
-    );
-  } else if (design) {
-    sentences.push(line(design));
-  }
-  if (changed.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_CHANGED", { names: changed.join(", ") }));
-  if (deleted.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_DELETED", { names: deleted.join(", ") }));
-  if (parts.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGES", { parts: parts.map(line).join(", ") }));
-  return showConfirmation(sentences.join(" "));
-}
+const { publishTheme: publishConfirmed } = useThemePublication({ designer, design: themeDesign, versionShown: () => !!previewing.value, notifyFailure });
 
 async function publishTheme() {
-  let changedMeanwhile = false;
-  for (;;) {
-    const confirmed = designer.themeStatus.value?.draftVersions;
-    if (!(await confirmThemePublication(changedMeanwhile))) return;
-    try {
-      const publication = await designer.publishTheme(confirmed);
-      if (publication !== undefined) notification.success(t("SITE_BUILDER.DESIGNER.THEME_PUBLISHED", { publication }));
-      break;
-    } catch (e) {
-      if (!(e instanceof ApiError && e.status === 412)) {
-        notifyFailure(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_FAILED"), e);
-        break;
-      }
-    }
-    // the drafts are not those confirmed, as when an agent saved one: the user is asked about them as they are now, the status being read again
-    changedMeanwhile = true;
-    if (designer.storeId.value) await themeDesign.load(designer.storeId.value);
-    if (!designer.themeStatus.value?.drafts.length) {
-      notification.error(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGED_MEANWHILE"));
-      break;
-    }
-  }
-  await reloadHistory();
+  if (await publishConfirmed()) await reloadHistory();
 }
 
 const pageNames = (usages: SiteBuilderPermalinkUsage[]) =>
@@ -2339,10 +2199,10 @@ const barActions = computed(() =>
     }),
 );
 
-useBeforeUnload(unsaved);
+useBeforeUnload(losesEdits);
 // Returning true keeps the blade open.
 onBeforeClose(async () => {
-  if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.DISCARD")))) return true;
+  if (losesEdits.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.DISCARD")))) return true;
   keptEdits.giveUp();
   return false;
 });
@@ -2607,7 +2467,7 @@ async function enterTemplate() {
  * of the one opened are offered. `open` answers false when it opened nothing, which leaves the edits and their copies as they were.
  */
 async function leaveFor(open: () => Promise<boolean>) {
-  if (unsaved.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
+  if (losesEdits.value && !(await showConfirmation(t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_SWITCH")))) return;
   await leave(open);
 }
 
@@ -2701,7 +2561,7 @@ async function deleteTemplateKey(key: string) {
   // Deleted elsewhere: the refreshed switcher shows it so.
   if (deletedTemplates.value.includes(key)) return;
   // The default template opens in place of the open one, which drops every unsaved edit.
-  const dropsUnsaved = isOpen() && unsaved.value;
+  const dropsUnsaved = isOpen() && losesEdits.value;
   const question = t(deleteConfirmation(designer.themeStatus.value, theme, path), { name });
   if (!(await showConfirmation(dropsUnsaved ? t("SITE_BUILDER.DESIGNER.TEMPLATES.CONFIRM_DELETE_UNSAVED", { question }) : question))) return;
   let published: boolean;
@@ -3057,21 +2917,6 @@ watchEffect(() => {
     margin-left: 8px;
     padding-left: 12px;
     border-left: 1px solid var(--neutrals-200);
-  }
-
-  // a line of its own under the bar's controls, right above the preview
-  &__viewing {
-    flex: 1 0 100%;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 6px 12px;
-    border-radius: 8px;
-    background: var(--info-50);
-    color: var(--info-700);
-    font-size: 13px;
   }
 
   &__canvas-bar {

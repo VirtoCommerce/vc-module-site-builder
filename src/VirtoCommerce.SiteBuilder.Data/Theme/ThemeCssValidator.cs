@@ -45,7 +45,8 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     // .NET's $ also matches before a final line feed; a raw '#' is refused apart: an SVG with a fragment may load as a document
-    private static readonly Regex DataImagePattern = new("\\Adata:image/(?:svg\\+xml|png|webp|gif|jpeg)[;,]", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+    private static readonly Regex DataImagePattern = new("\\Adata:image/(?:svg\\+xml|png|webp|gif|jpeg)[;,]",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <param name="name">The theme's design name, which every selector is scoped to.</param>
     /// <returns>The errors, each as "line N: rule: message", in the order of their lines; none when the CSS may be saved.</returns>

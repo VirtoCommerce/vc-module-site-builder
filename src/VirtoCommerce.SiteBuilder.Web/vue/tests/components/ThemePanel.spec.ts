@@ -63,12 +63,9 @@ async function settle() {
 const checks = () => platform.to("/api/site-builder/theme/palette/check", "POST");
 const failingTexts = (wrapper: VueWrapper) => wrapper.findAll(".pd-theme__pair-text > span:first-child").map((x) => x.text());
 
-describe("ThemePanel: an own design whose sources could not be read", () => {
-  it("lets nothing be edited, as the edits would go to the store's look", async () => {
-    const { wrapper } = await mountPanel();
-    const fields = () => wrapper.find("[data-look-colors]").attributes("inert");
-    expect(fields()).toBeUndefined();
-
+describe("ThemePanel: an own design open", () => {
+  // the open one's sources could not be read, which locks as well
+  async function openOwnDesign(wrapper: VueWrapper) {
     platform
       .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
       .on("GET", "/api/site-builder/theme/sources", status(500));
@@ -78,7 +75,7 @@ describe("ThemePanel: an own design whose sources could not be read", () => {
         connected: () => false,
         send: () => {},
         frontendVersion: () => undefined,
-        designs: () => ["soft"],
+        designs: () => ["classic", "soft"],
         catalogHash: () => undefined,
         maySave: true,
       }),
@@ -86,8 +83,58 @@ describe("ThemePanel: an own design whose sources could not be read", () => {
     await design.load(STORE);
     // setProps would unwrap the refs in it, which the page passes as they are
     await wrapper.setProps({ design: markRaw(design) });
+    return design;
+  }
 
+  it("lets nothing be edited without the design's sources, as the edits would go to the store's look", async () => {
+    const { wrapper } = await mountPanel();
+    const fields = () => wrapper.find("[data-look-colors]").attributes("inert");
+    expect(fields()).toBeUndefined();
+
+    const design = await openOwnDesign(wrapper);
     expect(fields()).toBeDefined();
+
+    await design.open("soft");
+    expect(fields()).toBeUndefined();
+  });
+
+  it("says whose the colors and styles are", async () => {
+    const { wrapper, look } = await mountPanel();
+    const scopes = () => wrapper.findAll("[data-look-scope]").map((x) => x.text());
+    expect(scopes()).toEqual([]);
+
+    const design = await openOwnDesign(wrapper);
+    await design.open("soft");
+    expect(scopes()).toEqual(Array(2).fill("Shared by the built-in designs: Classic, Soft."));
+
+    look.setDesign({ theme: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false });
+    await flushPromises();
+    expect(scopes()).toEqual(['Colors of the design "Acme": only it shows them.', 'Fonts and styles of the design "Acme": only it shows them.']);
+  });
+
+  it("drops a style typed out of range, which would hold the store's Save while its field is out of reach", async () => {
+    const { wrapper, look } = await mountPanel();
+    await wrapper.setProps({ styleTokens: { vc_radius: { type: "length", level: "basic" } } satisfies StyleTokens });
+    const field = wrapper.find('[data-style-token="vc_radius"] input');
+    await field.setValue("200");
+    expect(look.styles.outOfRange.value).toBeDefined();
+
+    await openOwnDesign(wrapper);
+    expect(look.styles.outOfRange.value).toBeUndefined();
+  });
+
+  it("drops a style typed out of range in a design once another takes its place", async () => {
+    const { wrapper, look } = await mountPanel();
+    await wrapper.setProps({ styleTokens: { vc_radius: { type: "length", level: "basic" } } satisfies StyleTokens });
+    const own = (theme: string): ThemeDesign => ({ theme, title: theme, files: {}, sourcesHash: `${theme}-h1`, stale: false });
+    look.setDesign(own("sb-acme"));
+    await flushPromises();
+    await wrapper.find('[data-style-token="vc_radius"] input').setValue("200");
+    expect(look.styles.outOfRange.value).toBeDefined();
+
+    look.setDesign(own("sb-spring"));
+    await flushPromises();
+    expect(look.styles.outOfRange.value).toBeUndefined();
   });
 });
 
@@ -383,7 +430,7 @@ describe("ThemePanel: an own design among the presets", () => {
 
     expect(entries().map((x) => x.text())).toEqual(["Aurora", "Violet", "Coffee"]);
     expect(entries()[0].attributes("title")).toBe("Aurora");
-    expect(entries()[0].findAll(".pd-theme__chip")).toHaveLength(1);
+    expect(entries()[0].findAll(".pd-theme-presets__chip")).toHaveLength(1);
     expect(pressed()).toEqual(["Aurora"]);
 
     await entries()[2].trigger("click");

@@ -120,9 +120,9 @@ public class SchemaCatalogService(IThemeStorageFactory themeStorageFactory) : IS
                 $"{ThemePaletteTokensValidator.MaxTokenLength} characters.", nameof(catalogJson));
         }
 
-        if (ThemeDesignFiles.GetCatalogThemeError(catalog[ThemeDesignFiles.CatalogThemeKey]) is { } themeError)
+        if (ThemeDesignCatalog.GetError(catalog[ThemeDesignCatalog.ThemeKey]) is { } themeError)
         {
-            throw new ArgumentException($"The catalog's \"{ThemeDesignFiles.CatalogThemeKey}\" {themeError}.", nameof(catalogJson));
+            throw new ArgumentException($"The catalog's \"{ThemeDesignCatalog.ThemeKey}\" {themeError}.", nameof(catalogJson));
         }
 
         if (FindLongLabeledSchema(catalog) is { } labeled)

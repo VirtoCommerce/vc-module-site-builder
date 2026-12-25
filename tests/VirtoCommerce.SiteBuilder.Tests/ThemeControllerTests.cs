@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json.Linq;
+using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Validation;
@@ -167,6 +168,17 @@ public class ThemeControllerTests
     }
 
     [Fact]
+    public async Task Publish_DraftsChangedSinceTheReview_IsPreconditionFailed()
+    {
+        _services.ChangedSinceReview = true;
+        var body = new ThemePublishRequest { ExpectedVersions = new Dictionary<string, string>() };
+
+        var response = await Controller(new FakeAuthorizationService(true)).Publish("s1", "abcdefgh", body, Ct);
+
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, Assert.IsType<ObjectResult>(response.Result).StatusCode);
+    }
+
+    [Fact]
     public async Task Publish_Published_WritesThePublicationJson()
     {
         var controller = Controller(new FakeAuthorizationService(true));
@@ -258,6 +270,8 @@ public class ThemeControllerTests
 
         public IDictionary<string, string> ExpectedVersions { get; private set; }
 
+        public bool ChangedSinceReview { get; set; }
+
         public Task<int> PublishAsync(string storeId, string catalogHash, ClaimsPrincipal user, CancellationToken cancellationToken = default) =>
             PublishAsync(storeId, catalogHash, null, user, cancellationToken);
 
@@ -266,6 +280,11 @@ public class ThemeControllerTests
         {
             Calls.Add($"publish {storeId}");
             ExpectedVersions = expectedVersions;
+            if (ChangedSinceReview && expectedVersions != null)
+            {
+                throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.ThemeDraftsMessage);
+            }
+
             return Task.FromResult(1);
         }
 

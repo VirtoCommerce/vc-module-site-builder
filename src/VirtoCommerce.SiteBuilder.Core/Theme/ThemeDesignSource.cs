@@ -19,6 +19,6 @@ public class ThemeDesignSource
 
     public ThemeDesignBuild Build { get; set; }
 
-    /// <summary>Where the storefront loads the published CSS from; set once the publication has checked the CSS.</summary>
+    /// <summary>Where the storefront loads the CSS from once it is published; null for a design not built, or a store id that cannot be in an address.</summary>
     public string CssUrl { get; set; }
 }

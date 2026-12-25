@@ -15,6 +15,8 @@ public class ThemeCssValidatorTests
     [InlineData("""@layer theme { html[data-design="sb-acme"] .vc-button, html.dark[data-design="sb-acme"] { color: red; } }""")]
     [InlineData("""@layer vc.preset { html[data-preset="sb-acme"] { --color-primary: #123; } }""")]
     [InlineData("""@layer theme { @media (min-width: 1px) { html[data-design="sb-acme"] { scroll-behavior: smooth; } } }""")]
+    [InlineData("\uFEFF@layer theme, vc.design.app;")]
+    [InlineData("""@layer theme { html/* a > b */[data-design="sb-acme"] { color: red; } }""")]
     [InlineData("@keyframes sb-acme-in { from { opacity: 0; } 50%, to { opacity: 1; } }")]
     [InlineData("""@layer theme { @font-face { font-family: "Acme"; src: url("https://cdn.example/assets/acme.woff2"); } }""")]
     public void Validate_AllowedCss_HasNoErrors(string css)
@@ -43,6 +45,14 @@ public class ThemeCssValidatorTests
     [InlineData("url(data:text/html,x)", "neither a file of the asset library")]
     [InlineData("""url("data:image/svg+xml,%3Csvg/%3E#x")""", "neither a file of the asset library")]
     [InlineData("""image-set("https://evil.example/a.png" 1x)""", "neither a file of the asset library")]
+    [InlineData(@"u\72l(https://evil.example/a.png)", "neither a file of the asset library")]
+    [InlineData(@"u\72l(""https://evil.example/a.png"")", "neither a file of the asset library")]
+    [InlineData("""-webkit-image-set("https://evil.example/a.png" 1x)""", "neither a file of the asset library")]
+    [InlineData("""cross-fade("https://evil.example/a.png", red)""", "neither a file of the asset library")]
+    [InlineData("""image-set(/**/"https://evil.example/a.png" 1x)""", "neither a file of the asset library")]
+    [InlineData(@"url(""https://cdn.example\\@evil.example/a.png"")", "neither a file of the asset library")]
+    [InlineData("""url("https://cdn.example/assets/%2e%2e/a.png")""", "neither a file of the asset library")]
+    [InlineData("""url(/**/"https://evil.example/a.png")""", "a url() that a browser cannot read")]
     [InlineData("url(a b)", "a url() that a browser cannot read")]
     [InlineData("src(var(--x))", "src() takes one quoted URL")]
     [InlineData("image-set(var(--x) 1x)", "var() inside an image function")]
@@ -69,6 +79,8 @@ public class ThemeCssValidatorTests
     [Theory]
     [InlineData("""html[data-design="sb-acme"] { color: red; }""", "a rule outside @layer")]
     [InlineData("@import \"a.css\";", "@import is not allowed")]
+    [InlineData(@"@\69mport ""a.css"";", "@import is not allowed")]
+    [InlineData("\uFEFF@import \"a.css\";", "@import is not allowed")]
     [InlineData("@layer other { }", "the layer \"other\" is not one of")]
     [InlineData("@layer { }", "names exactly one layer")]
     [InlineData("@layer ;", "@layer names no layer")]
@@ -88,6 +100,9 @@ public class ThemeCssValidatorTests
     [InlineData("""html:not([data-design="sb-acme"])""")]
     [InlineData("""html[data-preset="sb-acme"]""")]
     [InlineData("""html[data-design="sb-acme"], body""")]
+    [InlineData("""*|html[data-design="sb-acme"]""")]
+    [InlineData("""html|a[data-design="sb-acme"]""")]
+    [InlineData("""html/**/ body[data-design="sb-acme"]""")]
     public void Validate_SelectorOutsideTheDesign_NamesTheSelectorRule(string selector)
     {
         AssertRefused($$"""@layer theme { {{selector}} { color: red; } }""", ThemeCssValidator.SelectorRule, "does not start with html[data-design=\"sb-acme\"]");

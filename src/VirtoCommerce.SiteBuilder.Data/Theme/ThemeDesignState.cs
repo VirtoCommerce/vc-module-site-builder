@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
@@ -24,8 +25,6 @@ public sealed class ThemeDesignState
     private const string DeletedKey = "deleted";
     private const string FilesKey = "files";
     private const string CssKey = "css";
-    private const string SourcesKey = "sources";
-    private const string BuildKey = "build";
 
     private static readonly JsonSerializerSettings SerializerSettings = new()
     {
@@ -34,6 +33,9 @@ public sealed class ThemeDesignState
         // a version that looks like a date stays the text it is
         DateParseHandling = DateParseHandling.None,
     };
+
+    // the CSS is the one its build names, not changed since
+    private bool _isCssWhole;
 
     private ThemeDesignState(string name)
     {
@@ -88,14 +90,15 @@ public sealed class ThemeDesignState
     /// <summary>Each file the folder holds, live or as a draft, by its path in the theme folder: what a publication removes with the design.</summary>
     public IEnumerable<string> StoredFiles => LiveFiles.Union(Drafts.Keys, StringComparer.Ordinal);
 
-    public string SourcesHash => HasDesign ? ThemeDesignFiles.ComputeSourcesHash(Files) : null;
+    /// <summary>The hash of <see cref="Files"/>; null when there are none.</summary>
+    public string SourcesHash { get; private set; }
 
     /// <summary>The CSS is there and was built from the sources as they are.</summary>
-    public bool IsBuilt => IsBuiltFrom(SourcesHash);
+    public bool IsBuilt { get; private set; }
 
     /// <summary>The CSS is there and was built from the sources of <paramref name="sourcesHash"/>.</summary>
     public bool IsBuiltFrom(string sourcesHash) =>
-        HasDesign && Css != null && Build != null && IsBuildOf(sourcesHash);
+        HasDesign && _isCssWhole && string.Equals(Build.SourcesHash, sourcesHash, StringComparison.Ordinal);
 
     /// <summary>The content of the design's <see cref="ThemeDesignFiles.MetaFileName"/> with another title, or deleted or not.</summary>
     public string SerializeMeta(string title = null, bool? deleted = null) =>
@@ -116,6 +119,9 @@ public sealed class ThemeDesignState
         result.ReadMeta(await result.ReadFileAsync(read, ThemeDesignFiles.GetMetaFile(name), includeDrafts));
         result.ReadSources(await result.ReadFileAsync(read, ThemeDesignFiles.GetSourcesFile(name), includeDrafts));
         result.ReadBuild(await result.ReadFileAsync(read, ThemeDesignFiles.GetBuildFile(name), includeDrafts));
+        result.SourcesHash = result.HasDesign ? ThemeDesignFiles.ComputeSourcesHash(result.Files) : null;
+        result._isCssWhole = result.Css != null && string.Equals(result.Build.CssHash, ThemeDesignFiles.ComputeHash(result.Css), StringComparison.Ordinal);
+        result.IsBuilt = result.IsBuiltFrom(result.SourcesHash);
 
         return result;
     }
@@ -126,7 +132,7 @@ public sealed class ThemeDesignState
     /// </summary>
     /// <returns>Whether the draft changed.</returns>
     /// <exception cref="ThemeValidationException">The storage refused the file.</exception>
-    public static async Task<bool> WriteDraftAsync(IThemeStorage storage, string file, string content)
+    public static async Task<bool> WriteDraftAsync(IThemeStorage storage, string file, string content, ILogger logger)
     {
         var draftFile = storage.GetDraftPath(file);
         var live = await storage.ReadAsync(file);
@@ -144,7 +150,7 @@ public sealed class ThemeDesignState
         }
         else
         {
-            await ThemeFileExtensions.WriteAsync(storage, draftFile, expected);
+            await ThemeFileExtensions.WriteAsync(storage, draftFile, expected, logger);
         }
 
         return true;
@@ -219,7 +225,7 @@ public sealed class ThemeDesignState
             return null;
         }
 
-        var choice = ParseObject(content);
+        var choice = ThemeJson.TryParse(content) as JObject;
         if (choice is { Count: 1 } && choice[DefaultKey] is JValue { Value: true })
         {
             isDefault = true;
@@ -251,38 +257,11 @@ public sealed class ThemeDesignState
     public static string SerializePublishedCss(string css) => new JObject { [CssKey] = css }.ToString(Formatting.None);
 
     /// <summary>The CSS of a file of <see cref="ThemeDesignFiles.PublishedFolder"/>; null for none, or one that is not what it should be.</summary>
-    public static string ReadPublishedCss(string content) => ParseObject(content) is { } published ? ThemeJson.GetString(published, CssKey) : null;
+    public static string ReadPublishedCss(string content) => ThemeJson.TryParse(content) is JObject published ? ThemeJson.GetString(published, CssKey) : null;
 
     /// <summary>A design file's draft that deletes it: the publication removes the live file.</summary>
     public static bool IsDeletion(string file, string content) =>
         ThemeDesignFiles.IsDesignFile(file) && ThemeTemplateDeletion.IsTombstone(content);
-
-    /// <summary>The content of a design file is a deletion or the JSON object it should be, and not one a write cut short left.</summary>
-    public static bool IsWhole(string content) => ThemeTemplateDeletion.IsTombstone(content) || ParseObject(content) != null;
-
-    /// <summary>
-    /// What <see cref="ThemeDesignFiles.LegacySourcesFile"/> held: <c>{ "name", "title", "base", "files" }</c>; null for none, a deletion or
-    /// one that is not what it should be.
-    /// </summary>
-    public static (string Name, string Title, string Base, IDictionary<string, string> Files)? ReadLegacySources(string content)
-    {
-        if (content == null || ThemeTemplateDeletion.IsTombstone(content))
-        {
-            return null;
-        }
-
-        if (ParseObject(content) is not { } sources ||
-            ReadFiles(sources) is not { Count: > 0 } files || ThemeJson.GetString(sources, NameKey) is not { } name || !ThemeDesignFiles.IsName(name))
-        {
-            return null;
-        }
-
-        return (name, ThemeJson.GetString(sources, TitleKey), ThemeJson.GetString(sources, BaseKey), files);
-    }
-
-    /// <summary>What <see cref="ThemeDesignFiles.LegacyDeletedFile"/> kept: the content of the two legacy files; nulls for none.</summary>
-    public static (string Sources, string Build) ReadLegacyDeleted(string content) =>
-        ParseObject(content) is { } deleted ? (ThemeJson.GetString(deleted, SourcesKey), ThemeJson.GetString(deleted, BuildKey)) : (null, null);
 
     // the draft, when drafts are read and there is one, else the live file; null for none, a deletion or a file that is not a JSON object
     private async Task<JObject> ReadFileAsync(Func<string, bool, Task<string>> read, string file, bool includeDrafts)
@@ -305,7 +284,7 @@ public sealed class ThemeDesignState
             return null;
         }
 
-        var result = ParseObject(content);
+        var result = ThemeJson.TryParse(content) as JObject;
         if (result == null)
         {
             DamagedFiles.Add(file);
@@ -326,10 +305,6 @@ public sealed class ThemeDesignState
         Created = ThemeJson.GetString(meta, CreatedKey);
         IsDeleted = meta[DeletedKey] is JValue { Type: JTokenType.Boolean } deleted && (bool)deleted;
     }
-
-    private bool IsBuildOf(string sourcesHash) =>
-        string.Equals(Build.SourcesHash, sourcesHash, StringComparison.Ordinal) &&
-        string.Equals(Build.CssHash, ThemeDesignFiles.ComputeHash(Css), StringComparison.Ordinal);
 
     private void ReadSources(JObject sources)
     {
@@ -389,19 +364,5 @@ public sealed class ThemeDesignState
         }
 
         return files.Properties().ToDictionary(x => x.Name, x => (string)x.Value, StringComparer.Ordinal);
-    }
-
-    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
-        Justification = "null means there is no content or it is not a JSON object; an empty object is a valid, empty file.")]
-    private static JObject ParseObject(string content)
-    {
-        try
-        {
-            return content == null ? null : ThemeJson.Parse(content) as JObject;
-        }
-        catch (JsonReaderException)
-        {
-            return null;
-        }
     }
 }

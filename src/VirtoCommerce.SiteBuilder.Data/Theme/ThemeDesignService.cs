@@ -1,14 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using VirtoCommerce.AssetsModule.Core.Services;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
-using VirtoCommerce.Platform.Core.Caching;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.Settings;
@@ -32,11 +29,9 @@ public class ThemeDesignService(
     IDistributedLock distributedLock,
     IStoreService storeService,
     CustomSectionUrlPolicy urlPolicy,
-    IPlatformMemoryCache platformMemoryCache,
-    IOptions<ThemeSnapshotOptions> options,
     IFileExtensionService fileExtensionService,
     ILogger<ThemeDesignService> logger,
-    ISchemaCatalogService schemaCatalogService = null) : IThemeDesignService
+    ISchemaCatalogService schemaCatalogService) : IThemeDesignService
 {
     private const string ConflictMessage =
         "The theme's sources were saved by someone else since they were read: read them again and apply the changes to them.";
@@ -71,13 +66,10 @@ public class ThemeDesignService(
         return result;
     }
 
-    public virtual Task<ThemeDesignSources> GetSourcesAsync(string storeId, CancellationToken cancellationToken = default) =>
-        GetSourcesAsync(storeId, null, cancellationToken);
-
     public virtual async Task<ThemeDesignSources> GetSourcesAsync(string storeId, string theme, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
-        var designs = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+        var designs = await ThemeDesigns.ReadForAsync(storage, theme);
 
         return ToSources(designs, FindDesign(designs, theme));
     }
@@ -104,9 +96,10 @@ public class ThemeDesignService(
         var title = request.Title?.Trim();
 
         // the publication takes the same lock: the sources it checks are those it puts live
-        return await ExecuteAsync(storeId, request.DryRun, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, request.DryRun, async (storage, designs, lockToken) =>
         {
-            var design = FindDesign(designs, request.Theme);
+            // no files delete the design, so there must be one
+            var design = files.Count == 0 ? GetDesignToDelete(designs, request.Theme) : FindDesign(designs, request.Theme);
             if (!ThemeDesignFiles.CanReplaceSources(request.BaseHash, design?.SourcesHash, files))
             {
                 throw new SiteBuilderContentConflictException(ConflictMessage);
@@ -123,31 +116,34 @@ public class ThemeDesignService(
             var drafts = await GetSourcesDraftsAsync(storeId, designs, design, request.Theme, files, title);
             if (request.DryRun)
             {
+                await CheckFileExtensionsAsync(storage, drafts);
+
                 return ToSavedSources(designs, design, request.Theme, files, title);
             }
 
-            await WriteDraftsAsync(storeId, storage, drafts, lockToken, cancellationToken);
+            var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return await ReadSavedAsync(storage, request.Theme);
-        });
+            return ToSources(saved, FindDesign(saved, request.Theme));
+        }, cancellationToken);
     }
 
-    /// <summary>A save of no files, which deletes the design.</summary>
-    /// <param name="design">Null when there is none: nothing is deleted.</param>
+    /// <summary>A save of no files, which deletes the design; one deleted already stays as it is.</summary>
     protected virtual async Task<ThemeDesignSources> DeleteBySourcesAsync(string storeId, IThemeStorage storage, ThemeDesigns designs, ThemeDesignState design,
         bool dryRun, CancellationToken cancellationToken, CancellationToken requestToken)
     {
+        ArgumentNullException.ThrowIfNull(design);
+
+        IList<(string File, string Content)> drafts = design.IsDeleted ? [] : GetDeletionDrafts(designs, design);
         if (dryRun)
         {
+            await CheckFileExtensionsAsync(storage, drafts);
+
             return ToSources(designs, design);
         }
 
-        if (design is { IsDeleted: false })
-        {
-            await WriteDeletionAsync(storeId, storage, designs, design, cancellationToken, requestToken);
-        }
+        var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, cancellationToken, requestToken);
 
-        return await ReadSavedAsync(storage, null);
+        return ToSources(saved, saved.Default);
     }
 
     /// <summary>The drafts a save of a design's sources writes: the whole folder is one file, with the title when it is a new one.</summary>
@@ -259,11 +255,18 @@ public class ThemeDesignService(
             : GetNoDesignError(design, name)]);
     }
 
-    private async Task<ThemeDesignSources> ReadSavedAsync(IThemeStorage storage, string name)
+    // the designs as they are once the drafts are written; with none to write, as they were read
+    private async Task<ThemeDesigns> SaveDraftsAsync(string storeId, IThemeStorage storage, ThemeDesigns designs, IList<(string File, string Content)> drafts,
+        CancellationToken cancellationToken, CancellationToken requestToken)
     {
-        var designs = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
+        if (drafts.Count == 0)
+        {
+            return designs;
+        }
 
-        return ToSources(designs, FindDesign(designs, name));
+        await WriteDraftsAsync(storeId, storage, drafts, cancellationToken, requestToken);
+
+        return await designs.ReadAgainAsync(storage, drafts.Select(x => x.File));
     }
 
     public virtual Task<ThemeDesignSources> SaveChoiceAsync(string storeId, ThemeDesignChoiceSaveRequest request,
@@ -279,7 +282,7 @@ public class ThemeDesignService(
         var name = request.Name?.Trim();
         await CheckChoiceAsync(storeId, name, request.CatalogHash, cancellationToken);
 
-        return await ExecuteAsync(storeId, request.DryRun, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, request.DryRun, async (storage, designs, lockToken) =>
         {
             var design = designs.Find(name);
             if (ThemeDesignFiles.IsName(name))
@@ -287,8 +290,11 @@ public class ThemeDesignService(
                 CheckOwnChoice(design, name);
             }
 
+            IList<(string File, string Content)> drafts = [(ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(name))];
             if (request.DryRun)
             {
+                await CheckFileExtensionsAsync(storage, drafts);
+
                 // a built-in design chosen leaves the theme's only own design as the one read, as the call's answer has it
                 var preview = ToSources(designs, design ?? designs.Only);
                 preview.Choice = name;
@@ -296,10 +302,10 @@ public class ThemeDesignService(
                 return preview;
             }
 
-            await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(name))], lockToken, cancellationToken);
+            var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return await ReadSavedAsync(storage, design?.Name);
-        });
+            return ToSources(saved, FindDesign(saved, design?.Name));
+        }, cancellationToken);
     }
 
     /// <summary>A design is chosen by its name: an own one, or a built-in one the storefront's catalog offers.</summary>
@@ -321,7 +327,7 @@ public class ThemeDesignService(
 
     private static void CheckBuiltIn(JObject catalog, string name, string field)
     {
-        if (!ThemeDesignFiles.GetDesigns(catalog).Contains(name, StringComparer.Ordinal))
+        if (!ThemeDesignCatalog.GetDesigns(catalog).Contains(name, StringComparer.Ordinal))
         {
             throw new ThemeValidationException([$"{field}: the storefront has no built-in design \"{name}\"."]);
         }
@@ -365,23 +371,25 @@ public class ThemeDesignService(
         CheckNewDesign(baseDesign, title);
         var example = await GetExampleAsync(storeId, baseDesign, request.CatalogHash, cancellationToken);
 
-        return await ExecuteAsync(storeId, request.DryRun, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, request.DryRun, async (storage, designs, lockToken) =>
         {
             await CheckLimitAsync(storeId, designs);
 
             var name = GetFreeName(designs, title);
             var files = await GetFilesWithLookAsync(storage, name, example);
+            var choice = request.KeepChoice ? GetKeptChoice(designs) : ThemeDesignState.SerializeChoice(name);
+            var drafts = GetNewDesignDrafts(name, ThemeDesignState.SerializeMeta(title, baseDesign, GetCreated()), files, choice);
             if (request.DryRun)
             {
+                await CheckFileExtensionsAsync(storage, drafts);
+
                 return ToNewSources(designs, name, title, baseDesign, files, request.KeepChoice ? null : name);
             }
 
-            var choice = request.KeepChoice ? GetKeptChoice(designs) : ThemeDesignState.SerializeChoice(name);
-            var drafts = GetNewDesignDrafts(name, ThemeDesignState.SerializeMeta(title, baseDesign, GetCreated()), files, choice);
-            await WriteDraftsAsync(storeId, storage, drafts, lockToken, cancellationToken);
+            var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return await ReadSavedAsync(storage, name);
-        });
+            return ToSources(saved, saved.Find(name));
+        }, cancellationToken);
     }
 
     private static void CheckNewDesign(string baseDesign, string title)
@@ -408,7 +416,7 @@ public class ThemeDesignService(
         var catalog = await GetCatalogAsync(storeId, catalogHash, cancellationToken);
         CheckBuiltIn(catalog, baseDesign, "base");
 
-        var example = ThemeDesignFiles.GetExample(catalog, baseDesign)
+        var example = ThemeDesignCatalog.GetExample(catalog, baseDesign)
             ?? throw new ThemeValidationException([$"base: the storefront has no example to start a design from \"{baseDesign}\": update it."]);
         ThrowIfAny(ValidateSources(ThemeDesignFiles.ExampleName, example).Select(x => $"the storefront's example: {x}").ToList());
 
@@ -420,9 +428,9 @@ public class ThemeDesignService(
     protected virtual async Task<IDictionary<string, string>> GetFilesWithLookAsync(IThemeStorage storage, string name, IDictionary<string, string> example)
     {
         var files = ThemeDesignFiles.WithLook(ThemeDesignFiles.RenameExample(example, name), name,
-            await ReadDraftOrLiveAsync(storage, ThemeStorage.PaletteFile),
-            await ReadDraftOrLiveAsync(storage, ThemeStorage.DarkPaletteFile),
-            await ReadDraftOrLiveAsync(storage, ThemeStorage.StylesFile));
+            await ThemeStorage.ReadDraftOrLiveAsync(storage, ThemeStorage.PaletteFile),
+            await ThemeStorage.ReadDraftOrLiveAsync(storage, ThemeStorage.DarkPaletteFile),
+            await ThemeStorage.ReadDraftOrLiveAsync(storage, ThemeStorage.StylesFile));
         ThrowIfAny(ValidateSources(name, files).Select(x => $"the theme's colors or styles: {x}").ToList());
 
         return files;
@@ -447,48 +455,49 @@ public class ThemeDesignService(
             throw new ThemeValidationException([titleError]);
         }
 
-        return await ExecuteAsync(storeId, request.DryRun, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, request.DryRun, async (storage, designs, lockToken) =>
         {
             var design = GetDesign(designs, request.Theme, "rename");
+            if (request.BaseHash != null && !string.Equals(request.BaseHash, design.SourcesHash, StringComparison.Ordinal))
+            {
+                throw new SiteBuilderContentConflictException(ConflictMessage);
+            }
+
             CheckNotDeleted(design, "rename it");
 
+            // the name stays, as the design's CSS is scoped to it: the title is all a renaming changes
+            IList<(string File, string Content)> drafts = string.Equals(title, design.Title, StringComparison.Ordinal)
+                ? []
+                : [(ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(title: title))];
             if (request.DryRun)
             {
+                await CheckFileExtensionsAsync(storage, drafts);
+
                 var preview = ToSources(designs, design);
                 preview.Title = title;
 
                 return preview;
             }
 
-            // the name stays, as the design's CSS is scoped to it: the title is all a renaming changes
-            if (!string.Equals(title, design.Title, StringComparison.Ordinal))
-            {
-                await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(title: title))], lockToken,
-                    cancellationToken);
-            }
+            var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return await ReadSavedAsync(storage, design.Name);
-        });
+            return ToSources(saved, saved.Find(design.Name));
+        }, cancellationToken);
     }
-
-    public virtual Task<ThemeDesignSources> DeleteAsync(string storeId, string baseHash, CancellationToken cancellationToken = default) =>
-        DeleteAsync(storeId, null, baseHash, cancellationToken);
 
     public virtual async Task<ThemeDesignSources> DeleteAsync(string storeId, string theme, string baseHash, CancellationToken cancellationToken = default)
     {
-        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteLockedAsync(storeId, ReadAllAsync, async (storage, designs, lockToken) =>
         {
             var design = GetDesignToDelete(designs, theme);
             CheckDeletedVersion(design, baseHash);
 
             // deleted already, it stays as it is
-            if (!design.IsDeleted)
-            {
-                await WriteDeletionAsync(storeId, storage, designs, design, lockToken, cancellationToken);
-            }
+            IList<(string File, string Content)> drafts = design.IsDeleted ? [] : GetDeletionDrafts(designs, design);
+            var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return await ReadSavedAsync(storage, theme);
-        });
+            return ToSources(saved, FindDesign(saved, theme));
+        }, cancellationToken);
     }
 
     /// <summary>The design a deletion is of, which may be one whose sources do not read.</summary>
@@ -523,12 +532,9 @@ public class ThemeDesignService(
         }
     }
 
-    public virtual Task<ThemeDesignSources> RestoreAsync(string storeId, CancellationToken cancellationToken = default) =>
-        RestoreAsync(storeId, null, dryRun: false, cancellationToken);
-
     public virtual async Task<ThemeDesignSources> RestoreAsync(string storeId, string theme, bool dryRun, CancellationToken cancellationToken = default)
     {
-        return await ExecuteAsync(storeId, dryRun, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, dryRun, async (storage, designs, lockToken) =>
         {
             var design = theme == null ? GetDeletedToRestore(designs) : designs.Find(theme);
             if (design is not { HasDesign: true })
@@ -536,20 +542,21 @@ public class ThemeDesignService(
                 throw new ThemeValidationException([GetNoDesignError(design, theme)]);
             }
 
+            // brought back already, it stays as it is
+            IList<(string File, string Content)> drafts = design.IsDeleted
+                ? [(ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(deleted: false))]
+                : [];
             if (dryRun)
             {
+                await CheckFileExtensionsAsync(storage, drafts);
+
                 return ToSources(designs, design);
             }
 
-            // brought back already, it stays as it is
-            if (design.IsDeleted)
-            {
-                await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(deleted: false))], lockToken,
-                    cancellationToken);
-            }
+            var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return await ReadSavedAsync(storage, design.Name);
-        });
+            return ToSources(saved, saved.Find(design.Name));
+        }, cancellationToken);
     }
 
     public virtual async Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, bool dryRun,
@@ -560,23 +567,26 @@ public class ThemeDesignService(
             throw new SiteBuilderContentVersionRequiredException(VersionRequiredMessage);
         }
 
-        return await ExecuteAsync(storeId, dryRun, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, dryRun, async (storage, designs, lockToken) =>
         {
             var design = GetDesign(designs, theme, "take back");
-            var live = (await ThemeDesigns.ReadAsync(storage, includeDrafts: false)).Find(design.Name);
+            var live = await ThemeDesigns.ReadOneAsync(storage, design.Name, includeDrafts: false);
             CheckReset(design, live, baseHash);
 
             // a build of the live sources is kept: it may be of a newer storefront than the live one
             var takesLiveBuild = !design.IsBuiltFrom(live.SourcesHash) && live.IsBuilt;
+            var drafts = await GetLiveDraftsAsync(storage, design.Name, takesLiveBuild);
             if (dryRun)
             {
+                await CheckFileExtensionsAsync(storage, drafts);
+
                 return ToResetSources(designs, design, live, takesLiveBuild);
             }
 
-            await WriteDraftsAsync(storeId, storage, await GetLiveDraftsAsync(storage, design.Name, takesLiveBuild), lockToken, cancellationToken);
+            var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return await ReadSavedAsync(storage, design.Name);
-        });
+            return ToSources(saved, saved.Find(design.Name));
+        }, cancellationToken);
     }
 
     /// <summary>A reset takes back a design that is not deleted and was published, from the sources the request read.</summary>
@@ -645,7 +655,7 @@ public class ThemeDesignService(
         // kept with a byte order mark, the CSS would be read back without it and never match its hash
         var css = ThemeDesignFiles.WithoutByteOrderMark(request.Css);
 
-        return await ExecuteLockedAsync(storeId, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteLockedAsync(storeId, x => ThemeDesigns.ReadForAsync(x, request.Theme), async (storage, designs, lockToken) =>
         {
             var design = FindDesign(designs, request.Theme);
             if (design is not { HasDesign: true })
@@ -675,59 +685,17 @@ public class ThemeDesignService(
                 cancellationToken);
 
             return build;
-        });
+        }, cancellationToken);
     }
 
     public virtual async Task<string> GetDesignCssAsync(string storeId, string theme, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
-        var designs = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
-        var design = FindDesign(designs, theme);
+        var design = theme == null
+            ? (await ThemeDesigns.ReadForAsync(storage, null)).Default
+            : await ThemeDesigns.ReadOneAsync(storage, theme, includeDrafts: true);
 
         return design is { HasDesign: true } ? design.Css : null;
-    }
-
-    public virtual async Task<string> GetPublishedCssAsync(string storeId, string cssHash, CancellationToken cancellationToken = default)
-    {
-        if (!ThemeDesignFiles.IsCssStoreId(storeId) || !ThemeDesignFiles.IsHash(cssHash) || await storeService.GetNoCloneAsync(storeId) == null)
-        {
-            return null;
-        }
-
-        // anonymous, and every public snapshot names it: the file is read and its hash checked once, not on each request
-        var cacheKey = CacheKey.With(GetType(), nameof(GetPublishedCssAsync), storeId, cssHash);
-        return await platformMemoryCache.GetOrCreateExclusiveAsync(cacheKey, async cacheOptions =>
-        {
-            var css = await GetPublishedCssNoCacheAsync(storeId, cssHash, cancellationToken);
-            ConfigureCssCache(cacheOptions, storeId, css != null);
-            return css;
-        });
-    }
-
-    protected virtual async Task<string> GetPublishedCssNoCacheAsync(string storeId, string cssHash, CancellationToken cancellationToken)
-    {
-        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
-        var css = ThemeDesignState.ReadPublishedCss(await storage.ReadAsync(ThemeDesignFiles.GetPublishedCssFile(cssHash)));
-
-        // a file named by its content's hash is that content, or it is not served
-        return css != null && string.Equals(ThemeDesignFiles.ComputeHash(css), cssHash, StringComparison.Ordinal) ? css : null;
-    }
-
-    /// <summary>
-    /// Kept as the snapshot is: a publication resets it, and another node, which may not hear of that, drops it after the snapshot's lifetime.
-    /// A file not found is not kept, so made-up hashes fill no cache.
-    /// </summary>
-    protected virtual void ConfigureCssCache(MemoryCacheEntryOptions cacheOptions, string storeId, bool found)
-    {
-        // the cache takes only a positive lifetime: one tick turns it off in effect
-        var lifetime = found && options.Value.CacheAbsoluteExpiration > TimeSpan.Zero ? options.Value.CacheAbsoluteExpiration : TimeSpan.FromTicks(1);
-        cacheOptions.SlidingExpiration = null;
-        if (cacheOptions.AbsoluteExpirationRelativeToNow is not { } configured || configured > lifetime)
-        {
-            cacheOptions.AbsoluteExpirationRelativeToNow = lifetime;
-        }
-
-        cacheOptions.AddExpirationToken(ThemeSnapshotCacheRegion.CreateChangeTokenForKey(storeId));
     }
 
     /// <summary>
@@ -740,7 +708,7 @@ public class ThemeDesignService(
     protected virtual async Task WriteDraftsAsync(string storeId, IThemeStorage storage, IList<(string File, string Content)> drafts,
         CancellationToken cancellationToken, CancellationToken requestToken)
     {
-        await ThemeFileExtensions.CheckAsync(fileExtensionService, drafts.Select(x => storage.GetDraftPath(x.File)));
+        await CheckFileExtensionsAsync(storage, drafts);
 
         var previousDrafts = new List<(string File, string Content)>();
         try
@@ -750,7 +718,7 @@ public class ThemeDesignService(
                 cancellationToken.ThrowIfCancellationRequested();
                 var draftFile = storage.GetDraftPath(file);
                 previousDrafts.Add((draftFile, await storage.ReadAsync(draftFile)));
-                await ThemeDesignState.WriteDraftAsync(storage, file, content);
+                await ThemeDesignState.WriteDraftAsync(storage, file, content, logger);
             }
         }
         catch
@@ -765,13 +733,20 @@ public class ThemeDesignService(
         }
     }
 
+    /// <summary>What a write checks before it stores the first draft, and a dry run instead of storing any.</summary>
+    /// <exception cref="ThemeValidationException">The platform's whitelist refuses a file.</exception>
+    protected virtual Task CheckFileExtensionsAsync(IThemeStorage storage, IList<(string File, string Content)> drafts) =>
+        ThemeFileExtensions.CheckAsync(fileExtensionService, drafts.Select(x => storage.GetDraftPath(x.File)));
+
     /// <summary>
-    /// Deletes an own design as the draft of its <see cref="ThemeDesignFiles.MetaFileName"/>, which keeps its files until the next publication
+    /// The drafts that delete an own design: that of its <see cref="ThemeDesignFiles.MetaFileName"/>, which keeps its files until the next publication
     /// removes them. The design the store shows stays chosen: a deleted one shows its base, or the storefront's default.
     /// </summary>
-    protected virtual Task WriteDeletionAsync(string storeId, IThemeStorage storage, ThemeDesigns designs, ThemeDesignState design,
-        CancellationToken cancellationToken, CancellationToken requestToken)
+    protected virtual IList<(string File, string Content)> GetDeletionDrafts(ThemeDesigns designs, ThemeDesignState design)
     {
+        ArgumentNullException.ThrowIfNull(designs);
+        ArgumentNullException.ThrowIfNull(design);
+
         var drafts = new List<(string File, string Content)> { (ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(deleted: true)) };
 
         // shown as the only one, it is chosen, so the store shows its base and not another design that becomes the only one
@@ -785,45 +760,42 @@ public class ThemeDesignService(
             drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeDefaultChoice()));
         }
 
-        return WriteDraftsAsync(storeId, storage, drafts, cancellationToken, requestToken);
+        return drafts;
     }
 
     /// <summary>
-    /// Under the store's theme lock, with the legacy files of the theme's design moved to its folder: <paramref name="action"/> gets the designs
-    /// read with their drafts and the lock's token.
+    /// Under the store's theme lock, <paramref name="action"/> gets the designs read with their drafts and the lock's token.
     /// </summary>
-    protected virtual async Task<T> ExecuteLockedAsync<T>(string storeId, CancellationToken cancellationToken,
-        Func<IThemeStorage, ThemeDesigns, CancellationToken, Task<T>> action)
+    /// <param name="read">Reads the designs the action needs; every one for an action whose answer depends on the others.</param>
+    protected virtual async Task<T> ExecuteLockedAsync<T>(string storeId, Func<IThemeStorage, Task<ThemeDesigns>> read,
+        Func<IThemeStorage, ThemeDesigns, CancellationToken, Task<T>> action, CancellationToken cancellationToken)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         return await distributedLock.ExecuteAsync(
             ThemeStorage.GetLockResource(storeId),
-            async lockToken =>
-            {
-                await ThemeDesignLegacy.MoveAsync(storage, fileExtensionService, lockToken, cancellationToken);
-
-                return await action(storage, await ThemeDesigns.ReadAsync(storage, includeDrafts: true), lockToken);
-            },
+            async lockToken => await action(storage, await read(storage), lockToken),
             cancellationToken: cancellationToken);
     }
 
     /// <summary>
-    /// As <see cref="ExecuteLockedAsync{T}"/>; a dry run, which writes nothing, reads the designs as <see cref="GetSourcesAsync(string, string, CancellationToken)"/>
-    /// does, without the lock and the move of the legacy files, and <paramref name="action"/> gets the request's token.
+    /// As <see cref="ExecuteLockedAsync{T}"/>; a dry run, which writes nothing, reads the designs without the lock, and
+    /// <paramref name="action"/> gets the request's token.
     /// </summary>
-    protected virtual async Task<T> ExecuteAsync<T>(string storeId, bool dryRun, CancellationToken cancellationToken,
-        Func<IThemeStorage, ThemeDesigns, CancellationToken, Task<T>> action)
+    protected virtual async Task<T> ExecuteAsync<T>(string storeId, bool dryRun, Func<IThemeStorage, ThemeDesigns, CancellationToken, Task<T>> action,
+        CancellationToken cancellationToken)
     {
         if (!dryRun)
         {
-            return await ExecuteLockedAsync(storeId, cancellationToken, action);
+            return await ExecuteLockedAsync(storeId, ReadAllAsync, action, cancellationToken);
         }
 
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
-        return await action(storage, await ThemeDesigns.ReadAsync(storage, includeDrafts: true), cancellationToken);
+        return await action(storage, await ReadAllAsync(storage), cancellationToken);
     }
+
+    private static Task<ThemeDesigns> ReadAllAsync(IThemeStorage storage) => ThemeDesigns.ReadAsync(storage, includeDrafts: true);
 
     /// <summary>
     /// Under the store's theme lock, saves a copy of an own design under a name of its own, as a draft: its sources with its name replaced, and
@@ -835,7 +807,7 @@ public class ThemeDesignService(
     {
         CheckCopy(copyOf, title);
 
-        return await ExecuteAsync(storeId, dryRun, cancellationToken, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, dryRun, async (storage, designs, lockToken) =>
         {
             var source = GetDesignToCopy(designs, copyOf);
             await CheckLimitAsync(storeId, designs);
@@ -846,16 +818,18 @@ public class ThemeDesignService(
             // a longer name makes the files larger, and a copy over a limit could be neither saved nor published
             ThrowIfAny(ValidateSources(name, files));
 
+            var drafts = GetNewDesignDrafts(name, ThemeDesignState.SerializeMeta(copyTitle, source.Base, GetCreated()), files, GetKeptChoice(designs));
             if (dryRun)
             {
+                await CheckFileExtensionsAsync(storage, drafts);
+
                 return ToNewSources(designs, name, copyTitle, source.Base, files, null);
             }
 
-            var drafts = GetNewDesignDrafts(name, ThemeDesignState.SerializeMeta(copyTitle, source.Base, GetCreated()), files, GetKeptChoice(designs));
-            await WriteDraftsAsync(storeId, storage, drafts, lockToken, cancellationToken);
+            var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return await ReadSavedAsync(storage, name);
-        });
+            return ToSources(saved, saved.Find(name));
+        }, cancellationToken);
     }
 
     private ThemeDesignState GetDesignToCopy(ThemeDesigns designs, string name)
@@ -1005,7 +979,7 @@ public class ThemeDesignService(
     /// <exception cref="ThemeValidationException">There is no such catalog.</exception>
     protected virtual async Task<JObject> GetCatalogAsync(string storeId, string catalogHash, CancellationToken cancellationToken)
     {
-        var catalog = schemaCatalogService == null ? null : await schemaCatalogService.GetAsync(storeId, catalogHash, cancellationToken);
+        var catalog = await schemaCatalogService.GetAsync(storeId, catalogHash, cancellationToken);
         if (string.IsNullOrEmpty(catalog))
         {
             throw new ThemeValidationException(["The storefront's catalog is not there: preview the storefront in the designer first."]);
@@ -1026,7 +1000,7 @@ public class ThemeDesignService(
     {
         try
         {
-            return ThemeDesignFiles.GetDesigns(await GetCatalogAsync(storeId, null, cancellationToken));
+            return ThemeDesignCatalog.GetDesigns(await GetCatalogAsync(storeId, null, cancellationToken));
         }
         catch (ThemeValidationException)
         {
@@ -1058,82 +1032,9 @@ public class ThemeDesignService(
         }
     }
 
-    public virtual async Task<ThemePreview> GetPreviewAsync(string storeId, string theme, CancellationToken cancellationToken = default)
-    {
-        if (await storeService.GetNoCloneAsync(storeId) == null)
-        {
-            return null;
-        }
-
-        // an anonymous read: it never starts the theme's migration
-        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
-        var designs = await ThemeDesigns.ReadAsync(storage, includeDrafts: true);
-        var name = theme ?? designs.ShownBuiltIn ?? designs.Shown?.Name;
-
-        var design = name == null ? null : GetPreviewDesign(designs, name);
-        if (name != null && design == null)
-        {
-            return null;
-        }
-
-        var result = AbstractTypeFactory<ThemePreview>.TryCreateInstance();
-        result.Design = design;
-        result.Styles = ThemeStyles.Read(await ReadDraftOrLiveJsonAsync(storage, ThemeStorage.StylesFile));
-
-        if (ThemePaletteValues.ReadColors(await ReadDraftOrLiveJsonAsync(storage, ThemeStorage.PaletteFile)) is { } light)
-        {
-            result.Palette = AbstractTypeFactory<ThemePalette>.TryCreateInstance();
-            result.Palette.Light = light;
-            result.Palette.Dark = ThemePaletteValues.ReadColors(await ReadDraftOrLiveJsonAsync(storage, ThemeStorage.DarkPaletteFile));
-        }
-
-        return result;
-    }
-
-    protected virtual ThemePreviewDesign GetPreviewDesign(ThemeDesigns designs, string name)
-    {
-        var result = AbstractTypeFactory<ThemePreviewDesign>.TryCreateInstance();
-        result.Name = name;
-        if (ThemeDesignFiles.IsBuiltInName(name))
-        {
-            return result;
-        }
-
-        if (designs.Find(name) is not { IsActive: true, IsBuilt: true } design)
-        {
-            return null;
-        }
-
-        result.Css = design.Css;
-        result.SourcesHash = design.SourcesHash;
-        result.BuiltWith = design.Build.BuiltWith;
-        result.Fonts = ThemeDesignFiles.ReadFonts(design.Files, name);
-        result.Preset = AbstractTypeFactory<ThemePalette>.TryCreateInstance();
-        result.Preset.Light = ThemeDesignFiles.ReadPreset(design.Files, ThemeDesignFiles.GetLightPresetPath(name));
-        result.Preset.Dark = ThemeDesignFiles.ReadPreset(design.Files, ThemeDesignFiles.GetDarkPresetPath(name));
-        result.Styles = ThemeDesignFiles.ReadStyles(design.Files, name);
-
-        return result;
-    }
-
-    private static async Task<JToken> ReadDraftOrLiveJsonAsync(IThemeStorage storage, string file)
-    {
-        try
-        {
-            return await ReadDraftOrLiveAsync(storage, file) is { } content ? ThemeJson.Parse(content) : null;
-        }
-        catch (JsonReaderException)
-        {
-            return null;
-        }
-    }
-
-    private static async Task<string> ReadDraftOrLiveAsync(IThemeStorage storage, string file) =>
-        await storage.ReadAsync(storage.GetDraftPath(file)) ?? await storage.ReadAsync(file);
-
-    /// <summary>The checks of the sources, as <see cref="ThemeDesignFiles.Validate"/>.</summary>
+    /// <summary>The checks of the sources, as <see cref="ThemeDesignValidator.Validate"/>.</summary>
     public virtual IList<string> ValidateSources(string name, IDictionary<string, string> files) =>
-        ThemeDesignFiles.Validate(name, files, url => urlPolicy?.IsAssetUrl(url) == true);
+        ThemeDesignValidator.Validate(name, files, url => urlPolicy?.IsAssetUrl(url) == true);
 
     protected virtual ThemeCssValidator CreateCssValidator() => new(urlPolicy);
 

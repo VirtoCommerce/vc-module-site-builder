@@ -42,7 +42,7 @@ async function mountChoice(status = "new") {
   const wrapper = mount(ThemeDesignChoice, { props: { design }, attachTo: document.body, global: { stubs: { VcDropdown } } });
   if (status !== "broken") await pick(wrapper, "rename");
   await flushPromises();
-  return { wrapper, platform, input: wrapper.find<HTMLInputElement>(".pd-design-choice__rename input") };
+  return { wrapper, platform, input: wrapper.find<HTMLInputElement>(".pd-design-card__rename input") };
 }
 
 describe("renaming a design", () => {
@@ -56,7 +56,7 @@ describe("renaming a design", () => {
   it("names its icon buttons", async () => {
     const { wrapper } = await mountChoice();
 
-    expect(wrapper.findAll(".pd-design-choice__rename button").map((x) => [x.text(), x.attributes("aria-label")])).toEqual([
+    expect(wrapper.findAll(".pd-design-card__rename button").map((x) => [x.text(), x.attributes("aria-label")])).toEqual([
       ["", "Save name"],
       ["", "Cancel"],
     ]);
@@ -81,6 +81,22 @@ describe("renaming a design", () => {
     expect(wrapper.find("[data-design-open=sb-acme]").text()).toContain("Acme two");
     expect(document.activeElement).toBe(more(wrapper).element);
   });
+
+  it("shows the name the design has now, and says it wasn't changed, when it changed elsewhere (412)", async () => {
+    const { wrapper, platform, input } = await mountChoice();
+    platform
+      .on("PATCH", "/api/site-builder/theme/design", status(412))
+      .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", title: "Theirs", sourcesHash: "h2", status: "new" }], choice: { draft: "soft" }, limit: 20 });
+    await input.setValue("Acme two");
+
+    await wrapper.find("[data-design-rename-save]").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find("[role=alert]").text()).toBe("The design wasn't changed. Try again.");
+    expect(platform.to("/api/site-builder/theme/design", "PATCH")[0].body).toMatchObject({ baseHash: "h1" });
+    await wrapper.find("[data-design-rename-cancel]").trigger("click");
+    expect(wrapper.find("[data-design-open=sb-acme]").text()).toContain("Theirs");
+  });
 });
 
 describe("Enter in a name's field", () => {
@@ -89,7 +105,7 @@ describe("Enter in a name's field", () => {
     await input.setValue(" ");
     await input.trigger("keydown", { key: "Enter" });
     await flushPromises();
-    expect(wrapper.find(".pd-design-choice__rename").exists()).toBe(true);
+    expect(wrapper.find(".pd-design-card__rename").exists()).toBe(true);
 
     await input.setValue("Acme two");
     await input.trigger("keydown", { key: "Enter" });
@@ -151,6 +167,7 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, 
       choice,
       limit,
     }))
+    .on("GET", "/api/site-builder/theme/sources", ({ query }) => ({ theme: query.theme, files: {}, sourcesHash: "h1", stale: false }))
     .on("PUT", "/api/site-builder/theme/design/choice", ({ body }) => {
       choice = { draft: (body as { name: string }).name };
       return { theme: "sb-acme", files: {}, stale: false };
@@ -177,7 +194,7 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, 
     }),
   )!;
   await design.load("B2B-store");
-  if (opened) design.opened.value = opened;
+  if (opened) await design.open(opened);
   const wrapper = mount(ThemeDesignChoice, { props: { design }, attachTo: document.body, global: { stubs: { VcDropdown } } });
   const toggle = () => wrapper.find("[data-design-deleted]");
   const notice = () => wrapper.find("[data-design-notice]");
@@ -354,10 +371,14 @@ describe("the line after a deletion", () => {
 
   it("says what was deleted, keeps the focus in the gallery and goes in 8 seconds", async () => {
     const { wrapper, toggle, notice, remove } = await mountGallery();
+    const region = wrapper.find("[data-design-notices] [role=status]").element;
     expect(wrapper.find("[data-design-notices]").text()).toBe("");
     await removeWithFakeTimers(remove);
 
     expect(wrapper.find("[data-design-notices]").text()).toContain('Design "Acme" deleted');
+    expect(wrapper.find("[data-design-notices] [role=status]").element).toBe(region);
+    expect(region.textContent).toContain('Design "Acme" deleted');
+    expect(region.querySelector("button")).toBeNull();
     expect(document.activeElement).toBe(toggle().element);
 
     await vi.advanceTimersByTimeAsync(7999);

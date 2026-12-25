@@ -11,7 +11,6 @@ function acme(light: Record<string, string>, hash = "h1"): ThemeDesign {
   return {
     theme: "sb-acme",
     title: "Acme",
-    choice: "sb-acme",
     files: { [LIGHT]: JSON.stringify(light), [DARK]: JSON.stringify({ color_primary_500: "#111111" }), [TOKENS]: "$a: 1;" },
     sourcesHash: hash,
     stale: false,
@@ -87,6 +86,55 @@ describe("the Theme tab over an own design", () => {
     expect(first.pendingDesign()).toBeUndefined();
   });
 
+  it.each([
+    ["none, when it wrote them all", undefined, undefined],
+    ["those made after it, over what it wrote", "#0000ff", "h2"],
+  ])("keeps of a design replaced while its save was on its way: %s", (_, later, baseHash) => {
+    const look = lookOf(acme({ color_primary_500: "#000000" }, "h1"));
+    look.setColor("light", "color_primary_500", "#ff0000");
+    const save = look.pendingDesign()!;
+    if (later) look.setColor("light", "color_primary_500", later);
+    look.setDesign(undefined);
+
+    save.saved(acme({ color_primary_500: "#ff0000" }, "h2"));
+    expect(look.waitingDesigns.value).toEqual(later ? ["sb-acme"] : []);
+
+    look.setDesign(acme({ color_primary_500: "#ff0000" }, "h2"));
+    expect(look.look.value.light).toEqual({ color_primary_500: later ?? "#ff0000" });
+    expect(look.pendingDesign()?.baseHash).toBe(baseHash);
+  });
+
+  it("puts back after a refused save no token, font or key that only the other side changed, also after an undo", () => {
+    const TWO = ["color_primary_500", "color_accent_500", "color_info_500", "color_new_500"];
+    const STYLES = "designs/sb-acme/styles.json";
+    const roboto = { source: "google", family: "Roboto" };
+    const inter = { source: "google", family: "Inter" };
+    const version = (light: Record<string, string>, styles: object, hash: string) => {
+      const design = acme(light, hash);
+      return { ...design, files: { ...design.files, [STYLES]: JSON.stringify(styles) } };
+    };
+    const look = effectScope().run(() => useThemeLook({ paletteTokens: () => ({ light: TWO, dark: TWO }) }))!;
+    look.setDesign(
+      version({ color_primary_500: "#000000", color_accent_500: "#000000", color_info_500: "#000000" }, { fonts: [roboto], tokens: { vc_radius: "4px", vc_gap: "4px", vc_base_font_family: "Roboto" } }, "h1"),
+    );
+    look.setColor("light", "color_primary_500", "#ff0000");
+    look.setColor("dark", "color_primary_500", "#ff0000");
+    look.styles.setToken("vc_radius", "8px");
+
+    // the other side changed one color, removed another and added a third, and took another gap and font
+    look.rebaseDesign(
+      version({ color_primary_500: "#000000", color_accent_500: "#00ff00", color_new_500: "#0000ff" }, { fonts: [inter], tokens: { vc_radius: "4px", vc_gap: "12px", vc_base_font_family: "Inter" } }, "h2"),
+    );
+
+    const theirs = { color_accent_500: "#00ff00", color_new_500: "#0000ff" };
+    expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000", ...theirs });
+    expect(look.look.value.styles).toEqual({ fonts: [inter], tokens: { vc_radius: "8px", vc_gap: "12px", vc_base_font_family: "Inter" } });
+
+    look.undoColors();
+    look.undoColors();
+    expect(look.look.value.light).toEqual({ color_primary_500: "#000000", ...theirs });
+  });
+
   it("edits the store's colors again once the store shows a built-in design", () => {
     const look = lookOf(acme({ color_primary_500: "#000000" }));
 
@@ -124,13 +172,13 @@ describe("kept edits of an own design that is not the open one", () => {
     const look = lookOf(spring());
 
     look.unsavedEdits.give(kept);
-    expect(look.waitingDesign.value).toBe("sb-acme");
+    expect(look.waitingDesigns.value).toEqual(["sb-acme"]);
     expect(look.pendingDesign()).toBeUndefined();
     expect(look.unsavedEdits.dirty()).toBe(true);
     expect(look.unsavedEdits.take().designs?.map((x) => x.theme)).toEqual(["sb-acme"]);
 
     look.setDesign(acme({ color_primary_500: "#000000" }));
-    expect(look.waitingDesign.value).toBeUndefined();
+    expect(look.waitingDesigns.value).toEqual([]);
     expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000" });
   });
 

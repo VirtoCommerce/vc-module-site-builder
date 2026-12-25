@@ -1,0 +1,736 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using VirtoCommerce.Platform.Core.Settings;
+using VirtoCommerce.SiteBuilder.Core;
+using VirtoCommerce.SiteBuilder.Core.Models;
+using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Theme;
+using VirtoCommerce.StoreModule.Core.Model;
+using Xunit;
+
+namespace VirtoCommerce.SiteBuilder.Tests;
+
+/// <summary>A theme's own designs, each kept as three JSON files of its folder: its title, its sources and its build.</summary>
+public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-service")
+{
+    [Fact]
+    public async Task SaveSourcesAsync_NewDesign_IsItsMetaAndOneDraftOfTheFolderThatReadsBackWithTheSameHash()
+    {
+        await OpenThemeAsync();
+        var service = CreateService();
+
+        var saved = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+
+        Assert.Equal([Theme("design/sb-acme/meta.json-draft"), Theme("design/sb-acme/sources.json-draft")], Storage.Written);
+        Assert.False(string.IsNullOrEmpty(JObject.Parse(Storage.Files[Theme("design/sb-acme/meta.json-draft")]).Value<string>("created")));
+        var draft = JObject.Parse(Storage.Files[Theme("design/sb-acme/sources.json-draft")]);
+        Assert.Equal(Sources, ((JObject)draft["files"]!).Properties().ToDictionary(x => x.Name, x => (string)x.Value));
+
+        var read = await service.GetSourcesAsync(StoreId, null, Ct);
+        Assert.Equal(Name, read.Theme);
+        Assert.Equal(Sources, read.Files);
+        Assert.Equal(ThemeDesignFiles.ComputeSourcesHash(Sources), read.SourcesHash);
+        Assert.Equal(read.SourcesHash, saved.SourcesHash);
+        Assert.True(read.Stale);
+
+        Storage.Written.Clear();
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(saved.SourcesHash, "$a: 1;"), Ct);
+        Assert.Equal([Theme("design/sb-acme/sources.json-draft")], Storage.Written);
+    }
+
+    [Fact]
+    public async Task GetDesignCssAsync_BuiltDesign_IsItsLastCssAndNoneForAnother()
+    {
+        var service = CreateService();
+        var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        Assert.Null(await service.GetDesignCssAsync(StoreId, "sb-acme", Ct));
+
+        await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
+
+        Assert.Equal(Css, await service.GetDesignCssAsync(StoreId, "sb-acme", Ct));
+        Assert.Equal(Css, await service.GetDesignCssAsync(StoreId, null, Ct));
+        Assert.Null(await service.GetDesignCssAsync(StoreId, "sb-other", Ct));
+    }
+
+    [Fact]
+    public async Task SaveCssAsync_Css_IsOneDraftWithWhatItWasBuiltFrom()
+    {
+        var service = CreateService();
+        var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        Storage.Written.Clear();
+
+        var build = await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
+
+        Assert.Equal([Theme("design/sb-acme/build.json-draft")], Storage.Written);
+        var draft = JObject.Parse(Storage.Files[Theme("design/sb-acme/build.json-draft")]);
+        Assert.Equal(Css, draft.Value<string>("css"));
+        Assert.Equal(sources.SourcesHash, draft.Value<string>("sourcesHash"));
+        Assert.Equal(ThemeDesignFiles.ComputeHash(Css), draft.Value<string>("cssHash"));
+        Assert.Equal(FrontendVersion, draft.Value<string>("builtWith"));
+        Assert.Equal(ThemeDesignFiles.ComputeHash(Css), build.CssHash);
+
+        var read = await service.GetSourcesAsync(StoreId, null, Ct);
+        Assert.False(read.Stale);
+        Assert.Equal(build.CssHash, read.Build.CssHash);
+    }
+
+    [Fact]
+    public async Task SaveSourcesAsync_NoFiles_MarksTheDesignDeletedAndKeepsItsFiles()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+
+        var saved = await service.SaveSourcesAsync(StoreId, DeleteRequest(ThemeDesignFiles.ComputeSourcesHash(Sources)), Ct);
+
+        Assert.Null(saved.Theme);
+        Assert.Empty(saved.Files);
+        Assert.Equal(Name, saved.Deleted.Theme);
+        Assert.True(JObject.Parse(Storage.Files[Theme("design/sb-acme/meta.json-draft")]).Value<bool>("deleted"));
+        // the only design shown is chosen, so another design made meanwhile does not take its place
+        Assert.Equal(Name, JObject.Parse(Storage.Files[Theme("design/choice.json-draft")]).Value<string>("name"));
+        Assert.False(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json-draft")));
+        Assert.True(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
+    }
+
+    [Fact]
+    public async Task SaveSourcesAsync_NoFilesAndTheSecondWriteFails_PutsTheFirstDraftBack()
+    {
+        await PutLiveDesignAsync();
+        var draft = ThemeDesignState.SerializeMeta("Acme spring", "soft", "2026-12-01T00:00:00.000Z");
+        Storage.Files[Theme("design/sb-acme/meta.json-draft")] = draft;
+        Storage.BeforeWrite = path =>
+        {
+            if (path == Theme("design/choice.json-draft"))
+            {
+                throw new IOException("The connection drops.");
+            }
+        };
+        var service = CreateService();
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            service.SaveSourcesAsync(StoreId, DeleteRequest(ThemeDesignFiles.ComputeSourcesHash(Sources)), Ct));
+
+        Assert.Equal(draft, Storage.Files[Theme("design/sb-acme/meta.json-draft")]);
+        Assert.False(Storage.Files.ContainsKey(Theme("design/choice.json-draft")));
+    }
+
+    [Fact]
+    public async Task GetSourcesAsync_BuildCutShort_ReadsAsNotBuilt()
+    {
+        var service = CreateService();
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        Storage.Files[Theme("design/sb-acme/build.json-draft")] = "{\"css\":\"@layer theme {";
+
+        var read = await service.GetSourcesAsync(StoreId, null, Ct);
+
+        Assert.Equal(Name, read.Theme);
+        Assert.Null(read.Build);
+        Assert.True(read.Stale);
+    }
+
+    [Fact]
+    public async Task GetSourcesAsync_SourcesCutShort_ReadsAsNoDesignThatASaveReplaces()
+    {
+        Storage.Files[Theme("design/sb-acme/sources.json-draft")] = "{\"files\":{\"assets/pre";
+        var service = CreateService();
+
+        var read = await service.GetSourcesAsync(StoreId, null, Ct);
+        Assert.Null(read.Theme);
+        Assert.Empty(read.Files);
+
+        var saved = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        Assert.Equal(Sources, saved.Files);
+    }
+
+    [Theory]
+    [InlineData("""{ "fonts": [ { "source": "google", "family": "Fraunces", "weights": [400, 800] }, { "source": "google", "family": "Manrope" } ] }""")]
+    [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://cdn.example/assets/acme.woff2" } ] } ] }""")]
+    [InlineData("""{ "fonts": [ { "source": "file", "family": "Acme", "files": [ { "url": "https://x.example/acme.woff2" } ] } ] }""")]
+    [InlineData("""{ "fonts": [ { "source": "adobe", "family": "Acme" } ] }""")]
+    public void ValidateSources_StylesFonts_PassOrFailAsTheThemesStyles(string styles)
+    {
+        var files = new Dictionary<string, string>(Sources) { ["designs/sb-acme/styles.json"] = styles };
+
+        var design = CreateService().ValidateSources(Name, files).Select(x => x["designs/sb-acme/styles.json: ".Length..]);
+        var theme = TestServices.ContentGuard.GuardThemeFile(ThemeStorage.StylesFile, JToken.Parse(styles), null).Errors
+            .Select(x => x[$"{ThemeStorage.StylesFile}: ".Length..]);
+
+        Assert.Equal(theme, design);
+    }
+
+    [Fact]
+    public void Validate_DesignFileGoogleFonts_Pass()
+    {
+        var files = new Dictionary<string, string>(Sources)
+        {
+            ["designs/sb-acme/design.json"] =
+                """{ "fonts": ["https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..800&family=Manrope:wght@400..800&display=swap"] }""",
+        };
+
+        Assert.Empty(ThemeDesignValidator.Validate(Name, files));
+    }
+
+    [Fact]
+    public async Task SaveSourcesAsync_SameFolderSentAgain_Passes()
+    {
+        var service = CreateService();
+        var first = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+
+        var second = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        await service.SaveSourcesAsync(StoreId, DeleteRequest(first.SourcesHash), Ct);
+        var again = DeleteRequest(first.SourcesHash);
+        again.Theme = Name;
+        var deleted = await service.SaveSourcesAsync(StoreId, again, Ct);
+
+        Assert.Equal(first.SourcesHash, second.SourcesHash);
+        Assert.Null(deleted.Theme);
+    }
+
+    [Theory]
+    [InlineData("assets/presets/sb-acme.json", "{ // brand\n\"primary\": \"#112233\" }", 1)]
+    [InlineData("assets/presets/sb-acme.dark.json", "{\n'primary': '#112233' }", 2)]
+    [InlineData("designs/sb-acme/design.json", "{\n\"fonts\": [],\n}", 3)]
+    [InlineData("designs/sb-acme/styles.json", "{\n\"shadow\": \"none\", // flat\n}", 2)]
+    public void ValidateSources_JsonTheStorefrontCannotRead_NamesTheLine(string path, string content, int line)
+    {
+        var files = new Dictionary<string, string>(Sources) { [path] = content };
+
+        var error = Assert.Single(CreateService().ValidateSources(Name, files));
+
+        Assert.StartsWith($"{path}: not standard JSON at line {line}:", error);
+    }
+
+    [Fact]
+    public async Task CreateAsync_TwoDesigns_EachHasItsFolderAndTheLastIsChosen()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+
+        var first = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme spring" }, Ct);
+        var second = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme spring" }, Ct);
+
+        Assert.Equal("sb-acme-spring", first.Theme);
+        Assert.Equal("sb-acme-spring-2", second.Theme);
+        Assert.Equal("sb-acme-spring-2", second.Choice);
+        Assert.Contains("designs/sb-acme-spring-2/index.scss", second.Files.Keys);
+        Assert.Contains("html[data-design=\"sb-acme-spring-2\"]", second.Files["designs/sb-acme-spring-2/index.scss"]);
+        var meta = JObject.Parse(Storage.Files[Theme("design/sb-acme-spring/meta.json-draft")]);
+        Assert.Equal(("Acme spring", "soft"), (meta.Value<string>("title"), meta.Value<string>("base")));
+
+        // with several designs a request that names none is of the one the store shows
+        Assert.Equal("sb-acme-spring-2", (await service.GetSourcesAsync(StoreId, null, Ct)).Theme);
+        var chosen = await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = "sb-acme-spring" }, Ct);
+        Assert.Equal("sb-acme-spring", chosen.Theme);
+        Assert.Equal("sb-acme-spring", (await service.GetSourcesAsync(StoreId, null, Ct)).Theme);
+    }
+
+    [Fact]
+    public async Task CreateAsync_FromBuiltIn_TakesTheThemesColorsOverThePresetsAndItsStyles()
+    {
+        await SaveCatalogAsync();
+        var storage = await OpenThemeAsync();
+        await storage.WriteAsync(storage.GetDraftPath(ThemeStorage.PaletteFile), """{ "color_primary_500": "#aa0000" }""");
+        await storage.WriteAsync(ThemeStorage.PaletteFile, """{ "color_primary_500": "#000000", "color_accent_500": "#00aa00" }""");
+        await storage.WriteAsync(ThemeStorage.StylesFile, """{ "tokens": { "vc_radius": "4px" }, "shadow": "none" }""");
+        var service = CreateService();
+
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+
+        // the draft is what the store shows: the live palette under it is not taken, and the dark preset without a dark palette stays
+        var light = JObject.Parse(created.Files["assets/presets/sb-acme.json"]);
+        Assert.Equal(("#112233", "#aa0000", (string)null), (light.Value<string>("primary"), light.Value<string>("color_primary_500"), light.Value<string>("color_accent_500")));
+        Assert.Equal("""{ "primary": "#445566" }""", created.Files["assets/presets/sb-acme.dark.json"]);
+        Assert.True(JToken.DeepEquals(JObject.Parse("""{ "tokens": { "vc_radius": "4px" }, "shadow": "none" }"""),
+            JObject.Parse(created.Files["designs/sb-acme/styles.json"])));
+    }
+
+    [Fact]
+    public void Validate_StylesFile_IsADesignFileOfTheThemesStylesShape()
+    {
+        var files = new Dictionary<string, string>(Sources) { ["designs/sb-acme/styles.json"] = """{ "tokens": { "vc_radius": "4px" }, "shadow": "none" }""" };
+        Assert.Empty(ThemeDesignValidator.Validate(Name, files));
+
+        files["designs/sb-acme/styles.json"] = """{ "shadow": "soft", "colors": {} }""";
+        var errors = ThemeDesignValidator.Validate(Name, files);
+        Assert.Equal(2, errors.Count);
+        Assert.All(errors, x => Assert.StartsWith("designs/sb-acme/styles.json: ", x, StringComparison.Ordinal));
+
+        files["designs/sb-acme/styles.json"] = "[]";
+        Assert.Contains("designs/sb-acme/styles.json: not a JSON object", Assert.Single(ThemeDesignValidator.Validate(Name, files)), StringComparison.Ordinal);
+        Assert.Null(ThemeDesignFiles.ReadStyles(files, Name));
+    }
+
+    [Fact]
+    public async Task CreateAsync_AsManyDesignsAsTheStoreKeeps_IsRefused()
+    {
+        Store.Settings.Add(new ObjectSettingEntry(ModuleConstants.Settings.StoreLevelSettings.DesignLimit) { Value = 1 });
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+        await service.DeleteAsync(StoreId, null, created.SourcesHash, Ct);
+        Storage.Written.Clear();
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Other" }, Ct));
+
+        Assert.Contains(ModuleConstants.Settings.StoreLevelSettings.DesignLimit.Name, Assert.Single(exception.Errors));
+        Assert.Empty(Storage.Written);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_OneOfTwoWithNothingChosen_LeavesTheOtherNotShown()
+    {
+        await PutLiveDesignAsync();
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
+        Storage.Files.Remove(Theme("design/choice.json-draft"));
+        Assert.Null((await service.ListAsync(StoreId, Ct)).Choice.Draft);
+
+        await service.DeleteAsync(StoreId, copy.Theme, copy.SourcesHash, Ct);
+
+        Assert.Null((await service.ListAsync(StoreId, Ct)).Choice.Draft);
+    }
+
+    [Fact]
+    public async Task CreateAsync_KeepChoiceOfTheFirstDesign_LeavesTheStorefrontsDefault()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var request = new ThemeDesignCreateRequest { Base = "soft", Title = "Acme", KeepChoice = true, DryRun = true };
+
+        Assert.Null((await service.CreateAsync(StoreId, request, Ct)).Choice);
+        request.DryRun = false;
+
+        Assert.Null((await service.CreateAsync(StoreId, request, Ct)).Choice);
+        Assert.Null((await service.ListAsync(StoreId, Ct)).Choice.Draft);
+    }
+
+    [Theory]
+    [InlineData(null, Name)]
+    [InlineData("""{"name":"soft"}""", "soft")]
+    [InlineData("""{"default":true}""", null)]
+    public async Task SaveSourcesAsync_NewDesign_LeavesWhatWasChosen(string choice, string expected)
+    {
+        if (choice != null)
+        {
+            Storage.Files[Theme("design/choice.json")] = choice;
+        }
+
+        var service = CreateService();
+        var request = SourcesRequest(string.Empty);
+        request.DryRun = true;
+        var preview = await service.SaveSourcesAsync(StoreId, request, Ct);
+        request.DryRun = false;
+        var saved = await service.SaveSourcesAsync(StoreId, request, Ct);
+
+        Assert.Equal((expected, expected), (preview.Choice, saved.Choice));
+    }
+
+    [Fact]
+    public async Task RestoreAsync_DeletedDesign_ComesBackChosenAsItWas()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        await service.DeleteAsync(StoreId, null, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
+
+        var restored = await service.RestoreAsync(StoreId, null, dryRun: false, Ct);
+
+        Assert.Equal(Name, restored.Theme);
+        Assert.Equal(Name, restored.Choice);
+        Assert.Equal(Sources, restored.Files);
+        Assert.Null(restored.Deleted);
+        Assert.False(restored.Stale);
+    }
+
+    [Fact]
+    public async Task ListAsync_LiveDesignAndANewOne_ListsTheBuiltInsAndEachDesignWithWhatTheStoreShows()
+    {
+        await PutLiveDesignAsync();
+        await SaveCatalogAsync();
+        var service = CreateService();
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;"), Ct);
+        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme spring" }, Ct);
+
+        var list = await service.ListAsync(StoreId, Ct);
+
+        Assert.Equal(("sb-acme-spring", Name), (list.Choice.Draft, list.Choice.Live));
+        Assert.Equal(50, list.Limit);
+        Assert.Equal(["classic", "soft"], list.BuiltIns.Select(x => x.Name));
+        var live = Assert.Single(list.Designs, x => x.Name == Name);
+        Assert.Equal((ThemeDesignStatus.Changed, true, true), (live.Status, live.IsLive, live.HasDraft));
+        var created = Assert.Single(list.Designs, x => x.Name == "sb-acme-spring");
+        Assert.Equal((ThemeDesignStatus.New, "Acme spring", "soft", false), (created.Status, created.Title, created.Base, created.IsLive));
+    }
+
+    [Fact]
+    public async Task ListAsync_ChosenDesignDeleted_NamesItBesideItsBaseUntilItIsRestored()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+
+        await service.DeleteAsync(StoreId, Name, created.SourcesHash, Ct);
+        var deleted = (await service.ListAsync(StoreId, Ct)).Choice;
+        await service.RestoreAsync(StoreId, Name, dryRun: false, Ct);
+        var restored = (await service.ListAsync(StoreId, Ct)).Choice;
+
+        Assert.Equal(("soft", Name), (deleted.Draft, deleted.Deleted));
+        Assert.Equal(Name, restored.Draft);
+        Assert.Null(restored.Deleted);
+    }
+
+    [Fact]
+    public async Task CreateAsync_KeepChoice_LeavesTheStoreShowingTheOnlyDesignItShowed()
+    {
+        await PutLiveDesignAsync();
+        await SaveCatalogAsync();
+        var service = CreateService();
+
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme spring", KeepChoice = true }, Ct);
+
+        Assert.Equal(("sb-acme-spring", Name), (created.Theme, created.Choice));
+        Assert.Equal(Name, (await service.ListAsync(StoreId, Ct)).Choice.Draft);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CopyOfTheOnlyDesignShownWithNoneChosen_KeepsTheStoreShowingIt()
+    {
+        await PutLiveDesignAsync();
+        await SaveCatalogAsync();
+        var service = CreateService();
+
+        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
+
+        Assert.NotEqual(Name, copy.Theme);
+        Assert.Equal(Name, copy.Choice);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CopyOf_IsANewFolderUnderItsOwnNameThatLeavesTheChoice()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+
+        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
+
+        Assert.Equal(("sb-acme-copy", "Acme (copy)", "soft", Name), (copy.Theme, copy.Title, copy.Base, copy.Choice));
+        Assert.Contains("html[data-design=\"sb-acme-copy\"]", copy.Files["designs/sb-acme-copy/index.scss"]);
+        Assert.DoesNotContain(copy.Files.Keys, x => x.Contains("/sb-acme/", StringComparison.Ordinal));
+        Assert.True(copy.Stale);
+        Assert.Equal(Name, (await service.GetSourcesAsync(StoreId, null, Ct)).Theme);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CopyOfDeletedDesign_IsRefusedAndWritesNothing()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+        await service.DeleteAsync(StoreId, null, created.SourcesHash, Ct);
+        Storage.Written.Clear();
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name, Title = "Other" }, Ct));
+
+        Assert.Contains("bring it back", Assert.Single(exception.Errors), StringComparison.Ordinal);
+        Assert.Empty(Storage.Written);
+    }
+
+    [Fact]
+    public async Task RenameAsync_Design_ChangesTheTitleInItsMetaDraftAndKeepsItsName()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+
+        var renamed = await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "  Acme winter " }, Ct);
+
+        Assert.Equal((Name, "Acme winter"), (renamed.Theme, renamed.Title));
+        Assert.Equal([Theme("design/sb-acme/meta.json-draft")], Storage.Written);
+        Assert.Equal(Sources, renamed.Files);
+        Assert.False(renamed.Stale);
+    }
+
+    [Fact]
+    public async Task SaveSourcesAsync_Title_RenamesTheDesignWithItsFiles()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var request = SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;");
+        request.Title = "Acme winter";
+
+        var saved = await service.SaveSourcesAsync(StoreId, request, Ct);
+
+        Assert.Equal((Name, "Acme winter"), (saved.Theme, saved.Title));
+        Assert.Equal("Acme winter", JObject.Parse(Storage.Files[Theme("design/sb-acme/meta.json-draft")]).Value<string>("title"));
+    }
+
+    [Fact]
+    public async Task NamedDesign_ReadDeletedAndRestored_LeavesTheOtherAsItWas()
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
+        var other = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Other" }, Ct);
+
+        Assert.Equal(("Acme", "sb-other"), ((await service.GetSourcesAsync(StoreId, Name, Ct)).Title, other.Choice));
+        Assert.Null((await service.GetSourcesAsync(StoreId, "sb-none", Ct)).Theme);
+
+        var deleted = await service.DeleteAsync(StoreId, Name, created.SourcesHash, Ct);
+        Assert.Equal(Name, deleted.Deleted.Theme);
+        Assert.Equal("sb-other", deleted.Choice);
+        await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            service.SaveCssAsync(StoreId, new ThemeDesignCssSaveRequest { Theme = Name, Css = Css, SourcesHash = deleted.SourcesHash, BuiltWith = FrontendVersion }, Ct));
+
+        var restored = await service.RestoreAsync(StoreId, Name, dryRun: false, Ct);
+        Assert.Equal((Name, "sb-other"), (restored.Theme, restored.Choice));
+        Assert.Null(restored.Deleted);
+        Assert.All((await service.ListAsync(StoreId, Ct)).Designs, x => Assert.False(x.Deleted));
+    }
+
+    [Fact]
+    public async Task ResetLookAsync_LiveDesign_TakesBackEveryFileAndItsCssAndKeepsItsTitle()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var edited = SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;");
+        edited.Files["assets/presets/sb-acme.json"] = """{ "primary": "#ff0000" }""";
+        edited.Files["designs/sb-acme/styles.json"] = """{ "shadow": "none" }""";
+        edited.Title = "Acme spring";
+        var saved = await service.SaveSourcesAsync(StoreId, edited, Ct);
+        await service.SaveCssAsync(StoreId, CssRequest(saved.SourcesHash), Ct);
+
+        await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() => service.ResetLookAsync(StoreId, Name, "other", dryRun: false, Ct));
+        var reset = await service.ResetLookAsync(StoreId, Name, saved.SourcesHash, dryRun: false, Ct);
+
+        Assert.Equal(Sources, reset.Files);
+        Assert.Equal(reset.SourcesHash, (await service.ResetLookAsync(StoreId, Name, saved.SourcesHash, dryRun: false, Ct)).SourcesHash);
+        Assert.Equal(("Acme spring", false), (reset.Title, reset.Stale));
+        Assert.False(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json-draft")));
+        Assert.False(Storage.Files.ContainsKey(Theme("design/sb-acme/build.json-draft")));
+    }
+
+    [Fact]
+    public async Task ResetLookAsync_DesignNeverPublished_IsRefused()
+    {
+        var service = CreateService();
+        var saved = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+
+        await Assert.ThrowsAsync<ThemeValidationException>(() => service.ResetLookAsync(StoreId, Name, saved.SourcesHash, dryRun: false, Ct));
+    }
+
+    [Fact]
+    public async Task DryRuns_AnswerWhatTheCallWouldDo_AndWriteNothing()
+    {
+        await SaveCatalogAsync();
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var edited = SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources));
+        edited.Files["assets/presets/sb-acme.json"] = """{ "primary": "#ff0000" }""";
+        var saved = await service.SaveSourcesAsync(StoreId, edited, Ct);
+        Storage.Written.Clear();
+
+        var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme", DryRun = true }, Ct);
+        var copied = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name, DryRun = true }, Ct);
+        var chosen = await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = "classic", DryRun = true }, Ct);
+        var reset = await service.ResetLookAsync(StoreId, Name, saved.SourcesHash, dryRun: true, Ct);
+
+        Assert.Equal(("sb-acme-2", "sb-acme-2", true), (created.Theme, created.Choice, created.Stale));
+        Assert.NotEqual(Name, copied.Theme);
+        Assert.Equal("classic", chosen.Choice);
+        Assert.Equal(Sources["assets/presets/sb-acme.json"], reset.Files["assets/presets/sb-acme.json"]);
+        Assert.Empty(Storage.Written);
+
+        await service.DeleteAsync(StoreId, Name, saved.SourcesHash, Ct);
+        Storage.Written.Clear();
+
+        Assert.Equal(Name, (await service.RestoreAsync(StoreId, Name, dryRun: true, Ct)).Theme);
+        Assert.Empty(Storage.Written);
+        Assert.Equal(Name, (await service.GetSourcesAsync(StoreId, Name, Ct)).Deleted.Theme);
+    }
+
+    [Fact]
+    public async Task DryRuns_OfASaveAndARenaming_RefuseWhatTheCallsWould_AndWriteNothing()
+    {
+        Store.Settings.Add(new ObjectSettingEntry(ModuleConstants.Settings.StoreLevelSettings.DesignLimit) { Value = 1 });
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var other = new ThemeDesignSourcesSaveRequest { Theme = "sb-other", Files = ThemeDesignFiles.RenameDesign(Sources, Name, "sb-other"), BaseHash = string.Empty, DryRun = true };
+
+        var pastLimit = await Assert.ThrowsAsync<ThemeValidationException>(() => service.SaveSourcesAsync(StoreId, other, Ct));
+        Assert.Contains(ModuleConstants.Settings.StoreLevelSettings.DesignLimit.Name, Assert.Single(pastLimit.Errors));
+
+        var edited = SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;");
+        edited.DryRun = true;
+        Assert.True((await service.SaveSourcesAsync(StoreId, edited, Ct)).Stale);
+        Assert.Equal("Acme", (await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", DryRun = true }, Ct)).Title);
+        Assert.Empty(Storage.Written);
+
+        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
+        Storage.Written.Clear();
+        await Assert.ThrowsAsync<ThemeValidationException>(() => service.SaveSourcesAsync(StoreId, edited, Ct));
+        await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", DryRun = true }, Ct));
+        Assert.Empty(Storage.Written);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateAsync_CopyWhoseLongerNameTakesAFileOverItsLimit_IsRefusedAndWritesNothing(bool dryRun)
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var rule = """html[data-design="sb-acme"] { color: red; }""";
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(tokens: rule + $"/*{new string('x', ThemeDesignFiles.MaxFileSize - rule.Length - 4)}*/"), Ct);
+        Storage.Written.Clear();
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name, DryRun = dryRun }, Ct));
+
+        Assert.Contains("designs/sb-sb-acme-copy/_tokens.scss", Assert.Single(exception.Errors), StringComparison.Ordinal);
+        Assert.Empty(Storage.Written);
+    }
+
+    [Fact]
+    public async Task NamedDesign_Read_LooksAtNoOtherDesignsFolder()
+    {
+        await PutLiveDesignAsync();
+        PutLiveOtherDesign();
+        var service = CreateService();
+
+        Assert.Equal(Name, (await service.GetSourcesAsync(StoreId, Name, Ct)).Theme);
+        Assert.Equal(Css, await service.GetDesignCssAsync(StoreId, Name, Ct));
+
+        Assert.False(IsOtherDesignRead());
+    }
+
+    [Fact]
+    public async Task SaveCssAsync_NamedDesign_LooksAtNoOtherDesignsFolder()
+    {
+        await PutLiveDesignAsync();
+        PutLiveOtherDesign();
+        var request = CssRequest(ThemeDesignFiles.ComputeSourcesHash(Sources));
+        request.Theme = Name;
+
+        await CreateService().SaveCssAsync(StoreId, request, Ct);
+
+        Assert.False(IsOtherDesignRead());
+    }
+
+    [Fact]
+    public async Task RenameAsync_StoreWithTwoDesigns_ReadsTheOtherOnce()
+    {
+        await PutLiveDesignAsync();
+        PutLiveOtherDesign();
+
+        await CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme" }, Ct);
+
+        Assert.Single(Storage.LookedUp, x => x == Theme("design/sb-other/sources.json"));
+    }
+
+    [Theory]
+    [InlineData("save")]
+    [InlineData("delete")]
+    [InlineData("choose")]
+    [InlineData("create")]
+    [InlineData("copy")]
+    [InlineData("rename")]
+    [InlineData("reset")]
+    [InlineData("restore")]
+    public async Task DryRun_ExtensionTheWhitelistRefuses_IsRefusedAsTheCallIs(string operation)
+    {
+        await SaveCatalogAsync();
+        await PutLiveDesignAsync();
+        var editor = CreateService();
+        var hash = (await editor.SaveSourcesAsync(StoreId, SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;"), Ct)).SourcesHash;
+        if (operation == "restore")
+        {
+            await editor.DeleteAsync(StoreId, Name, hash, Ct);
+        }
+
+        Storage.Written.Clear();
+        var service = CreateService(TestServices.FileExtensions(".json"));
+
+        var dryRun = await Assert.ThrowsAsync<ThemeValidationException>(() => CallAsync(service, operation, hash, dryRun: true));
+        var call = await Assert.ThrowsAsync<ThemeValidationException>(() => CallAsync(service, operation, hash, dryRun: false));
+
+        Assert.All(dryRun.Errors, x => Assert.Contains("\".json-draft\"", x, StringComparison.Ordinal));
+        Assert.Equal(call.Errors, dryRun.Errors);
+        Assert.Empty(Storage.Written);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RenameAsync_SourcesChangedSinceBaseHash_IsAConflictAndWritesNothing(bool dryRun)
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var request = new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = "0123", DryRun = dryRun };
+
+        await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() => service.RenameAsync(StoreId, request, Ct));
+
+        Assert.Empty(Storage.Written);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RenameAsync_CurrentBaseHashOrNone_Renames(bool withBaseHash)
+    {
+        await PutLiveDesignAsync();
+        var baseHash = withBaseHash ? ThemeDesignFiles.ComputeSourcesHash(Sources) : null;
+
+        var renamed = await CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = baseHash }, Ct);
+
+        Assert.Equal("Acme", renamed.Title);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(null, false)]
+    [InlineData("sb-none", true)]
+    [InlineData("sb-none", false)]
+    public async Task SaveSourcesAsync_NoFilesOfADesignThereIsNot_IsRefusedAndWritesNothing(string theme, bool dryRun)
+    {
+        await OpenThemeAsync();
+        var request = DeleteRequest(string.Empty);
+        request.Theme = theme;
+        request.DryRun = dryRun;
+
+        await Assert.ThrowsAsync<ThemeValidationException>(() => CreateService().SaveSourcesAsync(StoreId, request, Ct));
+
+        Assert.Empty(Storage.Written);
+    }
+
+    private Task<ThemeDesignSources> CallAsync(ThemeDesignService service, string operation, string hash, bool dryRun)
+    {
+        switch (operation)
+        {
+            case "save":
+            case "delete":
+                var request = operation == "save" ? SourcesRequest(hash, "$b: 2;") : DeleteRequest(hash);
+                request.DryRun = dryRun;
+
+                return service.SaveSourcesAsync(StoreId, request, Ct);
+            case "choose":
+                return service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = "classic", DryRun = dryRun }, Ct);
+            case "create":
+                return service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme", DryRun = dryRun }, Ct);
+            case "copy":
+                return service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name, DryRun = dryRun }, Ct);
+            case "rename":
+                return service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", DryRun = dryRun }, Ct);
+            case "reset":
+                return service.ResetLookAsync(StoreId, Name, hash, dryRun, Ct);
+            default:
+                return service.RestoreAsync(StoreId, Name, dryRun, Ct);
+        }
+    }
+}

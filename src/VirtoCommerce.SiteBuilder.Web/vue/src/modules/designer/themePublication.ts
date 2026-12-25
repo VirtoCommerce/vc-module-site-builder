@@ -1,3 +1,4 @@
+import { isRecord } from "./json";
 import { PART_LABELS, THEME_FILES, THEME_PARTS } from "./history";
 
 export interface ThemeStatus {
@@ -12,14 +13,19 @@ export interface ThemeStatus {
 
 const paths = (value: unknown) => (Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : []);
 
+/** None unless every version is there to be sent: a part of them would leave drafts out of the server's check. */
+const versions = (value: unknown) =>
+  isRecord(value) && Object.values(value).every((x) => typeof x === "string") ? (value as Record<string, string>) : undefined;
+
 export function parseThemeStatus(body: unknown): ThemeStatus {
-  const value = (body ?? {}) as { publication?: unknown; drafts?: unknown; newDrafts?: unknown; deletedDrafts?: unknown; draftVersions?: Record<string, string> };
+  const value = (body ?? {}) as { publication?: unknown; drafts?: unknown; newDrafts?: unknown; deletedDrafts?: unknown; draftVersions?: unknown };
+  const draftVersions = versions(value.draftVersions);
   return {
     publication: typeof value.publication === "number" ? value.publication : undefined,
     drafts: paths(value.drafts),
     newDrafts: paths(value.newDrafts),
     deletedDrafts: paths(value.deletedDrafts),
-    ...(value.draftVersions && { draftVersions: value.draftVersions }),
+    ...(draftVersions && { draftVersions }),
   };
 }
 

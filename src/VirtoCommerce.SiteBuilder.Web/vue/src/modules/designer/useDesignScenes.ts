@@ -171,7 +171,7 @@ export function useDesignScenes(options: DesignScenesOptions) {
       options.draws() ?? null,
     ]);
 
-  return { kit, onKit, onLook, scene, revision };
+  return { onKit, onLook, scene, revision };
 }
 
 export type DesignScenes = ReturnType<typeof useDesignScenes>;

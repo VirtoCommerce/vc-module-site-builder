@@ -25,7 +25,6 @@ import {
   parseThemeDesignBuild,
   parseThemeDesignList,
   themeDesignUrl,
-  themeQuery,
   type ThemeDesign,
   type ThemeDesignBuild,
   type ThemeDesignList,
@@ -302,26 +301,25 @@ export async function listThemeDesigns(storeId: string): Promise<ThemeDesignList
   return parseThemeDesignList(await jsonOf(await call(themeDesignUrl("designs", storeId))));
 }
 
-/** An own design's sources by its slug; without one, the design the store shows, or the only one. */
-export async function loadThemeDesign(storeId: string, theme?: string): Promise<ThemeDesign> {
-  return parseThemeDesign(await jsonOf(await call(themeDesignUrl("sources", storeId, themeQuery(theme)))));
+/** An own design's sources by its slug. */
+export async function loadThemeDesign(storeId: string, theme: string): Promise<ThemeDesign> {
+  return parseThemeDesign(await jsonOf(await call(themeDesignUrl("sources", storeId, { theme }))));
 }
 
 /** The CSS last built of an own design, its draft over the live one; undefined when it has none. */
 export async function loadThemeDesignCss(storeId: string, theme: string): Promise<string | undefined> {
-  return (await find(themeDesignUrl("design/css", storeId, themeQuery(theme))))?.text();
+  return (await find(themeDesignUrl("design/css", storeId, { theme })))?.text();
 }
 
 /** The server checks the CSS and that it was built from the sources it stores before it keeps it as the design's draft. */
 export async function saveThemeDesignCss(
   storeId: string,
-  built: { css: string; sourcesHash: string; builtWith: string },
-  theme?: string,
+  { theme, css, sourcesHash, builtWith }: { theme: string; css: string; sourcesHash: string; builtWith: string },
 ): Promise<ThemeDesignBuild | undefined> {
   const res = await call(themeDesignUrl("css", storeId), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...themeQuery(theme), css: built.css, sourcesHash: built.sourcesHash, builtWith: built.builtWith }),
+    body: JSON.stringify({ theme, css, sourcesHash, builtWith }),
   });
   return parseThemeDesignBuild(await jsonOf(res));
 }
@@ -338,32 +336,32 @@ async function writeThemeDesign(url: string, method: string, body?: unknown): Pr
 export const saveThemeDesignChoice = (storeId: string, name: string, catalogHash?: string) =>
   writeThemeDesign(themeDesignUrl("design/choice", storeId), "PUT", { name, catalogHash });
 
-/** Creates an own design from the storefront's example of a built-in one, named after the title; it chooses it, unless `keepChoice`. */
-export const createThemeDesign = (storeId: string, base: string, title: string, catalogHash?: string, keepChoice = false) =>
-  writeThemeDesign(themeDesignUrl("design", storeId), "POST", { base, title, catalogHash, ...(keepChoice ? { keepChoice } : {}) });
+/** Creates an own design from the storefront's example of a built-in one, named after the title; the design the store shows stays. */
+export const createThemeDesign = (storeId: string, base: string, title: string, catalogHash?: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "POST", { base, title, catalogHash, keepChoice: true });
 
 /** Copies an own design under a new slug made from the title; the choice stays, and the copy's CSS is to be built. */
 export const copyThemeDesign = (storeId: string, copyOf: string, title?: string) =>
   writeThemeDesign(themeDesignUrl("design", storeId), "POST", { copyOf, ...(title ? { title } : {}) });
 
-/** Renames an own design: its title only, as its slug scopes its CSS. */
-export const renameThemeDesign = (storeId: string, theme: string, title: string) =>
-  writeThemeDesign(themeDesignUrl("design", storeId), "PATCH", { theme, title });
+/** Renames an own design: its title only, as its slug scopes its CSS; 412 when it changed since `baseHash`. */
+export const renameThemeDesign = (storeId: string, theme: string, title: string, baseHash?: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "PATCH", { theme, title, ...(baseHash ? { baseHash } : {}) });
 
-/** Deletes an own design as a draft; the next theme publication makes it final. Without a slug, the one the store shows, or the only one. */
-export const deleteThemeDesign = (storeId: string, baseHash: string, theme?: string) =>
-  writeThemeDesign(themeDesignUrl("design", storeId, { baseHash, ...themeQuery(theme) }), "DELETE");
+/** Deletes an own design as a draft; the next theme publication makes it final. */
+export const deleteThemeDesign = (storeId: string, baseHash: string, theme: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId, { baseHash, theme }), "DELETE");
 
-/** Brings back an own design deleted since the last theme publication; without a slug, the chosen one deleted, or the only one deleted. */
-export const restoreThemeDesign = (storeId: string, theme?: string) => writeThemeDesign(themeDesignUrl("design/restore", storeId, themeQuery(theme)), "POST");
+/** Brings back an own design deleted since the last theme publication. */
+export const restoreThemeDesign = (storeId: string, theme: string) => writeThemeDesign(themeDesignUrl("design/restore", storeId, { theme }), "POST");
 
 /** Replaces an own design's sources with the folder, as a draft; 412 when they changed since `baseHash`. */
 export const saveThemeDesignSources = (storeId: string, theme: string, files: Record<string, string>, baseHash: string) =>
-  writeThemeDesign(themeDesignUrl("sources", storeId, themeQuery(theme)), "PUT", { theme, files, baseHash });
+  writeThemeDesign(themeDesignUrl("sources", storeId, { theme }), "PUT", { theme, files, baseHash });
 
 /** Takes an own design back to how it was published, but its name, as a draft; 412 when its sources changed since `baseHash`. */
 export const resetThemeDesignLook = (storeId: string, theme: string, baseHash: string) =>
-  writeThemeDesign(themeDesignUrl("design/reset", storeId, { baseHash, ...themeQuery(theme) }), "POST");
+  writeThemeDesign(themeDesignUrl("design/reset", storeId, { baseHash, theme }), "POST");
 
 /** 412 when the theme's drafts are not `expectedVersions` any more. */
 export async function publishTheme(storeId: string, catalogHash?: string, expectedVersions?: Record<string, string>): Promise<number> {

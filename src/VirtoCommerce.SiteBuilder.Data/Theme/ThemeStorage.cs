@@ -115,6 +115,10 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
     public static bool IsLockLost(CancellationToken lockToken, CancellationToken requestToken) =>
         lockToken.IsCancellationRequested && !requestToken.IsCancellationRequested;
 
+    /// <summary>A file as the designer edits it: its draft, else the live file; null for neither.</summary>
+    internal static async Task<string> ReadDraftOrLiveAsync(IThemeStorage storage, string file) =>
+        await storage.ReadAsync(storage.GetDraftPath(file)) ?? await storage.ReadAsync(file);
+
     public static bool IsTemplateKey(string key) => TemplateKeyPattern.IsMatch(key);
 
     public static bool IsBuiltInTemplate(string key) => BuiltInTemplates.Contains(key, StringComparer.Ordinal);

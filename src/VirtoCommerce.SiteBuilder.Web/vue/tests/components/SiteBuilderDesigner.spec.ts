@@ -1871,6 +1871,22 @@ describe("the theme's custom section types", () => {
       expect(look.pendingDesign()).toMatchObject({ baseHash: "h2", files: { "designs/sb-acme/index.scss": "b{}" } });
     });
 
+    it("deleted with unsaved edits asks before the designer closes, as they would come back with it", async () => {
+      const page = await openWithDesign();
+      const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };
+      look.setColor("light", "color_primary_500", "#ff0000");
+      platform.on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: true }], choice: {}, limit: 20 });
+      await page.designer.refreshThemeStatus();
+      await flushPromises();
+      expect(look.dirty.value).toBe(false);
+      expect(toolbarItem(page.wrapper, "save").disabled).toBe(true);
+      popup.confirm = false;
+      popup.showConfirmation.mockClear();
+
+      expect(await blade.onBeforeClose.mock.lastCall![0]()).toBe(true);
+      expect(popup.showConfirmation).toHaveBeenCalledTimes(1);
+    });
+
     it("whose look the server refuses leaves the page's own changes to be saved", async () => {
       const page = await openWithDesign();
       platform.on("PUT", "/api/site-builder/theme/sources", status(500)).on("POST", "/api/site-builder/designer/save", { eTag: '"v2"' });
@@ -1904,7 +1920,7 @@ describe("confirming a publication of the theme", () => {
       .on("GET", `${GROUP}/content`, { content: JSON.stringify(PAGE), eTag: '"v1"' })
       .on("GET", "/api/site-builder-pages/grouped/publish-status/g1", { published: true, hasChanges: true })
       .on("GET", "/api/site-builder/designer/theme-file", themeFileAnswer({}))
-      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts })
+      .on("GET", "/api/site-builder/theme/status", { publication: 3, drafts, draftVersions: Object.fromEntries(drafts.map((x) => [`default/${x}`, "v1"])) })
       .on("GET", "/api/site-builder/theme/designs", () => ({
         designs: [design("sb-aurora", "Aurora"), design("sb-walk", "Walk test"), design("sb-old", "Old one", true)],
         choice: { draft, live: "soft" },
@@ -1919,7 +1935,7 @@ describe("confirming a publication of the theme", () => {
     blade.param.value = "g1";
     const wrapper = shallowMount(SiteBuilderDesigner, {
       attachTo: document.body,
-      global: { plugins: [await routerAt("/")], stubs: { VcBlade: false } },
+      global: { plugins: [await routerAt("/")], stubs: { VcBlade: false, ThemeDesignViewing: false } },
     });
     await flushPromises();
     return wrapper;
@@ -1972,6 +1988,23 @@ describe("confirming a publication of the theme", () => {
     expect(asked[1]).toContain("The theme changed in the meantime, so nothing was published. Publish the store theme?");
     expect(asked[1]).toContain("Light colors");
     expect(platform.to(PUBLISH, "POST").map((x) => sent(x.body))).toEqual([1, 2]);
+  });
+
+  it("publishes nothing when the server does not say the drafts' versions, asked again for them", async () => {
+    const wrapper = await mountDesigner();
+    popup.confirm = true;
+    platform.on("GET", "/api/site-builder/theme/status", { publication: 3, drafts: ["config/palette.json"] });
+    const { designer } = wrapper.vm as unknown as { designer: Designer };
+    await designer.refreshThemeStatus();
+    popup.showConfirmation.mockClear();
+    const reads = platform.to("/api/site-builder/theme/status").length;
+
+    await toolbarItem(wrapper, "publish-theme").clickHandler!();
+
+    expect(platform.to("/api/site-builder/theme/status").length).toBeGreaterThan(reads);
+    expect(popup.showConfirmation).not.toHaveBeenCalled();
+    expect(platform.to("/api/site-builder/theme/publish", "POST")).toHaveLength(0);
+    expect(notification.error).toHaveBeenCalledTimes(1);
   });
 
   it("names the design the site will show once, then the designs changed and deleted, and the theme's other changes", async () => {

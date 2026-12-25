@@ -1,6 +1,6 @@
 import { flushPromises } from "@vue/test-utils";
 import { effectScope } from "vue";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { designSourcesHash } from "../../src/modules/designer/themeDesign";
 import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { fakePlatform, status } from "./support/fakePlatform";
@@ -84,7 +84,7 @@ describe("the open own design", () => {
 
     saved = true;
     expect(await design.create("soft", "Spring")).toBe(true);
-    expect(steps).toEqual(["leave after 0 writes", "leave after 0 writes"]);
+    expect(steps).toEqual(["leave after 0 writes", "leave after 0 writes", "leave after 1 writes"]);
     expect(design.opened.value).toBe("sb-spring");
   });
 
@@ -101,6 +101,21 @@ describe("the open own design", () => {
     expect([design.status.value, design.locked.value]).toEqual(["building", false]);
   });
 
+  it("is renamed over the version it is listed at, and read again when it changed meanwhile (412)", async () => {
+    const { design, platform } = await openAcme();
+    platform
+      .on("PATCH", DESIGN, status(412))
+      .on("GET", SOURCES, { theme: "sb-acme", files: { a: "2" }, sourcesHash: "h2", stale: false });
+
+    expect(await design.rename("sb-acme", "Acme two")).toBe(false);
+    await flushPromises();
+
+    expect(platform.to(DESIGN, "PATCH").map((x) => x.body)).toEqual([{ theme: "sb-acme", title: "Acme two", baseHash: "sb-acme-hash" }]);
+    expect(design.design.value?.sourcesHash).toBe("h2");
+    // the gallery shows that the design was not changed
+    expect(design.actionErrors.value).toEqual([]);
+  });
+
   it("is read again when its deletion is refused because it changed meanwhile (412)", async () => {
     const { design, platform } = await openAcme();
     platform
@@ -111,6 +126,23 @@ describe("the open own design", () => {
     await flushPromises();
 
     expect(design.design.value?.sourcesHash).toBe("h2");
+  });
+
+  it("stays open when the save of the one open before is answered late", async () => {
+    const { design, platform } = await openAcme();
+    let answer!: () => void;
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    platform.on("PUT", SOURCES, async () => {
+      await waiting;
+      return { theme: "sb-acme", files: { a: "2" }, sourcesHash: "second", stale: false };
+    });
+    const saving = design.saveSources({ theme: "sb-acme", files: { a: "2" }, baseHash: "sb-acme-hash" });
+    await design.open("sb-spring");
+
+    answer();
+
+    expect((await saving)?.sourcesHash).toBe("second");
+    expect(design.design.value?.theme).toBe("sb-spring");
   });
 
   it("is not shown as building once an edit goes back to an earlier saved look", async () => {
@@ -133,5 +165,84 @@ describe("the open own design", () => {
     built(first);
 
     expect(design.status.value).toBe("built");
+  });
+});
+
+describe("another design opened while the first one's answer is on its way", () => {
+  const LIST = "/api/site-builder/theme/designs";
+  const SOURCES = "/api/site-builder/theme/sources";
+
+  async function openAcme(stale: boolean) {
+    const onSaved = vi.fn();
+    const platform = fakePlatform()
+      .on("GET", LIST, { designs: [summary("sb-acme"), summary("sb-spring")], choice: { draft: "sb-acme" }, limit: 20 })
+      .on("GET", SOURCES, ({ query }: { query: Record<string, string> }) => ({ theme: query.theme, files: { a: "1" }, sourcesHash: `${query.theme}-hash`, stale }))
+      .install();
+    const design = effectScope().run(() =>
+      useThemeDesign({
+        builds: () => true,
+        // no build starts by itself, so "building" can only come from the save
+        connected: () => false,
+        send: () => {},
+        frontendVersion: () => "2.40.0",
+        designs: () => ["classic", "soft"],
+        catalogHash: () => "abc12345",
+        maySave: true,
+        onSaved,
+      }),
+    )!;
+    await design.load(STORE);
+    return { design, platform, onSaved };
+  }
+
+  function late<T>(answer: T) {
+    let give!: () => void;
+    const waiting = new Promise<void>((resolve) => (give = resolve));
+    return { answer: async () => (await waiting, answer), give };
+  }
+
+  const build = { type: "themeBuilt", theme: "sb-acme", sourcesHash: "sb-acme-hash", builtWith: "2.40.0", css: "a{}", violations: [], hints: [] } as never;
+
+  it("is not shown the refusal of the first one's CSS", async () => {
+    const { design, platform } = await openAcme(true);
+    const refusal = late(status(400));
+    platform.on("PUT", CSS, refusal.answer);
+    design.onBuilt(build);
+    expect(design.status.value).toBe("building");
+
+    await design.open("sb-spring");
+    expect(design.status.value).toBe("stale");
+    refusal.give();
+    await flushPromises();
+
+    expect([design.status.value, design.refused.value]).toEqual(["stale", undefined]);
+  });
+
+  it("still says that the theme's drafts changed once the first one's CSS is saved", async () => {
+    const { design, platform, onSaved } = await openAcme(true);
+    const saved = late({});
+    platform.on("PUT", CSS, saved.answer);
+    design.onBuilt(build);
+
+    await design.open("sb-spring");
+    saved.give();
+    await flushPromises();
+
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(design.design.value).toMatchObject({ theme: "sb-spring", stale: true });
+  });
+
+  it("keeps the list that was being read", async () => {
+    const { design, platform } = await openAcme(false);
+    const list = late({ designs: [summary("sb-acme"), summary("sb-spring"), summary("sb-new")], choice: { draft: "sb-new" }, limit: 20 });
+    platform.on("GET", LIST, list.answer);
+    const reading = design.load(STORE);
+
+    await design.open("sb-spring");
+    list.give();
+    await reading;
+
+    expect(design.list.value?.designs.map((x) => x.name)).toContain("sb-new");
+    expect([design.choice.value, design.opened.value, design.design.value?.theme]).toEqual(["sb-new", "sb-spring", "sb-spring"]);
   });
 });

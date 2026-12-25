@@ -1,6 +1,8 @@
 namespace VirtoCommerce.SiteBuilder.Core.Theme;
 
-/// <summary>The design the store is to show, saved as a draft that a publication puts live.</summary>
+/// <summary>
+/// The design the store is to show, saved as a draft that a publication puts live. It names no version it replaces: the last choice saved wins.
+/// </summary>
 public class ThemeDesignChoiceSaveRequest
 {
     /// <summary>A built-in design of the storefront's catalog, as "classic", or the name of the theme's own design.</summary>

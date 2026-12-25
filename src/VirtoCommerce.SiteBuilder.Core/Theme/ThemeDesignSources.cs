@@ -18,7 +18,11 @@ public class ThemeDesignSources
     /// </summary>
     public string Choice { get; set; }
 
-    /// <summary>The own design deleted since the last publication, which <see cref="IThemeDesignService.RestoreAsync(string, CancellationToken)"/> brings back with no name; null for none.</summary>
+    /// <summary>
+    /// An own design deleted since the last publication, which <see cref="IThemeDesignService.RestoreAsync"/> brings back: this one, else the one
+    /// chosen. A read that names a design looks at no other, so null does not say that the theme has none deleted:
+    /// <see cref="IThemeDesignService.ListAsync"/> lists them all.
+    /// </summary>
     public ThemeDesignDeleted Deleted { get; set; }
 
     /// <summary>The sources by their path in the design's folder.</summary>

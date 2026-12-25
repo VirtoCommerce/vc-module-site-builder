@@ -167,52 +167,13 @@
         <VcHint v-else-if="scheme === 'dark' && !hasColors('dark')">{{ $t("SITE_BUILDER.DESIGNER.THEME.NO_DARK") }}</VcHint>
         <VcHint v-else-if="scheme === 'dark' && !hasColors('light')">{{ $t("SITE_BUILDER.DESIGNER.THEME.DARK_NEEDS_LIGHT") }}</VcHint>
         <VcHint v-else>{{ $t("SITE_BUILDER.DESIGNER.THEME.PALETTE_HINT") }}</VcHint>
-        <div
+        <ThemePresets
           v-if="tokens.length && presets?.presets.length"
-          class="pd-theme__presets"
-          data-presets
-        >
-          <span class="pd-theme__subtitle">{{ $t("SITE_BUILDER.DESIGNER.THEME.PRESETS_TITLE") }}</span>
-          <VcHint>
-            {{
-              ownDesign
-                ? $t("SITE_BUILDER.DESIGNER.THEME.PRESETS_HINT_DESIGN", { name: ownDesign })
-                : $t("SITE_BUILDER.DESIGNER.THEME.PRESETS_HINT_STORE")
-            }}
-          </VcHint>
-          <ul
-            class="pd-theme__preset-list"
-            :aria-label="$t('SITE_BUILDER.DESIGNER.THEME.PRESETS_TITLE')"
-          >
-            <li
-              v-for="preset in presetList"
-              :key="preset.key"
-            >
-              <button
-                type="button"
-                class="pd-theme__preset"
-                :class="{ 'pd-theme__preset--on': preset.on }"
-                :aria-pressed="preset.on"
-                :title="preset.label"
-                :data-preset="preset.key"
-                @click="preset.apply()"
-              >
-                <span
-                  class="pd-theme__preset-colors"
-                  aria-hidden="true"
-                >
-                  <span
-                    v-for="color in presetSwatches(preset.colors)"
-                    :key="color.token"
-                    class="pd-theme__chip"
-                    :style="{ background: color.value }"
-                  />
-                </span>
-                <span class="pd-theme__preset-name">{{ preset.label }}</span>
-              </button>
-            </li>
-          </ul>
-        </div>
+          :look="look"
+          :presets="presets"
+          :scheme="scheme"
+          :own-design="ownDesign"
+        />
         <div
           v-if="tokens.length"
           class="pd-theme__generate"
@@ -357,8 +318,10 @@
             : $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_SHARED", { names: sharedBy })
         }}
       </VcHint>
+      <!-- made anew for another look: a value typed out of range is this one's, and would hold the other's Save -->
       <StylesPanel
         v-if="!look.loadError.value"
+        :key="`${locked}/${look.design.value?.theme}`"
         class="pd-theme__fields"
         :inert="locked || undefined"
         :look="look"
@@ -375,17 +338,17 @@ import { VcButton, VcColorInput, VcHint, VcIcon } from "@vc-shell/framework/ui";
 import * as api from "../api";
 import { PALETTE_CHECK_DEBOUNCE_MS, failureCount, failureRows, type PaletteCheck } from "../paletteContrast";
 import type { ThemeLookState } from "../useThemeLook";
-import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens, type StorefrontPreset, type StorefrontPresets } from "../previewMessages";
+import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens, type StorefrontPresets } from "../previewMessages";
 import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel } from "../themeLook";
+import { designLabel } from "../themeDesign";
 import { brandField, isOverridden } from "../whiteLabeling";
 import { assetTypes } from "../assetTypes";
 import type { StyleTokens } from "../themeStyles";
-import { designLabel } from "../themeDesign";
-import { humanize } from "../schema";
 import ImageField from "./ImageField.vue";
 import StylesPanel from "./StylesPanel.vue";
 import ThemeDesignChoice from "./ThemeDesignChoice.vue";
 import ThemeDesignStatus from "./ThemeDesignStatus.vue";
+import ThemePresets from "./ThemePresets.vue";
 import type { ThemeDesignState } from "../useThemeDesign";
 import type { DesignScenes } from "../useDesignScenes";
 
@@ -418,10 +381,7 @@ const ownDesign = computed(() => {
   const edited = props.look.design.value;
   return edited ? edited.title || designLabel(edited.theme) : undefined;
 });
-const sharedBy = computed(() => {
-  const names = props.design?.designs.value ?? [];
-  return names.length ? names.map((x) => designLabel(x)).join(", ") : undefined;
-});
+const sharedBy = computed(() => (props.design?.designs.value ?? []).map(designLabel).join(", "));
 // Only a published design has a look to go back to, and only one who may change the design takes it back.
 const resettable = computed(() => !!props.look.design.value?.isLive && !!props.design?.maySave);
 
@@ -429,23 +389,6 @@ const resettable = computed(() => !!props.look.design.value?.isLive && !!props.d
 const locked = computed(() => !!props.design?.locked.value);
 
 const scheme = ref<ColorScheme>("light");
-const PRESET_SWATCHES = ["color_primary_500", "color_secondary_500", "color_accent_500", "color_neutral_500"];
-// A preset's main colors in the scheme shown; one without a dark theme shows its light ones.
-const presetSwatches = (preset: Pick<StorefrontPreset, "light" | "dark">) => {
-  const colors = (scheme.value === "dark" && preset.dark) || preset.light;
-  return PRESET_SWATCHES.filter((token) => colors[token]).map((token) => ({ token, value: colors[token] }));
-};
-// The own design comes first, as the way back to the colors it had, which win over a preset that looks the same.
-const presetList = computed(() => {
-  const { look, presets } = props;
-  if (!presets) return [];
-  const own = look.ownColors.value;
-  const shown = look.ownColorsShown.value ? undefined : look.presetShown(presets);
-  const list = presets.presets.map((x) => ({ key: x.name, label: humanize(x.name), colors: x as Pick<StorefrontPreset, "light" | "dark">, on: x.name === shown, apply: () => look.applyPreset(x) }));
-  if (!own || !ownDesign.value) return list;
-  const colors = { light: own.light, dark: Object.keys(own.dark).length ? own.dark : undefined };
-  return [{ key: "own:", label: ownDesign.value, colors, on: look.ownColorsShown.value, apply: look.applyOwnColors }, ...list];
-});
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);
 const families = computed(() => (tokens.value.length ? paletteFamilies(tokens.value, props.look.look.value[scheme.value]) : []));
 const hasColors = (part: ColorScheme) => Object.keys(props.look.look.value[part]).length > 0;
@@ -691,7 +634,6 @@ async function generate() {
     color: var(--neutrals-900);
   }
 
-  &__presets,
   &__generate,
   &__contrast {
     display: flex;
@@ -705,52 +647,6 @@ async function generate() {
   &__generate-actions {
     display: flex;
     gap: 8px;
-  }
-
-  &__preset-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  &__preset {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    width: 100%;
-    padding: 6px 8px;
-    border: 1px solid var(--neutrals-200);
-    border-radius: 8px;
-    background: transparent;
-    color: var(--neutrals-900);
-    font-size: 13px;
-    text-align: start;
-    cursor: pointer;
-
-    &:hover {
-      border-color: var(--primary-200);
-    }
-
-    &--on {
-      border-color: var(--primary-500);
-      box-shadow: inset 0 0 0 1px var(--primary-500);
-    }
-  }
-
-  &__preset-name {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__preset-colors {
-    display: flex;
-    gap: 2px;
   }
 
   &__subtitle {

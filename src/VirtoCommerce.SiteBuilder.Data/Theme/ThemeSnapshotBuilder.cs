@@ -98,7 +98,7 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
         return result;
     }
 
-    /// <summary>The design the publication checked and gave an address; <c>null</c> for any other.</summary>
+    /// <summary>The design the publication checked, which has an address for its CSS; <c>null</c> for any other.</summary>
     protected virtual ThemeSnapshotDesign GetDesign(ThemeDesignSource design)
     {
         if (design?.CssUrl == null || design.Build == null)
@@ -106,18 +106,9 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
             return null;
         }
 
-        var preset = AbstractTypeFactory<ThemePalette>.TryCreateInstance();
-        preset.Light = ThemeDesignFiles.ReadPreset(design.Files, ThemeDesignFiles.GetLightPresetPath(design.Name));
-        preset.Dark = ThemeDesignFiles.ReadPreset(design.Files, ThemeDesignFiles.GetDarkPresetPath(design.Name));
-
         var result = AbstractTypeFactory<ThemeSnapshotDesign>.TryCreateInstance();
-        result.Name = design.Name;
+        ThemeDesignFiles.Describe(result, design.Name, design.Files, design.SourcesHash, design.Build);
         result.CssUrl = design.CssUrl;
-        result.SourcesHash = design.SourcesHash;
-        result.BuiltWith = design.Build.BuiltWith;
-        result.Fonts = ThemeDesignFiles.ReadFonts(design.Files, design.Name);
-        result.Preset = preset;
-        result.Styles = ThemeDesignFiles.ReadStyles(design.Files, design.Name);
 
         return result;
     }
