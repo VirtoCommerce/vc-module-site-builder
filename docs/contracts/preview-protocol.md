@@ -41,7 +41,8 @@ Designer to preview: `{ source: "builder", type, ...payload }`. Preview to desig
    templates, limit or icon, a plugin's section types declared or withdrawn, or a kit tag or a behavior registered late.
 4. On every `loaded` the designer uploads the catalog when the server does not have it or when it is not the store's
    [current catalog](theme-snapshot.md#section-schema-catalog), then sends `auth`, `inspector`, `colorScheme`, `draft`
-   and `render`, in that order: after a reload the frame has lost them all. The server names a catalog by the SHA-256
+   and `render`, in that order, then `themeSources` when the catalog has `theme` and the theme has a
+   [design](#theme-design): after a reload the frame has lost them all. The server names a catalog by the SHA-256
    of the JSON text uploaded, which the designer computes too and names in its saves and publications; the catalog's
    own `hash` only tells the designer that it changed. The designer uploads it without the sections marked `custom`,
    which the server reads from the theme, so a storefront uploads one text whatever its draft holds. The designer
@@ -120,6 +121,20 @@ interface Catalog {
    * [Custom sections](custom-sections.md#catalog)
    */
   kit?: Kit;
+  /**
+   * what the storefront builds a theme's design with; left out by a storefront that cannot build one, which then never
+   * gets `themeSources`. See [Theme design](#theme-design)
+   */
+  theme?: {
+    /** the storefront's package version, which a build's `builtWith` names */
+    frontendVersion: string;
+    /** the layers a design's CSS may use */
+    layers: string[];
+    blocks: string[];
+    tokens: string[];
+    /** a design in the folder format, by path, named `sb-example`, that a new design starts from */
+    example: Record<string, string>;
+  };
 }
 ```
 
@@ -168,9 +183,23 @@ interface Draft {
      * published snapshot has none, so a store never published shows custom section images in the designer
      */
     assetsBaseUrl?: string;
+    /**
+     * the built-in design the theme's drafts choose, the snapshot's `design` without CSS; null: the storefront's default.
+     * Either outranks the own design the preview built from `themeSources` and the published design
+     */
+    design?: { name: string; fonts: [] } | null;
+    /** the draft is the theme as of a version of the history; only such a draft has it */
+    isVersion?: boolean;
   };
 }
 ```
+
+`design` names a built-in design of the storefront, one of the catalog's `theme.designs`
+([Choosing a design](theme-snapshot.md#choosing-a-design)). The designer sends it while the drafts choose a built-in
+design, and `null` while they choose none and the theme has no own design, so a preview that showed another design
+switches back to the storefront's default, as the published snapshot without `design` shows it. It leaves `design`
+out while the own design is chosen (the preview shows what it built from `themeSources`), for a catalog without
+`designs`, and until it has read the theme's design.
 
 The designer reads the base from `GET /api/site-builder/designer/storefront`, whose answer it already reads for the
 storefront's address, and sends it in every draft once it is known.
@@ -181,7 +210,10 @@ carry, the storefront reads with the x-cms `menu` query. When `render.cultureNam
 the storefront holds, it requests the snapshot in that language.
 
 A version from the history is previewed the same way: the designer sends the theme as of that version as the draft and
-its page as the render.
+its page as the render. That draft has `isVersion: true`, and no other draft has the field, the one that ends the
+version's view included. The sources of a [design](#theme-design) have no history: while the last draft has
+`isVersion: true` the storefront shows the published design in place of the one it built from `themeSources` and of the
+draft's `design`. It keeps the CSS it built and shows it again with the next draft without the field.
 
 ### `render`
 
@@ -258,15 +290,20 @@ draft, as the storefront's `page` query does. For a draft, the designer first as
 Protection keys, and opens the page's draft in that store only, for one hour. A signed-in caller with `builder:read`
 in the store gets drafts without a link.
 
-The theme of that tab comes from the public snapshot. `POST /api/site-builder/preview-auth/theme-link`
-(`{ storeId, theme? }` → `{ link, expiresInSeconds }`) signs a link to the saved drafts of its look. It asks for
-`builder:read` and `builder:theme` in the store; `theme` is the design to show, and without it the link shows the one
-chosen in the store's draft. `GET /api/site-builder/theme/preview?storeId&link` answers `design`, `palette` and `styles`
-in the format of the snapshot's parts of the same names; an own design also carries `sourcesHash`, `builtWith` and, in
-`css`, its CSS, as no published file holds it.
-For a link that is missing, expired or of another store, and for an own design whose CSS is not built from its sources,
-the answer is 404. The link carries saved drafts only, and only the look: the header, the footer and the templates stay
-the published ones.
+The theme of that tab comes from the public snapshot, so the designer signs its look the same way:
+`POST /api/site-builder/preview-auth/theme-link` (`{ storeId, theme? }` → `{ link, expiresInSeconds }`), which asks for
+`builder:read` and `builder:theme` in the store; `theme` is the design open in the designer, and without it the link
+shows the one chosen in the store's draft. The designer adds the link to the address as `themePreview`, with its light
+or dark as `colorScheme=light|dark`, on `/designer-preview` and on the page a template opens. The storefront reads
+`GET /api/site-builder/theme/preview?storeId&link` once at its start and shows the design, colors and styles of the
+answer in place of the snapshot's; `colorScheme` applies only with such an answer, and is not kept. For a link that is
+missing, expired or of another store, and for an own design whose CSS is not built from its sources, the answer is 404
+and the tab shows the published design. The link carries saved drafts only, and only the look: the header, the footer
+and the templates stay the published ones. A storefront that does not know the two parameters ignores them.
+The answer has `design`, `palette` and `styles` in the format of the snapshot's parts of the same names; an own design
+also carries `sourcesHash`, `builtWith` and, in `css`, its CSS, as no published file holds it.
+When the platform signs no such link, the designer opens the tab without it if neither the design open nor the store's
+chosen or published one is an own design, and warns when the saved look is not the published one; else it opens none.
 
 ## Preview to designer
 
@@ -278,6 +315,7 @@ the published ones.
 | `edit` | `{ itemId: string, path: (string \| number)[], value: string, cultureName?: string }` | a text edited in place changed |
 | `resolved` | see below | after every `render`, and when the page's data changes the choice |
 | `authRenew` | `{ userId: string }` | its exchanged token is within 60 seconds of `expires_in`, or an exchange failed (it then renders as an anonymous visitor until the next `auth`) |
+| `themeBuilt` | see [Theme design](#theme-design) | after each `themeSources`, once the CSS is built or the build failed |
 
 The designer answers `authRenew` with an `auth` carrying a new code for that user, unless the editor has picked another
 since. A renewal asked for within a code's lifetime of the last code means the exchange failed: the designer answers it
@@ -325,6 +363,58 @@ editor sees why a change to them does not show:
 the brand fields and the palette on the Theme tab, `menus.header` on the `catalog_menu` setting of `site-header`,
 `menus.footer` on each of the footer's `footer-menu` blocks, which the footer links replace whole (heading, menu and
 links). White-labeling replaces no other menu: the header's icons menu is the theme's.
+
+## Theme design
+
+A theme's [design](theme-snapshot.md#design) is a folder of sources that only the storefront can compile, so the
+designer has its preview build the CSS and saves what it built. The messages use the envelopes above, and the
+protocol stays 2: a storefront that can build says so with `theme` in its catalog, and one without `theme` never gets
+`themeSources`.
+
+```ts
+// designer → preview: { source: "builder", type: "themeSources", theme, files }
+interface ThemeSources {
+  type: "themeSources";
+  /** the design's name, `sb-…` */
+  theme: string;
+  /** the design's folder: each file's content by its path, as `designs/sb-acme/index.scss` */
+  files: Record<string, string>;
+}
+
+// preview → designer: { source: "preview", type: "themeBuilt", data }
+interface ThemeBuilt {
+  type: "themeBuilt";
+  data: {
+    theme: string;
+    /** the compiled CSS; "" when the build failed */
+    css: string;
+    /** the hash of the files it was built from, as the server computes it (theme snapshot, Design folder) */
+    sourcesHash: string;
+    /** the storefront's package version, the catalog's `theme.frontendVersion` */
+    builtWith: string;
+    /** what the storefront's own checks found, the server's rules among them */
+    violations: { file: string; line: number; rule: string; message: string }[];
+    /** the style rules of the storefront's own designs (`style/…`) that the CSS breaks, in the same shape; never a
+     *  reason not to save it. A storefront before them sends none, read as []; a hint the designer cannot read is left out */
+    hints: { file: string; line: number; rule: string; message: string }[];
+    /** a Sass or Tailwind error; a violation then names its file and line when they are known */
+    error?: string;
+  };
+}
+```
+
+- The designer sends `themeSources` after the other messages of the handshake when the catalog has `theme` and the
+  theme has a design, again when the design's sources change, and when the editor asks for a rebuild. While a version
+  from the history is shown (`isVersion` of the [draft](#draft)) it sends none; it sends the sources again when the
+  version's view ends, since they may have changed meanwhile.
+- The storefront compiles the files and applies the CSS to itself at once, then answers `themeBuilt`.
+- The designer drops a `themeBuilt` of another design, or of sources older than the last it sent. It shows the error,
+  the violations and, apart from them, the `hints`; when there is no error and no violation, it saves the CSS as the
+  design's draft whatever the hints (`PUT api/site-builder/theme/css`), unless the CSS kept was built from the same
+  sources by the same version. The server checks the CSS again ([CSS rules](theme-snapshot.md#css-rules)) and refuses
+  one built from other sources than it holds; the designer shows its errors. Only an editor with `builder:update` and `builder:theme` saves a build.
+- The Theme tab shows whether the CSS is built, being built, stale, built by another storefront version than the
+  preview's (a publication then refuses it: rebuild needed), or failed, with a Rebuild button.
 
 ## Inline editing
 

@@ -35,7 +35,7 @@ publication.
 | `catalogs/{hash}.json`, `catalogs/current.json` | the storefront schema catalogs, by hash, and the latest one's hash |
 | `design/{name}/meta.json` | an own [design](#design) of the theme by its name: `{ title, base, created, deleted }`, the name the owner gave it, the built-in design it started from, when it was made (ISO 8601, UTC), and `deleted: true` once it is deleted |
 | `design/{name}/sources.json` | the design's sources, all in one file: `{ "files": { "{path}": "{content}" } }`, each by its path in the design's folder |
-| `design/{name}/build.json` | the CSS built from the sources, and what it was built from and with: `{ css, sourcesHash, cssHash, builtWith }` |
+| `design/{name}/build.json` | the CSS the designer's preview built from the sources, and what it was built from and with: `{ css, sourcesHash, cssHash, builtWith }` |
 | `design/published/{hash}.json` | a published design's CSS, `{ css }`, named by the SHA-256 of the CSS, never changed after it is written |
 | `design/choice.json` | the design the store shows, `{ "name": "soft" }`: a built-in design of the storefront, or one of the theme's own by its name; see [Choosing a design](#choosing-a-design) |
 
@@ -45,7 +45,7 @@ restore naming one of them is refused with 400. The rest of `design/` is written
 [design endpoints](#design) only, so a save, a discard or a restore naming a file of it is refused with 400 too.
 The design is kept in JSON files, as the rest of the theme is, so the platform's file extensions whitelist needs no
 extension of its own for it ([Install](../admin/setup.md#install)). A save of the sources writes one file and a save of
-the CSS one; a design file that does not read as JSON reads as missing, so it is saved or built again.
+the CSS one; a design file that does not read as JSON reads as missing, so the designer saves or builds it again.
 The status and a publication read no file the table does not list, so a save, a discard or a restore naming one is
 refused with 400 as well.
 The designer and the agents write drafts only:
@@ -620,8 +620,8 @@ A token the generator has no rule for is left out and keeps the preset's color.
 ## Design
 
 A theme may carry a design: a folder of sources in the storefront's own design format, which the storefront's preview
-compiles into one CSS file. The server never compiles. It keeps the sources, checks the CSS built
-from them, and a publication serves that CSS to the storefront. A theme without a design publishes as before.
+compiles into one CSS file. The server never compiles. It keeps the sources, checks the CSS the designer's preview
+built from them, and a publication serves that CSS to the storefront. A theme without a design publishes as before.
 
 ### Design folder
 
@@ -651,12 +651,25 @@ Paths are relative to the design's folder, as the storefront keeps its own desig
 
 The storefront's catalog says what its designs are built with in the optional `theme`:
 `{ frontendVersion, layers, blocks, tokens, designs, examples, example }`. `designs` names the storefront's built-in
-designs a store may show, in the order to offer them (`["classic", "soft"]`).
+designs a store may show, in the order the designer offers them (`["classic", "soft"]`).
 `examples` holds, by built-in design, a design in this format, by path, named `sb-example`, that a new design based on
 it starts from; `example` is the one of `soft`, which older modules read, and the one the module takes for `soft` when
 `examples` has none. The catalog upload refuses a `theme` that is not an object, a `frontendVersion` that is not text of
 at most 100 characters, `designs` that are not names (`^[a-z0-9]+(-[a-z0-9]+)*$`, not starting with `sb-`), and an
 `example` or `examples` that are not texts by path; the rest is not checked.
+
+### Building the CSS
+
+1. The sources are saved as drafts, all of them in one request (`PUT theme/sources`), and checked as above.
+2. The designer sends them to its preview when the preview's catalog has `theme`
+   ([`themeSources`](preview-protocol.md#theme-design)); the preview compiles them and answers `themeBuilt` with the
+   CSS, the sources hash and its version.
+3. The designer saves a build that has no error and no violations (`PUT theme/css`). The server computes the hash of
+   the sources it holds: a CSS built from other sources is refused with 409. It then checks the CSS (below) and keeps
+   it, without a leading byte order mark, with `{ sourcesHash, builtWith, cssHash }`.
+
+The CSS is stale when it is missing or was built from other sources. Only the designer's preview builds it, so sources
+saved elsewhere, as by an agent, are built the next time the designer opens the theme.
 
 ### CSS rules
 
@@ -699,8 +712,8 @@ one of two designs when nothing was chosen.
   one of the theme's designs or is deleted, is refused with 400.
 - `POST theme/design` creates an own design from `examples[base]` of the catalog: its name is `sb-` and the slug of
   the title the owner gave it, which `meta.json` keeps with the base; the example's `sb-example` is renamed in every
-  path and every file where it stands as a whole name. It is chosen at once, unless `keepChoice: true`, and
-  has no CSS until it is built and saved. With `copyOf` instead of `base`
+  path and every file where it stands as a whole name. It is chosen at once, unless `keepChoice: true` (the designer
+  opens it without choosing it), and has no CSS until the designer's preview builds it. With `copyOf` instead of `base`
   it copies that own design under a new name, renamed the same way; the title defaults to the copied one's with
   " (copy)", the choice stays, and the copy has no CSS until it is built. A kept choice that was the only design shown
   with none chosen is written, so the store goes on showing it; with no own design and none chosen, the storefront's
@@ -763,7 +776,7 @@ interface ThemeDesign {
 ```
 
 - A built-in design chosen is `{ name, fonts: [] }` without `cssUrl`, `sourcesHash`, `builtWith` and `preset`: the
-  storefront shows its own design of that name.
+  storefront shows its own design of that name. The designer's preview gets the same shape in its draft theme ([preview protocol](preview-protocol.md#draft)).
 - `cssUrl` is a path on the storefront's own origin, as `/graphql` and the platform's other endpoints are, never on
   the host of `assetsBaseUrl`, which may be a CDN's or a blob store's. The storefront loads it only when it is such a
   path (it starts with one `/`); otherwise it ignores `design`.

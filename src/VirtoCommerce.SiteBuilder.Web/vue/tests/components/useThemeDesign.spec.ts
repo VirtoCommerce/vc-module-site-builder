@@ -1,0 +1,189 @@
+import { flushPromises } from "@vue/test-utils";
+import { effectScope } from "vue";
+import { describe, expect, it, vi } from "vitest";
+import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
+import { fakePlatform, status } from "./support/fakePlatform";
+
+const STORE = "B2B-store";
+const CSS = "/api/site-builder/theme/css";
+
+const summary = (name: string) => ({ name, title: name, base: "soft", sourcesHash: `${name}-hash`, status: "new", deleted: false });
+
+describe("the CSS built from an own design", () => {
+  it("is saved as the open design's, not as the one's the store shows", async () => {
+    const platform = fakePlatform()
+      .on("GET", "/api/site-builder/theme/designs", { designs: [summary("sb-acme"), summary("sb-spring")], choice: { draft: "sb-acme" }, limit: 20 })
+      .on("GET", "/api/site-builder/theme/sources", ({ query }: { query: Record<string, string> }) => ({
+        theme: query.theme,
+        files: { [`designs/${query.theme}/index.scss`]: "" },
+        sourcesHash: `${query.theme}-hash`,
+        stale: true,
+      }))
+      .on("PUT", CSS, {})
+      .install();
+    const design = effectScope().run(() =>
+      useThemeDesign({
+        builds: () => true,
+        connected: () => true,
+        send: () => {},
+        frontendVersion: () => "2.40.0",
+        designs: () => ["classic", "soft"],
+        catalogHash: () => "abc12345",
+        maySave: true,
+      }),
+    )!;
+    await design.load(STORE);
+    await design.open("sb-spring");
+    expect(design.design.value?.theme).toBe("sb-spring");
+
+    design.onBuilt({ type: "themeBuilt", theme: "sb-spring", sourcesHash: "sb-spring-hash", builtWith: "2.40.0", css: "a{}", violations: [], hints: [] } as never);
+    await flushPromises();
+
+    expect(platform.to(CSS, "PUT").map((x) => (x.body as { theme?: string }).theme)).toEqual(["sb-spring"]);
+  });
+});
+
+describe("the open own design", () => {
+  const DESIGN = "/api/site-builder/theme/design";
+  const SOURCES = "/api/site-builder/theme/sources";
+
+  async function openAcme() {
+    const platform = fakePlatform()
+      .on("GET", "/api/site-builder/theme/designs", { designs: [summary("sb-acme"), summary("sb-spring")], choice: { draft: "sb-acme" }, limit: 20 })
+      .on("GET", SOURCES, ({ query }: { query: Record<string, string> }) => ({ theme: query.theme, files: { a: "1" }, sourcesHash: `${query.theme}-hash`, stale: false }))
+      .on("POST", DESIGN, { theme: "sb-spring", files: { a: "1" }, sourcesHash: "sb-spring-hash", stale: false })
+      .install();
+    const design = effectScope().run(() =>
+      useThemeDesign({
+        builds: () => true,
+        connected: () => true,
+        send: () => {},
+        frontendVersion: () => undefined,
+        designs: () => ["classic", "soft"],
+        catalogHash: () => "abc12345",
+        maySave: true,
+      }),
+    )!;
+    await design.load(STORE);
+    return { design, platform };
+  }
+
+  it("says that it could not be read, and is read when opened again, with the store's look locked", async () => {
+    const { design, platform } = await openAcme();
+    platform.on("GET", SOURCES, status(500));
+    await design.open("sb-spring");
+    expect([design.status.value, design.locked.value]).toEqual(["unread", true]);
+
+    platform.on("GET", SOURCES, { theme: "sb-spring", files: { a: "1" }, sourcesHash: "sb-spring-hash", stale: false });
+    await design.open("sb-spring");
+
+    expect(design.design.value?.theme).toBe("sb-spring");
+    expect([design.status.value, design.locked.value]).toEqual(["building", true]);
+  });
+
+  it("is renamed over the version it is listed at, and read again when it changed meanwhile (412)", async () => {
+    const { design, platform } = await openAcme();
+    platform
+      .on("PATCH", DESIGN, status(412))
+      .on("GET", SOURCES, { theme: "sb-acme", files: { a: "2" }, sourcesHash: "h2", stale: false });
+
+    expect(await design.rename("sb-acme", "Acme two")).toBe(false);
+    await flushPromises();
+
+    expect(platform.to(DESIGN, "PATCH").map((x) => x.body)).toEqual([{ theme: "sb-acme", title: "Acme two", baseHash: "sb-acme-hash" }]);
+    expect(design.design.value?.sourcesHash).toBe("h2");
+    // the gallery shows that the design was not changed
+    expect(design.actionErrors.value).toEqual([]);
+  });
+
+  it("is read again when its deletion is refused because it changed meanwhile (412)", async () => {
+    const { design, platform } = await openAcme();
+    platform
+      .on("DELETE", DESIGN, status(412))
+      .on("GET", SOURCES, { theme: "sb-acme", files: { a: "2" }, sourcesHash: "h2", stale: false });
+
+    expect(await design.remove("sb-acme")).toBe(false);
+    await flushPromises();
+
+    expect(design.design.value?.sourcesHash).toBe("h2");
+  });
+});
+
+describe("another design opened while the first one's answer is on its way", () => {
+  const LIST = "/api/site-builder/theme/designs";
+  const SOURCES = "/api/site-builder/theme/sources";
+
+  async function openAcme(stale: boolean) {
+    const onSaved = vi.fn();
+    const platform = fakePlatform()
+      .on("GET", LIST, { designs: [summary("sb-acme"), summary("sb-spring")], choice: { draft: "sb-acme" }, limit: 20 })
+      .on("GET", SOURCES, ({ query }: { query: Record<string, string> }) => ({ theme: query.theme, files: { a: "1" }, sourcesHash: `${query.theme}-hash`, stale }))
+      .install();
+    const design = effectScope().run(() =>
+      useThemeDesign({
+        builds: () => true,
+        // no build starts by itself, so "building" can only come from the save
+        connected: () => false,
+        send: () => {},
+        frontendVersion: () => "2.40.0",
+        designs: () => ["classic", "soft"],
+        catalogHash: () => "abc12345",
+        maySave: true,
+        onSaved,
+      }),
+    )!;
+    await design.load(STORE);
+    return { design, platform, onSaved };
+  }
+
+  function late<T>(answer: T) {
+    let give!: () => void;
+    const waiting = new Promise<void>((resolve) => (give = resolve));
+    return { answer: async () => (await waiting, answer), give };
+  }
+
+  const build = { type: "themeBuilt", theme: "sb-acme", sourcesHash: "sb-acme-hash", builtWith: "2.40.0", css: "a{}", violations: [], hints: [] } as never;
+
+  it("is not shown the refusal of the first one's CSS", async () => {
+    const { design, platform } = await openAcme(true);
+    const refusal = late(status(400));
+    platform.on("PUT", CSS, refusal.answer);
+    design.onBuilt(build);
+    expect(design.status.value).toBe("building");
+
+    await design.open("sb-spring");
+    expect(design.status.value).toBe("stale");
+    refusal.give();
+    await flushPromises();
+
+    expect([design.status.value, design.refused.value]).toEqual(["stale", undefined]);
+  });
+
+  it("still says that the theme's drafts changed once the first one's CSS is saved", async () => {
+    const { design, platform, onSaved } = await openAcme(true);
+    const saved = late({});
+    platform.on("PUT", CSS, saved.answer);
+    design.onBuilt(build);
+
+    await design.open("sb-spring");
+    saved.give();
+    await flushPromises();
+
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(design.design.value).toMatchObject({ theme: "sb-spring", stale: true });
+  });
+
+  it("keeps the list that was being read", async () => {
+    const { design, platform } = await openAcme(false);
+    const list = late({ designs: [summary("sb-acme"), summary("sb-spring"), summary("sb-new")], choice: { draft: "sb-new" }, limit: 20 });
+    platform.on("GET", LIST, list.answer);
+    const reading = design.load(STORE);
+
+    await design.open("sb-spring");
+    list.give();
+    await reading;
+
+    expect(design.list.value?.designs.map((x) => x.name)).toContain("sb-new");
+    expect([design.choice.value, design.opened.value, design.design.value?.theme]).toEqual(["sb-new", "sb-spring", "sb-spring"]);
+  });
+});

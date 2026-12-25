@@ -86,6 +86,9 @@
           :palette-tokens="designer.handshake.value?.paletteTokens"
           :style-tokens="designer.handshake.value?.styleTokens"
           :overridden="whiteLabeled"
+          :design="previewing ? undefined : themeDesign"
+          :preview-connected="bridge.connected.value"
+          @open-design="openDesign"
         />
         <SharedPanel
           v-if="mode === 'shared'"
@@ -348,6 +351,10 @@
               {{ action.label }}
             </VcButton>
           </div>
+          <ThemeDesignViewing
+            :design="themeDesign"
+            :version-shown="!!previewing"
+          />
         </div>
         <div class="pd__stage">
           <div
@@ -667,6 +674,8 @@ import {
   draftMessage,
   ensureCatalog,
   handshakeMessages,
+  buildsThemes,
+  catalogFrontendVersion,
   parseStoredCatalog,
   renderMessage,
   rulesPick,
@@ -686,6 +695,7 @@ import {
   storeTheme,
   filePreviewUrl,
   signPreviewUrl,
+  signThemePreviewUrl,
   gitFlowOf,
   fileHistory,
   historyStatus,
@@ -749,7 +759,7 @@ import {
   type HistoryVersion,
   type ThemePart,
 } from "../designer/history";
-import { publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
+import { hasThemeDraft, publishActions, themeErrors, themePublishButton } from "../designer/themePublication";
 import { CatalogPendingError } from "../designer/designerSave";
 import type { Field, Item, PageDocument, Schemas, SectionGroup, Selection } from "../designer/types";
 import { deletedTemplateKeys, draftTemplates, draftedTemplateKeys, savedTemplatesReader, withoutDeleted } from "../designer/templateDrafts";
@@ -761,11 +771,15 @@ import EntityPicker from "../designer/components/EntityPicker.vue";
 import RulesPanel from "../designer/components/RulesPanel.vue";
 import SectionTree from "../designer/components/SectionTree.vue";
 import SettingsPanel from "../designer/components/SettingsPanel.vue";
+import ThemeDesignViewing from "../designer/components/ThemeDesignViewing.vue";
 import ThemePanel from "../designer/components/ThemePanel.vue";
 import SharedPanel from "../designer/components/SharedPanel.vue";
 import { useSharedComponentDesigner } from "../site-builder/composables/usePageDesigner";
 import { useGitHubMissingBanner } from "../site-builder/composables/useGitHubMissingBanner";
 import { useThemeLook } from "../designer/useThemeLook";
+import { useThemePublication } from "../designer/useThemePublication";
+import { useThemeDesign } from "../designer/useThemeDesign";
+import { catalogDesigns, isOwnDesign } from "../designer/themeDesign";
 import { useKeptEdits, type EditsSource } from "../designer/useKeptEdits";
 import { usePreviewUser } from "../designer/usePreviewUser";
 import { BRAND_FIELDS, BRAND_LABELS, LOOK_FILES, brandFile, tokenLabel, type BrandField } from "../designer/themeLook";
@@ -966,8 +980,20 @@ function draft(groups = designer.groupsPreview.value): DraftMessage {
     look: look.draft.value,
     customSections: savedCustomSections.value,
     assetsBaseUrl: storefront.value?.assetsBaseUrl,
+    design: draftDesign(),
     capabilities: designer.handshake.value?.capabilities ?? [],
   });
+}
+
+/**
+ * The built-in design open, which the preview shows in place of the published one; none for an own design, whose sources it builds. With
+ * neither, null: the storefront's default, so a preview that showed another switches back.
+ */
+function draftDesign(): string | null | undefined {
+  if (!themeDesign.list.value || !themeDesign.designs.value.length) return undefined;
+  const opened = themeDesign.opened.value;
+  if (!opened) return null;
+  return isOwnDesign(opened) ? undefined : opened;
 }
 
 // Every template as read: the preview takes them while one has a draft.
@@ -989,6 +1015,26 @@ const previewAs = usePreviewUser({
   send: (message) => bridge.send(message),
   onFailed: (failedUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: failedUser?.name ?? "" })),
 });
+
+// The sources have no history: while a version is shown the preview gets none. `previewing` is set and cleared with `versionView`, and is reactive.
+const themeDesign = useThemeDesign({
+  builds: () => (bridge.loaded.value ? !previewing.value && buildsThemes(bridge.loaded.value.catalog) : undefined),
+  connected: () => bridge.connected.value,
+  send: (message) => bridge.send(message),
+  frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
+  maySave: mayEditTheme && hasAccess(PERMISSIONS.update),
+  onSaved: () => void designer.refreshThemeStatus(),
+  designs: () => catalogDesigns(bridge.loaded.value?.catalog),
+  catalogHash: () => designer.handshake.value?.hash,
+});
+// The sources may change elsewhere, as by an agent: the theme's drafts tell.
+watch(
+  () => designer.themeStatus.value,
+  () => {
+    if (mayEditTheme && designer.storeId.value) void themeDesign.load(designer.storeId.value);
+  },
+);
+const { open: openDesign } = themeDesign;
 
 const bridge = usePreviewBridge({
   frame,
@@ -1012,14 +1058,16 @@ const bridge = usePreviewBridge({
     if (bridge.loaded.value === loaded && designer.handshake.value) designer.handshake.value = { ...designer.handshake.value, hash };
   },
   // A reloaded frame has lost everything; one whose catalog changed is still where the user scrolled it.
-  handshake: (newDocument) =>
-    handshakeMessages({
+  handshake: (newDocument) => [
+    ...handshakeMessages({
       auth: previewAs.message(),
       inspector: !versionView && inspector.value,
       colorScheme: colorScheme.value,
       draft: versionView?.draft ?? draft(),
       render: versionView?.render ?? render({ scroll: newDocument }),
     }),
+    ...themeDesign.handshake(),
+  ],
   onSelect: (event) => {
     if (designer.isLocked(event.sectionId)) return refuseLocked();
     const next = selectionFrom(designer.doc.value, event);
@@ -1030,6 +1078,9 @@ const bridge = usePreviewBridge({
   onHover: (id) => (designer.hovered.value = id),
   onResolved: (value) => (reported.value = value),
   onAuthRenew: (userId) => previewAs.renew(userId),
+  onThemeBuilt: (built) => {
+    if (!versionView) themeDesign.onBuilt(built);
+  },
   onEdit: ({ itemId, path, value, cultureName: language }) => {
     // A version shown is look-only: what is typed there is not the page's.
     if (versionView) return;
@@ -1458,14 +1509,10 @@ function notifyForbidden(changed: HistoryFile[]) {
   else notification.error(t("SITE_BUILDER.DESIGNER.SAVE_FORBIDDEN", { parts: refused.map((part) => t(partLabel(part, template))).join(", ") }));
 }
 
+const { publishTheme: publishConfirmed } = useThemePublication({ designer, design: themeDesign, versionShown: () => !!previewing.value, notifyFailure });
+
 async function publishTheme() {
-  try {
-    const publication = await designer.publishTheme();
-    if (publication !== undefined) notification.success(t("SITE_BUILDER.DESIGNER.THEME_PUBLISHED", { publication }));
-  } catch (e) {
-    notifyFailure(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_FAILED"), e);
-  }
-  await reloadHistory();
+  if (await publishConfirmed()) await reloadHistory();
 }
 
 const pageNames = (usages: SiteBuilderPermalinkUsage[]) =>
@@ -1527,7 +1574,7 @@ function openPreview() {
   const file = designer.file.value;
   if (designer.templateKey.value) {
     const templateUrl = previewUrlOf.value ? storefrontPage(storefront.value?.url, previewUrlOf.value) : undefined;
-    if (templateUrl) window.open(templateUrl, "_blank", "noopener");
+    if (templateUrl && designer.storeId.value) openStorefrontPreview(designer.storeId.value, templateUrl.toString());
   } else if (file) {
     const href = filePreviewUrl(file, designer.gitFlow.value, storefront.value, !!designer.status.value.hasChanges);
     // the git preview is the platform's page, which makes the storefront's link itself
@@ -1540,12 +1587,39 @@ function openPreview() {
   }
 }
 
+/** An own design is open or is the store's, or that is not known, so a tab without the look's link could show another design. */
+function ownDesignInvolved() {
+  const list = themeDesign.list.value;
+  return !list || themeDesign.status.value === "unread" || [themeDesign.opened.value, list.choice.draft, list.choice.live].some(isOwnDesign);
+}
+
+/** The published look is not the saved one: another built-in design is open, or the theme's colors or styles have drafts. */
+function savedLookUnpublished() {
+  const status = designer.themeStatus.value;
+  const theme = themeName.value;
+  if (!status || !theme || themeDesign.opened.value !== themeDesign.list.value?.choice.live) return true;
+  return (["palette", "darkPalette", "styles"] as const).some((part) => hasThemeDraft(status, theme, THEME_FILES[part](theme)));
+}
+
+async function signStorefrontPreview(storeId: string, href: string) {
+  const signed = await signPreviewUrl(storeId, href);
+  if (!mayEditTheme) return signed;
+  try {
+    return await signThemePreviewUrl(storeId, signed, themeDesign.opened.value, colorScheme.value);
+  } catch (e) {
+    if (ownDesignInvolved()) throw e;
+    if (savedLookUnpublished()) notification.warning(t("SITE_BUILDER.DESIGNER.OPEN_PREVIEW_PUBLISHED_LOOK"));
+    return signed;
+  }
+}
+
 // A browser opens a tab only right on the click, so the tab is opened first and sent to the preview link once the server made it.
 function openStorefrontPreview(storeId: string, href: string) {
   const tab = window.open("about:blank", "_blank");
   if (!tab) return;
   tab.opener = null;
-  signPreviewUrl(storeId, href).then(
+  if (mayEditTheme && themeDesign.design.value?.stale) notification.warning(t("SITE_BUILDER.DESIGNER.OPEN_PREVIEW_NOT_BUILT"));
+  signStorefrontPreview(storeId, href).then(
     (signed) => tab.location.replace(signed),
     () => {
       tab.close();
@@ -1646,6 +1720,14 @@ const historyOffered = computed(() =>
   }),
 );
 const previewing = ref<HistoryVersion>();
+// The preview dropped the built design for the version. `post`: the sources go after the draft and the render that end the view.
+watch(
+  previewing,
+  (version) => {
+    if (!version) themeDesign.rebuild();
+  },
+  { flush: "post" },
+);
 const versionHistory = ref<{ reload: () => Promise<void> }>();
 
 const shownItems = computed(() =>
@@ -1751,8 +1833,9 @@ async function previewVersion(version: HistoryVersion | null) {
     const groups = designer.groupsPreview.value;
     const shared = new Map([...designer.components].map(([id, x]) => [id, x && { content: x.content, label: x.name }]));
     // The version goes first: it ends any text being edited in the preview, and only then the inspector goes off.
+    const { theme } = draft(groups && { header: header ?? groups.header, footer: footer ?? groups.footer });
     versionView = {
-      draft: draft(groups && { header: header ?? groups.header, footer: footer ?? groups.footer }),
+      draft: { type: "draft", theme: { ...theme, isVersion: true } },
       render: render({ preview: saved ? resolveRefs(pageOnly(saved), shared) : undefined, selection: null }),
     };
     bridge.send(versionView.draft);
@@ -2121,6 +2204,7 @@ onMounted(async () => {
   if (!unmounted) releaseStore = useUrlParams().holdStoreId(storeId);
   void previewAs.load(storeId);
   void loadStoredCatalog(storeId);
+  if (mayEditTheme) void themeDesign.load(storeId);
   await Promise.all([
     open,
     storeTheme(storeId).then((name) => {

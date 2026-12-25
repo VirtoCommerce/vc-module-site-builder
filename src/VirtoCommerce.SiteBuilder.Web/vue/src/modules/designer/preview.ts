@@ -6,8 +6,10 @@ import {
   type Capability,
   type DesignerMessage,
   type Loaded,
+  type PreviewEvent,
   type Resolved,
   type TextEdit,
+  type ThemeBuilt,
 } from "./previewMessages";
 import { clone } from "./json";
 
@@ -22,6 +24,7 @@ export interface PreviewChannelOptions {
   onEdit?: (edit: TextEdit) => void;
   onResolved?: (resolved: Resolved) => void;
   onAuthRenew?: (userId: string) => void;
+  onThemeBuilt?: (built: ThemeBuilt) => void;
 }
 
 /**
@@ -80,13 +83,26 @@ export function createPreviewChannel(options: PreviewChannelOptions) {
     if (!event) return;
     if (event.type === "loaded") return handshake(event.loaded);
     if (!loaded.value) return;
-    if (event.type === "select") options.onSelect?.({ sectionId: event.sectionId, ...(event.blockId ? { blockId: event.blockId } : {}) });
-    else if (event.type === "hover") options.onHover?.(event.sectionId);
-    else if (event.type === "edit") {
-      const { type: _type, ...edit } = event;
-      if (can("inline-edit")) options.onEdit?.(edit);
-    } else if (event.type === "authRenew") options.onAuthRenew?.(event.userId);
-    else options.onResolved?.(event.resolved);
+    deliver(event);
+  }
+
+  function deliver(event: Exclude<PreviewEvent, { type: "loaded" }>) {
+    switch (event.type) {
+      case "select":
+        return options.onSelect?.({ sectionId: event.sectionId, ...(event.blockId ? { blockId: event.blockId } : {}) });
+      case "hover":
+        return options.onHover?.(event.sectionId);
+      case "edit": {
+        const { type: _type, ...edit } = event;
+        return can("inline-edit") ? options.onEdit?.(edit) : undefined;
+      }
+      case "authRenew":
+        return options.onAuthRenew?.(event.userId);
+      case "themeBuilt":
+        return options.onThemeBuilt?.(event.built);
+      case "resolved":
+        return options.onResolved?.(event.resolved);
+    }
   }
 
   return { connected, unsupported, loaded, can, send, frameLoaded, receive };

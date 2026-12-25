@@ -1,32 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { defineComponent, effectScope, h, type PropType } from "vue";
+import { effectScope } from "vue";
 import SettingsPanel from "../../src/modules/designer/components/SettingsPanel.vue";
 import { useDesigner, type Designer } from "../../src/modules/designer/useDesigner";
 import type { FilePage } from "../../src/modules/designer/api";
 import type { Item, Schemas } from "../../src/modules/designer/types";
+import { VcDropdown } from "./support/dropdown";
 import { fakePlatform, status } from "./support/fakePlatform";
 import { notification } from "./support/vcShell";
-
-// As VcDropdown does: a pick runs the item, and closes the menu only when asked to with closeOnSelect.
-const VcDropdown = defineComponent({
-  name: "VcDropdown",
-  props: { modelValue: Boolean, items: { type: Array as PropType<{ title?: string }[]>, default: () => [] }, closeOnSelect: Boolean },
-  emits: ["update:modelValue", "item-click"],
-  setup(props, { emit, slots }) {
-    const pick = (item: unknown) => {
-      emit("item-click", item);
-      if (props.closeOnSelect) emit("update:modelValue", false);
-    };
-    return () =>
-      h("div", [
-        slots.trigger?.({ isActive: props.modelValue, toggle: () => emit("update:modelValue", !props.modelValue), panelId: "menu-1" }),
-        props.modelValue
-          ? h("ul", { id: "menu-1", role: "menu" }, props.items.map((item) => h("li", { role: "menuitem", onClick: () => pick(item) }, slots.item?.({ item }) ?? item.title)))
-          : null,
-      ]);
-  },
-});
 
 const SCHEMAS: Schemas = {
   sections: { promo: { name: "Promo", displayField: "title", settings: [{ id: "title", type: "string", translatable: true }] } },
