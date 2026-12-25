@@ -30,6 +30,10 @@ public static class ThemeDesignCatalog
         (ExamplesKey, x => IsNull(x) || IsFolderOfEachDesign(x), "a folder, the content of each file by its path, by the name of each design"),
     ];
 
+    /// <summary>The version of the storefront the catalog is of, which builds a design's CSS; <c>null</c> when the catalog does not say it.</summary>
+    public static string GetFrontendVersion(JObject catalog) =>
+        catalog?[ThemeKey] is JObject theme ? ThemeJson.GetString(theme, FrontendVersionKey) : null;
+
     /// <summary>The built-in designs the catalog's storefront offers, in their order; empty when it names none.</summary>
     public static IList<string> GetDesigns(JObject catalog)
     {
