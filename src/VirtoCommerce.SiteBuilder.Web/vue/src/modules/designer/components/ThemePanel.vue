@@ -1,5 +1,37 @@
 <template>
   <div class="pd-theme">
+    <details
+      v-if="design && (design.status.value || design.designs.value.length)"
+      class="pd-theme__group"
+      open
+    >
+      <summary>
+        <VcIcon
+          icon="lucide-paintbrush"
+          size="s"
+          class="pd-theme__icon"
+        />
+        <span>{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.TITLE") }}</span>
+        <VcIcon
+          icon="lucide-chevron-down"
+          size="s"
+          class="pd-theme__chevron"
+        />
+      </summary>
+      <div class="pd-theme__fields">
+        <ThemeDesignChoice
+          v-if="design.designs.value.length"
+          :design="design"
+          @open="emit('openDesign', $event)"
+        />
+        <ThemeDesignStatus
+          v-if="design.status.value"
+          :design="design"
+          :connected="!!previewConnected"
+        />
+      </div>
+    </details>
+
   <details
       class="pd-theme__group"
       open
@@ -63,9 +95,18 @@
           class="pd-theme__chevron"
         />
       </summary>
+      <VcHint
+        v-if="locked && sharedBy"
+        class="pd-theme__styles-scope"
+        data-look-scope
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_SHARED", { names: sharedBy }) }}
+      </VcHint>
       <div
         v-if="!look.loadError.value"
         class="pd-theme__fields"
+        :inert="locked || undefined"
+        data-look-colors
       >
         <div
           role="tablist"
@@ -231,9 +272,19 @@
           class="pd-theme__chevron"
         />
       </summary>
+      <VcHint
+        v-if="locked && sharedBy"
+        class="pd-theme__styles-scope"
+        data-look-scope
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.SCOPE_SHARED", { names: sharedBy }) }}
+      </VcHint>
+      <!-- made anew, as a value typed out of range would hold the store's Save while its field is out of reach -->
       <StylesPanel
         v-if="!look.loadError.value"
+        :key="String(locked)"
         class="pd-theme__fields"
+        :inert="locked || undefined"
         :look="look"
         :style-tokens="styleTokens"
       />
@@ -250,11 +301,15 @@ import { PALETTE_CHECK_DEBOUNCE_MS, failureCount, failureRows, type PaletteCheck
 import type { ThemeLookState } from "../useThemeLook";
 import { COLOR_SCHEMES, type ColorScheme, type PaletteTokens } from "../previewMessages";
 import { BRAND_FIELDS, BRAND_LABELS, paletteFamilies, tokenLabel } from "../themeLook";
+import { designLabel } from "../themeDesign";
 import { brandField, isOverridden } from "../whiteLabeling";
 import { assetTypes } from "../assetTypes";
 import type { StyleTokens } from "../themeStyles";
 import ImageField from "./ImageField.vue";
 import StylesPanel from "./StylesPanel.vue";
+import ThemeDesignChoice from "./ThemeDesignChoice.vue";
+import ThemeDesignStatus from "./ThemeDesignStatus.vue";
+import type { ThemeDesignState } from "../useThemeDesign";
 
 const props = defineProps<{
   look: ThemeLookState;
@@ -262,9 +317,21 @@ const props = defineProps<{
   paletteTokens?: PaletteTokens;
   styleTokens?: StyleTokens;
   overridden?: string[];
+  /** The theme's design, whose CSS the preview builds; its block shows while the theme has one. */
+  design?: ThemeDesignState;
+  previewConnected?: boolean;
 }>();
 
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
+
+const emit = defineEmits<{
+  /** Open a design for the preview to show. */
+  openDesign: [name: string];
+}>();
+
+// The colors and styles here are the store's look, not an own design's.
+const locked = computed(() => !!props.design?.locked.value);
+const sharedBy = computed(() => (props.design?.designs.value ?? []).map(designLabel).join(", "));
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);
@@ -350,6 +417,10 @@ async function generate() {
   gap: 8px;
   padding: 8px;
 
+  &__styles-scope {
+    padding: 0 8px;
+  }
+
   &__empty {
     margin: 0;
     padding: 8px;
@@ -387,6 +458,10 @@ async function generate() {
   &__icon,
   &__chevron {
     color: var(--neutrals-500);
+  }
+
+  &__fields[inert] {
+    opacity: 0.5;
   }
 
   &__fields {

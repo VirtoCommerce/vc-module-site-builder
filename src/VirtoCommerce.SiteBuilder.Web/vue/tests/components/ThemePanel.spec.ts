@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { effectScope, ref } from "vue";
+import { effectScope, markRaw, ref } from "vue";
 import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
 import { PaletteTokensKey, PickAssetKey } from "../../src/modules/designer/types";
 import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/modules/designer/paletteContrast";
 import type { StyleTokens } from "../../src/modules/designer/themeStyles";
+import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
-import { fakePlatform, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
+import { fakePlatform, status, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
 import { VcSelect } from "./support/vcShellUi";
 
 const STORE = "B2B-store";
@@ -60,6 +61,57 @@ async function settle() {
 
 const checks = () => platform.to("/api/site-builder/theme/palette/check", "POST");
 const failingTexts = (wrapper: VueWrapper) => wrapper.findAll(".pd-theme__pair-text > span:first-child").map((x) => x.text());
+
+describe("ThemePanel: an own design open", () => {
+  // the open one's sources could not be read, which locks as well
+  async function openOwnDesign(wrapper: VueWrapper) {
+    platform
+      .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
+      .on("GET", "/api/site-builder/theme/sources", status(500));
+    const design = scope.run(() =>
+      useThemeDesign({
+        builds: () => true,
+        connected: () => false,
+        send: () => {},
+        frontendVersion: () => undefined,
+        designs: () => ["classic", "soft"],
+        catalogHash: () => undefined,
+        maySave: true,
+      }),
+    )!;
+    await design.load(STORE);
+    // setProps would unwrap the refs in it, which the page passes as they are
+    await wrapper.setProps({ design: markRaw(design) });
+    return design;
+  }
+
+  it("lets nothing be edited, as the edits would go to the store's look, and says whose the colors and styles are", async () => {
+    const { wrapper } = await mountPanel();
+    const fields = () => wrapper.find("[data-look-colors]").attributes("inert");
+    const scopes = () => wrapper.findAll("[data-look-scope]").map((x) => x.text());
+    expect(fields()).toBeUndefined();
+    expect(scopes()).toEqual([]);
+
+    const design = await openOwnDesign(wrapper);
+    expect(fields()).toBeDefined();
+    expect(scopes()).toEqual(Array(2).fill("Shared by the built-in designs: Classic, Soft."));
+
+    await design.open("soft");
+    expect(fields()).toBeUndefined();
+    expect(scopes()).toEqual([]);
+  });
+
+  it("drops a style typed out of range, which would hold the store's Save while its field is out of reach", async () => {
+    const { wrapper, look } = await mountPanel();
+    await wrapper.setProps({ styleTokens: { vc_radius: { type: "length", level: "basic" } } satisfies StyleTokens });
+    const field = wrapper.find('[data-style-token="vc_radius"] input');
+    await field.setValue("200");
+    expect(look.styles.outOfRange.value).toBeDefined();
+
+    await openOwnDesign(wrapper);
+    expect(look.styles.outOfRange.value).toBeUndefined();
+  });
+});
 
 describe("ThemePanel: palette contrast", () => {
   it("checks the palettes once they are loaded", async () => {

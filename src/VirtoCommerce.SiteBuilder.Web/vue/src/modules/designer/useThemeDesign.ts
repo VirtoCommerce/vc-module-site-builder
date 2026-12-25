@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowReadonly, shallowRef } from "vue";
 import {
   ApiError,
   copyThemeDesign,
@@ -53,7 +53,6 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   /** The open own design's sources; unset while a built-in design or the default is open. */
   const design = shallowRef<ThemeDesign>();
   const building = ref(false);
-  const saving = ref(false);
   const violations = ref<ThemeViolation[]>([]);
   const hints = ref<ThemeViolation[]>([]);
   const error = ref<string>();
@@ -65,10 +64,12 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   /** The latest read of the sources failed: what is known of the design may be out of date. */
   const readFailed = ref(false);
   let storeId: string | undefined;
-  let reads = 0;
+  // The list and the sources are counted apart: opening a design must not drop the list on its way.
+  let listReads = 0;
+  let sourceReads = 0;
   // Only the latest save's answer is shown; the build it saves is not saved twice while it runs.
   let saves = 0;
-  let savingBuild: ThemeBuilt | undefined;
+  const savingBuild = shallowRef<ThemeBuilt>();
 
   function reset() {
     building.value = false;
@@ -108,33 +109,34 @@ export function useThemeDesign(options: ThemeDesignOptions) {
    * a later read took over. The first read opens the design the store shows, and a read that finds the open one gone opens it as well.
    */
   async function load(id: string): Promise<ThemeDesign | undefined> {
-    const read = ++reads;
+    const read = ++listReads;
     if (id !== storeId) {
       storeId = id;
       list.value = undefined;
       opened.value = undefined;
       close();
-      savingBuild = undefined;
+      savingBuild.value = undefined;
       actionErrors.value = undefined;
     }
     const next = await listThemeDesigns(id).catch(() => undefined);
-    if (read !== reads) return undefined;
+    if (read !== listReads) return undefined;
     readFailed.value = !next;
     if (!next) return undefined;
     // the storefront's default has no card: a design the store comes to show opens in its place
     if (!list.value || !opened.value || !openable(opened.value, next)) opened.value = next.choice.draft;
     list.value = next;
-    return readOpened(id, read);
+    return readOpened(id);
   }
 
-  async function readOpened(id: string, read: number): Promise<ThemeDesign | undefined> {
+  async function readOpened(id: string): Promise<ThemeDesign | undefined> {
+    const read = ++sourceReads;
     const name = opened.value;
     if (!name || !isOwnDesign(name)) {
       close();
       return undefined;
     }
     const next = await loadThemeDesign(id, name).catch(() => undefined);
-    if (read !== reads || opened.value !== name) return undefined;
+    if (id !== storeId || read !== sourceReads || opened.value !== name) return undefined;
     readFailed.value = !next;
     if (!next) return undefined;
     show(next);
@@ -154,7 +156,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     if (!id || (name === opened.value && !readFailed.value) || !openable(name)) return;
     opened.value = name;
     close();
-    await readOpened(id, ++reads);
+    await readOpened(id);
   }
 
   function show(next: ThemeDesign) {
@@ -198,7 +200,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   /** Chooses the design the store shows: a built-in one, as "soft", or an own one by its name. */
   const choose = (name: string) => act((id) => saveThemeDesignChoice(id, name, options.catalogHash()));
   /** Creates an own design from the storefront's example of a built-in one and opens it; the store keeps the design it shows. */
-  const create = (base: string, title: string) => act((id) => createThemeDesign(id, base, title, options.catalogHash(), true), true);
+  const create = (base: string, title: string) => act((id) => createThemeDesign(id, base, title, options.catalogHash()), true);
   /** Copies an own design and opens the copy; without a title the server calls it after the design it copies. */
   const copy = (name: string, title?: string) => act((id) => copyThemeDesign(id, name, title), true);
   const rename = (name: string, title: string) => act((id) => renameThemeDesign(id, name, title, summary(name)?.sourcesHash));
@@ -208,7 +210,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   /** The design the store shows by the drafts; unset: the storefront's default. */
   const choice = computed(() => list.value?.choice.draft);
   /** How the designer names a design: an own one by the name the owner gave it. */
-  const label = (name: string) => (isOwnDesign(name) ? (summary(name)?.title ?? name) : designLabel(name));
+  const label = (name: string) => summary(name)?.title ?? designLabel(name);
 
   const designs = computed(() => options.designs());
   // deleted designs count until a publication removes them, as the server counts them
@@ -229,7 +231,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     if (other || built.error || built.violations.length || !built.css || !options.maySave) return;
     const saved = current.build;
     if (!current.stale && saved?.sourcesHash === built.sourcesHash && saved.builtWith === built.builtWith) return;
-    if (savingBuild?.sourcesHash === built.sourcesHash && savingBuild.builtWith === built.builtWith) return;
+    if (savingBuild.value?.sourcesHash === built.sourcesHash && savingBuild.value.builtWith === built.builtWith) return;
     void save(built);
   }
 
@@ -237,28 +239,25 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     const id = storeId;
     if (!id) return;
     const request = ++saves;
-    savingBuild = built;
-    saving.value = true;
+    savingBuild.value = built;
+    // another design may be open by the time the server answers, or the same one with other sources
+    const isShown = () => request === saves && design.value?.theme === built.theme && design.value?.sourcesHash === built.sourcesHash;
     try {
-      const build = await saveThemeDesignCss(id, built, built.theme);
-      const current = design.value;
-      if (id !== storeId || !current || current.sourcesHash !== built.sourcesHash) return;
-      // a later save's answer is the one shown, but this one changed the drafts too
-      if (request === saves) {
+      const build = await saveThemeDesignCss(id, built);
+      if (id !== storeId) return;
+      if (design.value && isShown()) {
         refused.value = undefined;
-        design.value = { ...current, build: build ?? { sourcesHash: built.sourcesHash, builtWith: built.builtWith }, stale: false };
+        design.value = { ...design.value, build: build ?? { sourcesHash: built.sourcesHash, builtWith: built.builtWith }, stale: false };
       }
+      // shown or not, the save changed the drafts
       options.onSaved?.();
     } catch (e) {
-      if (id !== storeId || request !== saves) return;
+      if (id !== storeId || !isShown()) return;
       refused.value = e instanceof ApiError ? cssRefusal(e.status, e.body) : [];
       // the sources changed since they were sent: those stored are built instead
       if (e instanceof ApiError && e.status === 409) void load(id);
     } finally {
-      if (request === saves) {
-        saving.value = false;
-        savingBuild = undefined;
-      }
+      if (request === saves) savingBuild.value = undefined;
     }
   }
 
@@ -268,7 +267,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     if (!current?.theme) return undefined;
     const builds = options.builds();
     if (builds === false) return "unsupported";
-    if (builds && (building.value || saving.value)) return "building";
+    if (builds && (building.value || savingBuild.value?.theme === current.theme)) return "building";
     if (error.value || violations.value.length || refused.value) return "failed";
     if (current.stale) return "stale";
     const version = options.frontendVersion();
@@ -281,22 +280,22 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const locked = computed(() => isOwnDesign(opened.value) || (readFailed.value && !list.value));
 
   return {
-    list,
-    opened,
+    list: shallowReadonly(list),
+    opened: shallowReadonly(opened),
     choice,
     label,
-    design,
+    design: shallowReadonly(design),
     status,
     locked,
-    violations,
-    hints,
-    error,
-    refused,
+    violations: shallowReadonly(violations),
+    hints: shallowReadonly(hints),
+    error: shallowReadonly(error),
+    refused: shallowReadonly(refused),
     frontendVersion,
     designs,
     full,
-    acting,
-    actionErrors,
+    acting: shallowReadonly(acting),
+    actionErrors: shallowReadonly(actionErrors),
     maySave: options.maySave,
     load,
     retry,
