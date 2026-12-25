@@ -45,6 +45,9 @@ public static class CssTokenizer
     /// <param name="Value">The name of an ident, a function, an at-keyword or a hash, the text of a string or a URL, escapes read; the character of a delim.</param>
     public readonly record struct Token(TokenKind Kind, string Value);
 
+    /// <param name="Line">The line the token starts on, from 1, with line breaks read as CSS reads them.</param>
+    public readonly record struct LineToken(Token Token, int Line);
+
     public static IList<Token> Tokenize(string css)
     {
         var reader = new Reader(Preprocess(css ?? string.Empty));
@@ -52,6 +55,32 @@ public static class CssTokenizer
         while (reader.ReadToken() is { } token)
         {
             tokens.Add(token);
+        }
+
+        return tokens;
+    }
+
+    /// <summary>The tokens of <see cref="Tokenize"/>, each with the line it starts on, so that a check can tell where in the CSS it fails.</summary>
+    public static IList<LineToken> TokenizeWithLines(string css)
+    {
+        var text = Preprocess(css ?? string.Empty);
+        var reader = new Reader(text);
+        var tokens = new List<LineToken>();
+        var line = 1;
+        var counted = 0;
+        while (reader.ReadToken() is { } token)
+        {
+            while (counted < reader.TokenStart)
+            {
+                if (text[counted] == '\n')
+                {
+                    line++;
+                }
+
+                counted++;
+            }
+
+            tokens.Add(new LineToken(token, line));
         }
 
         return tokens;
@@ -78,9 +107,13 @@ public static class CssTokenizer
 
         private int _position;
 
+        /// <summary>Where the token <see cref="ReadToken"/> read last starts, after the comments before it.</summary>
+        public int TokenStart { get; private set; }
+
         public Token? ReadToken()
         {
             SkipComments();
+            TokenStart = _position;
             if (IsAtEnd(0))
             {
                 return null;
