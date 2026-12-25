@@ -841,9 +841,10 @@ export function useDesigner() {
     });
   }
 
-  async function publishTheme(): Promise<number | undefined> {
+  /** `expectedVersions` are the drafts the user confirmed; others are refused. */
+  async function publishTheme(expectedVersions?: Record<string, string>): Promise<number | undefined> {
     if (busy.value || !storeId.value) return undefined;
-    return whilePublishing(() => api.publishTheme(storeId.value!, handshake.value?.hash));
+    return whilePublishing(() => api.publishTheme(storeId.value!, handshake.value?.hash, expectedVersions));
   }
 
   async function promote() {
