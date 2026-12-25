@@ -29,7 +29,7 @@ export interface DesignScenesOptions {
   storeLook: () => { palette: Palette | null; styles: ThemeStyles | null };
   /** The previewed storefront's presets, whose active one every design's palette goes over; the designer asks for them. */
   presets: () => StorefrontPresets | undefined;
-  /** The folder of the own design the designer has open; undefined for any other design. */
+  /** The folder of the own design the designer has open, unsaved look edits included; undefined for any other design. */
   openFolder?: (theme: string) => Record<string, string> | undefined;
   /** What an own design's scene is drawn from as of now: changes with its look or its CSS; undefined when that is not known. */
   ownRevision?: (theme: string) => string | undefined;
