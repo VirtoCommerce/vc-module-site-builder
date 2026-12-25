@@ -258,6 +258,22 @@ describe("a second save while the first is on its way", () => {
   });
 });
 
+describe("the message that the design changed elsewhere", () => {
+  it("goes once the edits are saved over that change", async () => {
+    const { look, designLook, write } = await openAcme();
+    write("sb-acme");
+    look.setColor("light", PRIMARY, "#ff0000");
+
+    expect(await designLook.save()).toBe(false);
+    const { notificationId } = notification.error.mock.calls[0][1];
+    expect(notificationId).toBeTruthy();
+    expect(notification.remove).not.toHaveBeenCalled();
+
+    expect(await designLook.save()).toBe(true);
+    expect(notification.remove).toHaveBeenCalledWith(notificationId);
+  });
+});
+
 describe("a style field with a value out of range", () => {
   it.each(["opening", "creating", "copying"])("stops %s another design, and is named", async (action) => {
     const { look, design, designLook, platform } = await openAcme();
