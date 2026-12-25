@@ -20,6 +20,8 @@ export interface DesignLookOptions {
 const PREVIEW_DELAY_MS = 400;
 // Edits made while a save is on its way take another one; those made during the last are kept unsaved.
 const LEAVE_SAVES = 3;
+// Stays until it is closed or the edits are saved after all.
+const CONFLICT_NOTIFICATION = "design-look-conflict";
 
 /** The open own design's colors and styles as the Theme tab edits them: shown in the preview, saved, reset, and saved before another design opens. */
 export function useDesignLook({ look, design, storeId, flushKept, notifyFailure, notifyForbidden }: DesignLookOptions) {
@@ -74,6 +76,7 @@ export function useDesignLook({ look, design, storeId, flushKept, notifyFailure,
     try {
       const next = await design.saveSources(pending);
       if (next) pending.saved(next);
+      notification.remove(CONFLICT_NOTIFICATION);
       flushKept();
       return true;
     } catch (e) {
@@ -81,7 +84,7 @@ export function useDesignLook({ look, design, storeId, flushKept, notifyFailure,
         const id = storeId();
         const next = id ? await design.load(id) : undefined;
         if (next) look.rebaseDesign(next);
-        notification.error(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.LOOK_CONFLICT"), { timeout: false });
+        notification.error(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.LOOK_CONFLICT"), { timeout: false, notificationId: CONFLICT_NOTIFICATION });
       } else if (e instanceof ApiError && e.status === 403) notifyForbidden(["styles"]);
       else notifyFailure(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.LOOK_SAVE_FAILED"), e);
       return false;
