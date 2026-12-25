@@ -46,6 +46,13 @@ public class ThemeSnapshotContent : ICloneable
 
     public IList<string> Menus { get; set; }
 
+    /// <summary>
+    /// The theme's published design, which outranks <see cref="Palette"/> and <see cref="Styles"/> for a storefront that knows it; left out when the
+    /// theme has none. A storefront that does not know it reads the rest of the snapshot as before.
+    /// </summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public ThemeSnapshotDesign Design { get; set; }
+
     public virtual object Clone()
     {
         var result = (ThemeSnapshotContent)MemberwiseClone();
@@ -59,6 +66,7 @@ public class ThemeSnapshotContent : ICloneable
         result.Styles = (JObject)Styles?.DeepClone();
         result.CustomSections = CloneObjects(CustomSections);
         result.Menus = Menus?.ToList();
+        result.Design = Design?.CloneTyped();
 
         return result;
     }

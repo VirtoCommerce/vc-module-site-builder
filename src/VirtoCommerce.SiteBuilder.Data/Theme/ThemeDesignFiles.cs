@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.SiteBuilder.Core.Theme;
 
 namespace VirtoCommerce.SiteBuilder.Data.Theme;
 
@@ -57,6 +59,9 @@ public static class ThemeDesignFiles
 
     public const int TitleMaxLength = 60;
 
+    /// <summary>What a refusal of a design that needs building says to do: only the designer's preview builds the CSS.</summary>
+    public const string OpenDesignerHint = "open the theme in the designer";
+
     public const int NameMaxLength = 40;
     public const int MaxFileSize = 256 * 1024;
     public const int MaxFolderSize = 2 * 1024 * 1024;
@@ -64,6 +69,9 @@ public static class ThemeDesignFiles
     public const int MaxBuiltWithLength = 100;
 
     internal const string ByteOrderMark = "\uFEFF";
+
+    // the module's endpoint that serves the published CSS, as a path: the storefront resolves it against its own origin
+    private const string PublishedCssPath = "/api/site-builder/theme/css";
 
     // the content module marks a draft by this in its file name, so a name holding it would be read as the draft of another
     internal const string DraftMarker = "-draft";
@@ -76,6 +84,9 @@ public static class ThemeDesignFiles
     private static readonly Regex HashPattern = new("\\A[0-9a-f]{64}\\z", RegexOptions.None, RegexTimeout);
     private static readonly Regex BuiltInNamePattern = new("\\A[a-z0-9]+(?:-[a-z0-9]+)*\\z", RegexOptions.None, RegexTimeout);
     private static readonly Regex NotSlugPattern = new("[^a-z0-9]+", RegexOptions.None, RegexTimeout);
+
+    // a store id in a public address: what the platform's store ids are made of, and never a path; none of its characters needs escaping
+    private static readonly Regex StoreIdPattern = new("\\A[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\\z", RegexOptions.None, RegexTimeout);
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -189,6 +200,8 @@ public static class ThemeDesignFiles
 
     public static string GetStylesPath(string name) => $"{DesignsFolder}/{name}/{StylesFile}";
 
+    public static string GetPublishedCssFile(string cssHash) => $"{PublishedFolder}/{cssHash}.json";
+
     /// <summary>The folder a design is kept in, by its path in the theme folder.</summary>
     public static string GetFolder(string name) => $"{ThemeStorage.DesignFolder}/{name}";
 
@@ -247,6 +260,17 @@ public static class ThemeDesignFiles
     public static string ComputeHash(string content) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content ?? string.Empty)));
 
     /// <summary>
+    /// The address the storefront loads the published CSS from: the module's own endpoint, as a path the storefront resolves against its own
+    /// origin, as it reaches the platform's other endpoints. Never on the asset library's host, which may be a CDN's or a blob store's.
+    /// </summary>
+    /// <returns><c>null</c> for a store id the endpoint does not serve.</returns>
+    public static string GetCssUrl(string storeId, string cssHash) => IsCssStoreId(storeId) ? $"{PublishedCssPath}/{storeId}/{cssHash}.css" : null;
+
+    /// <summary>A store id the address of the published CSS holds as it is, and the endpoint serves.</summary>
+    public static bool IsCssStoreId(string storeId) =>
+        storeId != null && StoreIdPattern.IsMatch(storeId) && !storeId.Contains("..", StringComparison.Ordinal);
+
+    /// <summary>
     /// A new design's folder that looks as the store does: the theme's colors, the content of its palette files, over the design's presets, and
     /// the theme's styles as the design's own. A file without a value leaves the folder as it is.
     /// </summary>
@@ -270,6 +294,31 @@ public static class ThemeDesignFiles
         Justification = "null means the design sets no styles, so the snapshot leaves the field out.")]
     public static JObject ReadStyles(IDictionary<string, string> files, string name) =>
         files != null && files.TryGetValue(GetStylesPath(name), out var content) ? ThemeStyles.Read(ThemeJson.TryParse(content)) : null;
+
+    /// <summary>The fonts of design.json, which the storefront loads as style sheets; none without the file.</summary>
+    private static IList<string> ReadFonts(IDictionary<string, string> files, string name) =>
+        files.TryGetValue(GetDesignFilePath(name), out var content) && ThemeJson.TryParse(content) is JObject design && design[FontsKey] is JArray fonts
+            ? fonts.OfType<JValue>().Where(x => x.Type == JTokenType.String).Select(x => (string)x).ToList()
+            : [];
+
+    /// <summary>A preset of the folder as the snapshot gives it: its colors.</summary>
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means the design has no such preset file, so the snapshot leaves the preset out.")]
+    private static Dictionary<string, string> ReadPreset(IDictionary<string, string> files, string path) =>
+        files.TryGetValue(path, out var content) ? ThemePaletteValues.ReadColors(ThemeJson.TryParse(content)) : null;
+
+    /// <summary>What a published snapshot and a preview of the drafts both say of an own design, read from its folder's files.</summary>
+    internal static void Describe(ThemeSnapshotDesign target, string name, IDictionary<string, string> files, string sourcesHash, ThemeDesignBuild build)
+    {
+        target.Name = name;
+        target.SourcesHash = sourcesHash;
+        target.BuiltWith = build.BuiltWith;
+        target.Fonts = ReadFonts(files, name);
+        target.Preset = AbstractTypeFactory<ThemePalette>.TryCreateInstance();
+        target.Preset.Light = ReadPreset(files, GetLightPresetPath(name));
+        target.Preset.Dark = ReadPreset(files, GetDarkPresetPath(name));
+        target.Styles = ReadStyles(files, name);
+    }
 
     /// <returns>The UTF-8 size; -1 when the text cannot be written as UTF-8 (a lone surrogate).</returns>
     public static long GetSize(string content)
