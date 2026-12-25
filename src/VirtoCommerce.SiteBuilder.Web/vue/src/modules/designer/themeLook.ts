@@ -1,6 +1,6 @@
 import type { DesignerSaveFile } from "./designerSave";
 import { THEME_FILES, type ThemePart } from "./history";
-import { isRecord, isText } from "./json";
+import { isRecord, isText, same } from "./json";
 import { humanize } from "./schema";
 import { stylesFile, type ThemeStyles } from "./themeStyles";
 
@@ -68,8 +68,6 @@ export const readColors = (file: unknown): Record<string, string> =>
 
 export const brandFile = (brand: Brand): Brand =>
   Object.fromEntries(BRAND_FIELDS.map((field) => [field, brand[field]?.trim()]).filter(([, value]) => !!value)) as Brand;
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function lookFileContent(look: ThemeLook, part: LookPart) {
   if (part === "brand") return brandFile(look.brand);

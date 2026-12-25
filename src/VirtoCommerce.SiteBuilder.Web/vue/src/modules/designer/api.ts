@@ -355,6 +355,14 @@ export const deleteThemeDesign = (storeId: string, baseHash: string, theme: stri
 /** Brings back an own design deleted since the last theme publication. */
 export const restoreThemeDesign = (storeId: string, theme: string) => writeThemeDesign(themeDesignUrl("design/restore", storeId, { theme }), "POST");
 
+/** Replaces an own design's sources with the folder, as a draft; 412 when they changed since `baseHash`. */
+export const saveThemeDesignSources = (storeId: string, theme: string, files: Record<string, string>, baseHash: string) =>
+  writeThemeDesign(themeDesignUrl("sources", storeId, { theme }), "PUT", { theme, files, baseHash });
+
+/** Takes an own design back to how it was published, but its name, as a draft; 412 when its sources changed since `baseHash`. */
+export const resetThemeDesignLook = (storeId: string, theme: string, baseHash: string) =>
+  writeThemeDesign(themeDesignUrl("design/reset", storeId, { baseHash, theme }), "POST");
+
 /** 412 when the theme's drafts are not `expectedVersions` any more. */
 export async function publishTheme(storeId: string, catalogHash?: string, expectedVersions?: Record<string, string>): Promise<number> {
   const body = expectedVersions && { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expectedVersions }) };
