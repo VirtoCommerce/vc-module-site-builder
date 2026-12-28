@@ -649,14 +649,7 @@ Paths are relative to the design's folder, as the storefront keeps its own desig
 - The sources hash is the SHA-256, in lowercase hex, of the UTF-8 bytes of `path + "\0" + content + "\0"` over the
   files in the ordinal order of their paths, each content as stored.
 
-The storefront's catalog says what its designs are built with in the optional `theme`:
-`{ frontendVersion, layers, blocks, tokens, designs, examples, example }`. `designs` names the storefront's built-in
-designs a store may show, in the order to offer them (`["classic", "soft"]`).
-`examples` holds, by built-in design, a design in this format, by path, named `sb-example`, that a new design based on
-it starts from; `example` is the one of `soft`, which older modules read, and the one the module takes for `soft` when
-`examples` has none. The catalog upload refuses a `theme` that is not an object, a `frontendVersion` that is not text of
-at most 100 characters, `designs` that are not names (`^[a-z0-9]+(-[a-z0-9]+)*$`, not starting with `sb-`), and an
-`example` or `examples` that are not texts by path; the rest is not checked.
+What the storefront's designs are built with is in its catalog: see [Section schema catalog](#section-schema-catalog).
 
 ### CSS rules
 
@@ -826,6 +819,15 @@ take it.
   section of that type that is not hidden, and from a template only the first section of the template's main type;
   every other section that is not hidden is shown.
 - A schema is data: see [Schemas](preview-protocol.md#schemas).
+
+The storefront's catalog says what its designs are built with in the optional `theme`:
+`{ frontendVersion, layers, blocks, tokens, designs, examples, example }`. `designs` names the storefront's built-in
+designs a store may show, in the order to offer them (`["classic", "soft"]`).
+`examples` holds, by built-in design, a design's files by path, named `sb-example`, that a new design based on
+it starts from; `example` is the one of `soft`, which older modules read, and the one the module takes for `soft` when
+`examples` has none. The catalog upload refuses a `theme` that is not an object, a `frontendVersion` that is not text of
+at most 100 characters, `designs` that are not names (`^[a-z0-9]+(-[a-z0-9]+)*$`, not starting with `sb-`), and an
+`example` or `examples` that are not texts by path; each of them may be left out or null, and the rest is not checked.
 
 The saves of pages, shared components and theme files, a restore and a publication also refuse content that can run
 script in the storefront, with 400 and an error naming the content and the JSON path: a `javascript:` or `vbscript:`
