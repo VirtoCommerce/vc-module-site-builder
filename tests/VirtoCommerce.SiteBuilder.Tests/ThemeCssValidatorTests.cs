@@ -59,6 +59,7 @@ public class ThemeCssValidatorTests
     [InlineData("src(var(--x))", "src() takes one quoted URL")]
     [InlineData(@"image-set(\[() ""https://evil.example/a.png"" 1x)", "neither a file of the asset library")]
     [InlineData(@"image-set(\{() ""https://evil.example/a.png"" 1x)", "neither a file of the asset library")]
+    [InlineData(@"-web\212A it-image-set(""https://evil.example/a.png"" 1x)", "neither a file of the asset library")]
     [InlineData("image-set(var(--x) 1x)", "var() inside an image function")]
     [InlineData("image-set(calc(var(--x)) 1x)", "var() inside an image function")]
     [InlineData("image-set(--x() 1x)", "--x() inside an image function")]
