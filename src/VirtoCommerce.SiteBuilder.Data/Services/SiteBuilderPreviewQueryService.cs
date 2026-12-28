@@ -89,6 +89,13 @@ public class SiteBuilderPreviewQueryService(
             return refused.As<SiteBuilderPreviewLink>();
         }
 
+        if (!IsColorSchemeOrNull(request.ColorScheme))
+        {
+            return SiteBuilderOperationResult.Invalid(
+                $"\"{request.ColorScheme}\" is not a color scheme: use \"{ModuleConstants.Palette.Light}\" or \"{ModuleConstants.Palette.Dark}\".")
+                .As<SiteBuilderPreviewLink>();
+        }
+
         var repository = await gitContentPolicy.GetRepositoryAsync(request.StoreId, cancellationToken);
         if (repository == null)
         {
@@ -115,7 +122,8 @@ public class SiteBuilderPreviewQueryService(
         var pageId = EncodePageId(request.StoreId, request.ContentType, request.Path);
 
         var link = AbstractTypeFactory<SiteBuilderPreviewLink>.TryCreateInstance();
-        link.Url = $"{storeUrl.TrimEnd('/')}{previewPath}?pageId={Uri.EscapeDataString(pageId)}&ref={Uri.EscapeDataString(gitRef)}";
+        link.Url = $"{storeUrl.TrimEnd('/')}{previewPath}?pageId={Uri.EscapeDataString(pageId)}&ref={Uri.EscapeDataString(gitRef)}" +
+                   GetOptionalParameter("themePreview", request.ThemePreview) + GetOptionalParameter("colorScheme", request.ColorScheme);
         link.Ref = gitRef;
 
         return SiteBuilderOperationResult.Success(link);
@@ -289,6 +297,11 @@ public class SiteBuilderPreviewQueryService(
         var raw = $"{storeId}::{(string.IsNullOrEmpty(contentType) ? PagesContentType : contentType)}::{path.Replace('\\', '/').TrimStart('/')}";
         return Convert.ToBase64String(PageJson.Encoding.GetBytes(raw)).Replace('=', '-');
     }
+
+    private static bool IsColorSchemeOrNull(string value) => value is null or ModuleConstants.Palette.Light or ModuleConstants.Palette.Dark;
+
+    private static string GetOptionalParameter(string name, string value) =>
+        string.IsNullOrEmpty(value) ? string.Empty : $"&{name}={Uri.EscapeDataString(value)}";
 
     private static string FirstFilled(params string[] values) =>
         values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));

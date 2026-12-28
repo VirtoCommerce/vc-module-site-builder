@@ -596,11 +596,13 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
         /// <summary>
         /// Redirects to the storefront's preview of this page at an exact commit: the editor's draft if
         /// they have one, otherwise what is published. A commit sha is immutable, so the link keeps
-        /// showing what it showed when it was made.
+        /// showing what it showed when it was made. themePreview (a link to the saved look) and colorScheme
+        /// (light or dark) are passed on to the storefront, which checks the link.
         /// </summary>
         [HttpGet]
         [Route("git/preview")]
-        public async Task<ActionResult> GitPreview(string storeId, string path, string type, [FromQuery(Name = "ref")] string requestedRef = null)
+        public async Task<ActionResult> GitPreview(string storeId, string path, string type, [FromQuery(Name = "ref")] string requestedRef = null,
+            string themePreview = null, string colorScheme = null)
         {
             var request = new SiteBuilderFilePagePreviewRequest
             {
@@ -608,6 +610,8 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api
                 ContentType = type,
                 Path = path,
                 Ref = requestedRef,
+                ThemePreview = themePreview,
+                ColorScheme = colorScheme,
                 BindingErrors = ModelState.GetBindingErrors(),
             };
             var result = await previewQueryService.GetFilePagePreviewAsync(request, User, HttpContext.RequestAborted);
