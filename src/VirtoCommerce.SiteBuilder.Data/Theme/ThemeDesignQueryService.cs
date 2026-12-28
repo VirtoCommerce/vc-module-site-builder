@@ -16,7 +16,8 @@ public class ThemeDesignQueryService(
     IThemeStorageFactory themeStorageFactory,
     IStoreService storeService,
     IPlatformMemoryCache platformMemoryCache,
-    IOptions<ThemeSnapshotOptions> options) : IThemeDesignQueryService
+    IOptions<ThemeSnapshotOptions> options,
+    CustomSectionUrlPolicy urlPolicy) : IThemeDesignQueryService
 {
     public virtual async Task<string> GetPublishedCssAsync(string storeId, string cssHash, CancellationToken cancellationToken = default)
     {
@@ -80,6 +81,7 @@ public class ThemeDesignQueryService(
         var result = AbstractTypeFactory<ThemePreview>.TryCreateInstance();
         result.Design = design;
         result.Styles = ThemeStyles.Read(await ReadDraftOrLiveJsonAsync(storage, ThemeStorage.StylesFile));
+        result.AssetsBaseUrl = urlPolicy.GetAssetsBaseUrl();
 
         if (ThemePaletteValues.ReadColors(await ReadDraftOrLiveJsonAsync(storage, ThemeStorage.PaletteFile)) is { } light)
         {
