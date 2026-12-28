@@ -410,6 +410,10 @@ interface ThemeBuilt {
   theme has a design, again when the design's sources change, and when the editor asks for a rebuild. While a version
   from the history is shown (`isVersion` of the [draft](#draft)) it sends none; it sends the sources again when the
   version's view ends, since they may have changed meanwhile.
+- While the Theme tab has unsaved colors or styles of the open own design, the designer also sends the design's folder
+  with them: 400 ms after an edit, and again 400 ms after it sent the stored sources for any of the reasons above, so the
+  preview keeps showing the edits. It never saves the CSS built from such a folder; the editor's Save stores the sources
+  first, which are then sent and built.
 - The storefront compiles the files and applies the CSS to itself at once, then answers `themeBuilt`.
 - The designer drops a `themeBuilt` of another design, or of sources older than the last it sent. It shows the error,
   the violations and, apart from them, the `hints`; when there is no error and no violation, it saves the CSS as the

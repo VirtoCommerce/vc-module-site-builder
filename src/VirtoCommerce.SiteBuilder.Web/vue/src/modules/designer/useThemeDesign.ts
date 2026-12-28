@@ -78,6 +78,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   // The hash of the folder last sent as edited and not saved: its build is shown, never saved.
   let previewHash: string | undefined;
   let previews = 0;
+  /** Counts the times the preview was sent the stored sources, which replace the unsaved edits it showed. */
+  const storedSends = ref(0);
 
   function reset() {
     building.value = false;
@@ -94,6 +96,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     reset();
     previewHash = undefined;
     previews++;
+    storedSends.value++;
     building.value = true;
     return message;
   }
@@ -369,6 +372,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     resetLook,
     saveSources,
     preview,
+    storedSends: shallowReadonly(storedSends),
     openable,
   };
 }

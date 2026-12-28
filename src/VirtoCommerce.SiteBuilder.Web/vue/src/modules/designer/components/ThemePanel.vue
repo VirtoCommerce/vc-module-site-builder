@@ -1,6 +1,7 @@
 <template>
   <div class="pd-theme">
     <p
+      v-if="!ownDesign"
       class="pd-theme__scope"
       data-theme-scope
     >
