@@ -192,6 +192,28 @@ public sealed class ThemeDesigns
         return result;
     }
 
+    /// <summary>The designs as they are once <paramref name="design"/> is deleted, for a dry run.</summary>
+    /// <param name="choice">The content of <see cref="ThemeDesignFiles.ChoiceFile"/> the deletion writes; null when it leaves the choice.</param>
+    internal ThemeDesigns WithDeleted(ThemeDesignState design, string choice)
+    {
+        var result = new ThemeDesigns
+        {
+            Choice = Choice,
+            LiveChoice = LiveChoice,
+            IsNothingChosen = IsNothingChosen,
+            IsNothingChosenLive = IsNothingChosenLive,
+        };
+        if (choice != null)
+        {
+            result.Choice = ThemeDesignState.ReadChoice(choice, out var isDefault, out _);
+            result.IsNothingChosen = result.Choice == null && !isDefault;
+        }
+
+        result.AddDesigns(Designs.Select(x => x == design ? x.AsDeleted() : x));
+
+        return result;
+    }
+
     private static async Task<ThemeDesigns> ReadChoiceAsync(IThemeStorage storage, bool includeDrafts)
     {
         var result = new ThemeDesigns();

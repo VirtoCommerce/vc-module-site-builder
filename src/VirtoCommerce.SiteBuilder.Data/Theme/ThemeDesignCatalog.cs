@@ -24,7 +24,7 @@ public static class ThemeDesignCatalog
     // each part of the catalog's "theme" is optional: what one that is there must be
     private static readonly (string Key, Func<JToken, bool> IsValid, string Expected)[] Rules =
     [
-        (FrontendVersionKey, IsVersion, $"a version of at most {ThemeDesignFiles.MaxBuiltWithLength} characters"),
+        (FrontendVersionKey, x => IsNull(x) || IsVersion(x), $"a version of at most {ThemeDesignFiles.MaxBuiltWithLength} characters"),
         (ExampleKey, x => IsNull(x) || IsFolder(x), "the content of each file by its path"),
         (DesignsKey, x => IsNull(x) || IsListOfDesigns(x), "a list of the names of the storefront's designs, as \"classic\""),
         (ExamplesKey, x => IsNull(x) || IsFolderOfEachDesign(x), "a folder, the content of each file by its path, by the name of each design"),
