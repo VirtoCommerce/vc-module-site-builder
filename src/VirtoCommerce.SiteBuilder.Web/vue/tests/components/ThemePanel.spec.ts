@@ -65,7 +65,7 @@ const failingTexts = (wrapper: VueWrapper) => wrapper.findAll(".pd-theme__pair-t
 
 describe("ThemePanel: an own design open", () => {
   // the open one's sources could not be read, which locks as well
-  async function openOwnDesign(wrapper: VueWrapper) {
+  async function openOwnDesign(wrapper: VueWrapper, offered = ["classic", "soft"]) {
     platform
       .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
       .on("GET", "/api/site-builder/theme/sources", status(500));
@@ -75,7 +75,7 @@ describe("ThemePanel: an own design open", () => {
         connected: () => false,
         send: () => {},
         frontendVersion: () => undefined,
-        designs: () => ["classic", "soft"],
+        designs: () => offered,
         catalogHash: () => undefined,
         maySave: true,
       }),
@@ -110,6 +110,21 @@ describe("ThemePanel: an own design open", () => {
     look.setDesign({ theme: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false });
     await flushPromises();
     expect(scopes()).toEqual(['Colors of the design "Acme": only it shows them.', 'Fonts and styles of the design "Acme": only it shows them.']);
+  });
+
+  it.each([
+    ["the storefront offers designs", ["classic", "soft"]],
+    ["it offers none", []],
+  ])("says at the colors and the styles that the design could not be loaded, which locks them, when %s", async (_, offered) => {
+    const { wrapper } = await mountPanel();
+    const reasons = () => wrapper.findAll("[data-look-unread]").map((x) => x.text());
+    expect(reasons()).toEqual([]);
+
+    const design = await openOwnDesign(wrapper, offered);
+    expect(reasons()).toEqual(Array(2).fill("The design couldn't be loaded."));
+
+    await design.open("soft");
+    expect(reasons()).toEqual([]);
   });
 
   it("drops a style typed out of range, which would hold the store's Save while its field is out of reach", async () => {

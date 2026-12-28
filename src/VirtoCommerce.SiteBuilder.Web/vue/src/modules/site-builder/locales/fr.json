@@ -836,6 +836,7 @@
         "DESIGN_DEFAULT": "Design : celui par défaut de la boutique.",
         "DESIGNS_CHANGED": "Designs modifiés : {names}.",
         "DESIGNS_DELETED": "Designs supprimés : {names}.",
+        "DESIGNS_UNREAD": "Les designs du thème ou le choix entre eux changent aussi, mais ils n'ont pas pu être chargés pour être nommés ici.",
         "CHANGES": "Modifications du thème : {parts}.",
         "TEMPLATES": "Modèles : {count}",
         "OTHER": "Autres fichiers : {count}"

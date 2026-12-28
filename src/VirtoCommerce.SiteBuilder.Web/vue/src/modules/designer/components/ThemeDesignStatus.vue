@@ -55,7 +55,7 @@
           <code
             v-if="hint.file"
             class="pd-design__place"
-            >{{ hint.file }}:{{ hint.line }}</code
+            >{{ place(hint) }}</code
           >
           <span>{{ hint.message }}</span>
         </li>
@@ -110,9 +110,12 @@ const hintsShown = ref(false);
 
 const status = computed(() => props.design.status.value);
 
+// a problem of the whole file has the line 0
+const place = ({ file, line }: { file: string; line: number }) => (line ? `${file}:${line}` : file);
+
 // The preview's violations name the source and its line; the server's refusals name the line of the CSS in their text.
 const problems = computed(() => [
-  ...props.design.violations.value.map((x) => ({ place: x.file ? `${x.file}:${x.line}` : "", text: x.message })),
+  ...props.design.violations.value.map((x) => ({ place: place(x), text: x.message })),
   ...(props.design.refused.value ?? []).map((text) => ({ place: "", text })),
 ]);
 

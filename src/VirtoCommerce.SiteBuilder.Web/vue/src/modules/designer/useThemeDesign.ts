@@ -68,6 +68,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const actionErrors = ref<string[]>();
   /** The latest read of the sources failed: what is known of the design may be out of date. */
   const readFailed = ref(false);
+  /** The latest read of the list failed: opening a design does not make up for it. */
+  const listFailed = ref(false);
   let storeId: string | undefined;
   // The list and the sources are counted apart: opening a design must not drop the list on its way.
   let listReads = 0;
@@ -78,6 +80,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   // The hash of the folder last sent as edited and not saved: its build is shown, never saved.
   let previewHash: string | undefined;
   let previews = 0;
+  /** Counts the times the preview was sent the stored sources, which replace the unsaved edits it showed. */
+  const storedSends = ref(0);
 
   function reset() {
     building.value = false;
@@ -94,6 +98,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     reset();
     previewHash = undefined;
     previews++;
+    storedSends.value++;
     building.value = true;
     return message;
   }
@@ -143,6 +148,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     if (id !== storeId) {
       storeId = id;
       list.value = undefined;
+      listFailed.value = false;
       opened.value = undefined;
       close();
       savingBuild.value = undefined;
@@ -151,6 +157,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     const next = await listThemeDesigns(id).catch(() => undefined);
     if (read !== listReads) return undefined;
     readFailed.value = !next;
+    listFailed.value = !next;
     if (!next) return undefined;
     // the storefront's default has no card: a design the store comes to show opens in its place
     if (!list.value || !opened.value || !openable(opened.value, next)) opened.value = next.choice.draft;
@@ -318,9 +325,11 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     }
   }
 
+  const listUnread = computed(() => listFailed.value && !list.value);
+
   const status = computed<ThemeDesignStatus | undefined>(() => {
     const current = design.value;
-    if (readFailed.value) return "unread";
+    if (readFailed.value || listUnread.value) return "unread";
     if (!current?.theme) return undefined;
     const builds = options.builds();
     if (builds === false) return "unsupported";
@@ -334,7 +343,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const frontendVersion = computed(() => options.frontendVersion());
 
   /** The open own design's sources are not here, or which design is open is not known: its look has nothing to be edited over. */
-  const locked = computed(() => (isOwnDesign(opened.value) && !design.value?.theme) || (readFailed.value && !list.value));
+  const locked = computed(() => (isOwnDesign(opened.value) && !design.value?.theme) || listUnread.value);
 
   return {
     list: shallowReadonly(list),
@@ -369,6 +378,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     resetLook,
     saveSources,
     preview,
+    storedSends: shallowReadonly(storedSends),
     openable,
   };
 }

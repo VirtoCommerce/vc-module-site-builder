@@ -836,6 +836,7 @@
         "DESIGN_DEFAULT": "デザイン：ストアの既定。",
         "DESIGNS_CHANGED": "変更されたデザイン：{names}。",
         "DESIGNS_DELETED": "削除されたデザイン：{names}。",
+        "DESIGNS_UNREAD": "テーマのデザインまたはその選択も変更されますが、読み込めなかったため、ここに名前を表示できません。",
         "CHANGES": "テーマの変更：{parts}。",
         "TEMPLATES": "テンプレート：{count}",
         "OTHER": "その他のファイル：{count}"

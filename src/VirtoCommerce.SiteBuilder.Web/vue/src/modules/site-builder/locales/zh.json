@@ -836,6 +836,7 @@
         "DESIGN_DEFAULT": "设计：商店默认。",
         "DESIGNS_CHANGED": "已更改的设计：{names}。",
         "DESIGNS_DELETED": "已删除的设计：{names}。",
+        "DESIGNS_UNREAD": "主题的设计或所选设计也会更改，但无法加载，因此未在此列出名称。",
         "CHANGES": "主题更改：{parts}。",
         "TEMPLATES": "模板：{count}",
         "OTHER": "其他文件：{count}"

@@ -27,7 +27,7 @@ export interface DesignScenesOptions {
   send: (message: DesignerMessage) => void;
   /** The store's palette and styles, unsaved edits included, which the built-in designs show. */
   storeLook: () => { palette: Palette | null; styles: ThemeStyles | null };
-  /** The previewed storefront's presets, whose active one every design's palette goes over; the designer asks for them. */
+  /** The previewed storefront's presets, which the designer asks for: a built-in design's palette goes over the active one, an own design's over `default`. */
   presets: () => StorefrontPresets | undefined;
   /** The folder of the own design the designer has open, unsaved look edits included; undefined for any other design. */
   openFolder?: (theme: string) => Record<string, string> | undefined;
@@ -155,7 +155,6 @@ export function useDesignScenes(options: DesignScenesOptions) {
         designCss: own?.css,
         look,
         preset: preset?.name,
-        fonts: ownLook?.fonts,
         base: options.storefrontUrl(),
         dark: options.dark?.(),
       }),
@@ -169,6 +168,7 @@ export function useDesignScenes(options: DesignScenesOptions) {
       basePreset(options.presets(), design)?.name ?? null,
       !!options.dark?.(),
       options.draws() ?? null,
+      kitIsCurrent(),
     ]);
 
   return { onKit, onLook, scene, revision };

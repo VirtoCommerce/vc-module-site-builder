@@ -15,6 +15,7 @@ import { pagesChanged, useUrlParams } from "../../src/modules/site-builder/compo
 import { PickAssetKey } from "../../src/modules/designer/types";
 import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
+import type { DesignScenes } from "../../src/modules/designer/useDesignScenes";
 import type { useTemplateRules } from "../../src/modules/designer/templateRules";
 import type { ThemeLookState } from "../../src/modules/designer/useThemeLook";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, permissions, popup } from "./support/vcShell";
@@ -1823,6 +1824,21 @@ describe("the theme's custom section types", () => {
       });
     });
 
+    it("draws the scene of the design open again when another storefront version builds the same sources", async () => {
+      const page = await openWithDesign();
+      const { scenes } = page.wrapper.vm as unknown as { scenes: DesignScenes };
+      const revision = async (builtWith: string) => {
+        platform.on("GET", "/api/site-builder/theme/sources", { ...DESIGN, stale: false, build: { sourcesHash: "h1", builtWith } });
+        await page.designer.refreshThemeStatus();
+        await flushPromises();
+        return scenes.revision("sb-acme");
+      };
+
+      const before = await revision("2.60.0");
+      expect(await revision("2.60.0")).toBe(before);
+      expect(await revision("2.61.0")).not.toBe(before);
+    });
+
     it("send its sources again, after the page, when the view of a history version ends", async () => {
       const page = await openWithDesign();
       const { previewVersion } = page.wrapper.vm as unknown as { previewVersion: (version: unknown) => Promise<void> };
@@ -1911,7 +1927,7 @@ describe("confirming a publication of the theme", () => {
 
   let platform: FakePlatform;
 
-  async function mountDesigner(drafts: string[] = []) {
+  async function mountDesigner(drafts: string[] = [], designs?: unknown) {
     popup.confirm = false;
     let draft = "sb-aurora";
     platform = fakePlatform()
@@ -1932,6 +1948,7 @@ describe("confirming a publication of the theme", () => {
       })
       .on("GET", "/api/site-builder/theme/sources", { theme: "sb-aurora", files: {}, sourcesHash: "sb-aurora-hash", stale: false })
       .install();
+    if (designs !== undefined) platform.on("GET", "/api/site-builder/theme/designs", designs);
     blade.param.value = "g1";
     const wrapper = shallowMount(SiteBuilderDesigner, {
       attachTo: document.body,
@@ -2019,6 +2036,27 @@ describe("confirming a publication of the theme", () => {
 
     expect(asked).toEqual([
       "Publish the store theme? It goes live on every page of the store. The site will show: Aurora. Changed designs: Aurora, Walk test. Deleted designs: Old one. Theme changes: Light colors, Templates: 1.",
+    ]);
+  });
+
+  it.each([
+    ["the choice", "design/choice.json"],
+    ["a design", "design/sb-old/meta.json"],
+  ])("does not say how the designs change when they could not be read and %s does", async (_, file) => {
+    const wrapper = await mountDesigner([file, "config/palette.json"], status(500));
+    await toolbarItem(wrapper, "publish-theme").clickHandler!();
+
+    expect(popup.showConfirmation.mock.lastCall).toEqual([
+      "Publish the store theme? It goes live on every page of the store. The theme's designs or the choice between them change as well, but they couldn't be loaded to name them here. Theme changes: Light colors.",
+    ]);
+  });
+
+  it("says nothing of designs that could not be read when none of them changes", async () => {
+    const wrapper = await mountDesigner(["config/palette.json"], status(500));
+    await toolbarItem(wrapper, "publish-theme").clickHandler!();
+
+    expect(popup.showConfirmation.mock.lastCall).toEqual([
+      "Publish the store theme? It goes live on every page of the store. Theme changes: Light colors.",
     ]);
   });
 });

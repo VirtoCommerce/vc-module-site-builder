@@ -1,6 +1,7 @@
 <template>
   <div class="pd-theme">
     <p
+      v-if="!ownDesign"
       class="pd-theme__scope"
       data-theme-scope
     >
@@ -108,6 +109,13 @@
           class="pd-theme__chevron"
         />
       </summary>
+      <VcHint
+        v-if="unread"
+        class="pd-theme__styles-scope"
+        data-look-unread
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_FAILED") }}
+      </VcHint>
       <div
         v-if="!look.loadError.value"
         class="pd-theme__fields"
@@ -308,6 +316,13 @@
         />
       </summary>
       <VcHint
+        v-if="unread"
+        class="pd-theme__styles-scope"
+        data-look-unread
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_FAILED") }}
+      </VcHint>
+      <VcHint
         v-if="ownDesign || sharedBy"
         class="pd-theme__styles-scope"
         data-look-scope
@@ -387,6 +402,7 @@ const resettable = computed(() => !!props.look.design.value?.isLive && !!props.d
 
 // Without the open design's sources, an edit would be of the store's look.
 const locked = computed(() => !!props.design?.locked.value);
+const unread = computed(() => locked.value && props.design?.status.value === "unread");
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);

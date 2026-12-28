@@ -41,8 +41,8 @@ Designer to preview: `{ source: "builder", type, ...payload }`. Preview to desig
    templates, limit or icon, a plugin's section types declared or withdrawn, or a kit tag or a behavior registered late.
 4. On every `loaded` the designer uploads the catalog when the server does not have it or when it is not the store's
    [current catalog](theme-snapshot.md#section-schema-catalog), then sends `auth`, `inspector`, `colorScheme`, `draft`
-   and `render`, in that order, then `themeSources` when the catalog has `theme` and the theme has a
-   [design](#theme-design): after a reload the frame has lost them all. The server names a catalog by the SHA-256
+   and `render`, in that order, then `themeSources` when the catalog has `theme` and an own
+   [design](#theme-design) is open: after a reload the frame has lost them all. The server names a catalog by the SHA-256
    of the JSON text uploaded, which the designer computes too and names in its saves and publications; the catalog's
    own `hash` only tells the designer that it changed. The designer uploads it without the sections marked `custom`,
    which the server reads from the theme, so a storefront uploads one text whatever its draft holds. The designer
@@ -134,6 +134,10 @@ interface Catalog {
     tokens: string[];
     /** a design in the folder format, by path, named `sb-example`, that a new design starts from */
     example: Record<string, string>;
+    /** the storefront's built-in designs a store may show, in the order the designer offers them */
+    designs?: string[];
+    /** by built-in design, the one in the folder format that a new design based on it starts from */
+    examples?: Record<string, Record<string, string>>;
   };
 }
 ```
@@ -184,7 +188,7 @@ interface Draft {
      */
     assetsBaseUrl?: string;
     /**
-     * the built-in design the theme's drafts choose, the snapshot's `design` without CSS; null: the storefront's default.
+     * the built-in design open in the designer, the snapshot's `design` without CSS; null: the storefront's default.
      * Either outranks the own design the preview built from `themeSources` and the published design
      */
     design?: { name: string; fonts: [] } | null;
@@ -195,11 +199,12 @@ interface Draft {
 ```
 
 `design` names a built-in design of the storefront, one of the catalog's `theme.designs`
-([Choosing a design](theme-snapshot.md#choosing-a-design)). The designer sends it while the drafts choose a built-in
-design, and `null` while they choose none and the theme has no own design, so a preview that showed another design
-switches back to the storefront's default, as the published snapshot without `design` shows it. It leaves `design`
-out while the own design is chosen (the preview shows what it built from `themeSources`), for a catalog without
-`designs`, and until it has read the theme's design.
+([Choosing a design](theme-snapshot.md#choosing-a-design)). The designer sends it while a built-in design
+is open in it, whichever the store shows: the first one open is the one the drafts choose. It sends `null` while none
+is open, as when the drafts choose none, so a preview that showed another design switches back to the storefront's
+default, as the published snapshot without `design` shows it. It leaves `design` out while an own design is open (the
+preview shows what it built from `themeSources`), for a catalog without `designs`, and until it has read the theme's
+designs.
 
 The designer reads the base from `GET /api/site-builder/designer/storefront`, whose answer it already reads for the
 storefront's address, and sends it in every draft once it is known.
@@ -302,8 +307,8 @@ and the tab shows the published design. The link carries saved drafts only, and 
 and the templates stay the published ones. A storefront that does not know the two parameters ignores them.
 The answer has `design`, `palette` and `styles` in the format of the snapshot's parts of the same names; an own design
 also carries `sourcesHash`, `builtWith` and, in `css`, its CSS, as no published file holds it. `assetsBaseUrl` is the
-asset library's public address, as the snapshot's field of that name; left out when the library gives none. A store
-never published has no snapshot to read it from, and the font files of `styles` load only from under it.
+asset library's public address, as the snapshot's field of that name; left out when the library gives none. It is for a
+storefront that got no snapshot to read it from: the font files of `styles` load only from under it.
 When the platform signs no such link, the designer opens the tab without it if neither the design open nor the store's
 chosen or published one is an own design, and warns when the saved look is not the published one; else it opens none.
 
@@ -406,10 +411,10 @@ interface ThemeBuilt {
 }
 ```
 
-- The designer sends `themeSources` after the other messages of the handshake when the catalog has `theme` and the
-  theme has a design, again when the design's sources change, and when the editor asks for a rebuild. While a version
-  from the history is shown (`isVersion` of the [draft](#draft)) it sends none; it sends the sources again when the
-  version's view ends, since they may have changed meanwhile.
+- The designer sends `themeSources` after the other messages of the handshake when the catalog has `theme` and an own
+  design is open in it, whichever the store shows; again when its sources change, when another own design is opened, and
+  when the editor asks for a rebuild. While a version from the history is shown (`isVersion` of the [draft](#draft)) it
+  sends none; it sends the sources again when the version's view ends, since they may have changed meanwhile.
 - The storefront compiles the files and applies the CSS to itself at once, then answers `themeBuilt`.
 - The designer drops a `themeBuilt` of another design, or of sources older than the last it sent. It shows the error,
   the violations and, apart from them, the `hints`; when there is no error and no violation, it saves the CSS as the
@@ -422,8 +427,8 @@ interface ThemeBuilt {
 ## Design gallery
 
 The Theme tab shows each design as a small static scene, and starts the colors from one of the storefront's presets.
-A storefront that draws scenes announces the capability `design-scene`; the designer asks nothing of one without it
-and shows such a design by its name.
+A storefront that draws scenes announces the capability `design-scene`; the designer asks one without it for no kit and
+no look, and shows its designs by their names. `presets` goes to every storefront; one that does not know it ignores it.
 
 | Designer sends | Storefront answers with data |
 |---|---|
@@ -435,15 +440,15 @@ and shows such a design by its name.
   the shown design's; each built-in design's CSS by name. The font files the scene needs are in the CSS as data URLs, as
   the frame has no origin of its own to load them from. `cssHrefs` and `designFonts` name only the style sheets the CSS
   does not hold, for the scene to link: those of another origin the storefront cannot read, and the Google Fonts it
-  could not embed. An older storefront embeds none and names them all.
+  could not embed.
 - `sceneLook`: the variables of a palette and of `styles.json`, and the fonts, as CSS: embedded as in the kit, with an
   `@import` for a style sheet that could not be. `fonts`, optional: the own design's `design.json` fonts
   (`https://fonts.googleapis.com/` URLs only; others are ignored), which the CSS then holds too. The designer
-  sends a design's palette over the preset `presets` names `active` (the store's palette for a built-in design, an own
-  design's presets for it), as the storefront applies them; `darkPreset` only when the palette has dark colors.
+  sends a design's palette over a preset of `presets`, as the storefront applies them: the store's palette, for a
+  built-in design, over the one named `active`, and an own design's presets over `default`; `darkPreset` only when the
+  palette has dark colors.
 - The designer draws a scene in a sandboxed frame from the kit, the design's CSS (an own design's as last built,
-  `GET api/site-builder/theme/design/css`) and the look. It links an own design's font only when the look's CSS has
-  neither its families' `@font-face` nor its `@import`, as from an older storefront, which ignores `fonts`.
+  `GET api/site-builder/theme/design/css`) and the look.
 - `presets`: the presets the storefront bundles, in its order, and the one the store's palette goes over.
 
 ## Inline editing

@@ -836,6 +836,7 @@
         "DESIGN_DEFAULT": "Design: butikkens standard.",
         "DESIGNS_CHANGED": "Endrede design: {names}.",
         "DESIGNS_DELETED": "Slettede design: {names}.",
+        "DESIGNS_UNREAD": "Temaets design eller valget mellom dem endres også, men de kunne ikke lastes inn og nevnes derfor ikke her.",
         "CHANGES": "Endringer i temaet: {parts}.",
         "TEMPLATES": "Maler: {count}",
         "OTHER": "Andre filer: {count}"

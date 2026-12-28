@@ -95,8 +95,6 @@ export interface StorefrontPresets {
 export interface SceneLook {
   id: string;
   css: string;
-  /** The style sheets of its fonts, which a storefront may give apart from the CSS. */
-  fonts: string[];
 }
 
 /** Asks for a design's look as CSS: its palette over its base preset, the dark one, and its styles. */
@@ -149,7 +147,7 @@ export interface ThemeDraft {
   /** The asset library's base, which the storefront takes while its published snapshot has none. */
   assetsBaseUrl?: string;
   /**
-   * The built-in design the drafts choose, as the published snapshot's `design`; null: the storefront's default. Either outranks the own design
+   * The built-in design open in the designer, as the published snapshot's `design`; null: the storefront's default. Either outranks the own design
    * built and the published one; left out, those show.
    */
   design?: { name: string; fonts: string[] } | null;
@@ -342,8 +340,8 @@ function parseSceneKit(data: unknown): PreviewEvent | undefined {
 }
 
 function parseSceneLook(data: unknown): PreviewEvent | undefined {
-  if (!isRecord(data) || !isText(data.id) || typeof data.css !== "string" || (data.fonts !== undefined && !isTextList(data.fonts))) return undefined;
-  return { type: "sceneLook", look: { id: data.id, css: data.css, fonts: data.fonts ?? [] } };
+  if (!isRecord(data) || !isText(data.id) || typeof data.css !== "string") return undefined;
+  return { type: "sceneLook", look: { id: data.id, css: data.css } };
 }
 
 const isPreset = (value: unknown): value is StorefrontPreset =>
@@ -458,7 +456,7 @@ export interface DraftInput {
   look?: { brand?: Brand; palette?: Palette | null; styles?: ThemeStyles | null };
   customSections?: Record<string, CustomSectionType>;
   assetsBaseUrl?: string;
-  /** The built-in design the drafts choose, by its name; null: the storefront's default. */
+  /** The built-in design open in the designer, by its name; null: the storefront's default. */
   design?: string | null;
   capabilities: string[];
 }

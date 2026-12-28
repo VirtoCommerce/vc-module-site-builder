@@ -14,8 +14,8 @@ public class ThemePreview
     public JObject Styles { get; set; }
 
     /// <summary>
-    /// The public address of the store's asset library, which a font file of the styles starts with; left out when it gives none. A store
-    /// never published has no snapshot to read it from.
+    /// The public address of the store's asset library, which a font file of the styles starts with; left out when it gives none. It is
+    /// for a storefront that got no snapshot to read it from.
     /// </summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public string AssetsBaseUrl { get; set; }

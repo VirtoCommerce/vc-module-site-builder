@@ -10,6 +10,19 @@ const CSS = "/api/site-builder/theme/css";
 
 const summary = (name: string) => ({ name, title: name, base: "soft", sourcesHash: `${name}-hash`, status: "new", deleted: false });
 
+const openDesigns = () =>
+  effectScope().run(() =>
+    useThemeDesign({
+      builds: () => true,
+      connected: () => true,
+      send: () => {},
+      frontendVersion: () => "2.40.0",
+      designs: () => ["classic", "soft"],
+      catalogHash: () => "abc12345",
+      maySave: true,
+    }),
+  )!;
+
 describe("the CSS built from an own design", () => {
   it("is saved as the open design's, not as the one's the store shows", async () => {
     const platform = fakePlatform()
@@ -42,6 +55,37 @@ describe("the CSS built from an own design", () => {
 
     expect(platform.to(CSS, "PUT").map((x) => (x.body as { theme?: string }).theme)).toEqual(["sb-spring"]);
   });
+});
+
+it("empty CSS built from an own design is not saved, which the server would refuse", async () => {
+  const platform = fakePlatform()
+    .on("GET", "/api/site-builder/theme/designs", { designs: [summary("sb-acme")], choice: { draft: "sb-acme" }, limit: 20 })
+    .on("GET", "/api/site-builder/theme/sources", { theme: "sb-acme", files: { a: "" }, sourcesHash: "sb-acme-hash", stale: true })
+    .on("PUT", CSS, {})
+    .install();
+  const design = openDesigns();
+  await design.load(STORE);
+
+  design.onBuilt({ theme: "sb-acme", sourcesHash: "sb-acme-hash", builtWith: "2.40.0", css: "", violations: [], hints: [] });
+  await flushPromises();
+
+  expect(platform.to(CSS, "PUT")).toEqual([]);
+  expect(design.status.value).toBe("stale");
+});
+
+it("a list that could not be read is still said so once a built-in design is opened, until it is read", async () => {
+  const LIST = "/api/site-builder/theme/designs";
+  const platform = fakePlatform().on("GET", LIST, status(500)).install();
+  const design = openDesigns();
+  await design.load(STORE);
+  expect([design.status.value, design.locked.value]).toEqual(["unread", true]);
+
+  await design.open("soft");
+  expect([design.status.value, design.locked.value]).toEqual(["unread", true]);
+
+  platform.on("GET", LIST, { designs: [], choice: { draft: "soft" }, limit: 20 });
+  await design.retry();
+  expect([design.status.value, design.locked.value]).toEqual([undefined, false]);
 });
 
 describe("the open own design", () => {

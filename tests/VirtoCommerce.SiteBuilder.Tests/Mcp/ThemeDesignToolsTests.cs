@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Testing;
+using VirtoCommerce.SiteBuilder.Core.Theme;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using Xunit;
 using static VirtoCommerce.SiteBuilder.Tests.Mcp.McpTestContext;
@@ -108,7 +110,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
             .EnsureSucceeded().Read<ThemeDesignChange>();
 
         Assert.Null(change.Errors);
-        Assert.Equal(Sources.Keys.Order(StringComparer.Ordinal), change.Changes.Select(x => x.Field));
+        Assert.Equal([.. Sources.Keys.Order(StringComparer.Ordinal), "choice"], change.Changes.Select(x => x.Field));
         Assert.All(change.Changes, x => Assert.Null(x.To));
         Assert.Contains("to delete the design", change.NextStep, StringComparison.Ordinal);
         Assert.Equal(Sources, (await ReadDesignAsync()).Files);
@@ -155,6 +157,117 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
             Assert.Empty(change.Changes ?? []);
             Assert.Contains("The call changes nothing: the design is deleted already.", change.Warnings);
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EditThemeDesign_DeleteOfABrokenDesign_ReportsADeletionThatCannotBeTakenBack(bool dryRun)
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "design/sb-acme/sources.json", "{");
+
+        var change = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, theme = "sb-acme", base_hash = "", delete_design = true, dryRun }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Null(change.Errors);
+        Assert.Equal("deleted", Assert.Single(change.Changes).Field);
+        Assert.Contains("restore_theme_design cannot bring it back", Assert.Single(change.Warnings), StringComparison.Ordinal);
+        Assert.DoesNotContain("restore_theme_design brings it back", change.NextStep, StringComparison.Ordinal);
+        Assert.Equal(dryRun, _context.ReadThemeFile(StoreA, "design/sb-acme/meta.json", draft: true) == null);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EditThemeDesign_FirstDesign_ReportsThatTheStoreShowsIt(bool dryRun)
+    {
+        await _context.SeedThemeAsync(StoreA);
+
+        var change = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = string.Empty, files = Sources, dryRun }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Equal("sb-acme", Assert.Single(change.Changes, x => x.Field == "choice").To.ToString());
+    }
+
+    [Fact]
+    public async Task EditThemeDesign_BaseHashWithSpaces_IsTakenAsTheHash()
+    {
+        var hash = await SaveDesignAsync();
+
+        (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = $" {hash} ", title = "Acme spring" })).EnsureSucceeded();
+
+        Assert.Equal("Acme spring", (await ReadDesignAsync()).Title);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ResetThemeDesign_HashOfTheSources_TakesTheFilesBackToThePublishedOnes(bool dryRun)
+    {
+        var (hash, changed) = await ChangePublishedDesignAsync();
+
+        var change = (await _context.CallAsync(Designer(), "reset_theme_design", new { store_id = StoreA, theme = "sb-acme", base_hash = hash, dryRun }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Null(change.Errors);
+        Assert.Equal("designs/sb-acme/index.scss", Assert.Single(change.Changes).Field);
+        Assert.Equal(dryRun ? changed : Sources, (await ReadDesignAsync("sb-acme")).Files);
+    }
+
+    [Fact]
+    public async Task ResetThemeDesign_HashOfOtherSources_IsRefused()
+    {
+        var (_, changed) = await ChangePublishedDesignAsync();
+        var stale = new { store_id = StoreA, theme = "sb-acme", base_hash = "0123", dryRun = false };
+
+        var result = await _context.CallAsync(Designer(), "reset_theme_design", stale);
+        var change = (await _context.CallAsync(Designer(), "reset_theme_design", stale with { dryRun = true })).EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Contains("was not reset", result.Error, StringComparison.Ordinal);
+        Assert.Single(change.Errors);
+        Assert.Equal(changed, (await ReadDesignAsync("sb-acme")).Files);
+    }
+
+    [Fact]
+    public async Task GetThemeDesign_CssBuiltByAnotherStorefrontVersion_NeedsARebuild()
+    {
+        await SeedPublishedDesignAsync(builtWith: "2.39.0");
+
+        var view = await ReadDesignAsync("sb-acme");
+
+        Assert.False(view.Stale);
+        Assert.True(view.RebuildNeeded);
+        Assert.Contains("builds the CSS", view.NextStep, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("sb-none", "{}")]
+    [InlineData("sb-acme", "{")]
+    public async Task GetThemeDesign_DesignNotReadWhileTheThemeHasSome_PointsToTheList(string theme, string sources)
+    {
+        await _context.SaveCatalogAsync(StoreA, CatalogWithDesigns);
+        _context.SeedThemeFile(StoreA, "design/sb-acme/sources.json", sources);
+
+        var view = await ReadDesignAsync(theme);
+
+        Assert.Null(view.Theme);
+        Assert.Contains("list_theme_designs", view.NextStep, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChooseThemeDesign_TheOnlyDesignShownUnasked_SaysTheChoiceIsFixed(bool dryRun)
+    {
+        await SaveDesignAsync();
+
+        var change = (await _context.CallAsync(Designer(), "choose_theme_design", new { store_id = StoreA, name = "sb-acme", dryRun }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Empty(change.Changes ?? []);
+        Assert.Contains(change.Warnings, x => x.Contains("the call only fixes the choice", StringComparison.Ordinal));
+        Assert.Equal(dryRun, _context.ReadThemeFile(StoreA, ThemeDesignFiles.ChoiceFile, draft: true) == null);
     }
 
     [Theory]
@@ -220,10 +333,12 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     {
         await _context.SaveCatalogAsync(StoreA, CatalogWithDesigns);
 
-        await CreateAsync(dryRun: true);
+        var preview = await CreateAsync(dryRun: true);
+        Assert.Equal("sb-acme-spring", Assert.Single(preview.Changes, x => x.Field == "choice").To.ToString());
         Assert.Null((await ReadDesignAsync()).Theme);
 
         var created = await CreateAsync(dryRun: false);
+        Assert.Equal("sb-acme-spring", Assert.Single(created.Changes, x => x.Field == "choice").To.ToString());
         Assert.Equal("sb-acme-spring", created.Theme);
         Assert.Equal("sb-acme-spring", (await ReadDesignAsync()).Choice);
 
@@ -239,6 +354,20 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
 
         async Task ChooseAsync(bool dryRun) =>
             (await _context.CallAsync(Designer(), "choose_theme_design", new { store_id = StoreA, name = "classic", dryRun })).EnsureSucceeded();
+    }
+
+    [Fact]
+    public async Task CreateThemeDesign_CopyOfADesign_LeavesTheChoice()
+    {
+        await SaveDesignAsync();
+
+        var created = (await _context.CallAsync(Designer(), "create_theme_design", new { store_id = StoreA, title = "Acme spring", copy_of = "sb-acme" }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Equal("design", Assert.Single(created.Changes).Field);
+        var copy = await ReadDesignAsync(created.Theme);
+        Assert.Equal("sb-acme", copy.Choice);
+        Assert.Contains("designs/sb-acme-spring/index.scss", copy.Files.Keys);
     }
 
     [Theory]
@@ -285,6 +414,29 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
 
         return (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = string.Empty, files = Sources }))
             .EnsureSucceeded().Read<ThemeDesignChange>().SourcesHash;
+    }
+
+    private async Task SeedPublishedDesignAsync(string builtWith)
+    {
+        const string css = "/* built */";
+        await _context.SaveCatalogAsync(StoreA, CatalogWithDesigns);
+        _context.SeedThemeFile(StoreA, ThemeDesignFiles.GetSourcesFile("sb-acme"), ThemeDesignState.SerializeSources(Sources));
+        _context.SeedThemeFile(StoreA, ThemeDesignFiles.GetBuildFile("sb-acme"), ThemeDesignState.SerializeBuild(css, new ThemeDesignBuild
+        {
+            SourcesHash = ThemeDesignFiles.ComputeSourcesHash(Sources),
+            CssHash = ThemeDesignFiles.ComputeHash(css),
+            BuiltWith = builtWith,
+        }));
+    }
+
+    private async Task<(string Hash, Dictionary<string, string> Files)> ChangePublishedDesignAsync()
+    {
+        await SeedPublishedDesignAsync(builtWith: "2.40.0");
+        var files = new Dictionary<string, string>(Sources) { ["designs/sb-acme/index.scss"] = "html { color: blue; }" };
+        var published = (await ReadDesignAsync("sb-acme")).SourcesHash;
+        var change = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = published, files })).EnsureSucceeded().Read<ThemeDesignChange>();
+
+        return (change.SourcesHash, files);
     }
 
     private async Task<ThemeDesignView> ReadDesignAsync(string theme = null) =>

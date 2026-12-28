@@ -81,3 +81,31 @@ it("keeps the style hints closed under a title with their count, and the problem
   await toggle.trigger("click");
   expect(list.isVisible()).toBe(false);
 });
+
+it("names a problem of a whole file by the file alone", async () => {
+  fakePlatform()
+    .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
+    .on("GET", SOURCES, { theme: "sb-acme", files: { "designs/sb-acme/index.scss": "" }, sourcesHash: "h1", stale: false })
+    .install();
+  const design = useThemeDesign({
+    builds: () => true,
+    connected: () => true,
+    send: () => undefined,
+    frontendVersion: () => undefined,
+    designs: () => [],
+    catalogHash: () => undefined,
+    maySave: false,
+  });
+  await design.load("store-1");
+  design.onBuilt({
+    theme: "sb-acme",
+    sourcesHash: "h1",
+    builtWith: "2.40.0",
+    css: "",
+    violations: [{ file: "index.scss", line: 0, rule: "css/empty", message: "No CSS." }],
+    hints: [{ file: "blocks.scss", line: 0, rule: "style/empty", message: "No rules." }],
+  });
+  const wrapper = mount(ThemeDesignStatus, { props: { design, connected: true } });
+
+  expect(wrapper.findAll("code").map((x) => x.text())).toEqual(["index.scss", "blocks.scss"]);
+});
