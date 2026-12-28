@@ -272,6 +272,29 @@ namespace VirtoCommerce.SiteBuilder.Tests
             Assert.DoesNotContain("1111111", redirect.Url);
         }
 
+        [Theory]
+        [InlineData(null, null, "")]
+        [InlineData("signed+look/=&x", "dark", "&themePreview=signed%2Blook%2F%3D%26x&colorScheme=dark")]
+        [InlineData("look", null, "&themePreview=look")]
+        public async Task Preview_WithALook_PassesItOnInTheAddress(string themePreview, string colorScheme, string expected)
+        {
+            var result = await Controller(new RecordingRepository(), new RecordingHistory())
+                .GitPreview("vccom", Page, "pages", Sha, themePreview, colorScheme);
+
+            Assert.EndsWith($"&ref={Sha}{expected}", Assert.IsType<RedirectResult>(result).Url);
+        }
+
+        [Theory]
+        [InlineData("blue")]
+        [InlineData("dark&pageId=other")]
+        public async Task Preview_AnUnknownColorScheme_IsRefused(string colorScheme)
+        {
+            var result = await Controller(new RecordingRepository(), new RecordingHistory())
+                .GitPreview("vccom", Page, "pages", Sha, "look", colorScheme);
+
+            Assert.Contains("is not a color scheme", Assert.IsType<BadRequestObjectResult>(result).Value.ToString());
+        }
+
         [Fact]
         public async Task Preview_ARefThatIsNotACommitSha_IsRefused()
         {
