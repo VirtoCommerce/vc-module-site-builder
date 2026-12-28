@@ -274,13 +274,6 @@ public class ThemePublisher(
         // the live files have left out what fails, so a second pass, whose verdict could differ, would only fail it
         IList<string> customSectionErrors = catalogHash == null ? [] : ValidateCustomSections(source, catalog);
 
-        // without a catalog nothing tells the storefront's version, so the design is published only by a publication
-        if (catalogHash == null)
-        {
-            source.Design = null;
-            source.BuiltInDesign = null;
-        }
-
         var errors = ValidateThemeSource(source, validationCatalog, includeDrafts)
             .Concat(customSectionErrors)
             .Concat(deletedTemplateErrors ?? [])
