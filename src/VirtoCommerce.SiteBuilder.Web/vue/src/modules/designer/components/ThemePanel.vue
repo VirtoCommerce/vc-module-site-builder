@@ -96,6 +96,13 @@
         />
       </summary>
       <VcHint
+        v-if="unread"
+        class="pd-theme__styles-scope"
+        data-look-unread
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_FAILED") }}
+      </VcHint>
+      <VcHint
         v-if="locked && sharedBy"
         class="pd-theme__styles-scope"
         data-look-scope
@@ -273,6 +280,13 @@
         />
       </summary>
       <VcHint
+        v-if="unread"
+        class="pd-theme__styles-scope"
+        data-look-unread
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_FAILED") }}
+      </VcHint>
+      <VcHint
         v-if="locked && sharedBy"
         class="pd-theme__styles-scope"
         data-look-scope
@@ -331,6 +345,7 @@ const emit = defineEmits<{
 
 // The colors and styles here are the store's look, not an own design's.
 const locked = computed(() => !!props.design?.locked.value);
+const unread = computed(() => locked.value && props.design?.status.value === "unread");
 const sharedBy = computed(() => (props.design?.designs.value ?? []).map(designLabel).join(", "));
 
 const scheme = ref<ColorScheme>("light");

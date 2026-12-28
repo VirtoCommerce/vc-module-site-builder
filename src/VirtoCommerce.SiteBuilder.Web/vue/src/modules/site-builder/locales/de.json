@@ -824,6 +824,7 @@
         "DESIGN_DEFAULT": "Design: Standard der Storefront.",
         "DESIGNS_CHANGED": "Geänderte Designs: {names}.",
         "DESIGNS_DELETED": "Gelöschte Designs: {names}.",
+        "DESIGNS_UNREAD": "Auch die Designs des Themes oder die Auswahl zwischen ihnen ändern sich, sie konnten aber nicht geladen werden, um sie hier zu nennen.",
         "CHANGES": "Änderungen am Theme: {parts}.",
         "TEMPLATES": "Vorlagen: {count}",
         "OTHER": "Weitere Dateien: {count}"

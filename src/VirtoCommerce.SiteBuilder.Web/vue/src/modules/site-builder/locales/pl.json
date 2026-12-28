@@ -824,6 +824,7 @@
         "DESIGN_DEFAULT": "Projekt: domyślny sklepu.",
         "DESIGNS_CHANGED": "Zmienione projekty: {names}.",
         "DESIGNS_DELETED": "Usunięte projekty: {names}.",
+        "DESIGNS_UNREAD": "Zmieniają się też projekty motywu lub wybór między nimi, ale nie udało się ich wczytać, aby je tu wymienić.",
         "CHANGES": "Zmiany w motywie: {parts}.",
         "TEMPLATES": "Szablony: {count}",
         "OTHER": "Inne pliki: {count}"
