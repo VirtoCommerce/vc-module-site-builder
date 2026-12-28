@@ -667,8 +667,8 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         }
 
         /// <summary>
-        /// The layers a prelude names, none for an anonymous one; false when it is not a list of names. An escaped dot belongs to a name, so
-        /// vc\.preset is another layer than vc.preset and is refused.
+        /// The layers a prelude names, none for an anonymous one; false when it is not a list of names. A dot inside an ident stays
+        /// escaped: vc\.preset is one top-level layer, not vc.preset.
         /// </summary>
         private static bool TryReadLayerNames(List<LineToken> prelude, out List<string> names)
         {
@@ -691,12 +691,12 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
                 for (var i = 0; i < parts.Count; i++)
                 {
                     var token = parts[i].Token;
-                    if (int.IsEvenInteger(i) ? !IsLayerIdent(token) : token is not { Kind: TokenKind.Delim, Value: "." })
+                    if (int.IsEvenInteger(i) ? token.Kind != TokenKind.Ident : token is not { Kind: TokenKind.Delim, Value: "." })
                     {
                         return false;
                     }
 
-                    layer.Append(token.Value);
+                    layer.Append(token.Kind == TokenKind.Ident ? token.Value.Replace(".", "\\.", StringComparison.Ordinal) : token.Value);
                 }
 
                 names.Add(layer.ToString());
@@ -704,8 +704,6 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
 
             return true;
         }
-
-        private static bool IsLayerIdent(Token token) => token.Kind == TokenKind.Ident && !token.Value.Contains('.');
 
         /// <summary>The tokens up to a '{' or a ';' outside any parentheses or brackets, or to the end of the block; stops before it.</summary>
         /// <returns>The tokens, and whether they hold no block a browser would read as part of them.</returns>
