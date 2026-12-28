@@ -102,10 +102,11 @@ export function sceneLookFiles(theme: string, files: Record<string, string>): Re
   return Object.fromEntries(paths.filter((path) => path in files).map((path) => [path, files[path]]));
 }
 
-/** The preset the store's palette goes over: the storefront's active one, else its default. */
-export function basePreset(presets: StorefrontPresets | undefined): StorefrontPreset | undefined {
+/** The preset a design's palette goes over: the storefront's active one for the store's palette, its default one for an own design's. */
+export function basePreset(presets: StorefrontPresets | undefined, design: string): StorefrontPreset | undefined {
   const list = presets?.presets ?? [];
-  return list.find((x) => x.name === presets?.active) ?? list.find((x) => x.name === "default") ?? list[0];
+  const active = isOwnDesign(design) ? undefined : presets?.active;
+  return list.find((x) => x.name === active) ?? list.find((x) => x.name === "default") ?? list[0];
 }
 
 /** A design's look as the storefront makes it: its palette over the base preset; a palette without dark colors has no dark scheme. */

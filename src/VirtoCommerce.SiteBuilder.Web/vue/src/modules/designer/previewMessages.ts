@@ -99,7 +99,7 @@ export interface SceneLook {
   fonts: string[];
 }
 
-/** Asks for a design's look as CSS: its palette over the storefront's active preset, the dark one, and its styles. */
+/** Asks for a design's look as CSS: its palette over its base preset, the dark one, and its styles. */
 export interface SceneLookMessage {
   type: "sceneLook";
   id: string;

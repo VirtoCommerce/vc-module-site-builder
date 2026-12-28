@@ -145,7 +145,7 @@ export function useDesignScenes(options: DesignScenesOptions) {
     if (!presets) return { unavailable: "unsupported" };
     const ownLook = own && ownDesignLook(design, own.files);
     const { palette, styles } = ownLook ?? options.storeLook();
-    const preset = basePreset(presets);
+    const preset = basePreset(presets, design);
     const [current, look] = await Promise.all([waitForKit(), askLook(sceneLookRequest(preset, palette, styles, ownLook?.fonts))]);
     if (!current || !look) return { unavailable: "unsupported" };
     return {
@@ -166,7 +166,7 @@ export function useDesignScenes(options: DesignScenesOptions) {
   const revision = (design: string): string =>
     JSON.stringify([
       isOwnDesign(design) ? (options.ownRevision?.(design) ?? "") : options.storeLook(),
-      basePreset(options.presets())?.name ?? null,
+      basePreset(options.presets(), design)?.name ?? null,
       !!options.dark?.(),
       options.draws() ?? null,
     ]);
