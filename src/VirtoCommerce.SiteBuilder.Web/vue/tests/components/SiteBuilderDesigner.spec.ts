@@ -15,6 +15,7 @@ import { pagesChanged, useUrlParams } from "../../src/modules/site-builder/compo
 import { PickAssetKey } from "../../src/modules/designer/types";
 import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
+import type { DesignScenes } from "../../src/modules/designer/useDesignScenes";
 import type { useTemplateRules } from "../../src/modules/designer/templateRules";
 import type { ThemeLookState } from "../../src/modules/designer/useThemeLook";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, permissions, popup } from "./support/vcShell";
@@ -1821,6 +1822,21 @@ describe("the theme's custom section types", () => {
         expect(tab.location.replace.mock.calls).toEqual([["https://shop.test/designer-preview?pageId=preview.page"]]);
         expect(platform.to(THEME_LINK, "POST")).toEqual([]);
       });
+    });
+
+    it("draws the scene of the design open again when another storefront version builds the same sources", async () => {
+      const page = await openWithDesign();
+      const { scenes } = page.wrapper.vm as unknown as { scenes: DesignScenes };
+      const revision = async (builtWith: string) => {
+        platform.on("GET", "/api/site-builder/theme/sources", { ...DESIGN, stale: false, build: { sourcesHash: "h1", builtWith } });
+        await page.designer.refreshThemeStatus();
+        await flushPromises();
+        return scenes.revision("sb-acme");
+      };
+
+      const before = await revision("2.60.0");
+      expect(await revision("2.60.0")).toBe(before);
+      expect(await revision("2.61.0")).not.toBe(before);
     });
 
     it("send its sources again, after the page, when the view of a history version ends", async () => {

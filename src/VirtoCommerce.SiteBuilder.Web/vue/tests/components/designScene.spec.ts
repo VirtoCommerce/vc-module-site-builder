@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref } from "vue";
-import { basePreset, fontsToLink, ownDesignLook, sceneDocument, sceneLookFiles, sceneLookRequest, sceneMarkup } from "../../src/modules/designer/designScene";
+import { basePreset, ownDesignLook, sceneDocument, sceneLookFiles, sceneLookRequest, sceneMarkup } from "../../src/modules/designer/designScene";
 import { parsePreviewMessage, type DesignerMessage, type SceneKit, type StorefrontPresets } from "../../src/modules/designer/previewMessages";
 import * as api from "../../src/modules/designer/api";
-import { useDesignScenes } from "../../src/modules/designer/useDesignScenes";
+import { SCENE_ANSWER_MS, useDesignScenes } from "../../src/modules/designer/useDesignScenes";
 
 const KIT: SceneKit = {
   builtWith: "2.40.0",
@@ -22,7 +22,7 @@ const PRESETS: StorefrontPresets = {
   ],
   active: "default",
 };
-const LOOK = { id: "scene-1", css: ":root { --color-primary-500: #f00; }", fonts: ["https://fonts.googleapis.com/css2?family=Inter"] };
+const LOOK = { id: "scene-1", css: ":root { --color-primary-500: #f00; }" };
 
 describe("the scene's document", () => {
   it("styles the kit's markup with the storefront's CSS, the built-in design's and its look, in that order", () => {
@@ -30,7 +30,6 @@ describe("the scene's document", () => {
 
     expect(doc).toContain('<html lang="en" data-design="soft">');
     expect(doc).toContain('<base href="https://shop.example/">');
-    expect(doc).toContain('<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Inter">');
     const at = (text: string) => doc.indexOf(text);
     expect(at(KIT.css)).toBeGreaterThan(0);
     expect(at(KIT.designs.soft)).toBeGreaterThan(at(KIT.css));
@@ -52,28 +51,7 @@ describe("the scene's document", () => {
 
     expect(soft).toContain('href="https://fonts.googleapis.com/css2?family=Manrope"');
     expect(classic).not.toContain("Manrope");
-  });
-
-  it("links an own design's fonts and no built-in design's", () => {
-    const doc = sceneDocument({ kit: KIT, design: "sb-acme", designCss: "", look: LOOK, fonts: ["https://fonts.googleapis.com/css2?family=Lora"] });
-
-    expect(doc).toContain('href="https://fonts.googleapis.com/css2?family=Lora"');
-    expect(doc).not.toContain("Manrope");
-  });
-
-  it("links no font of an own design that the look's CSS holds or imports", () => {
-    const lora = "https://fonts.googleapis.com/css2?family=Lora:wght@400;700&display=swap";
-    const pair = "https://fonts.googleapis.com/css2?family=Open+Sans&family=Inter";
-    const face = (family: string) => `@font-face { font-family: ${family}; src: url("data:font/woff2;base64,AA=="); }`;
-
-    expect(fontsToLink([lora, pair], ":root {}")).toEqual([lora, pair]);
-    expect(fontsToLink([lora, pair], face("'Lora'") + face('"Open Sans"'))).toEqual([pair]);
-    expect(fontsToLink([lora, pair], face("Lora") + face("'Open Sans'") + face("Inter"))).toEqual([]);
-    expect(fontsToLink([lora], `@import url("${lora}");`)).toEqual([]);
-
-    const doc = sceneDocument({ kit: KIT, design: "sb-acme", designCss: "", look: { id: "scene-1", css: face("'Lora'"), fonts: [] }, fonts: [lora] });
-    expect(doc).toContain("data:font/woff2;base64,AA==");
-    expect(doc).not.toContain("<link");
+    expect(sceneDocument({ kit: KIT, design: "sb-acme", designCss: "", look: LOOK })).not.toContain("<link");
   });
 
   it("takes an own design's CSS as built, not a built-in one's, and marks the dark scheme", () => {
@@ -106,7 +84,7 @@ describe("the scene's document", () => {
     );
 
     expect(markup).toBe('<a>a</a><img src="data:image/png;base64,AA">');
-    expect(sceneDocument({ kit: KIT, design: "soft", look: { ...LOOK, fonts: ["javascript:x()"] }, base: "javascript:x()" })).not.toContain("javascript:");
+    expect(sceneDocument({ kit: { ...KIT, designFonts: { soft: ["javascript:x()"] } }, design: "soft", look: LOOK, base: "javascript:x()" })).not.toContain("javascript:");
   });
 
   it("sends of an own design's folder only the files of its look", () => {
@@ -179,7 +157,7 @@ describe("the preview's scene messages", () => {
     });
     expect(parsePreviewMessage({ source: "preview", type: "sceneLook", data: { id: "scene-1", css: "" } })).toEqual({
       type: "sceneLook",
-      look: { id: "scene-1", css: "", fonts: [] },
+      look: { id: "scene-1", css: "" },
     });
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(parsePreviewMessage({ source: "preview", type: "sceneKit", data: { ...KIT, designs: { soft: 1 } } })).toBeUndefined();
@@ -246,7 +224,7 @@ describe("the scenes", () => {
     scope.stop();
   });
 
-  it("asks for an own design's look over the default preset with its fonts, and links them when an older storefront leaves them out", async () => {
+  it("asks for an own design's look over the default preset with its fonts, which the look's CSS then holds", async () => {
     const lora = "https://fonts.googleapis.com/css2?family=Lora";
     vi.spyOn(api, "loadThemeDesignCss").mockResolvedValue(".a {}");
     const { sent, draws, presets, scenes, scope } = setup({ "designs/sb-acme/design.json": JSON.stringify({ fonts: [lora] }) });
@@ -258,10 +236,11 @@ describe("the scenes", () => {
     const drawn = scenes.scene("sb-acme");
     await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ type: "sceneLook", fonts: [lora], preset: PRESETS.presets[0].light }));
     const request = sent.at(-1);
-    scenes.onLook({ id: request?.type === "sceneLook" ? request.id : "", css: ":root {}", fonts: [] });
+    scenes.onLook({ id: request?.type === "sceneLook" ? request.id : "", css: `@import url("${lora}");` });
 
     const scene = await drawn;
-    expect("srcdoc" in scene && scene.srcdoc).toContain(`href="${lora}"`);
+    expect("srcdoc" in scene && scene.srcdoc).toContain(`@import url("${lora}");`);
+    expect("srcdoc" in scene && scene.srcdoc).not.toContain("<link");
     scope.stop();
   });
 
@@ -308,11 +287,32 @@ describe("the scenes", () => {
     waiting.stop();
   });
 
+  it("draws a scene again once a kit that came too late for it is here", async () => {
+    vi.useFakeTimers();
+    try {
+      const { draws, scenes, scope } = setup();
+      draws.value = true;
+      await nextTick();
+      const drawn = scenes.scene("soft");
+      const before = scenes.revision("soft");
+      await vi.advanceTimersByTimeAsync(SCENE_ANSWER_MS);
+      expect(await drawn).toEqual({ unavailable: "unsupported" });
+      expect(scenes.revision("soft")).toBe(before);
+
+      scenes.onKit(KIT);
+
+      expect(scenes.revision("soft")).not.toBe(before);
+      scope.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("draws a scene again when the store's look, the active preset, the scheme or the preview's support changes", () => {
     const { scenes, scope } = setup();
 
-    expect(scenes.revision("soft")).toBe(JSON.stringify([{ palette: { light: { color_primary_500: "#f00" } }, styles: null }, "default", false, false]));
-    expect(scenes.revision("sb-acme")).toBe(JSON.stringify(["", "default", false, false]));
+    expect(scenes.revision("soft")).toBe(JSON.stringify([{ palette: { light: { color_primary_500: "#f00" } }, styles: null }, "default", false, false, false]));
+    expect(scenes.revision("sb-acme")).toBe(JSON.stringify(["", "default", false, false, false]));
     scope.stop();
   });
 });

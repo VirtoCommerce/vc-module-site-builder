@@ -95,8 +95,6 @@ export interface StorefrontPresets {
 export interface SceneLook {
   id: string;
   css: string;
-  /** The style sheets of its fonts, which a storefront may give apart from the CSS. */
-  fonts: string[];
 }
 
 /** Asks for a design's look as CSS: its palette over its base preset, the dark one, and its styles. */
@@ -342,8 +340,8 @@ function parseSceneKit(data: unknown): PreviewEvent | undefined {
 }
 
 function parseSceneLook(data: unknown): PreviewEvent | undefined {
-  if (!isRecord(data) || !isText(data.id) || typeof data.css !== "string" || (data.fonts !== undefined && !isTextList(data.fonts))) return undefined;
-  return { type: "sceneLook", look: { id: data.id, css: data.css, fonts: data.fonts ?? [] } };
+  if (!isRecord(data) || !isText(data.id) || typeof data.css !== "string") return undefined;
+  return { type: "sceneLook", look: { id: data.id, css: data.css } };
 }
 
 const isPreset = (value: unknown): value is StorefrontPreset =>

@@ -427,8 +427,8 @@ interface ThemeBuilt {
 ## Design gallery
 
 The Theme tab shows each design as a small static scene.
-A storefront that draws scenes announces the capability `design-scene`; the designer asks nothing of one without it
-and shows such a design by its name.
+A storefront that draws scenes announces the capability `design-scene`; the designer asks one without it for no kit and
+no look, and shows its designs by their names. `presets` goes to every storefront; one that does not know it ignores it.
 
 | Designer sends | Storefront answers with data |
 |---|---|
@@ -440,15 +440,15 @@ and shows such a design by its name.
   the shown design's; each built-in design's CSS by name. The font files the scene needs are in the CSS as data URLs, as
   the frame has no origin of its own to load them from. `cssHrefs` and `designFonts` name only the style sheets the CSS
   does not hold, for the scene to link: those of another origin the storefront cannot read, and the Google Fonts it
-  could not embed. An older storefront embeds none and names them all.
+  could not embed.
 - `sceneLook`: the variables of a palette and of `styles.json`, and the fonts, as CSS: embedded as in the kit, with an
   `@import` for a style sheet that could not be. `fonts`, optional: the own design's `design.json` fonts
   (`https://fonts.googleapis.com/` URLs only; others are ignored), which the CSS then holds too. The designer
-  sends a design's palette over the preset `presets` names `active` (the store's palette for a built-in design, an own
-  design's presets for it), as the storefront applies them; `darkPreset` only when the palette has dark colors.
+  sends a design's palette over a preset of `presets`, as the storefront applies them: the store's palette, for a
+  built-in design, over the one named `active`, and an own design's presets over `default`; `darkPreset` only when the
+  palette has dark colors.
 - The designer draws a scene in a sandboxed frame from the kit, the design's CSS (an own design's as last built,
-  `GET api/site-builder/theme/design/css`) and the look. It links an own design's font only when the look's CSS has
-  neither its families' `@font-face` nor its `@import`, as from an older storefront, which ignores `fonts`.
+  `GET api/site-builder/theme/design/css`) and the look.
 - `presets`: the presets the storefront bundles, in its order, and the one the store's palette goes over.
 
 ## Inline editing
