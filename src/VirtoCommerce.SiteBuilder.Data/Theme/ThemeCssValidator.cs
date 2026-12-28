@@ -228,7 +228,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
             switch (token.Kind)
             {
                 case TokenKind.Function:
-                    Push(TokenKind.CloseParen, CustomSectionCssValidator.ImageFunctions.Contains(token.Value));
+                    Push(TokenKind.CloseParen, CustomSectionCssValidator.ImageFunctions.Contains(token.Value.ToLowerInvariant()));
                     break;
                 case TokenKind.OpenParen:
                     Push(TokenKind.CloseParen);
