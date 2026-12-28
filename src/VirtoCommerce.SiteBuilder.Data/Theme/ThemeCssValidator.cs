@@ -216,11 +216,11 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
     /// <summary>The functions and brackets open at a token, as a browser nests them, and how many of them are image functions.</summary>
     protected sealed class OpenBlocks
     {
-        private readonly Stack<string> _open = new();
+        private readonly Stack<(TokenKind Closer, bool IsImage)> _open = new();
 
         public int ImageCount { get; private set; }
 
-        public bool IsInnermostImage => _open.TryPeek(out var innermost) && IsImage(innermost);
+        public bool IsInnermostImage => _open.TryPeek(out var innermost) && innermost.IsImage;
 
         // a closing token that is not the innermost one's is a token like another
         public void Track(Token token)
@@ -228,38 +228,28 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
             switch (token.Kind)
             {
                 case TokenKind.Function:
-                    Push(token.Value.ToLowerInvariant());
+                    Push(TokenKind.CloseParen, CustomSectionCssValidator.ImageFunctions.Contains(token.Value));
                     break;
                 case TokenKind.OpenParen:
-                    Push("(");
+                    Push(TokenKind.CloseParen);
                     break;
                 case TokenKind.OpenSquare:
-                    Push("[");
+                    Push(TokenKind.CloseSquare);
                     break;
                 case TokenKind.OpenCurly:
-                    Push("{");
+                    Push(TokenKind.CloseCurly);
                     break;
-                case TokenKind.CloseParen or TokenKind.CloseSquare or TokenKind.CloseCurly when ClosesInnermost(token.Kind):
-                    ImageCount -= IsImage(_open.Pop()) ? 1 : 0;
+                case TokenKind.CloseParen or TokenKind.CloseSquare or TokenKind.CloseCurly when _open.TryPeek(out var innermost) && innermost.Closer == token.Kind:
+                    ImageCount -= _open.Pop().IsImage ? 1 : 0;
                     break;
             }
         }
 
-        private void Push(string name)
+        private void Push(TokenKind closer, bool isImage = false)
         {
-            _open.Push(name);
-            ImageCount += IsImage(name) ? 1 : 0;
+            _open.Push((closer, isImage));
+            ImageCount += isImage ? 1 : 0;
         }
-
-        private bool ClosesInnermost(TokenKind kind) =>
-            _open.TryPeek(out var innermost) && kind switch
-            {
-                TokenKind.CloseSquare => innermost == "[",
-                TokenKind.CloseCurly => innermost == "{",
-                _ => innermost is not ("[" or "{"),
-            };
-
-        private static bool IsImage(string name) => CustomSectionCssValidator.ImageFunctions.Contains(name);
     }
 
     /// <summary>The rules of the CSS, read as a browser reads a style sheet; a rule that fails is skipped to its end and the reading goes on.</summary>
