@@ -101,7 +101,9 @@ describe("ThemePanel: an own design open", () => {
   it("says whose the colors and styles are", async () => {
     const { wrapper, look } = await mountPanel();
     const scopes = () => wrapper.findAll("[data-look-scope]").map((x) => x.text());
+    const wholeStore = () => wrapper.find("[data-theme-scope]").exists();
     expect(scopes()).toEqual([]);
+    expect(wholeStore()).toBe(true);
 
     const design = await openOwnDesign(wrapper);
     await design.open("soft");
@@ -110,6 +112,7 @@ describe("ThemePanel: an own design open", () => {
     look.setDesign({ theme: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false });
     await flushPromises();
     expect(scopes()).toEqual(['Colors of the design "Acme": only it shows them.', 'Fonts and styles of the design "Acme": only it shows them.']);
+    expect(wholeStore()).toBe(false);
   });
 
   it.each([

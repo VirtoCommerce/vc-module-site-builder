@@ -372,3 +372,20 @@ describe("starting the colors from a storefront preset", () => {
     expect(look.presetShown({ presets, active: "default" })).toBeUndefined();
   });
 });
+
+describe("kept edits of a design read before the preview named its tokens", () => {
+  it("keep the colors only the later read shows", () => {
+    let tokens: { light: string[]; dark: string[] } | undefined;
+    const look = effectScope().run(() => useThemeLook({ paletteTokens: () => tokens }))!;
+    const design = acme({ color_primary_500: "#000000", color_vc_focus: "#123456" });
+    look.setDesign(design);
+    look.setColor("light", "color_primary_500", "#ff0000");
+    look.setDesign(undefined);
+
+    tokens = { light: ["color_primary_500", "color_vc_focus"], dark: ["color_primary_500"] };
+    look.setDesign(design);
+
+    expect(look.pendingDesign()?.baseHash).toBe("h1");
+    expect(JSON.parse(look.pendingDesign()!.files[LIGHT])).toEqual({ color_primary_500: "#ff0000", color_vc_focus: "#123456" });
+  });
+});

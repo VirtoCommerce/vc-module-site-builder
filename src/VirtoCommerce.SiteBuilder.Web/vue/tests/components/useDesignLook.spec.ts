@@ -1,6 +1,8 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
+import type { ThemeSourcesMessage } from "../../src/modules/designer/previewMessages";
+import { designSourcesHash } from "../../src/modules/designer/themeDesign";
 import { useDesignLook } from "../../src/modules/designer/useDesignLook";
 import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
@@ -14,7 +16,7 @@ const RED = { [PRIMARY]: "#ff0000" };
 const BLACK = { [PRIMARY]: "#000000" };
 
 /** A theme of two own designs, whose sources a PUT over the version read changes. */
-async function openAcme() {
+async function openAcme(connected = false) {
   const designs = Object.fromEntries(
     ["sb-acme", "sb-beta"].map((name) => [name, { version: 1, deleted: false, files: { [`assets/presets/${name}.json`]: JSON.stringify(BLACK) } as Record<string, string> }]),
   );
@@ -51,6 +53,7 @@ async function openAcme() {
     })
     .install();
 
+  const sent: ThemeSourcesMessage[] = [];
   let page!: { look: ReturnType<typeof useThemeLook>; design: ReturnType<typeof useThemeDesign>; designLook: ReturnType<typeof useDesignLook> };
   mount(
     defineComponent({
@@ -59,8 +62,8 @@ async function openAcme() {
         const leave = (): Promise<boolean> => page.designLook.leave();
         const design = useThemeDesign({
           builds: () => true,
-          connected: () => false,
-          send: () => {},
+          connected: () => connected,
+          send: (message) => sent.push(message),
           frontendVersion: () => undefined,
           designs: () => ["classic", "soft"],
           catalogHash: () => undefined,
@@ -84,7 +87,7 @@ async function openAcme() {
   await flushPromises();
   expect(page.look.design.value?.theme).toBe("sb-acme");
   const puts = () => platform.to(SOURCES, "PUT").map((x) => x.body as { theme: string; baseHash: string; files: Record<string, string> });
-  return { ...page, platform, designs, write, puts, hold: (method: string, path: string, answer: () => unknown) => holdAnswer(platform, method, path, answer) };
+  return { ...page, sent, platform, designs, write, puts, hold: (method: string, path: string, answer: () => unknown) => holdAnswer(platform, method, path, answer) };
 }
 
 /** The next answers wait to be released. */
@@ -97,6 +100,41 @@ function holdAnswer(platform: ReturnType<typeof fakePlatform>, method: string, p
   });
   return release;
 }
+
+describe("the preview of an own design with unsaved edits", () => {
+  const FILE = "assets/presets/sb-acme.json";
+  const colors = (message: ThemeSourcesMessage) => JSON.parse(message.files[FILE]);
+
+  async function edited() {
+    const page = await openAcme(true);
+    page.look.setColor("light", PRIMARY, "#ff0000");
+    await vi.waitFor(() => expect(page.sent.map(colors)).toEqual([BLACK, RED]), { timeout: 3000 });
+    page.sent.length = 0;
+    return page;
+  }
+
+  it.each([
+    ["the preview is loaded again", (page: Awaited<ReturnType<typeof edited>>) => void page.sent.push(...page.design.handshake())],
+    ["a rebuild", (page: Awaited<ReturnType<typeof edited>>) => page.design.rebuild()],
+    [
+      "the design is changed elsewhere",
+      async (page: Awaited<ReturnType<typeof edited>>) => {
+        page.write("sb-acme");
+        await page.design.load("B2B-store");
+      },
+    ],
+  ])("shows them again after %s, and their build is not saved", async (_name, act) => {
+    const page = await edited();
+    await act(page);
+    await vi.waitFor(() => expect(page.sent.map(colors)).toEqual([BLACK, RED]), { timeout: 3000 });
+
+    page.design.onBuilt({ theme: "sb-acme", sourcesHash: await designSourcesHash(page.sent[1].files), builtWith: "2.40.0", css: "a{}", violations: [], hints: [] });
+    await flushPromises();
+
+    expect(page.platform.to("/api/site-builder/theme/css", "PUT")).toEqual([]);
+    expect(page.look.dirty.value).toBe(true);
+  });
+});
 
 describe("the unsaved edits of an open design that is deleted", () => {
   it("are back, with the design open, once the deletion is undone", async () => {

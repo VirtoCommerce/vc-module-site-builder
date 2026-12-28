@@ -31,9 +31,9 @@ export function useDesignLook({ look, design, storeId, flushKept, notifyFailure,
   // While an own design is open, the Theme tab edits its colors and styles.
   watch(() => design.design.value, look.setDesign, { immediate: true });
 
-  // They show once the preview has built the design with them: not on every keystroke.
-  const preview = debounce((files: Record<string, string> | undefined) => void design.preview(files), PREVIEW_DELAY_MS);
-  watch(() => look.designPreview.value, preview);
+  // They show once the preview has built the design with them: not on every keystroke, and again after it was sent the stored sources.
+  const preview = debounce(() => void design.preview(look.designPreview.value), PREVIEW_DELAY_MS);
+  watch([() => look.designPreview.value, () => design.storedSends.value], preview);
   onBeforeUnmount(() => preview.cancel());
 
   // Kept edits of a design not open, given back or its deletion undone: it opens, unless the open one has edits of its own.
