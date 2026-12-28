@@ -258,7 +258,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ChooseThemeDesign_TheOnlyDesignShownUnasked_SaysTheChoiceIsFixed(bool dryRun)
+    public async Task ChooseThemeDesign_TheOnlyDesignShownUnasked_SaysTheChoiceIsKept(bool dryRun)
     {
         await SaveDesignAsync();
 
@@ -266,7 +266,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
             .EnsureSucceeded().Read<ThemeDesignChange>();
 
         Assert.Empty(change.Changes ?? []);
-        Assert.Contains(change.Warnings, x => x.Contains("the call only fixes the choice", StringComparison.Ordinal));
+        Assert.Contains(change.Warnings, x => x.Contains("already; the choice is kept", StringComparison.Ordinal));
         Assert.Equal(dryRun, _context.ReadThemeFile(StoreA, ThemeDesignFiles.ChoiceFile, draft: true) == null);
     }
 

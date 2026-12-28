@@ -327,7 +327,7 @@ public class ThemeDesignTools(
         AddChoice(change, before, chosen);
         if (change.Changes is not { Count: > 0 })
         {
-            change.AddWarning($"The store is to show {chosen.Choice} already: the call only fixes the choice, so it stays whatever designs the theme gets.");
+            change.AddWarning($"The store is to show {chosen.Choice} already; the choice is kept whatever designs the theme gets.");
         }
 
         // the server cannot build the CSS: a publication refuses the design until the designer's preview builds it
