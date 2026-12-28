@@ -74,6 +74,19 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         Assert.Null(preview.Palette);
     }
 
+    [Theory]
+    [InlineData(TestServices.AssetsUrl)]
+    [InlineData(null)]
+    public async Task GetPreview_StoreNeverPublished_NamesTheAssetLibrarysAddressOrLeavesItOut(string assetsUrl)
+    {
+        var controller = CreateController(CreateService(), assetsUrl: assetsUrl);
+
+        var body = JObject.Parse(PlatformJson.SerializeBodyWithNulls(new OkObjectResult(await GetPreviewAsync(controller, null))));
+
+        Assert.Equal(assetsUrl != null, body.ContainsKey("assetsBaseUrl"));
+        Assert.Equal(assetsUrl, body.Value<string>("assetsBaseUrl"));
+    }
+
     [Fact]
     public async Task GetPreview_NoBuildOrNoDesignOrForeignLink_IsNotFound()
     {
@@ -400,11 +413,12 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         ];
     }
 
-    private ThemeDesignQueryService CreateQueryService() =>
-        new(StorageFactory, Stores, Cache, Options.Create(new ThemeSnapshotOptions()));
+    private ThemeDesignQueryService CreateQueryService(string assetsUrl = TestServices.AssetsUrl) =>
+        new(StorageFactory, Stores, Cache, Options.Create(new ThemeSnapshotOptions()), TestServices.CustomSectionUrlPolicy(assetsUrl));
 
-    private ThemeDesignController CreateController(ThemeDesignService service, FakeAuthorizationService authorization = null) =>
-        new(service, CreateQueryService(), authorization ?? new FakeAuthorizationService(allowed: true), RequestValidators.Stores(StoreId))
+    private ThemeDesignController CreateController(
+        ThemeDesignService service, FakeAuthorizationService authorization = null, string assetsUrl = TestServices.AssetsUrl) =>
+        new(service, CreateQueryService(assetsUrl), authorization ?? new FakeAuthorizationService(allowed: true), RequestValidators.Stores(StoreId))
         {
             ControllerContext = new ControllerContext
             {
