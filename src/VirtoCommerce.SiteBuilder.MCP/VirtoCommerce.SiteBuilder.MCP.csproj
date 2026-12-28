@@ -6,7 +6,7 @@
     <NoWarn>1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="VirtoCommerce.MCP.Core" Version="3.1001.0" />
+    <PackageReference Include="VirtoCommerce.MCP.Core" Version="3.1007.0-alpha.34-vcst-7068-agent-setup" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.SiteBuilder.Data\VirtoCommerce.SiteBuilder.Data.csproj" />
