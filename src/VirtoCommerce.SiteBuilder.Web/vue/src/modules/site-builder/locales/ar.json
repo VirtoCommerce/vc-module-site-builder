@@ -824,6 +824,7 @@
         "DESIGN_DEFAULT": "التصميم: الافتراضي للمتجر.",
         "DESIGNS_CHANGED": "التصاميم المعدّلة: {names}.",
         "DESIGNS_DELETED": "التصاميم المحذوفة: {names}.",
+        "DESIGNS_UNREAD": "تتغيّر أيضًا تصاميم السمة أو الاختيار بينها، لكن تعذّر تحميلها لذكر أسمائها هنا.",
         "CHANGES": "تغييرات السمة: {parts}.",
         "TEMPLATES": "القوالب: {count}",
         "OTHER": "ملفات أخرى: {count}"

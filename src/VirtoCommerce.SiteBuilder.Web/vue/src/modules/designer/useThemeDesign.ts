@@ -63,6 +63,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const actionErrors = ref<string[]>();
   /** The latest read of the sources failed: what is known of the design may be out of date. */
   const readFailed = ref(false);
+  /** The latest read of the list failed: opening a design does not make up for it. */
+  const listFailed = ref(false);
   let storeId: string | undefined;
   // The list and the sources are counted apart: opening a design must not drop the list on its way.
   let listReads = 0;
@@ -113,6 +115,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     if (id !== storeId) {
       storeId = id;
       list.value = undefined;
+      listFailed.value = false;
       opened.value = undefined;
       close();
       savingBuild.value = undefined;
@@ -121,6 +124,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     const next = await listThemeDesigns(id).catch(() => undefined);
     if (read !== listReads) return undefined;
     readFailed.value = !next;
+    listFailed.value = !next;
     if (!next) return undefined;
     // the storefront's default has no card: a design the store comes to show opens in its place
     if (!list.value || !opened.value || !openable(opened.value, next)) opened.value = next.choice.draft;
@@ -261,9 +265,11 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     }
   }
 
+  const listUnread = computed(() => listFailed.value && !list.value);
+
   const status = computed<ThemeDesignStatus | undefined>(() => {
     const current = design.value;
-    if (readFailed.value) return "unread";
+    if (readFailed.value || listUnread.value) return "unread";
     if (!current?.theme) return undefined;
     const builds = options.builds();
     if (builds === false) return "unsupported";
@@ -277,7 +283,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const frontendVersion = computed(() => options.frontendVersion());
 
   /** Colors and styles are edited of the store's look only: an own design open locks them, or its edits would go to that look. */
-  const locked = computed(() => isOwnDesign(opened.value) || (readFailed.value && !list.value));
+  const locked = computed(() => isOwnDesign(opened.value) || listUnread.value);
 
   return {
     list: shallowReadonly(list),

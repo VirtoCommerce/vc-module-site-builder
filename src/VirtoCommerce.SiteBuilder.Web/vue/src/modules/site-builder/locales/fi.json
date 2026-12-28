@@ -824,6 +824,7 @@
         "DESIGN_DEFAULT": "Design: kaupan oletus.",
         "DESIGNS_CHANGED": "Muutetut designit: {names}.",
         "DESIGNS_DELETED": "Poistetut designit: {names}.",
+        "DESIGNS_UNREAD": "Myös teeman designit tai niiden valinta muuttuvat, mutta niitä ei voitu ladata, joten niitä ei nimetä tässä.",
         "CHANGES": "Teeman muutokset: {parts}.",
         "TEMPLATES": "Mallipohjat: {count}",
         "OTHER": "Muut tiedostot: {count}"

@@ -44,9 +44,9 @@ public interface IThemeDesignService
     Task<ThemeDesignSources> RenameAsync(string storeId, ThemeDesignRenameRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Under the store's theme lock, deletes the own design, a broken one too, as a draft and keeps it until the next publication, so
+    /// Under the store's theme lock, deletes the own design as a draft and keeps it until the next publication, so
     /// <see cref="RestoreAsync"/> can bring it back; when the store shows it, it shows the design's base, or the
-    /// storefront's default.
+    /// storefront's default. A broken one is deleted too, and cannot be brought back, as it has no sources that read.
     /// </summary>
     /// <param name="theme">The own design, as "sb-acme"; null for the one the store shows, or the only one. A deleted one stays as it is.</param>
     /// <param name="baseHash">The design's sources hash the deletion was asked at; null or an empty text for a broken one, which has none.</param>
