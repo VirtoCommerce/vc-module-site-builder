@@ -795,6 +795,15 @@ take it.
   every other section that is not hidden is shown.
 - A schema is data: see [Schemas](preview-protocol.md#schemas).
 
+The storefront's catalog says what its designs are built with in the optional `theme`:
+`{ frontendVersion, layers, blocks, tokens, designs, examples, example }`. `designs` names the storefront's built-in
+designs a store may show, in the order to offer them (`["classic", "soft"]`).
+`examples` holds, by built-in design, a design's files by path, named `sb-example`, that a new design based on
+it starts from; `example` is the one of `soft`, which older modules read, and the one the module takes for `soft` when
+`examples` has none. The catalog upload refuses a `theme` that is not an object, a `frontendVersion` that is not text of
+at most 100 characters, `designs` that are not names (`^[a-z0-9]+(-[a-z0-9]+)*$`, not starting with `sb-`), and an
+`example` or `examples` that are not texts by path; each of them may be left out or null, and the rest is not checked.
+
 The saves of pages, shared components and theme files, a restore and a publication also refuse content that can run
 script in the storefront, with 400 and an error naming the content and the JSON path: a `javascript:` or `vbscript:`
 URL in a link or image field of the catalog or under a key that names a URL (`url`, `link`, `href`, `src`, `image`,

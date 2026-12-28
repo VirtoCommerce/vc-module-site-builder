@@ -104,6 +104,15 @@ public sealed class ThemeDesignState
     public string SerializeMeta(string title = null, bool? deleted = null) =>
         SerializeMeta(title ?? Title, Base, Created, deleted ?? IsDeleted);
 
+    /// <summary>The design as it is once deleted.</summary>
+    internal ThemeDesignState AsDeleted()
+    {
+        var result = (ThemeDesignState)MemberwiseClone();
+        result.IsDeleted = true;
+
+        return result;
+    }
+
     /// <param name="includeDrafts">False reads the live files only, as a storefront gets them.</param>
     /// <param name="read">Reads a file by its path in the theme folder, its draft when the second argument is true; null for none.</param>
     public static Task<ThemeDesignState> ReadAsync(string name, bool includeDrafts, Func<string, bool, Task<string>> read)

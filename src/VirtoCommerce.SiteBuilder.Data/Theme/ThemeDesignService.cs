@@ -143,8 +143,9 @@ public class ThemeDesignService(
         if (dryRun)
         {
             await CheckFileExtensionsAsync(storage, drafts);
+            var left = designs.WithDeleted(design, drafts.FirstOrDefault(x => x.File == ThemeDesignFiles.ChoiceFile).Content);
 
-            return ToSources(designs, design);
+            return ToSources(left, left.Default);
         }
 
         var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, cancellationToken, requestToken);
@@ -506,14 +507,14 @@ public class ThemeDesignService(
         }, cancellationToken);
     }
 
-    /// <summary>The design a deletion is of, which may be one whose sources do not read.</summary>
+    /// <summary>The design a deletion is of, which may be one whose sources do not read, or one deleted already.</summary>
     /// <exception cref="ThemeValidationException">There is none.</exception>
     protected virtual ThemeDesignState GetDesignToDelete(ThemeDesigns designs, string name)
     {
         ArgumentNullException.ThrowIfNull(designs);
 
         var design = FindDesign(designs, name);
-        if (design is { HasDesign: true } or { IsBroken: true })
+        if (design != null)
         {
             return design;
         }
@@ -629,6 +630,10 @@ public class ThemeDesignService(
         result.Files = new Dictionary<string, string>(live.Files, StringComparer.Ordinal);
         result.SourcesHash = live.SourcesHash;
         result.Stale = !takesLiveBuild && !design.IsBuiltFrom(live.SourcesHash);
+        if (takesLiveBuild)
+        {
+            result.Build = live.Build;
+        }
 
         return result;
     }
@@ -1079,7 +1084,7 @@ public class ThemeDesignService(
             result.IsLive = design.IsLive;
         }
 
-        // the deleted design read, else the deleted one chosen, else the last one deleted
+        // the deleted design read, else the deleted one chosen, else the newest one deleted
         var deleted = design is { IsDeleted: true, HasDesign: true } ? design : designs.Find(designs.Choice);
         if (deleted is not { IsDeleted: true, HasDesign: true })
         {
