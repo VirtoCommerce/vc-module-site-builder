@@ -1811,6 +1811,41 @@ describe("the theme's custom section types", () => {
         expect(platform.to(PAGE_LINK, "POST")).toEqual([]);
       });
 
+      describe("of a page kept in Git", () => {
+        async function openGitPage() {
+          const page = await openWithDesign();
+          platform.on("GET", "/api/site-builder/settings", { history: {} }).on("GET", "/api/site-builder/template", PAGE);
+          await page.designer.open({ storeId: STORE, theme: "default", type: "pages", path: "about.page" });
+          await flushPromises();
+          expect(page.designer.gitFlow.value).toBe(true);
+          return page;
+        }
+
+        it("takes the look to the platform's preview, which passes it on to the storefront", async () => {
+          const page = await openGitPage();
+          platform.on("POST", THEME_LINK, { link: "signed+look" });
+
+          const tab = await clickPreview(page);
+
+          const [[href]] = tab.location.replace.mock.calls;
+          const url = new URL(href);
+          expect(url.origin + url.pathname).toBe(`${window.location.origin}/api/site-builder/git/preview`);
+          expect(Object.fromEntries(url.searchParams)).toMatchObject({ storeId: STORE, path: "about.page", themePreview: "signed+look", colorScheme: "light" });
+          expect(platform.to(PAGE_LINK, "POST")).toEqual([]);
+        });
+
+        it("closes with an error when the server signs no link to the look", async () => {
+          const page = await openGitPage();
+          platform.on("POST", THEME_LINK, status(500));
+
+          const tab = await clickPreview(page);
+
+          expect(tab.location.replace).not.toHaveBeenCalled();
+          expect(tab.close).toHaveBeenCalled();
+          expect(notification.error).toHaveBeenCalledWith("The preview could not be opened.");
+        });
+      });
+
       it("is the page alone for a user who may not read the theme", async () => {
         permissions.has = (permission) => permission !== "builder:theme";
         const page = await openPage([]);
