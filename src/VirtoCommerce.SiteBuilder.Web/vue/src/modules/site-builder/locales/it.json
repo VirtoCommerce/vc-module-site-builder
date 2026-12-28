@@ -826,6 +826,7 @@
         "DESIGN_DEFAULT": "Design: quello predefinito del negozio.",
         "DESIGNS_CHANGED": "Design modificati: {names}.",
         "DESIGNS_DELETED": "Design eliminati: {names}.",
+        "DESIGNS_UNREAD": "Cambiano anche i design del tema o la scelta tra di essi, ma non è stato possibile caricarli per nominarli qui.",
         "CHANGES": "Modifiche al tema: {parts}.",
         "TEMPLATES": "Modelli: {count}",
         "OTHER": "Altri file: {count}"

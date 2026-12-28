@@ -29,7 +29,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
     /// <summary>The layers a theme's CSS may put rules in, which the storefront orders among its own.</summary>
     public static IReadOnlyList<string> Layers { get; } = ["theme", "vc.design.app", "vc.design.kit", PresetLayer];
 
-    /// <summary>The at-rules a layer may hold besides style rules.</summary>
+    /// <summary>The conditional at-rules a layer may hold; @keyframes and @font-face are allowed there too.</summary>
     public static IReadOnlyList<string> ConditionalRules { get; } = ["media", "supports", "container"];
 
     private const string ByteOrderMark = "\uFEFF";
@@ -83,9 +83,13 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
     protected virtual void CheckForbiddenText(string css, List<CssError> errors)
     {
         var text = css.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Replace('\f', '\n');
-        foreach (var match in ForbiddenTextPattern.Matches(text).Take(MaxErrors))
+        var line = 1;
+        var position = 0;
+        foreach (Match match in ForbiddenTextPattern.Matches(text))
         {
-            errors.Add(new CssError(CountLines(text, match.Index), ForbiddenRule, $"\"{match.Value.ToLowerInvariant()}\" is not allowed anywhere in the CSS"));
+            line += text.AsSpan(position, match.Index - position).Count('\n');
+            position = match.Index;
+            errors.Add(new CssError(line, ForbiddenRule, $"\"{match.Value.ToLowerInvariant()}\" is not allowed anywhere in the CSS"));
         }
     }
 
@@ -191,20 +195,6 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
         }
 
         return null;
-    }
-
-    private static int CountLines(string text, int index)
-    {
-        var line = 1;
-        for (var i = 0; i < index; i++)
-        {
-            if (text[i] == '\n')
-            {
-                line++;
-            }
-        }
-
-        return line;
     }
 
     private static string Shorten(string value) => value.Length > MaxShownLength ? value[..MaxShownLength] + "…" : value;
@@ -676,7 +666,10 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
             return nameTokens.Count == 1 && nameTokens[0].Token.Kind is TokenKind.Ident or TokenKind.String;
         }
 
-        /// <summary>The layers a prelude names, none for an anonymous one; false when it is not a list of names.</summary>
+        /// <summary>
+        /// The layers a prelude names, none for an anonymous one; false when it is not a list of names. An escaped dot belongs to a name, so
+        /// vc\.preset is another layer than vc.preset and is refused.
+        /// </summary>
         private static bool TryReadLayerNames(List<LineToken> prelude, out List<string> names)
         {
             names = [];
@@ -698,7 +691,7 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
                 for (var i = 0; i < parts.Count; i++)
                 {
                     var token = parts[i].Token;
-                    if (int.IsEvenInteger(i) ? token.Kind != TokenKind.Ident : token is not { Kind: TokenKind.Delim, Value: "." })
+                    if (int.IsEvenInteger(i) ? !IsLayerIdent(token) : token is not { Kind: TokenKind.Delim, Value: "." })
                     {
                         return false;
                     }
@@ -711,6 +704,8 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
 
             return true;
         }
+
+        private static bool IsLayerIdent(Token token) => token.Kind == TokenKind.Ident && !token.Value.Contains('.');
 
         /// <summary>The tokens up to a '{' or a ';' outside any parentheses or brackets, or to the end of the block; stops before it.</summary>
         /// <returns>The tokens, and whether they hold no block a browser would read as part of them.</returns>

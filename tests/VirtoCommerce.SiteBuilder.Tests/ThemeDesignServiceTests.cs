@@ -709,6 +709,118 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         Assert.Empty(Storage.Written);
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    [InlineData("0123", false)]
+    [InlineData("0123", true)]
+    public async Task SaveSourcesAsync_NoOrStaleBaseHash_IsRefusedAndWritesNothing(string baseHash, bool dryRun)
+    {
+        await PutLiveDesignAsync();
+        var request = SourcesRequest(baseHash, "$a: 1;");
+        request.DryRun = dryRun;
+
+        await AssertVersionRefusedAsync(baseHash, () => CreateService().SaveSourcesAsync(StoreId, request, Ct));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("0123")]
+    public async Task DeleteAsync_NoOrStaleBaseHash_IsRefusedAndWritesNothing(string baseHash)
+    {
+        await PutLiveDesignAsync();
+
+        await AssertVersionRefusedAsync(baseHash, () => CreateService().DeleteAsync(StoreId, Name, baseHash, Ct));
+    }
+
+    [Fact]
+    public async Task SaveCssAsync_BuiltFromOtherSources_IsAConflictAndWritesNothing()
+    {
+        await PutLiveDesignAsync();
+
+        await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() =>
+            CreateService().SaveCssAsync(StoreId, CssRequest(ThemeDesignFiles.ComputeHash("other sources")), Ct));
+
+        Assert.Empty(Storage.Written);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(Name, false)]
+    [InlineData(Name, true)]
+    [InlineData("classic", true)]
+    public async Task SaveSourcesAsync_DryRunOfNoFiles_AnswersWhatTheDeletionDoes(string choice, bool withOther)
+    {
+        await PutLiveDesignAsync();
+        if (withOther)
+        {
+            PutLiveOtherDesign();
+        }
+
+        if (choice != null)
+        {
+            Storage.Files[Theme(ThemeDesignFiles.ChoiceFile)] = ThemeDesignState.SerializeChoice(choice);
+        }
+
+        Storage.Files[Theme("design/sb-acme/meta.json")] = ThemeDesignState.SerializeMeta("Acme", "soft", "2026-12-01T00:00:00.000Z");
+        var service = CreateService();
+        var request = DeleteRequest(ThemeDesignFiles.ComputeSourcesHash(Sources));
+        request.Theme = Name;
+        request.DryRun = true;
+
+        var preview = await service.SaveSourcesAsync(StoreId, request, Ct);
+        Assert.Empty(Storage.Written);
+
+        request.DryRun = false;
+        var deleted = await service.SaveSourcesAsync(StoreId, request, Ct);
+        Assert.Equal(Name, deleted.Deleted.Theme);
+        Assert.Equal(JObject.FromObject(deleted).ToString(), JObject.FromObject(preview).ToString());
+    }
+
+    [Fact]
+    public async Task ResetLookAsync_DryRunThatTakesTheLiveCss_AnswersTheLiveBuild()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var saved = await service.SaveSourcesAsync(StoreId, SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;"), Ct);
+        await service.SaveCssAsync(StoreId, CssRequest(saved.SourcesHash, "9.9.9"), Ct);
+
+        var preview = await service.ResetLookAsync(StoreId, Name, saved.SourcesHash, dryRun: true, Ct);
+
+        Assert.Equal((FrontendVersion, false), (preview.Build.BuiltWith, preview.Stale));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_BrokenDesignTwice_LeavesItDeletedAndNotToBringBack()
+    {
+        await OpenThemeAsync();
+        Storage.Files[Theme("design/sb-acme/sources.json")] = "{\"files\":{\"assets/pre";
+        var service = CreateService();
+        await service.DeleteAsync(StoreId, Name, null, Ct);
+        Storage.Written.Clear();
+
+        var again = await service.DeleteAsync(StoreId, Name, null, Ct);
+
+        Assert.Null(again.Deleted);
+        Assert.Empty(Storage.Written);
+        await Assert.ThrowsAsync<ThemeValidationException>(() => service.RestoreAsync(StoreId, Name, dryRun: false, Ct));
+    }
+
+    private async Task AssertVersionRefusedAsync(string baseHash, Func<Task> call)
+    {
+        if (baseHash == null)
+        {
+            await Assert.ThrowsAsync<SiteBuilderContentVersionRequiredException>(call);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<SiteBuilderContentConflictException>(call);
+        }
+
+        Assert.Empty(Storage.Written);
+    }
+
     private Task<ThemeDesignSources> CallAsync(ThemeDesignService service, string operation, string hash, bool dryRun)
     {
         switch (operation)

@@ -826,6 +826,7 @@
         "DESIGN_DEFAULT": "Design: butikens standard.",
         "DESIGNS_CHANGED": "Ändrade designer: {names}.",
         "DESIGNS_DELETED": "Borttagna designer: {names}.",
+        "DESIGNS_UNREAD": "Temats designer eller valet mellan dem ändras också, men de kunde inte läsas in och nämns därför inte här.",
         "CHANGES": "Ändringar i temat: {parts}.",
         "TEMPLATES": "Mallar: {count}",
         "OTHER": "Andra filer: {count}"

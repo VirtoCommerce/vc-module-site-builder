@@ -826,6 +826,7 @@
         "DESIGN_DEFAULT": "Design: o padrão da loja.",
         "DESIGNS_CHANGED": "Designs alterados: {names}.",
         "DESIGNS_DELETED": "Designs excluídos: {names}.",
+        "DESIGNS_UNREAD": "Os designs do tema ou a escolha entre eles também mudam, mas não foi possível carregá-los para nomeá-los aqui.",
         "CHANGES": "Alterações no tema: {parts}.",
         "TEMPLATES": "Modelos: {count}",
         "OTHER": "Outros arquivos: {count}"

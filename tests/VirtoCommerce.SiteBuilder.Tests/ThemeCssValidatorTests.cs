@@ -16,6 +16,8 @@ public class ThemeCssValidatorTests
     [InlineData("""@layer vc.preset { html[data-preset="sb-acme"] { --color-primary: #123; } }""")]
     [InlineData("""@layer theme { @media (min-width: 1px) { html[data-design="sb-acme"] { scroll-behavior: smooth; } } }""")]
     [InlineData("\uFEFF@layer theme, vc.design.app;")]
+    [InlineData("""@layer theme { @supports (display: grid) { html[data-design="sb-acme"] { display: grid; } } }""")]
+    [InlineData("""@layer theme { @container (min-width: 1px) { html[data-design="sb-acme"] { color: red; } } }""")]
     [InlineData("""@layer theme { html/* a > b */[data-design="sb-acme"] { color: red; } }""")]
     [InlineData("@keyframes sb-acme-in { from { opacity: 0; } 50%, to { opacity: 1; } }")]
     [InlineData("""@layer theme { @font-face { font-family: "Acme"; src: url("https://cdn.example/assets/acme.woff2"); } }""")]
@@ -86,6 +88,8 @@ public class ThemeCssValidatorTests
     [InlineData("@layer ;", "@layer names no layer")]
     [InlineData("@layer theme vc;", "@layer names layers, separated by commas")]
     [InlineData("@layer theme { @page { } }", "@page is not allowed")]
+    [InlineData(@"@layer vc\.preset { }", "@layer names layers, separated by commas")]
+    [InlineData(@"@layer theme, vc\.design.app;", "@layer names layers, separated by commas")]
     public void Validate_Layers_NamesTheLayerRule(string css, string message)
     {
         AssertRefused(css, ThemeCssValidator.LayerRule, message);
@@ -106,6 +110,15 @@ public class ThemeCssValidatorTests
     public void Validate_SelectorOutsideTheDesign_NamesTheSelectorRule(string selector)
     {
         AssertRefused($$"""@layer theme { {{selector}} { color: red; } }""", ThemeCssValidator.SelectorRule, "does not start with html[data-design=\"sb-acme\"]");
+    }
+
+    [Theory]
+    [InlineData("html")]
+    [InlineData("""html[data-design="sb-acme"]""")]
+    [InlineData("""html[data-preset="sb-other"]""")]
+    public void Validate_PresetSelectorOutsideTheDesign_NamesTheSelectorRule(string selector)
+    {
+        AssertRefused($$"""@layer vc.preset { {{selector}} { color: red; } }""", ThemeCssValidator.SelectorRule, "does not start with html[data-preset=\"sb-acme\"]");
     }
 
     [Theory]
@@ -136,6 +149,36 @@ public class ThemeCssValidatorTests
     public void Validate_CssPastTheLimit_NamesTheSizeRule()
     {
         AssertRefused(new string(' ', ThemeDesignFiles.MaxCssSize + 1), ThemeCssValidator.SizeRule, "more than");
+    }
+
+    [Fact]
+    public void Validate_LoneSurrogate_NamesTheSizeRule()
+    {
+        Assert.Equal(["line 1: size: the CSS is not UTF-8 text"], Validate("/* \uD800 */"));
+    }
+
+    [Fact]
+    public void Validate_SeveralLines_NamesEachErrorsLineInOrder()
+    {
+        const string css = "@import \"a.css\";\r\n/* javascript: */\r\n@layer other { }\r\n\r\n/* behavior: */";
+
+        Assert.Collection(Validate(css),
+            x => Assert.StartsWith("line 1: layer: @import is not allowed", x, System.StringComparison.Ordinal),
+            x => Assert.Equal("line 2: forbidden: \"javascript:\" is not allowed anywhere in the CSS", x),
+            x => Assert.StartsWith("line 3: layer: the layer \"other\" is not one of", x, System.StringComparison.Ordinal),
+            x => Assert.Equal("line 5: forbidden: \"behavior:\" is not allowed anywhere in the CSS", x));
+    }
+
+    [Theory]
+    [InlineData("@import \"a.css\";\n")]
+    [InlineData("/* javascript: */\n")]
+    public void Validate_MoreErrorsThanTheLimit_CountsTheRest(string line)
+    {
+        var errors = Validate(string.Concat(Enumerable.Repeat(line, ThemeCssValidator.MaxErrors + 7)));
+
+        Assert.Equal(ThemeCssValidator.MaxErrors + 1, errors.Length);
+        Assert.StartsWith("line 50: ", errors[^2], System.StringComparison.Ordinal);
+        Assert.Equal("and 7 more", errors[^1]);
     }
 
     [Fact]

@@ -19,6 +19,16 @@ public class ThemeStorageTests
     }
 
     [Theory]
+    [InlineData("design", true)]
+    [InlineData("design/sb-acme/sources.json", true)]
+    [InlineData("design/sb-acme/meta.json-draft", true)]
+    [InlineData("designs/index.scss", false)]
+    public void IsBuilderPath_DesignFolder_IsTheBuilders(string path, bool isBuilders)
+    {
+        Assert.Equal(isBuilders, ThemeStorage.IsBuilderPath(path));
+    }
+
+    [Theory]
     [InlineData("custom-hero", true)]
     [InlineData("custom-stats-band", true)]
     [InlineData("custom-hero\n", false)]

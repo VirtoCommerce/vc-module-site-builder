@@ -159,7 +159,7 @@ public class EndpointPermissionsTests
     }
 
     [Fact]
-    public void Controllers_OnlyTheGitHubAppCallbacksAndPublishedThemeCss_AreOpenToAnonymousCallers()
+    public void Controllers_OnlyTheGitHubAppCallbacksPublishedThemeCssAndThemePreview_AreOpenToAnonymousCallers()
     {
         Assert.All(Controllers, controller => Assert.True(controller.IsDefined(typeof(AuthorizeAttribute), inherit: true)));
         Assert.All(Controllers, controller => Assert.Empty(controller.GetCustomAttributes(inherit: true).OfType<IAllowAnonymous>()));
