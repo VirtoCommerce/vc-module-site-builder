@@ -264,7 +264,7 @@ The theme of that tab comes from the public snapshot. `POST /api/site-builder/pr
 chosen in the store's draft. `GET /api/site-builder/theme/preview?storeId&link` answers `design`, `palette` and `styles`
 in the format of the snapshot's parts of the same names; an own design also carries `sourcesHash`, `builtWith` and, in
 `css`, its CSS, as no published file holds it. `assetsBaseUrl` is the asset library's public address, as the snapshot's
-field of that name; left out when the library gives none. A store never published has no snapshot to read it from, and
+field of that name; left out when the library gives none. It is for a storefront that got no snapshot to read it from:
 the font files of `styles` load only from under it.
 For a link that is missing, expired or of another store, and for an own design whose CSS is not built from its sources,
 the answer is 404. The link carries saved drafts only, and only the look: the header, the footer and the templates stay
