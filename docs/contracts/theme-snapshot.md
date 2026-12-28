@@ -41,13 +41,12 @@ publication.
 
 Every file except the snapshots, the catalogs and the published CSS has a draft next to it, `{file}-draft`. Only a
 publication writes `snapshots/` and `design/published/`, and only a catalog upload writes `catalogs/`: a save or a
-restore naming one of them is refused with 400. A save, a discard or a restore naming a
-file of `design/` is refused with 400 too.
+restore naming one of them is refused with 400.
 The design is kept in JSON files, as the rest of the theme is, so the platform's file extensions whitelist needs no
 extension of its own for it ([Install](../admin/setup.md#install)). A save of the sources writes one file and a save of
 the CSS one; a design file that does not read as JSON reads as missing, so it is saved or built again.
 The status and a publication read no file the table does not list, so a save, a discard or a restore naming one is
-refused with 400 as well.
+refused with 400 as well, and so is one naming a file of `design/`.
 The designer and the agents write drafts only:
 the builder's save refuses a live write of a theme file (`draft=false`) with 400.
 The designer saves the page and the theme files it changed in one request, all or nothing
@@ -649,14 +648,7 @@ Paths are relative to the design's folder, as the storefront keeps its own desig
 - The sources hash is the SHA-256, in lowercase hex, of the UTF-8 bytes of `path + "\0" + content + "\0"` over the
   files in the ordinal order of their paths, each content as stored.
 
-The storefront's catalog says what its designs are built with in the optional `theme`:
-`{ frontendVersion, layers, blocks, tokens, designs, examples, example }`. `designs` names the storefront's built-in
-designs a store may show, in the order to offer them (`["classic", "soft"]`).
-`examples` holds, by built-in design, a design in this format, by path, named `sb-example`, that a new design based on
-it starts from; `example` is the one of `soft`, which older modules read, and the one the module takes for `soft` when
-`examples` has none. The catalog upload refuses a `theme` that is not an object, a `frontendVersion` that is not text of
-at most 100 characters, `designs` that are not names (`^[a-z0-9]+(-[a-z0-9]+)*$`, not starting with `sb-`), and an
-`example` or `examples` that are not texts by path; the rest is not checked.
+What the storefront's designs are built with is in its catalog: see [Section schema catalog](#section-schema-catalog).
 
 ### CSS rules
 
@@ -822,7 +814,7 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 
 | Method and route | Permission | Returns |
 |---|---|---|
-| `POST api/site-builder/theme/publish?storeId&catalogHash` | `builder:publish` | `{ publication }`; 400 `{ error, errors }` when it names no catalog or the theme does not fit it. |
+| `POST api/site-builder/theme/publish?storeId&catalogHash` | `builder:publish` | `{ publication }`; 400 `{ error, errors }` when it names no catalog or the theme does not fit it |
 | `GET api/site-builder/theme/templates?storeId&theme` | `builder:read` | `[{ key, type, isDefault, published, hasDraft, deleted }]`: the theme's templates by key, the store's theme without `theme`; a template with a draft only has `published` false, one its draft deletes `deleted` true |
 | `GET api/site-builder/theme/custom-sections?storeId&theme` | `builder:read` | the theme's custom section types, those with a draft only included |
 | `GET api/site-builder/theme/status?storeId` | `builder:read` | `{ publication, drafts, newDrafts, deletedDrafts, draftVersions }`: the current publication, left out before the first, the theme files with a draft by their path in the theme (`templates/product.json`, `config/template_rules.json`), those of them with no live file, whose Discard deletes the file, a custom section type's the type ([Discard](history-api.md#discard)), and those that delete a template ([Theme files](#theme-files)). `draftVersions` has the version of each draft a publication would put live, by its path with the theme folder |
