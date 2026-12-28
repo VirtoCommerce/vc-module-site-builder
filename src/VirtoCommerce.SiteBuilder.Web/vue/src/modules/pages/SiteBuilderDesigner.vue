@@ -1124,7 +1124,8 @@ const scenes = useDesignScenes({
   openFolder: openDesignFolder,
   ownRevision: (theme) => {
     const folder = openDesignFolder(theme);
-    return folder ? JSON.stringify([themeDesign.design.value?.build?.sourcesHash ?? "", sceneLookFiles(theme, folder)]) : storedRevision(theme);
+    const build = themeDesign.design.value?.build;
+    return folder ? JSON.stringify([build?.sourcesHash ?? "", build?.builtWith ?? "", sceneLookFiles(theme, folder)]) : storedRevision(theme);
   },
   storefrontUrl: () => storefront.value?.url,
   dark: () => colorScheme.value === "dark",
