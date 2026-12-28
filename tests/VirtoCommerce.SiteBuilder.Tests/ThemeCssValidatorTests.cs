@@ -88,8 +88,9 @@ public class ThemeCssValidatorTests
     [InlineData("@layer ;", "@layer names no layer")]
     [InlineData("@layer theme vc;", "@layer names layers, separated by commas")]
     [InlineData("@layer theme { @page { } }", "@page is not allowed")]
-    [InlineData(@"@layer vc\.preset { }", "@layer names layers, separated by commas")]
-    [InlineData(@"@layer theme, vc\.design.app;", "@layer names layers, separated by commas")]
+    [InlineData("""@layer vc\.design.app { html[data-design="sb-acme"] { margin: 0; } }""", @"the layer ""vc\.design.app"" is not one of theme, vc.design.app, vc.design.kit, vc.preset")]
+    [InlineData("""@layer vc\2e preset { html[data-design="sb-acme"] { margin: 0; } }""", @"the layer ""vc\.preset"" is not one of")]
+    [InlineData(@"@layer theme, vc\.preset;", @"the layer ""vc\.preset"" is not one of")]
     public void Validate_Layers_NamesTheLayerRule(string css, string message)
     {
         AssertRefused(css, ThemeCssValidator.LayerRule, message);
