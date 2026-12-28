@@ -1628,9 +1628,8 @@ function openPreview() {
     if (templateUrl && designer.storeId.value) openStorefrontPreview(designer.storeId.value, templateUrl.toString());
   } else if (file) {
     const href = filePreviewUrl(file, designer.gitFlow.value, storefront.value, !!designer.status.value.hasChanges);
-    // the git preview is the platform's page, which makes the storefront's link itself
-    if (href && designer.gitFlow.value) window.open(href, "_blank", "noopener");
-    else if (href) openStorefrontPreview(file.storeId, href);
+    // the git preview is the platform's page, which makes the storefront's link itself and passes the look on to it
+    if (href) openStorefrontPreview(file.storeId, new URL(href, window.location.origin).toString());
   } else if (storefront.value && designer.groupId.value && designer.storeId.value) {
     const pageUrl = storefrontPage(storefront.value.url, storefront.value.previewPath);
     pageUrl?.searchParams.set("pageId", designer.groupId.value);
