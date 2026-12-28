@@ -131,10 +131,11 @@ describe("the scene's document", () => {
 describe("a scene's look", () => {
   const [DEFAULT, COFFEE] = PRESETS.presets;
 
-  it("puts a palette over the active preset, as the storefront does, and has no dark scheme without dark colors of its own", () => {
-    expect(basePreset(PRESETS)).toBe(DEFAULT);
-    expect(basePreset({ ...PRESETS, active: "coffee" })).toBe(COFFEE);
-    expect(basePreset({ ...PRESETS, active: "gone" })).toBe(DEFAULT);
+  it("puts the store's palette over the active preset and an own design's over the default one, as the storefront does, and has no dark scheme without dark colors of its own", () => {
+    expect(basePreset(PRESETS, "soft")).toBe(DEFAULT);
+    expect(basePreset({ ...PRESETS, active: "coffee" }, "soft")).toBe(COFFEE);
+    expect(basePreset({ ...PRESETS, active: "coffee" }, "sb-acme")).toBe(DEFAULT);
+    expect(basePreset({ ...PRESETS, active: "gone" }, "soft")).toBe(DEFAULT);
 
     expect(sceneLookRequest(DEFAULT, null, null)).toEqual({ preset: DEFAULT.light, darkPreset: DEFAULT.dark });
     expect(sceneLookRequest(DEFAULT, { light: { color_primary_500: "#f00" } }, { tokens: { a: "1" } })).toEqual({
@@ -245,16 +246,17 @@ describe("the scenes", () => {
     scope.stop();
   });
 
-  it("asks for an own design's look with its fonts, and links them when an older storefront leaves them out", async () => {
+  it("asks for an own design's look over the default preset with its fonts, and links them when an older storefront leaves them out", async () => {
     const lora = "https://fonts.googleapis.com/css2?family=Lora";
     vi.spyOn(api, "loadThemeDesignCss").mockResolvedValue(".a {}");
-    const { sent, draws, scenes, scope } = setup({ "designs/sb-acme/design.json": JSON.stringify({ fonts: [lora] }) });
+    const { sent, draws, presets, scenes, scope } = setup({ "designs/sb-acme/design.json": JSON.stringify({ fonts: [lora] }) });
+    presets.value = { ...PRESETS, active: "coffee" };
     draws.value = true;
     await nextTick();
     scenes.onKit(KIT);
 
     const drawn = scenes.scene("sb-acme");
-    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ type: "sceneLook", fonts: [lora] }));
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ type: "sceneLook", fonts: [lora], preset: PRESETS.presets[0].light }));
     const request = sent.at(-1);
     scenes.onLook({ id: request?.type === "sceneLook" ? request.id : "", css: ":root {}", fonts: [] });
 
