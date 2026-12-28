@@ -15,8 +15,10 @@ using Xunit;
 namespace VirtoCommerce.SiteBuilder.Tests;
 
 /// <summary>What a publication does with a theme's own designs: their folders, the CSS it publishes by its hash and the design the store shows.</summary>
-public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase("design-publication")
+public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreName)
 {
+    private const string StoreName = "design-publication";
+
     [Fact]
     public async Task PublishAsync_Design_PublishesItsCssByHashAndTheSnapshotLinksIt()
     {
@@ -93,6 +95,39 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase("design-
         var stale = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
         Assert.Contains(stale.Errors, x => x.StartsWith("design: the design \"Acme spring\" the store is to show changed since its CSS was built", StringComparison.Ordinal));
         Assert.False(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
+    }
+
+    [Theory]
+    [InlineData(StoreName, "2.41.0", Css, Name, "design: rebuild needed: the CSS was built by storefront 2.40.0, the storefront is 2.41.0")]
+    [InlineData(StoreName, null, Css, Name, "design: the storefront does not say its version")]
+    [InlineData(StoreName, FrontendVersion, "body { color: red; }", Name, "design: the theme's CSS: line 1: ")]
+    [InlineData("design publication", FrontendVersion, Css, Name, "design: the store id \"design publication\" cannot be in the address")]
+    [InlineData(StoreName, FrontendVersion, Css, "modern", "design: the storefront has no built-in design \"modern\"")]
+    public async Task PublishAsync_ShownDesignTheStorefrontCannotServe_IsRefusedBeforeAnyWrite(string storeId, string frontendVersion, string css,
+        string choice, string error)
+    {
+        Store.Id = storeId;
+        var catalog = new JObject
+        {
+            ["hash"] = "abc12345",
+            ["sections"] = new JObject(),
+            ["blocks"] = new JObject(),
+            ["shared"] = new JObject(),
+            ["theme"] = new JObject { ["frontendVersion"] = frontendVersion, ["designs"] = new JArray("classic", "soft") },
+        };
+        var catalogHash = await new SchemaCatalogService(StorageFactory).SaveAsync(storeId, catalog.ToString(), Ct);
+        var build = LiveBuild();
+        build.CssHash = ThemeDesignFiles.ComputeHash(css);
+        var folder = $"sitebuilder/{storeId}/default/";
+        Storage.Files[$"{folder}design/sb-acme/sources.json-draft"] = ThemeDesignState.SerializeSources(Sources);
+        Storage.Files[$"{folder}design/sb-acme/build.json-draft"] = ThemeDesignState.SerializeBuild(css, build);
+        Storage.Files[$"{folder}design/choice.json-draft"] = ThemeDesignState.SerializeChoice(choice);
+        Storage.Written.Clear();
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(storeId, catalogHash, null, Ct));
+
+        Assert.StartsWith(error, Assert.Single(exception.Errors), StringComparison.Ordinal);
+        Assert.Empty(Storage.Written);
     }
 
     [Fact]

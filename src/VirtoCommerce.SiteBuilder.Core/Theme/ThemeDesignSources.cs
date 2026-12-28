@@ -20,7 +20,7 @@ public class ThemeDesignSources
 
     /// <summary>
     /// An own design deleted since the last publication, which <see cref="IThemeDesignService.RestoreAsync"/> brings back: this one, else the one
-    /// chosen. A read that names a design looks at no other, so null does not say that the theme has none deleted:
+    /// chosen, else the newest of them by when it was made. A read that names a design looks at no other, so null does not say that the theme has none deleted:
     /// <see cref="IThemeDesignService.ListAsync"/> lists them all.
     /// </summary>
     public ThemeDesignDeleted Deleted { get; set; }

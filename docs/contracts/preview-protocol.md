@@ -302,8 +302,8 @@ and the tab shows the published design. The link carries saved drafts only, and 
 and the templates stay the published ones. A storefront that does not know the two parameters ignores them.
 The answer has `design`, `palette` and `styles` in the format of the snapshot's parts of the same names; an own design
 also carries `sourcesHash`, `builtWith` and, in `css`, its CSS, as no published file holds it. `assetsBaseUrl` is the
-asset library's public address, as the snapshot's field of that name; left out when the library gives none. A store
-never published has no snapshot to read it from, and the font files of `styles` load only from under it.
+asset library's public address, as the snapshot's field of that name; left out when the library gives none. It is for a
+storefront that got no snapshot to read it from: the font files of `styles` load only from under it.
 When the platform signs no such link, the designer opens the tab without it if neither the design open nor the store's
 chosen or published one is an own design, and warns when the saved look is not the published one; else it opens none.
 
