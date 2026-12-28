@@ -681,27 +681,39 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
                     return true;
                 }
 
-                // a name is idents joined by dots, with nothing between them
-                if (int.IsEvenInteger(parts.Count))
+                if (!TryReadLayerName(parts, out var layer))
                 {
                     return false;
                 }
 
-                var layer = new StringBuilder();
-                for (var i = 0; i < parts.Count; i++)
-                {
-                    var token = parts[i].Token;
-                    if (int.IsEvenInteger(i) ? token.Kind != TokenKind.Ident : token is not { Kind: TokenKind.Delim, Value: "." })
-                    {
-                        return false;
-                    }
-
-                    layer.Append(token.Kind == TokenKind.Ident ? token.Value.Replace(".", "\\.", StringComparison.Ordinal) : token.Value);
-                }
-
-                names.Add(layer.ToString());
+                names.Add(layer);
             }
 
+            return true;
+        }
+
+        // a name is idents joined by dots, with nothing between them
+        private static bool TryReadLayerName(List<LineToken> parts, out string layer)
+        {
+            layer = null;
+            if (int.IsEvenInteger(parts.Count))
+            {
+                return false;
+            }
+
+            var result = new StringBuilder();
+            for (var i = 0; i < parts.Count; i++)
+            {
+                var token = parts[i].Token;
+                if (int.IsEvenInteger(i) ? token.Kind != TokenKind.Ident : token is not { Kind: TokenKind.Delim, Value: "." })
+                {
+                    return false;
+                }
+
+                result.Append(token.Kind == TokenKind.Ident ? token.Value.Replace(".", "\\.", StringComparison.Ordinal) : token.Value);
+            }
+
+            layer = result.ToString();
             return true;
         }
 
