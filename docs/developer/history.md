@@ -24,7 +24,7 @@ Pages and theme files: [History API](../contracts/history-api.md). Pages stored 
 |---|---|
 | `GET api/site-builder/git/history?storeId&path&type&take&after` | The page's versions, published and not |
 | `POST api/site-builder/git/restore-version?storeId&path&type&sha` | Writes the version's content to the caller's work branch |
-| `GET api/site-builder/git/preview?storeId&path&type&ref=<sha>` | Redirects to the storefront preview of one version |
+| `GET api/site-builder/git/preview?storeId&path&type&ref=<sha>&themePreview&colorScheme` | Redirects to the storefront preview of one version; without `ref`, of the caller's draft, else of the published page. The optional `themePreview` (a [link to the saved look](../contracts/preview-protocol.md#preview-in-a-new-tab)) and `colorScheme` (`light` or `dark`) are passed on in the address |
 
 
 <br>
