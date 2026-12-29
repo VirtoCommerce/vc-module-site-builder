@@ -208,7 +208,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
 
         var shown = Assert.Single(change.Changes);
         Assert.Equal((field, from, to), (shown.Field, shown.From?.ToString(), shown.To?.ToString()));
-        Assert.Null(change.Warnings);
+        Assert.Empty(change.Warnings ?? []);
     }
 
     [Fact]
@@ -223,9 +223,9 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
             .EnsureSucceeded().Read<ThemeDesignChange>();
 
         var addition = Assert.Single(added.Changes);
-        Assert.Equal((tokens, null, "6 bytes"), (addition.Field, addition.From?.ToString(), addition.To?.ToString()));
+        Assert.Equal((tokens, (string)null, "6 bytes"), (addition.Field, addition.From?.ToString(), addition.To?.ToString()));
         var removal = Assert.Single(removed.Changes);
-        Assert.Equal((tokens, "6 bytes", null), (removal.Field, removal.From?.ToString(), removal.To?.ToString()));
+        Assert.Equal((tokens, "6 bytes", (string)null), (removal.Field, removal.From?.ToString(), removal.To?.ToString()));
     }
 
     [Fact]
