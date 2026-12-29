@@ -1,4 +1,4 @@
-import { shallowRef, watch } from "vue";
+import { shallowReactive, shallowRef, watch } from "vue";
 import { loadThemeDesign, loadThemeDesignCss } from "./api";
 import { basePreset, ownDesignLook, sceneDocument, sceneLookRequest } from "./designScene";
 import { isOwnDesign } from "./themeDesign";
@@ -43,7 +43,9 @@ export interface DesignScenesOptions {
  */
 export function useDesignScenes(options: DesignScenesOptions) {
   const kit = shallowRef<SceneKit>();
-  const looks = new Map<string, (look: SceneLook | undefined) => void>();
+  const looks = new Map<string, (look: SceneLook) => void>();
+  /** The look a design's scene stopped waiting for, for the scene to be drawn again with it rather than wait as long once more. */
+  const late = shallowReactive(new Map<string, { request: string; look: SceneLook }>());
   let kitAsked: string | undefined;
   let next = 0;
   let drawing = 0;
@@ -63,7 +65,10 @@ export function useDesignScenes(options: DesignScenesOptions) {
   watch(
     [options.draws, options.frontendVersion],
     ([draws]) => {
-      if (!draws) kitAsked = undefined;
+      if (!draws) {
+        kitAsked = undefined;
+        late.clear();
+      }
       askKit();
     },
     { immediate: true },
@@ -99,17 +104,25 @@ export function useDesignScenes(options: DesignScenesOptions) {
     return waitFor(() => (kitIsCurrent() ? kit.value : undefined));
   }
 
-  function askLook(request: Omit<SceneLookMessage, "type" | "id">): Promise<SceneLook | undefined> {
+  function askLook(design: string, request: Omit<SceneLookMessage, "type" | "id">): Promise<SceneLook | undefined> {
     if (!options.draws()) return Promise.resolve(undefined);
+    const key = JSON.stringify(request);
+    const known = late.get(design);
+    if (known?.request === key) return Promise.resolve(known.look);
     const id = `scene-${++next}`;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => answer(undefined), SCENE_ANSWER_MS);
-      function answer(look: SceneLook | undefined) {
+      const timer = setTimeout(() => {
+        looks.set(id, (look) => {
+          looks.delete(id);
+          late.set(design, { request: key, look });
+        });
+        resolve(undefined);
+      }, SCENE_ANSWER_MS);
+      looks.set(id, (look) => {
         clearTimeout(timer);
         looks.delete(id);
         resolve(look);
-      }
-      looks.set(id, answer);
+      });
       options.send({ type: "sceneLook", id, ...request });
     });
   }
@@ -146,7 +159,7 @@ export function useDesignScenes(options: DesignScenesOptions) {
     const ownLook = own && ownDesignLook(design, own.files);
     const { palette, styles } = ownLook ?? options.storeLook();
     const preset = basePreset(presets, design);
-    const [current, look] = await Promise.all([waitForKit(), askLook(sceneLookRequest(preset, palette, styles, ownLook?.fonts))]);
+    const [current, look] = await Promise.all([waitForKit(), askLook(design, sceneLookRequest(preset, palette, styles, ownLook?.fonts))]);
     if (!current || !look) return { unavailable: "unsupported" };
     return {
       srcdoc: sceneDocument({
@@ -169,6 +182,7 @@ export function useDesignScenes(options: DesignScenesOptions) {
       !!options.dark?.(),
       options.draws() ?? null,
       kitIsCurrent(),
+      late.get(design)?.look.id ?? null,
     ]);
 
   return { onKit, onLook, scene, revision };
