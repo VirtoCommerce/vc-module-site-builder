@@ -360,7 +360,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     {
         await PutLiveDesignAsync();
         var controller = CreateController(CreateService());
-        var request = new ThemeDesignSourcesSaveRequest { Files = [], BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources) };
+        var request = new ThemeDesignSourcesSaveRequest { Files = new Dictionary<string, string>(), BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources) };
 
         var saved = await controller.SaveSources(StoreId, request, Name, Ct);
 
