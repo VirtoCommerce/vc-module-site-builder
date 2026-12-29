@@ -874,10 +874,15 @@ public class ThemePublisher(
         foreach (var (file, content) in drafts)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            replaced.Add(new LiveFile(file, await storage.ReadAsync(file)));
+            var live = await storage.ReadAsync(file);
+            replaced.Add(new LiveFile(file, live));
             if (IsDeletion(file, content))
             {
-                await storage.RemoveAsync([file]);
+                // a design deleted before its first publication has no live files, and some blob providers fail to remove a missing one
+                if (live != null)
+                {
+                    await storage.RemoveAsync([file]);
+                }
             }
             else
             {
@@ -894,7 +899,11 @@ public class ThemePublisher(
             {
                 if (file.Content == null)
                 {
-                    await storage.RemoveAsync([file.File]);
+                    // the publication may have failed before it wrote the file
+                    if (await storage.ExistsAsync(file.File))
+                    {
+                        await storage.RemoveAsync([file.File]);
+                    }
                 }
                 else
                 {

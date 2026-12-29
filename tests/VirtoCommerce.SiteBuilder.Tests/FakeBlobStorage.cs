@@ -79,8 +79,13 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
             foreach (var path in urls.Select(Key))
             {
                 storage.BeforeRemove?.Invoke(path);
+                if (!storage.Files.Remove(path))
+                {
+                    // as the file system provider refuses it
+                    throw new FileNotFoundException($"Could not find file '{path}'.", path);
+                }
+
                 storage.Removed.Add(path);
-                storage.Files.Remove(path);
             }
 
             return Task.CompletedTask;
