@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -400,6 +401,8 @@ public static class ThemeFileEdits
     private static PageDocumentChange ShowChange(PageDocumentChange change) =>
         string.Equals(change.From, change.To, StringComparison.Ordinal) ? new(change.Field, "stored content", "new content") : change;
 
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means the content is not an object with unique keys, so it is compared as text; an empty one would hide the change.")]
     private static JsonObject ParseUniqueObject(string content)
     {
         try
