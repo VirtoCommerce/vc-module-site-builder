@@ -228,6 +228,26 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         Assert.Equal((tokens, "6 bytes", (string)null), (removal.Field, removal.From?.ToString(), removal.To?.ToString()));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EditThemeDesign_PresetBelowContrast_SavesItWithAWarningThatNamesThePair(bool dryRun)
+    {
+        var hash = await SaveDesignAsync();
+        var files = new Dictionary<string, string>(Sources)
+        {
+            ["assets/presets/sb-acme.json"] = """{ "color_additional_50": "#ffffff", "color_price": "#dddddd" }""",
+        };
+
+        var change = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = hash, files, dryRun }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Null(change.Errors);
+        var warning = Assert.Single(change.Warnings);
+        Assert.Contains("assets/presets/sb-acme.json: 'price' has a contrast of", warning, StringComparison.Ordinal);
+        Assert.Equal(dryRun ? Sources : files, (await ReadDesignAsync()).Files);
+    }
+
     [Fact]
     public async Task EditThemeDesign_JsonThatRepeatsAKeyDryRun_IsShownByItsLines()
     {
@@ -267,7 +287,68 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         var line = Assert.Single(change.Changes);
         Assert.Equal("designs/sb-acme/index.scss: line 1", line.Field);
         Assert.Equal(("html { color: blue; }", Sources["designs/sb-acme/index.scss"]), (line.From?.ToString(), line.To?.ToString()));
-        Assert.Equal(dryRun ? changed : Sources, (await ReadDesignAsync("sb-acme")).Files);
+        var design = await ReadDesignAsync("sb-acme");
+        Assert.Equal(dryRun ? changed : Sources, design.Files);
+        Assert.Equal(design.SourcesHash, change.SourcesHash);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ResetThemeDesign_DraftThatDoesNotRead_TakesThePublishedSourcesBack(bool dryRun)
+    {
+        await SeedPublishedDesignAsync(builtWith: "2.40.0");
+        _context.SeedThemeFile(StoreA, ThemeDesignFiles.GetSourcesFile("sb-acme"), "{", draft: true);
+        var hash = (await ReadDesignAsync("sb-acme")).SourcesHash;
+
+        var change = (await _context.CallAsync(Designer(), "reset_theme_design", new { store_id = StoreA, name = "sb-acme", base_hash = hash, dryRun }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Empty(hash);
+        Assert.Null(change.Errors);
+        var design = await ReadDesignAsync("sb-acme");
+        Assert.Equal(dryRun ? null : "sb-acme", design.Theme);
+        Assert.Equal(design.SourcesHash, change.SourcesHash);
+    }
+
+    [Fact]
+    public async Task GetThemeDesign_StoreIdInAnotherCase_ReadsTheCatalogOfTheStore()
+    {
+        await SeedPublishedDesignAsync(builtWith: "2.40.0");
+        var expected = await ReadDesignAsync("sb-acme");
+        var storeId = StoreA.ToUpperInvariant();
+        Assert.NotEqual(StoreA, storeId);
+
+        var view = (await _context.CallAsync(Designer(), "get_theme_design", new { store_id = storeId, name = "sb-acme" }))
+            .EnsureSucceeded().Read<ThemeDesignView>();
+
+        Assert.NotNull(expected.FrontendVersion);
+        Assert.Equal(expected.FrontendVersion, view.FrontendVersion);
+    }
+
+    [Fact]
+    public async Task ResetThemeDesign_NoBaseHashOfADesignThatReads_IsRefused()
+    {
+        var (_, changed) = await ChangePublishedDesignAsync();
+
+        var result = await _context.CallAsync(Designer(), "reset_theme_design", new { store_id = StoreA, name = "sb-acme", base_hash = string.Empty });
+
+        Assert.Contains("was not reset", result.Error, StringComparison.Ordinal);
+        Assert.Equal(changed, (await ReadDesignAsync("sb-acme")).Files);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EditThemeDesign_RenameWithoutTheCurrentHash_IsRefused(bool dryRun)
+    {
+        await SaveDesignAsync();
+        var title = (await ReadDesignAsync("sb-acme")).Title;
+
+        var result = await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, name = "sb-acme", base_hash = string.Empty, title = "Other", dryRun });
+
+        Assert.True(dryRun ? result.EnsureSucceeded().Read<ThemeDesignChange>().Errors.Count == 1 : result.Error != null);
+        Assert.Equal(title, (await ReadDesignAsync("sb-acme")).Title);
     }
 
     [Fact]
