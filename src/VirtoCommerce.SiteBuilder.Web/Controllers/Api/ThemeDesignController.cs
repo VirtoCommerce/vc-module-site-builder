@@ -155,7 +155,7 @@ public class ThemeDesignController(
 
     /// <summary>
     /// Gives an own design another title as a draft; its name, which its CSS is scoped to, stays. Answers 412 when its sources changed since
-    /// <see cref="ThemeDesignRenameRequest.BaseHash"/>, which may be left out.
+    /// <see cref="ThemeDesignRenameRequest.BaseHash"/>, and 428 without it.
     /// </summary>
     [HttpPatch("theme/design")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
@@ -164,6 +164,7 @@ public class ThemeDesignController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
     public Task<ActionResult<ThemeDesignSources>> RenameDesign([FromQuery] string storeId, [FromBody] ThemeDesignRenameRequest request,
         [FromQuery] string name = null, CancellationToken cancellationToken = default)
     {
@@ -212,7 +213,8 @@ public class ThemeDesignController(
 
     /// <summary>
     /// Discards the changes of an own design since the last theme publication: its sources go back to the live ones, and its title stays.
-    /// Answers 412 when its sources changed since <paramref name="baseHash"/> and are not the live ones, and 428 without it.
+    /// Answers 412 when its sources changed since <paramref name="baseHash"/> and are not the live ones, and 428 without it, unless the draft does
+    /// not read and the design has none.
     /// </summary>
     [HttpPost("theme/design/reset")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
