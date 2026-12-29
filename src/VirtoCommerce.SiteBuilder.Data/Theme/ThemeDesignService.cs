@@ -853,7 +853,9 @@ public class ThemeDesignService(
         var title = source.Title ?? source.Name;
         if (title.Length + suffix.Length > ThemeDesignFiles.TitleMaxLength)
         {
-            title = title[..(ThemeDesignFiles.TitleMaxLength - suffix.Length)].TrimEnd();
+            // never between the two halves of an emoji
+            var length = ThemeDesignFiles.TitleMaxLength - suffix.Length;
+            title = title[..(char.IsHighSurrogate(title[length - 1]) ? length - 1 : length)].TrimEnd();
         }
 
         return title + suffix;
