@@ -130,7 +130,7 @@ public static class SiteBuilderPrompts
               and at most 1 MiB of CSS.
 
             1. Call list_theme_designs{ArgumentClause(store_id)}: the theme keeps several own designs. Read the one to change with get_theme_design
-               and its theme; for a new one, create_theme_design makes it from a built-in design or as a copy, or the example (sb-example) of
+               and its name; for a new one, create_theme_design makes it from a built-in design or as a copy, or the example (sb-example) of
                get_theme_design is the starting point: rename sb-example in its paths and its content to the new name. Use only the layers, blocks
                and tokens get_theme_design lists, and in styles.json only the names of its style_token_types: they are what the storefront takes.
             2. Propose the design: its name, the light and dark colors, the fonts, the shape and how the blocks look. Blocks take colors from the

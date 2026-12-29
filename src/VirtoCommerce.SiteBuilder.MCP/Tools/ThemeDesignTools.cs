@@ -96,19 +96,19 @@ public class ThemeDesignTools(
     [McpPermission(Read)]
     [Authorize(Theme)]
     [Description("Read one own design of a store's theme: its files in the storefront's format (presets, the design's index, tokens, blocks and " +
-        "dark styles), sources_hash, which edit_theme_design takes as base_hash, and whether its CSS is built from them. Without theme it reads " +
+        "dark styles), sources_hash, which edit_theme_design takes as base_hash, and whether its CSS is built from them. Without name it reads " +
         "the design the store shows, or the only one; list_theme_designs lists them all. When there is no such design, the answer carries " +
         "the storefront's example design (sb-example) to start from. It also lists what the storefront's version takes: its layers, blocks and tokens, and style_token_types, the only names the tokens of styles.json may have.")]
     public async Task<ThemeDesignView> GetThemeDesign(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
-        [Description("The own design to read, as \"sb-acme\"; omit it for the one the store shows, or the only one.")] string theme = null,
+        [Description("The own design to read, as \"sb-acme\"; omit it for the one the store shows, or the only one.")] string name = null,
         CancellationToken cancellationToken = default)
     {
         RequireStore(store_id);
         await EnsureCanReadAsync(context.User, store_id);
 
-        var sources = await themeDesignService.GetSourcesAsync(store_id, GetTheme(theme), cancellationToken);
+        var sources = await themeDesignService.GetSourcesAsync(store_id, GetTheme(name), cancellationToken);
         var catalog = await schemaCatalogService.GetCatalogObjectAsync(store_id, hash: null, cancellationToken);
         var designs = ThemeDesignCatalog.GetDesigns(catalog);
         var hasDesign = sources.Name != null;
@@ -161,7 +161,7 @@ public class ThemeDesignTools(
         [Description("Every file of the design by its path in the folder, for example { \"designs/sb-acme/index.scss\": \"...\" }: " +
             "assets/presets/<theme>.json, <theme>.dark.json and <theme>.scss, and designs/<theme>/index.scss, design.json, _tokens.scss, styles.json, " +
             "blocks/*.scss and dark/*.scss. A file left out is deleted; an empty object is refused. A call holds about 1 MB, so a larger design is edited in the designer or over REST. Omit it with delete_design, or with title to rename only.")] Dictionary<string, string> files = null,
-        [Description("The design's name, \"sb-\" and lowercase letters, digits and hyphens; taken from designs/<theme>/index.scss when left out.")] string theme = null,
+        [Description("The design's name, \"sb-\" and lowercase letters, digits and hyphens; taken from designs/<theme>/index.scss when left out.")] string name = null,
         [Description("The name people see, as \"Acme spring\", at most 60 characters: a new design gets it, another one is renamed; its theme name stays.")] string title = null,
         [Description("true to delete the design with all its files; pass it without files and title.")] bool delete_design = false,
         [Description("true to check the files and return what the save would change, without saving it.")] bool dryRun = false,
@@ -179,7 +179,7 @@ public class ThemeDesignTools(
         base_hash = base_hash.Trim();
         await EnsureCanEditAsync(context.User, store_id);
 
-        var name = GetThemeToEdit(theme, files);
+        name = GetThemeToEdit(name, files);
         var edit = new DesignEdit(name, delete_design ? null : files, title, base_hash, delete_design);
         var current = await themeDesignService.GetSourcesAsync(store_id, name, cancellationToken);
         var change = CreateEditChange(store_id, name ?? current.Name, delete_design, dryRun);
@@ -352,14 +352,14 @@ public class ThemeDesignTools(
     public async Task<ThemeDesignChange> RestoreThemeDesign(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
-        [Description("The deleted design, as \"sb-acme\"; omit it when one design only was deleted.")] string theme = null,
+        [Description("The deleted design, as \"sb-acme\"; omit it when one design only was deleted.")] string name = null,
         [Description("true to check the design and return it as the call would bring it back, without bringing it back.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
         RequireStore(store_id);
         await EnsureCanEditAsync(context.User, store_id);
 
-        var name = GetTheme(theme);
+        name = GetTheme(name);
         var change = new ThemeDesignChange
         {
             Action = "restore_theme_design",
@@ -423,7 +423,7 @@ public class ThemeDesignTools(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
         [Description("sources_hash of the last get_theme_design or edit_theme_design answer of this design.")] string base_hash,
-        [Description("The own design, as \"sb-acme\"; omit it for the one the store shows, or the only one.")] string theme = null,
+        [Description("The own design, as \"sb-acme\"; omit it for the one the store shows, or the only one.")] string name = null,
         [Description("true to check the reset and return the files it would change, without changing them.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
@@ -435,7 +435,7 @@ public class ThemeDesignTools(
 
         await EnsureCanEditAsync(context.User, store_id);
 
-        var name = GetTheme(theme);
+        name = GetTheme(name);
         var before = await themeDesignService.GetSourcesAsync(store_id, name, cancellationToken);
         var change = new ThemeDesignChange
         {
@@ -619,7 +619,7 @@ public class ThemeDesignTools(
 
         if (name == null)
         {
-            return $"The theme of store '{storeId}' has no design of its own to delete, or several: name the one to delete in theme; list_theme_designs lists them.";
+            return $"The theme of store '{storeId}' has no design of its own to delete, or several: pass the one to delete as name; list_theme_designs lists them.";
         }
 
         var list = await themeDesignService.ListAsync(storeId, cancellationToken);
@@ -814,7 +814,7 @@ public class ThemeDesignTools(
         if (view.Theme == null && hasOthers)
         {
             return "The theme has designs of its own, but not the one asked for, or none the store shows: list_theme_designs lists them with their " +
-                "status. Pass the name of one as theme.";
+                "status. Pass the one to read as name.";
         }
 
         if (view.Theme == null)
