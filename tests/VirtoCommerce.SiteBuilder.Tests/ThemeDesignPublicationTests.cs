@@ -140,6 +140,34 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     }
 
     [Theory]
+    [InlineData(Name, false)]
+    [InlineData("soft", true)]
+    public async Task PublishAsync_PaletteDraftBelowContrast_IsRefusedOnlyWhenTheStoreShowsThePalette(string shown, bool isRefused)
+    {
+        var catalog = await new SchemaCatalogService(StorageFactory).SaveAsync(StoreId,
+            $$"""{ "hash": "abc12345", "sections": {}, "blocks": {}, "shared": {}, "theme": { "frontendVersion": "{{FrontendVersion}}", "designs": ["soft"] } }""", Ct);
+        await PutLiveDesignAsync();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice(shown);
+        Storage.Files[Theme("config/palette.json-draft")] = """{ "color_additional_50": "#ffffff", "color_price": "#eeeeee" }""";
+        var publisher = CreatePublisher();
+
+        if (isRefused)
+        {
+            await Assert.ThrowsAsync<ThemeValidationException>(() => publisher.PreviewPublishAsync(StoreId, catalog, Ct));
+            await Assert.ThrowsAsync<ThemeValidationException>(() => publisher.PublishAsync(StoreId, catalog, null, Ct));
+
+            return;
+        }
+
+        var preview = await publisher.PreviewPublishAsync(StoreId, catalog, Ct);
+        await publisher.PublishAsync(StoreId, catalog, null, Ct);
+
+        Assert.StartsWith($"The palette, which the design \"{Name}\" hides, fails WCAG 2.2 AA and is published as it is: config/palette.json",
+            Assert.Single(preview.Warnings), StringComparison.Ordinal);
+        Assert.True(Storage.Files.ContainsKey(Theme("config/palette.json")));
+    }
+
+    [Theory]
     // the theme's palette passes and the design's preset fails, and the other way round
     [InlineData("header", "#ffffff", "#000000", "#777777", "#ffffff", "sections/header-group.json: 'bar' has a contrast of 4.48:1 in the design's light palette")]
     [InlineData("header", "#ffffff", "#777777", "#ffffff", "#000000", null)]

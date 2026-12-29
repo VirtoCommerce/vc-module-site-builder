@@ -573,7 +573,8 @@ the `basic` tokens and the shadow; agents set every token, and the designer keep
 ### Contrast pairs
 
 The server checks a palette against the pairs of colors the storefront puts on one another, by WCAG 2.2 relative
-luminance: text needs 4.5:1, icons and controls 3:1 (`ModuleConstants.Palette`). The list is
+luminance: text needs 4.5:1, icons and controls 3:1 (`ModuleConstants.Palette`). A publication refuses a drafted palette
+that fails, unless the store shows an own design, whose preset hides the palette: its dry run then only warns. The list is
 `ThemePaletteService.GetContrastPairs` (Data), which a module can override with the token rules. Each side of a pair is a token and the token the storefront's stylesheets
 (`_colors.scss`, `_ui-kit-tokens.scss`) fall back to when the preset does not define it.
 

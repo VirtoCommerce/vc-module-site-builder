@@ -96,11 +96,14 @@ public class ThemePublisher(
 
         await CheckFileExtensionsAsync(source);
 
-        if (!HasPaletteDraft(source))
+        if (!PublishesShownPalette(source))
         {
+            var outcome = HasPaletteDraft(source)
+                ? $"The palette, which the design \"{source.Design.Name}\" hides, fails WCAG 2.2 AA and is published as it is"
+                : "The live palette fails WCAG 2.2 AA and stays as it is";
             foreach (var error in ValidatePalette(source, catalog))
             {
-                result.Warnings.Add($"The live palette fails WCAG 2.2 AA and stays as it is: {error}");
+                result.Warnings.Add($"{outcome}: {error}");
             }
         }
 
@@ -303,8 +306,8 @@ public class ThemePublisher(
             .Concat(themeValidator.Validate(source, catalog));
 
         // A palette and styles are refused when they are published: live ones that fail stay live whatever else is published, as they are
-        // in the snapshot of the live files.
-        return (includeDrafts && HasPaletteDraft(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
+        // in the snapshot of the live files. A palette an own design hides is only warned of.
+        return (includeDrafts && PublishesShownPalette(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
             .Concat(includeDrafts && source.Drafts.ContainsKey(ThemeStorage.StylesFile) ? ValidateStyles(source, catalog) : [])
             .Concat(includeDrafts ? ValidateSectionColors(source) : [])
             .ToList();
@@ -417,7 +420,7 @@ public class ThemePublisher(
             return [];
         }
 
-        var paletteChanged = source.ShownPresetChanged || (source.Design == null && HasPaletteDraft(source));
+        var paletteChanged = source.ShownPresetChanged || PublishesShownPalette(source);
         var documents = new List<(string File, JToken Document)> { (ThemeStorage.HeaderGroupFile, source.Header), (ThemeStorage.FooterGroupFile, source.Footer) };
         documents.AddRange(source.Templates.Select(x => (ThemeStorage.GetTemplateFile(x.Key), x.Value)));
 
@@ -477,6 +480,9 @@ public class ThemePublisher(
     /// <summary>The publication puts a light or a dark palette live; the palette is then checked as a whole, as the storefront gets both.</summary>
     protected virtual bool HasPaletteDraft(ThemeSource source) =>
         source.Drafts.ContainsKey(ThemeStorage.PaletteFile) || source.Drafts.ContainsKey(ThemeStorage.DarkPaletteFile);
+
+    /// <summary>The publication puts a palette live that the store shows: an own design shown has its preset in the palette's place.</summary>
+    protected virtual bool PublishesShownPalette(ThemeSource source) => source.Design == null && HasPaletteDraft(source);
 
     /// <summary>
     /// The palette as the storefront gets it must meet WCAG 2.2 AA in both color schemes. The pairs are the designer's palette check,
