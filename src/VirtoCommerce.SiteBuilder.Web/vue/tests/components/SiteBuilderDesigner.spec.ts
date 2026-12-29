@@ -10,6 +10,7 @@ import AssetsLibraryContent from "../../src/modules/asset-library/components/Ass
 import DiscardDialog from "../../src/modules/designer/components/DiscardDialog.vue";
 import SaveConflictDialog from "../../src/modules/designer/components/SaveConflictDialog.vue";
 import SectionTree from "../../src/modules/designer/components/SectionTree.vue";
+import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
 import VersionHistory from "../../src/modules/designer/components/VersionHistory.vue";
 import { pagesChanged, useUrlParams } from "../../src/modules/site-builder/composables";
 import { PickAssetKey } from "../../src/modules/designer/types";
@@ -17,6 +18,7 @@ import { toClipboard } from "../../src/modules/designer/clipboard";
 import type { Designer } from "../../src/modules/designer/useDesigner";
 import type { DesignScenes } from "../../src/modules/designer/useDesignScenes";
 import type { useTemplateRules } from "../../src/modules/designer/templateRules";
+import type { ThemeDesignState } from "../../src/modules/designer/useThemeDesign";
 import type { ThemeLookState } from "../../src/modules/designer/useThemeLook";
 import { AiAgentServiceKey, BladeStackKey, blade, notification, permissions, popup } from "./support/vcShell";
 import { fakePlatform, status, themeETag, themeFileAnswer, type FakePlatform } from "./support/fakePlatform";
@@ -1872,6 +1874,21 @@ describe("the theme's custom section types", () => {
       const before = await revision("2.60.0");
       expect(await revision("2.60.0")).toBe(before);
       expect(await revision("2.61.0")).not.toBe(before);
+    });
+
+    it("keep their gallery while the preview reloads, and lose it when the storefront offers none", async () => {
+      const page = await openWithDesign();
+      (page.wrapper.vm as unknown as { mode: string }).mode = "theme";
+      await page.load("c0ffee22", {}, { theme: { ...THEME.theme, designs: ["classic", "soft"] } });
+      const offered = () => (page.wrapper.findComponent(ThemePanel).props("design") as ThemeDesignState).designs.value;
+      expect(offered()).toEqual(["classic", "soft"]);
+
+      page.frameLoaded();
+      await flushPromises();
+      expect(offered()).toEqual(["classic", "soft"]);
+
+      await page.load("c0ffee23", {}, THEME);
+      expect(offered()).toEqual([]);
     });
 
     it("send its sources again, after the page, when the view of a history version ends", async () => {

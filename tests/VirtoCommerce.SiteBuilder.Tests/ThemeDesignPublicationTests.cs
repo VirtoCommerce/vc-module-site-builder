@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -171,6 +172,33 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         Assert.True(Storage.Files.ContainsKey(Theme("design/sb-acme/build.json-draft")));
     }
 
+    [Theory]
+    [InlineData("design/sb-acme/sources.json")]
+    [InlineData("design/sb-acme/build.json")]
+    public async Task PublishAsync_WriteOfTheDesignStopsHalfway_KeepsTheLiveDesignAndItsDrafts(string file)
+    {
+        var catalog = await SaveCatalogAsync();
+        var service = CreateService();
+        var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
+        var publisher = CreatePublisher();
+        await publisher.PublishAsync(StoreId, catalog, null, Ct);
+        const string newCss = """@layer theme { html[data-design="sb-acme"] { color: blue; } }""";
+        sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(sources.SourcesHash, "$a: 1;"), Ct);
+        await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash, css: newCss), Ct);
+        var before = GetDesignFiles();
+        var cut = false;
+        Storage.CutWrite = path => !cut && path == Theme(file) && (cut = true);
+
+        await Assert.ThrowsAsync<IOException>(() => publisher.PublishAsync(StoreId, catalog, null, Ct));
+
+        Assert.Equal(before, GetDesignFiles());
+        Assert.Equal(1, (await publisher.GetStatusAsync(StoreId, Ct)).Publication);
+
+        await publisher.PublishAsync(StoreId, catalog, null, Ct);
+        Assert.Contains("color: blue", Storage.Files[Theme("design/sb-acme/build.json")], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task PublishAsync_DeletedDesign_RemovesItsFolderAndKeepsTheOthers()
     {
@@ -294,6 +322,10 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
 
         Assert.Equal([Theme(ThemeStorage.PaletteFile)], Storage.Removed);
     }
+
+    // the design's own files and drafts, without the CSS published by its hash, which no snapshot names after a failure
+    private SortedDictionary<string, string> GetDesignFiles() =>
+        new(Storage.Files.Where(x => x.Key.StartsWith(Theme("design/sb-acme/"), StringComparison.Ordinal)).ToDictionary(), StringComparer.Ordinal);
 
     private ThemePublisher CreatePublisher() => CreatePublisher(TestServices.FileExtensions());
 

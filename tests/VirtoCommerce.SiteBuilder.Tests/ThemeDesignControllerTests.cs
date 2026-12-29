@@ -200,6 +200,31 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     }
 
     [Fact]
+    public async Task SaveCss_BuiltFromOtherSources_AnswersConflictAndWritesNothing()
+    {
+        await PutLiveDesignAsync();
+        var controller = CreateController(CreateService());
+
+        var result = await controller.SaveCss(StoreId, CssRequest(ThemeDesignFiles.ComputeHash("other sources")), cancellationToken: Ct);
+
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsAssignableFrom<ObjectResult>(result.Result).StatusCode);
+        Assert.Empty(Storage.Written);
+    }
+
+    [Fact]
+    public async Task SaveCss_CssThatBreaksARule_AnswersBadRequestWithTheLineAndWritesNothing()
+    {
+        await PutLiveDesignAsync();
+        var controller = CreateController(CreateService());
+        var request = CssRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), css: "body { color: red; }");
+
+        var result = await controller.SaveCss(StoreId, request, cancellationToken: Ct);
+
+        Assert.Contains(GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result)), x => x.Contains("line 1: layer: ", StringComparison.Ordinal));
+        Assert.Empty(Storage.Written);
+    }
+
+    [Fact]
     public async Task SaveSources_QueryNamesAnotherDesignThanTheBody_AnswersBadRequestAndWritesNothing()
     {
         await OpenThemeAsync();
@@ -256,6 +281,23 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         Assert.Equal("public, max-age=31536000, immutable", controller.Response.Headers.CacheControl.ToString());
         Assert.Equal("*", controller.Response.Headers.AccessControlAllowOrigin.ToString());
         Assert.IsType<NotFoundResult>(await controller.GetPublishedCss(StoreId, ThemeDesignFiles.ComputeHash("other"), Ct));
+    }
+
+    [Theory]
+    [InlineData("no-such-store", true)]
+    [InlineData("../design-endpoints", true)]
+    [InlineData("design-endpoints/", true)]
+    [InlineData(null, true)]
+    [InlineData("design-endpoints", false)]
+    public async Task GetPublishedCss_MalformedOrUnknownAddress_IsNotFoundAndReadsNoFile(string storeId, bool validHash)
+    {
+        var hash = ThemeDesignFiles.ComputeHash(Css);
+        Storage.Files[Theme($"design/published/{hash}.json")] = ThemeDesignState.SerializePublishedCss(Css);
+        var controller = CreateController(CreateService());
+
+        Assert.IsType<NotFoundResult>(await controller.GetPublishedCss(storeId, validHash ? hash : $"../{hash}", Ct));
+
+        Assert.Empty(Storage.LookedUp);
     }
 
     [Fact]
