@@ -14,6 +14,12 @@ public interface IThemeDesignService
     Task<ThemeDesignSources> GetSourcesAsync(string storeId, string name, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The design the store is to show, its draft over the live choice: a built-in one, as "soft", or an own one, as "sb-acme"; null for the
+    /// storefront's default. The same as <see cref="ThemeDesignSources.Choice"/>, without reading the designs it does not depend on.
+    /// </summary>
+    Task<string> GetChoiceAsync(string storeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Under the store's theme lock, replaces the drafts of the design's sources with the folder. An empty folder is refused:
     /// <see cref="DeleteAsync"/> deletes a design. A design the theme has not is made, within the store's limit of designs.
     /// </summary>
@@ -40,6 +46,7 @@ public interface IThemeDesignService
 
     /// <summary>Under the store's theme lock, gives an own design another title as a draft; its technical name stays.</summary>
     /// <exception cref="ThemeValidationException">The title is not one, or the theme has no such design.</exception>
+    /// <exception cref="Models.SiteBuilderContentVersionRequiredException"><see cref="ThemeDesignRenameRequest.BaseHash"/> is null.</exception>
     /// <exception cref="Models.SiteBuilderContentConflictException">The sources changed since <see cref="ThemeDesignRenameRequest.BaseHash"/>.</exception>
     Task<ThemeDesignSources> RenameAsync(string storeId, ThemeDesignRenameRequest request, CancellationToken cancellationToken = default);
 
@@ -67,13 +74,13 @@ public interface IThemeDesignService
 
     /// <summary>
     /// Under the store's theme lock, discards the unpublished changes of an own design: every file of its sources goes back to the live one, and
-    /// its CSS to the live one built from them. Its title stays.
+    /// its CSS to the live one built from them. Its title stays. A design whose draft alone does not read goes back too.
     /// </summary>
     /// <param name="name">The own design, as "sb-acme"; null for the one the store shows, or the only one.</param>
-    /// <param name="baseHash">The design's sources hash the reset was asked at.</param>
+    /// <param name="baseHash">The design's sources hash the reset was asked at; null or an empty text for a broken one, which has none.</param>
     /// <param name="dryRun">True checks the call and answers the sources it would leave, without writing.</param>
     /// <exception cref="ThemeValidationException">The theme has no such design, it is deleted, or it was never published.</exception>
-    /// <exception cref="Models.SiteBuilderContentVersionRequiredException"><paramref name="baseHash"/> is null.</exception>
+    /// <exception cref="Models.SiteBuilderContentVersionRequiredException"><paramref name="baseHash"/> is null for a design that has a hash.</exception>
     /// <exception cref="Models.SiteBuilderContentConflictException">
     /// The sources changed since <paramref name="baseHash"/>, and are not the live ones.
     /// </exception>
@@ -81,4 +88,10 @@ public interface IThemeDesignService
 
     /// <summary>The checks <see cref="SaveSourcesAsync"/> runs on a folder, without saving it: the errors, empty when it passes.</summary>
     IList<string> ValidateSources(string name, IDictionary<string, string> files);
+
+    /// <summary>
+    /// The color pairs of the folder's presets below WCAG 2.2 AA, as the publication warns of them for the design the store shows; empty when
+    /// they pass. They refuse neither a save nor a publication.
+    /// </summary>
+    Task<IList<string>> CheckColorsAsync(string storeId, string name, IDictionary<string, string> files, CancellationToken cancellationToken = default);
 }

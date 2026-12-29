@@ -313,7 +313,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         Assert.IsType<OkObjectResult>((await controller.SaveCss(StoreId, CssRequest(hash), cancellationToken: Ct)).Result);
         Assert.IsType<OkObjectResult>((await controller.SaveChoice(StoreId, new ThemeDesignChoiceSaveRequest { Name = Name }, Ct)).Result);
         Assert.IsType<OkObjectResult>((await controller.CreateDesign(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct)).Result);
-        Assert.IsType<OkObjectResult>((await controller.RenameDesign(StoreId, new ThemeDesignRenameRequest { Title = "Acme" }, Name, Ct)).Result);
+        Assert.IsType<OkObjectResult>((await controller.RenameDesign(StoreId, new ThemeDesignRenameRequest { Title = "Acme", BaseHash = hash }, Name, Ct)).Result);
         Assert.IsType<OkObjectResult>((await controller.DeleteDesign(StoreId, hash, Name, Ct)).Result);
         Assert.IsType<OkObjectResult>((await controller.RestoreDesign(StoreId, Name, Ct)).Result);
         Assert.IsType<OkObjectResult>((await controller.ResetDesignLook(StoreId, hash, Name, Ct)).Result);
@@ -370,15 +370,17 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         Assert.Empty(Storage.Written);
     }
 
-    [Fact]
-    public async Task RenameDesign_SourcesChangedSinceBaseHash_IsPreconditionFailed()
+    [Theory]
+    [InlineData("0123", StatusCodes.Status412PreconditionFailed)]
+    [InlineData(null, StatusCodes.Status428PreconditionRequired)]
+    public async Task RenameDesign_StaleOrNoBaseHash_IsRefused(string baseHash, int status)
     {
         await PutLiveDesignAsync();
         var controller = CreateController(CreateService());
 
-        var result = await controller.RenameDesign(StoreId, new ThemeDesignRenameRequest { Title = "Acme", BaseHash = "0123" }, Name, Ct);
+        var result = await controller.RenameDesign(StoreId, new ThemeDesignRenameRequest { Title = "Acme", BaseHash = baseHash }, Name, Ct);
 
-        Assert.Equal(StatusCodes.Status412PreconditionFailed, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+        Assert.Equal(status, Assert.IsType<ObjectResult>(result.Result).StatusCode);
         Assert.Empty(Storage.Written);
     }
 
@@ -473,7 +475,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
             (await controller.SaveCss(storeId, withBody ? CssRequest(hash) : null, cancellationToken: Ct)).Result,
             (await controller.SaveChoice(storeId, withBody ? new ThemeDesignChoiceSaveRequest { Name = Name } : null, Ct)).Result,
             (await controller.CreateDesign(storeId, withBody ? new ThemeDesignCreateRequest { CopyOf = Name } : null, Ct)).Result,
-            (await controller.RenameDesign(storeId, withBody ? new ThemeDesignRenameRequest { Title = "Acme" } : null, Name, Ct)).Result,
+            (await controller.RenameDesign(storeId, withBody ? new ThemeDesignRenameRequest { Title = "Acme", BaseHash = hash } : null, Name, Ct)).Result,
         ];
     }
 
