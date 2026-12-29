@@ -29,7 +29,6 @@ public class ThemeDesignController(
     // the folder's limit and the CSS's, with room for JSON's escapes
     private const int MaxSourcesMegabytes = 6;
     private const int MaxCssMegabytes = 3;
-    private const int BytesInMegabyte = 1024 * 1024;
 
     private const string CssContentType = "text/css; charset=utf-8";
 
@@ -77,7 +76,7 @@ public class ThemeDesignController(
     [HttpPut("theme/design/sources")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
     [Authorize(ModuleConstants.Security.Permissions.Theme)]
-    [RequestSizeLimit(MaxSourcesMegabytes * BytesInMegabyte)]
+    [RequestSizeLimit(MaxSourcesMegabytes * OversizeRequestAttribute.BytesInMegabyte)]
     [OversizeRequest("design", MaxSourcesMegabytes)]
     [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -102,7 +101,7 @@ public class ThemeDesignController(
     [HttpPut("theme/design/css")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
     [Authorize(ModuleConstants.Security.Permissions.Theme)]
-    [RequestSizeLimit(MaxCssMegabytes * BytesInMegabyte)]
+    [RequestSizeLimit(MaxCssMegabytes * OversizeRequestAttribute.BytesInMegabyte)]
     [OversizeRequest("CSS", MaxCssMegabytes)]
     [ProducesResponseType(typeof(ThemeDesignBuild), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

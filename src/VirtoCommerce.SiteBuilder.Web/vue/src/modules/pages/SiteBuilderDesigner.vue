@@ -1020,6 +1020,9 @@ const previewAs = usePreviewUser({
   onFailed: (failedUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: failedUser?.name ?? "" })),
 });
 
+// Kept while the preview reloads: the Theme tab's gallery holds what the owner is typing and the way back from a deletion.
+const storefrontDesigns = shallowRef<string[]>([]);
+
 // The sources have no history: while a version is shown the preview gets none. `previewing` is set and cleared with `versionView`, and is reactive.
 const themeDesign = useThemeDesign({
   builds: () => (bridge.loaded.value ? !previewing.value && buildsThemes(bridge.loaded.value.catalog) : undefined),
@@ -1028,7 +1031,7 @@ const themeDesign = useThemeDesign({
   frontendVersion: () => catalogFrontendVersion(bridge.loaded.value?.catalog),
   maySave: mayEditTheme && hasAccess(PERMISSIONS.update),
   onSaved: () => void designer.refreshThemeStatus(),
-  designs: () => catalogDesigns(bridge.loaded.value?.catalog),
+  designs: () => (bridge.unsupported.value ? [] : storefrontDesigns.value),
   catalogHash: () => designer.handshake.value?.hash,
 });
 // The sources may change elsewhere, as by an agent: the theme's drafts tell.
@@ -1056,6 +1059,7 @@ const bridge = usePreviewBridge({
       paletteTokens: loaded.paletteTokens,
       styleTokens: loaded.styleTokens,
     };
+    storefrontDesigns.value = catalogDesigns(loaded.catalog);
     showCatalog(loaded.catalog);
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.
