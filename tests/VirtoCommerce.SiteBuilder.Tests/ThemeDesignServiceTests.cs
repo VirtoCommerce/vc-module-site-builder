@@ -438,7 +438,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         var title = new string('a', lettersBefore) + "\U0001F3A8" + "bbbb";
         var source = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = title }, Ct);
 
-        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = source.Theme }, Ct);
+        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = source.Name }, Ct);
 
         Assert.Equal(new string('a', lettersKept) + " (copy)", copy.Title);
     }
