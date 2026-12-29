@@ -1,4 +1,4 @@
-import { computed, readonly, ref } from "vue";
+import { computed, readonly, ref, watch } from "vue";
 import * as api from "./api";
 import type { PendingThemeFile } from "./designerSave";
 import { THEME_FILES } from "./history";
@@ -56,6 +56,10 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     steps.value = [];
     lastEdited = undefined;
   }
+
+  watch(own.dirty, (edited) => {
+    if (!edited && own.takeLatest()) forgetSteps();
+  });
 
   async function load(storeId: string, theme: string) {
     if (at && (at.storeId !== storeId || at.theme !== theme)) own.startOver();
@@ -244,6 +248,8 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
 
   return {
     look,
+    /** The store's own look, whichever design is open: what its files are saved from. */
+    storeLook: store,
     loaded,
     loadError,
     dirty,

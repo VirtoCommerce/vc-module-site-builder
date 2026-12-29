@@ -1489,13 +1489,13 @@ function theirFile(conflict: SaveConflict, object: string): Record<string, unkno
 
 const PROPERTY_KINDS: Partial<Record<ThemePart, PropertyKind>> = { palette: "color", darkPalette: "color", brand: "image", rules: "rules", styles: "style" };
 
-// My version of such a file: what the designer holds now, saved or not.
+// My version of such a file, one of the store's also while an own design is open: what the designer holds now, saved or not.
 function myFile(part: ThemePart): Record<string, unknown> | undefined {
-  if (part === "palette") return look.look.value.light;
-  if (part === "darkPalette") return look.look.value.dark;
-  if (part === "brand") return { ...brandFile(look.look.value.brand) };
+  if (part === "palette") return look.storeLook.value.light;
+  if (part === "darkPalette") return look.storeLook.value.dark;
+  if (part === "brand") return { ...brandFile(look.storeLook.value.brand) };
   if (part === "rules") return rules.rules.value;
-  if (part === "styles") return { ...stylesFile(look.look.value.styles) };
+  if (part === "styles") return { ...stylesFile(look.storeLook.value.styles) };
   return undefined;
 }
 

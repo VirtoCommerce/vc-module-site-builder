@@ -599,6 +599,7 @@
           "ACTION_FAILED": "Designen ändrades inte. Försök igen.",
           "RESET_LOOK": "Tillbaka till publicerad design",
           "CONFIRM_RESET_LOOK": "Återställa designen ”{name}” till hur den publicerades? Alla opublicerade ändringar i den, sparade och osparade, tas bort; namnet behålls.",
+          "RESET_LOOK_BUSY": "Designen återställdes inte eftersom en annan ändring av designerna fortfarande pågick. Försök igen när den är klar.",
           "LOOK_CONFLICT": "Designen ändrades någon annanstans, till exempel av en AI-agent, så dina färger, typsnitt och stilar sparades inte. De behålls ovanpå designen som den är nu: spara igen för att lägga dem över den ändringen, eller ta bort dem.",
           "LOOK_SAVE_FAILED": "Designens färger, typsnitt och stilar sparades inte.",
           "SCENE_UNAVAILABLE": "Ingen förhandsvisning: butiken som förhandsvisas ritar inte den här designen.",

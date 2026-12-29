@@ -599,6 +599,7 @@
           "ACTION_FAILED": "Le design n'a pas été modifié. Réessayez.",
           "RESET_LOOK": "Revenir au design publié",
           "CONFIRM_RESET_LOOK": "Ramener le design « {name} » à sa version publiée ? Toutes ses modifications non publiées, enregistrées ou non, sont abandonnées ; son nom est conservé.",
+          "RESET_LOOK_BUSY": "Le design n'a pas été ramené à sa version publiée, car une autre modification des designs était encore en cours. Réessayez une fois qu'elle est terminée.",
           "LOOK_CONFLICT": "Le design a été modifié ailleurs, par exemple par un agent IA, vos couleurs, polices et styles n'ont donc pas été enregistrés. Ils sont conservés sur le design actuel : enregistrez à nouveau pour les appliquer par-dessus cette modification, ou abandonnez-les.",
           "LOOK_SAVE_FAILED": "Les couleurs, polices et styles du design n'ont pas été enregistrés.",
           "SCENE_UNAVAILABLE": "Pas d'aperçu : la vitrine prévisualisée ne dessine pas ce design.",

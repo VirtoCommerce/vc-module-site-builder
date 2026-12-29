@@ -178,15 +178,6 @@
           >
             {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.RESET_LOOK") }}
           </VcButton>
-          <!-- the list of designs says it itself, while there is one -->
-          <VcHint
-            v-if="resetError"
-            class="pd-theme__error"
-            role="alert"
-            data-reset-error
-          >
-            {{ resetError }}
-          </VcHint>
         </div>
         <VcHint v-if="!tokens.length">{{ $t("SITE_BUILDER.DESIGNER.THEME.TOKENS_PENDING") }}</VcHint>
         <VcHint v-else-if="scheme === 'dark' && !hasColors('dark')">{{ $t("SITE_BUILDER.DESIGNER.THEME.NO_DARK") }}</VcHint>
@@ -433,11 +424,6 @@ const readOnly = computed(() => !!ownDesign.value && !!props.designReadOnly);
 // Without the open design's sources, an edit would be of the store's look.
 const locked = computed(() => !!props.design?.locked.value || readOnly.value);
 const unread = computed(() => !!props.design?.locked.value && props.design.status.value === "unread");
-
-const resetError = computed(() => {
-  const errors = props.design?.designs.value.length ? undefined : props.design?.actionErrors.value;
-  return errors && (errors.join(" ") || t("SITE_BUILDER.DESIGNER.THEME.DESIGN.ACTION_FAILED"));
-});
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);

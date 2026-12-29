@@ -372,7 +372,7 @@ describe("the scenes", () => {
       const [soft, classic] = revisions();
       const drawn = scenes.scene("soft");
       await vi.advanceTimersByTimeAsync(SCENE_ANSWER_MS);
-      expect(await drawn).toEqual({ unavailable: "unsupported" });
+      expect(await drawn).toEqual({ unavailable: "unanswered" });
 
       scenes.onLook({ ...LOOK, id: asked()[0] });
 

@@ -599,6 +599,7 @@
           "ACTION_FAILED": "El diseño no se ha cambiado. Inténtelo de nuevo.",
           "RESET_LOOK": "Volver al diseño publicado",
           "CONFIRM_RESET_LOOK": "¿Devolver el diseño «{name}» a como se publicó? Se descartan todos sus cambios sin publicar, guardados y sin guardar; el nombre se mantiene.",
+          "RESET_LOOK_BUSY": "El diseño no se ha devuelto a su versión publicada porque aún había otro cambio de los diseños en curso. Inténtelo de nuevo cuando termine.",
           "LOOK_CONFLICT": "El diseño cambió en otro lugar, por ejemplo por un agente de IA, así que tus colores, fuentes y estilos no se guardaron. Se mantienen sobre el diseño actual: guarda de nuevo para ponerlos sobre ese cambio o descártalos.",
           "LOOK_SAVE_FAILED": "No se guardaron los colores, las fuentes y los estilos del diseño.",
           "SCENE_UNAVAILABLE": "Sin vista previa: la tienda previsualizada no dibuja este diseño.",

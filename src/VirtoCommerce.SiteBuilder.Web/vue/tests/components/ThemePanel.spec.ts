@@ -66,7 +66,7 @@ const failingTexts = (wrapper: VueWrapper) => wrapper.findAll(".pd-theme__pair-t
 
 describe("ThemePanel: an own design open", () => {
   // the open one's sources could not be read, which locks as well
-  async function openOwnDesign(wrapper: VueWrapper, offered = ["classic", "soft"]) {
+  async function openOwnDesign(wrapper: VueWrapper) {
     platform
       .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
       .on("GET", "/api/site-builder/theme/design/sources", status(500));
@@ -76,7 +76,7 @@ describe("ThemePanel: an own design open", () => {
         connected: () => false,
         send: () => {},
         frontendVersion: () => undefined,
-        designs: () => offered,
+        designs: () => ["classic", "soft"],
         catalogHash: () => undefined,
         maySave: true,
       }),
@@ -133,10 +133,9 @@ describe("ThemePanel: an own design open", () => {
     expect(wrapper.find("[data-look-read-only]").exists()).toBe(false);
   });
 
-  it("holds the way back to the published design while it runs, and says next to it why it failed", async () => {
+  it("holds the way back to the published design while it runs", async () => {
     const { wrapper, look } = await mountPanel();
-    // a storefront of before the list of designs: the choice, which says it as well, is not there
-    const design = await openOwnDesign(wrapper, []);
+    const design = await openOwnDesign(wrapper);
     look.setDesign(ACME);
     platform.on("POST", "/api/site-builder/theme/design/reset", status(500));
     await settle();
@@ -150,7 +149,6 @@ describe("ThemePanel: an own design open", () => {
     await settle();
 
     expect(button().attributes("disabled")).toBeUndefined();
-    expect(wrapper.find("[data-reset-error]").text()).toBe("The design wasn't changed. Try again.");
   });
 
   it("says whose the colors and styles are", async () => {

@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from "vue";
 import { clone, isRecord, mergeKeys, parseJson, same } from "./json";
-import { mergeStyles, readStyles, stylesFile } from "./themeStyles";
+import { mergeStyles, readStyles, stylesFile, type ThemeStyles } from "./themeStyles";
 import type { ColorScheme } from "./previewMessages";
 import { readColors, type ThemeLook } from "./themeLook";
 import { designLookPaths, type ThemeDesign } from "./themeDesign";
@@ -55,6 +55,15 @@ const sameColors = (a: Record<string, string>, b: Record<string, string>) => {
   return tokens.length === Object.keys(b).length && tokens.every((token) => a[token].toLowerCase() === b[token]?.toLowerCase());
 };
 
+// Undone edits may leave the tokens in another order, or an empty list of them.
+const stylesKey = (styles: ThemeStyles) => {
+  const { tokens = {}, ...rest } = stylesFile(styles);
+  return [rest, byPath(tokens)];
+};
+const sameStyles = (a: ThemeStyles, b: ThemeStyles) => same(stylesKey(a), stylesKey(b));
+
+const sameLook = (a: DesignLook, b: DesignLook) => SCHEMES.every((x) => sameColors(a[x], b[x])) && sameStyles(a.styles, b.styles);
+
 function fileColors(theme: string, files: Record<string, string>): SchemeColors {
   const paths = designLookPaths(theme);
   return { light: readColors(parseJson(files[paths.light])), dark: readColors(parseJson(files[paths.dark])) };
@@ -95,7 +104,7 @@ export function useDesignLookEdits() {
   // The folders sent to be saved: sources that come back as one of them were not changed elsewhere.
   const sent = new Set<PendingDesignLook>();
 
-  const dirty = computed(() => !!scope.value && !same(look.value, scope.value.saved));
+  const dirty = computed(() => !!scope.value && !!look.value && !sameLook(look.value, scope.value.saved));
   const design = computed(() => scope.value && { theme: scope.value.theme, title: scope.value.title, isLive: scope.value.isLive });
   /** The folder as edited, for the preview to build; none while nothing of the look changed. */
   const preview = computed(() => (scope.value && look.value && dirty.value ? designFiles(scope.value, look.value) : undefined));
@@ -188,6 +197,12 @@ export function useDesignLookEdits() {
     return !saving;
   }
 
+  /** Takes the sources that came while there were edits, once those are undone; the answer is as that of `set`. */
+  function takeLatest(): boolean {
+    const current = scope.value;
+    return !!current && !dirty.value && latest?.name === current.theme && takeSources(current, { ...latest, name: current.theme });
+  }
+
   /** The open design's own colors: those it had when it was first opened here, or that it was given elsewhere since. */
   const colors = computed<SchemeColors | undefined>(() => scope.value && knownColors.value[scope.value.theme]?.own);
   const colorsShown = computed(() => {
@@ -209,7 +224,7 @@ export function useDesignLookEdits() {
     const before = scope.value?.saved;
     if (!look.value || !before) return undefined;
     // with no other edits left, the sources that came meanwhile are the ones to go on from
-    const rebased = same(look.value.styles, before.styles) && readLatest() ? rebaser(before) : undefined;
+    const rebased = sameStyles(look.value.styles, before.styles) && readLatest() ? rebaser(before) : undefined;
     look.value = { ...look.value, ...clone(colors.value) };
     return rebased;
   }
@@ -306,5 +321,5 @@ export function useDesignLookEdits() {
     giveKept();
   }
 
-  return { look, design, dirty, preview, waiting, colors, colorsShown, set, applyColors, drop, dropAll, startOver, pending, rebase, forgetGone, take, give };
+  return { look, design, dirty, preview, waiting, colors, colorsShown, set, takeLatest, applyColors, drop, dropAll, startOver, pending, rebase, forgetGone, take, give };
 }

@@ -36,13 +36,15 @@ export function useDesignLook({ look, design, storeId, flushKept, notifyFailure,
   watch([() => look.designPreview.value, () => design.storedSends.value], preview);
   onBeforeUnmount(() => preview.cancel());
 
+  let saving: Promise<boolean> | undefined;
+
   // Kept edits of a design not open, given back or its deletion undone: it opens, unless the open one has edits of its own.
-  watch(
-    () => look.waitingDesigns.value.find((x) => design.openable(x)),
-    (name) => {
-      if (name && !look.designPreview.value && !look.styles.outOfRange.value) void design.open(name);
-    },
-  );
+  const waitingDesign = () => look.waitingDesigns.value.find((x) => design.openable(x));
+  watch(waitingDesign, async (name) => {
+    // it may store an edit undone since, which is then one of the open design's own
+    while (saving) await saving;
+    if (name && name === waitingDesign() && !look.designPreview.value && !look.styles.outOfRange.value) void design.open(name);
+  });
   watch(
     () => design.list.value,
     (list) => {
@@ -56,8 +58,6 @@ export function useDesignLook({ look, design, storeId, flushKept, notifyFailure,
     if (style) notification.error(t("SITE_BUILDER.DESIGNER.THEME.STYLE_RANGE_SAVE", { style }));
     return !!style;
   }
-
-  let saving: Promise<boolean> | undefined;
 
   /**
    * Saves the own design's colors and styles as edited, with the sources they were made over; false when that was refused. Refused because
@@ -93,7 +93,10 @@ export function useDesignLook({ look, design, storeId, flushKept, notifyFailure,
 
   /** Saves the open design's edits for another to open, as they belong to that one; false when it has to stay open. */
   async function leave(): Promise<boolean> {
-    if (refusesOutOfRange()) return false;
+    let refused = false;
+    // it may store an edit undone since, which is then one to save
+    while (saving) refused = !(await saving);
+    if (refusesOutOfRange() || (refused && look.designPreview.value)) return false;
     for (let i = 0; i < LEAVE_SAVES && look.designPreview.value; i++) {
       if (!(await save()) || refusesOutOfRange()) return false;
     }
@@ -111,7 +114,19 @@ export function useDesignLook({ look, design, storeId, flushKept, notifyFailure,
     const name = design.label(edited.theme);
     if (!(await showConfirmation(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_RESET_LOOK", { name })))) return;
     await saving;
-    if (!(await design.resetLook())) return;
+    // an action started while the question was open: the button is locked only for one that ran before it
+    if (design.acting.value) {
+      notification.error(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.RESET_LOOK_BUSY"));
+      return;
+    }
+    // another design may be open by now, as when this one was deleted elsewhere: that one was not confirmed
+    if (design.design.value?.name !== edited.theme) return;
+    if (!(await design.resetLook())) {
+      // the list of designs, which says it as well, is not by the button
+      const errors = design.actionErrors.value;
+      if (errors) notification.error(errors.join(" ") || t("SITE_BUILDER.DESIGNER.THEME.DESIGN.ACTION_FAILED"));
+      return;
+    }
     // the look takes the sources read again first, for the edits to be dropped to those
     await nextTick();
     if (look.design.value?.theme === edited.theme) look.revertDesign();

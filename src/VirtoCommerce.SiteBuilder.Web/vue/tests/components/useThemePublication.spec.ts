@@ -14,7 +14,7 @@ const themeStatus = (version: string, drafts = [SOURCES]): ThemeStatus => ({
   draftVersions: Object.fromEntries(drafts.map((x) => [`default/${x}`, version])),
 });
 
-function open(options: { status?: ThemeStatus; publishTheme?: ReturnType<typeof vi.fn>; listed?: boolean } = {}) {
+function open(options: { status?: ThemeStatus; publishTheme?: ReturnType<typeof vi.fn> } = {}) {
   popup.showConfirmation.mockImplementation(async () => popup.confirm);
   notification.error.mockClear();
   notification.success.mockClear();
@@ -22,11 +22,9 @@ function open(options: { status?: ThemeStatus; publishTheme?: ReturnType<typeof 
   const send = options.publishTheme ?? vi.fn(async () => 7);
   const designer = { storeId: ref("B2B-store"), themeStatus: status, refreshThemeStatus: vi.fn(async () => {}), publishTheme: send };
   const design = {
-    choice: ref("sb-acme"),
-    list: ref(options.listed === false ? undefined : { designs: [{ name: "sb-acme", title: "Acme", deleted: false }] }),
     designs: ref(["classic", "soft"]),
     label: () => "Acme",
-    load: vi.fn(async () => {}),
+    readList: vi.fn(async () => ({ designs: [{ name: "sb-acme", title: "Acme", deleted: false }], choice: { draft: "sb-acme" } })),
   };
   const notifyFailure = vi.fn();
   let publication!: ReturnType<typeof useThemePublication>;
@@ -36,6 +34,7 @@ function open(options: { status?: ThemeStatus; publishTheme?: ReturnType<typeof 
         publication = useThemePublication({
           designer: designer as never,
           design: design as unknown as ThemeDesignState,
+          mayReadDesigns: true,
           versionShown: () => false,
           notifyFailure,
         });
@@ -82,7 +81,7 @@ it("asks again about the drafts as they are now when they changed meanwhile", as
 
   expect(page.asked()).toHaveLength(2);
   expect(page.asked()[1]).not.toBe(page.asked()[0]);
-  expect(page.design.load).toHaveBeenCalledWith("B2B-store");
+  expect(page.design.readList.mock.calls).toEqual([["B2B-store"], ["B2B-store"]]);
   expect(publishTheme).toHaveBeenLastCalledWith({ [`default/${SOURCES}`]: "v2" });
 });
 

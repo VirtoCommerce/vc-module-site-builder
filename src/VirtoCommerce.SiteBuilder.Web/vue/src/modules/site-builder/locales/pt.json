@@ -599,6 +599,7 @@
           "ACTION_FAILED": "O design não foi alterado. Tente novamente.",
           "RESET_LOOK": "Voltar ao design publicado",
           "CONFIRM_RESET_LOOK": "Voltar o design \"{name}\" ao que foi publicado? Todas as alterações não publicadas dele, salvas e não salvas, são descartadas; o nome permanece.",
+          "RESET_LOOK_BUSY": "O design não voltou ao que foi publicado porque outra alteração dos designs ainda estava em andamento. Tente novamente quando ela terminar.",
           "LOOK_CONFLICT": "O design foi alterado em outro lugar, por exemplo por um agente de IA, então suas cores, fontes e estilos não foram salvos. Eles ficam sobre o design atual: salve de novo para aplicá-los sobre essa alteração ou descarte-os.",
           "LOOK_SAVE_FAILED": "As cores, fontes e estilos do design não foram salvos.",
           "SCENE_UNAVAILABLE": "Sem pré-visualização: a loja pré-visualizada não desenha este design.",

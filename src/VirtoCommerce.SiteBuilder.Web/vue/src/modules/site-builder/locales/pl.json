@@ -599,6 +599,7 @@
           "ACTION_FAILED": "Projekt nie został zmieniony. Spróbuj ponownie.",
           "RESET_LOOK": "Przywróć opublikowany projekt",
           "CONFIRM_RESET_LOOK": "Przywrócić projekt „{name}” do opublikowanej wersji? Wszystkie jego nieopublikowane zmiany, zapisane i niezapisane, zostaną odrzucone; nazwa pozostanie.",
+          "RESET_LOOK_BUSY": "Projekt nie został przywrócony, ponieważ trwała jeszcze inna zmiana projektów. Spróbuj ponownie, gdy się zakończy.",
           "LOOK_CONFLICT": "Projekt zmieniono gdzie indziej, na przykład agent AI, więc twoje kolory, czcionki i style nie zostały zapisane. Zostają nałożone na obecny projekt: zapisz ponownie, aby nadpisać tamtą zmianę, albo je odrzuć.",
           "LOOK_SAVE_FAILED": "Kolory, czcionki i style projektu nie zostały zapisane.",
           "SCENE_UNAVAILABLE": "Brak podglądu: podglądany sklep nie rysuje tego projektu.",

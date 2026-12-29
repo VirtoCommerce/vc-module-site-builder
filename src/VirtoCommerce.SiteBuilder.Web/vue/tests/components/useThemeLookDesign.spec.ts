@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectScope } from "vue";
+import { effectScope, nextTick } from "vue";
 import { designSourcesHash, type ThemeDesign } from "../../src/modules/designer/themeDesign";
 import { useThemeLook } from "../../src/modules/designer/useThemeLook";
 
@@ -64,6 +64,45 @@ describe("the Theme tab over an own design", () => {
     look.revert();
     expect(look.dirty.value).toBe(false);
     expect(look.look.value.light).toEqual({ color_primary_500: "#00ff00" });
+  });
+
+  it("reads the sources that came meanwhile once the edits are undone, for the next save to go over those", async () => {
+    const look = lookOf(acme({ color_primary_500: "#000000" }));
+    look.setColor("light", "color_primary_500", "#ff0000");
+    await nextTick();
+    look.setDesign(acme({ color_primary_500: "#00ff00" }, "h2"));
+
+    look.undoColors();
+    await nextTick();
+    expect(look.look.value.light).toEqual({ color_primary_500: "#00ff00" });
+    expect(look.canUndoColors.value).toBe(false);
+
+    look.setColor("light", "color_primary_500", "#0000ff");
+    expect(look.pendingDesign()!.baseHash).toBe("h2");
+  });
+
+  it.each([
+    [
+      "a style set and cleared",
+      (look: ReturnType<typeof lookOf>) => {
+        look.styles.setToken("vc_radius", "4px");
+        look.styles.setToken("vc_radius", null);
+      },
+    ],
+    [
+      "a color removed and set again",
+      (look: ReturnType<typeof lookOf>) => {
+        look.setColor("light", "color_primary_500", null);
+        look.setColor("light", "color_primary_500", "#000000");
+      },
+    ],
+  ])("has nothing to save after %s", (_, edit) => {
+    const look = lookOf(acme({ color_primary_500: "#000000", color_accent_500: "#ffffff" }));
+
+    edit(look);
+
+    expect(look.dirty.value).toBe(false);
+    expect(look.pendingDesign()).toBeUndefined();
   });
 
   it.each(["before", "after"])("undoes an edit after its save, the saved sources coming %s the answer, but not over colors changed elsewhere since", (order) => {

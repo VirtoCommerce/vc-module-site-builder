@@ -250,7 +250,7 @@ describe("taking a design back to how it was published", () => {
     expect(look.dirty.value).toBe(false);
   });
 
-  it("keeps the edits when the server refuses", async () => {
+  it("keeps the edits when the server refuses, and says that it did", async () => {
     const { look, designLook, platform } = await openAcme();
     platform.on("POST", `${DESIGN}/reset`, () => status(500));
     look.setColor("light", PRIMARY, "#ff0000");
@@ -260,6 +260,43 @@ describe("taking a design back to how it was published", () => {
 
     expect(platform.to(`${DESIGN}/reset`, "POST")).toHaveLength(1);
     expect(look.look.value.light).toEqual(RED);
+    expect(notification.error).toHaveBeenCalledWith("The design wasn't changed. Try again.");
+  });
+
+  it("says that it did nothing when another change of the designs runs by the time it is confirmed", async () => {
+    const { look, design, designLook, hold, platform } = await openAcme();
+    const release = hold("DELETE", DESIGN, () => status(500));
+    look.setColor("light", PRIMARY, "#ff0000");
+    let removing: Promise<boolean> | undefined;
+    popup.showConfirmation.mockImplementationOnce(async () => {
+      removing = design.remove("sb-beta");
+      return true;
+    });
+
+    await designLook.reset();
+
+    expect(platform.to(`${DESIGN}/reset`, "POST")).toEqual([]);
+    expect(look.look.value.light).toEqual(RED);
+    expect(notification.error.mock.calls).toEqual([
+      ["The design wasn't taken back, because another change to the designs was still running. Try again once it's done."],
+    ]);
+
+    release();
+    await removing;
+  });
+
+  it("leaves alone another design, open by the time it is confirmed", async () => {
+    const { design, designLook, designs, platform } = await openAcme();
+    popup.showConfirmation.mockImplementationOnce(async () => {
+      designs["sb-acme"].deleted = true;
+      await design.load("B2B-store");
+      return true;
+    });
+
+    await designLook.reset();
+
+    expect(design.opened.value).toBe("sb-beta");
+    expect(platform.to(`${DESIGN}/reset`, "POST")).toEqual([]);
   });
 });
 
@@ -293,6 +330,58 @@ describe("a second save while the first is on its way", () => {
 
     expect(puts()).toHaveLength(1);
     expect(look.pendingDesign()?.baseHash).toBe("sb-acme-h2");
+  });
+});
+
+describe("an edit undone while its save is on its way", () => {
+  /** The first save stores the edit once released; the next ones are over it. */
+  async function undone() {
+    const page = await openAcme();
+    const release = page.hold("PUT", SOURCES, () => {
+      page.platform.on("PUT", SOURCES, ({ body }) => page.write("sb-acme", (body as { files: Record<string, string> }).files));
+      return page.write("sb-acme", page.puts()[0].files);
+    });
+    page.look.setColor("light", PRIMARY, "#ff0000");
+    const save = page.designLook.save();
+    await flushPromises();
+    page.look.undoColors();
+    expect(page.look.dirty.value).toBe(false);
+    return { ...page, save, release };
+  }
+
+  it("is saved as undone before another design opens", async () => {
+    const { designLook, design, designs, release } = await undone();
+    const opening = designLook.open("sb-beta");
+    await flushPromises();
+    expect(design.opened.value).toBe("sb-acme");
+
+    release();
+    await opening;
+    await flushPromises();
+
+    expect(design.opened.value).toBe("sb-beta");
+    expect(JSON.parse(designs["sb-acme"].files["assets/presets/sb-acme.json"])).toEqual(BLACK);
+  });
+
+  it("keeps its design open when a design with kept edits could open by itself", async () => {
+    const { look, design, release, save } = await undone();
+    const saved = { light: BLACK, dark: {}, styles: {} };
+    look.unsavedEdits.give({
+      look: look.storeLook.value,
+      eTags: {},
+      designs: [{ theme: "sb-beta", sourcesHash: "sb-beta-h1", saved, look: { ...saved, light: RED } }],
+    });
+    await flushPromises();
+    expect(design.opened.value).toBe("sb-acme");
+
+    release();
+    await save;
+    await flushPromises();
+
+    expect(design.opened.value).toBe("sb-acme");
+    expect(look.look.value.light).toEqual(BLACK);
+    expect(look.dirty.value).toBe(true);
+    expect(look.waitingDesigns.value).toEqual(["sb-beta"]);
   });
 });
 

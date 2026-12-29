@@ -599,6 +599,7 @@
           "ACTION_FAILED": "Designia ei muutettu. Yritä uudelleen.",
           "RESET_LOOK": "Palauta julkaistu versio",
           "CONFIRM_RESET_LOOK": "Palautetaanko malli ”{name}” julkaistuksi? Kaikki sen julkaisemattomat muutokset, tallennetut ja tallentamattomat, hylätään; nimi säilyy.",
+          "RESET_LOOK_BUSY": "Designia ei palautettu, koska toinen designien muutos oli vielä kesken. Yritä uudelleen, kun se on valmis.",
           "LOOK_CONFLICT": "Mallia muutettiin muualla, esimerkiksi tekoälyagentin toimesta, joten värejäsi, fonttejasi ja tyylejäsi ei tallennettu. Ne säilyvät nykyisen mallin päällä: tallenna uudelleen, niin ne korvaavat sen muutoksen, tai hylkää ne.",
           "LOOK_SAVE_FAILED": "Mallin värejä, fontteja ja tyylejä ei tallennettu.",
           "SCENE_UNAVAILABLE": "Ei esikatselua: esikatseltu verkkokauppa ei piirrä tätä mallia.",

@@ -599,6 +599,7 @@
           "ACTION_FAILED": "Il design non è stato modificato. Riprova.",
           "RESET_LOOK": "Torna al design pubblicato",
           "CONFIRM_RESET_LOOK": "Riportare il design \"{name}\" a come è stato pubblicato? Tutte le sue modifiche non pubblicate, salvate e non salvate, vengono scartate; il nome resta.",
+          "RESET_LOOK_BUSY": "Il design non è stato riportato alla versione pubblicata perché un'altra modifica dei design era ancora in corso. Riprova quando è terminata.",
           "LOOK_CONFLICT": "Il design è stato modificato altrove, ad esempio da un agente IA, quindi i tuoi colori, caratteri e stili non sono stati salvati. Restano sopra il design attuale: salva di nuovo per applicarli sopra quella modifica, oppure scartali.",
           "LOOK_SAVE_FAILED": "Colori, caratteri e stili del design non sono stati salvati.",
           "SCENE_UNAVAILABLE": "Nessuna anteprima: lo storefront in anteprima non disegna questo design.",

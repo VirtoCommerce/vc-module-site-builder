@@ -599,6 +599,7 @@
           "ACTION_FAILED": "Designet ble ikke endret. Prøv igjen.",
           "RESET_LOOK": "Tilbake til publisert design",
           "CONFIRM_RESET_LOOK": "Sette designet «{name}» tilbake til slik det ble publisert? Alle upubliserte endringer i det, lagrede og ulagrede, forkastes; navnet beholdes.",
+          "RESET_LOOK_BUSY": "Designet ble ikke satt tilbake fordi en annen endring av designene fortsatt pågikk. Prøv igjen når den er ferdig.",
           "LOOK_CONFLICT": "Designet ble endret et annet sted, for eksempel av en KI-agent, så fargene, skriftene og stilene dine ble ikke lagret. De beholdes over designet slik det er nå: lagre igjen for å legge dem over den endringen, eller forkast dem.",
           "LOOK_SAVE_FAILED": "Designets farger, skrifter og stiler ble ikke lagret.",
           "SCENE_UNAVAILABLE": "Ingen forhåndsvisning: butikkfronten som forhåndsvises, tegner ikke dette designet.",

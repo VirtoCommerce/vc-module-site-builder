@@ -2005,6 +2005,27 @@ describe("the theme's custom section types", () => {
       expect(look.pendingDesign()).toMatchObject({ baseHash: "h2" });
     });
 
+    it("leaves the store's own colors in the conflict over them", async () => {
+      const page = await openWithDesign();
+      const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };
+      const PALETTE = "default/config/palette.json";
+      look.storeLook.value = { ...look.storeLook.value, light: { color_primary_500: "#00ff00" } };
+      look.setColor("light", "color_primary_500", "#ff0000");
+      const change = { key: "property:color_primary_500", kind: "property", id: "color_primary_500", theirs: "changed", mine: "changed", conflict: true };
+      const theirs = { id: PALETTE, eTag: '"v2"', content: JSON.stringify({ color_primary_500: "#0000ff" }), changes: [change] };
+      platform
+        .on("PUT", "/api/site-builder/theme/design/sources", { ...DESIGN, sourcesHash: "h2" })
+        .on("POST", "/api/site-builder/designer/save", status(412, { error: "Saved meanwhile", themeFiles: [theirs] }));
+      await flushPromises();
+
+      await toolbarItem(page.wrapper, "save").clickHandler!();
+      await flushPromises();
+
+      const dialog = page.wrapper.findComponent(SaveConflictDialog);
+      expect(dialog.exists()).toBe(true);
+      expect(dialog.props("changesOf")!({ object: PALETTE, change } as never)).toMatchObject([{ mine: "#00ff00", theirs: "#0000ff" }]);
+    });
+
     it.each([
       ["may not be edited without the permission to save it", "builder:update", true],
       ["may be edited with it", undefined, false],

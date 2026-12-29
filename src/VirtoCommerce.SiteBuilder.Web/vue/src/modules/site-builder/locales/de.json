@@ -599,6 +599,7 @@
           "ACTION_FAILED": "Das Design wurde nicht geändert. Versuchen Sie es erneut.",
           "RESET_LOOK": "Zum veröffentlichten Stand zurück",
           "CONFIRM_RESET_LOOK": "Das Design „{name}“ auf den veröffentlichten Stand zurücksetzen? Alle unveröffentlichten Änderungen daran, gespeicherte und nicht gespeicherte, werden verworfen; der Name bleibt.",
+          "RESET_LOOK_BUSY": "Das Design wurde nicht zurückgesetzt, weil noch eine andere Änderung an den Designs lief. Versuchen Sie es erneut, sobald sie abgeschlossen ist.",
           "LOOK_CONFLICT": "Das Design wurde an anderer Stelle geändert, etwa von einem KI-Agenten, daher wurden Ihre Farben, Schriften und Stile nicht gespeichert. Sie bleiben über dem aktuellen Design erhalten: Speichern Sie erneut, um sie über diese Änderung zu legen, oder verwerfen Sie sie.",
           "LOOK_SAVE_FAILED": "Farben, Schriften und Stile des Designs wurden nicht gespeichert.",
           "SCENE_UNAVAILABLE": "Keine Vorschau: Die angezeigte Storefront zeichnet dieses Design nicht.",
