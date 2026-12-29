@@ -562,7 +562,7 @@ export async function signPreviewUrl(storeId: string, href: string): Promise<str
   return url.toString();
 }
 
-export const previewThemeLinkUrl = "/api/site-builder/preview-auth/theme-link";
+const previewThemeLinkUrl = "/api/site-builder/preview-auth/theme-link";
 
 /** Outside the designer the storefront shows the published look, so the link carries the saved one: of the design `name`, else of the store's draft choice. */
 export async function signThemePreviewUrl(storeId: string, href: string, name: string | undefined, colorScheme: "light" | "dark"): Promise<string> {

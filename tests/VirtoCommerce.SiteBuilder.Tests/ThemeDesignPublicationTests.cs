@@ -24,6 +24,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     public async Task PublishAsync_Design_PublishesItsCssByHashAndTheSnapshotLinksIt()
     {
         var catalog = await SaveCatalogAsync();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice(Name);
         var service = CreateService();
         var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
         var build = await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
@@ -45,6 +46,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     public async Task PublishAsync_SourcesCutShort_IsRefused()
     {
         var catalog = await SaveCatalogAsync();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice(Name);
         Storage.Files[Theme("design/sb-acme/meta.json-draft")] = ThemeDesignState.SerializeMeta("Acme", "soft", "2026-12-01T00:00:00.000Z");
         Storage.Files[Theme("design/sb-acme/sources.json-draft")] = "{\"files\":{\"assets/pre";
 
@@ -78,10 +80,133 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         Assert.DoesNotContain(Storage.Files.Keys, x => x.Contains("/design/sb-broken/", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("sb-broken", true)]
+    [InlineData(Name, false)]
+    public async Task PreviewPublishAsync_DesignNotShownThatDoesNotRead_WarnsThatItsDraftsStay(string damaged, bool isWarned)
+    {
+        var catalog = await SaveCatalogAsync();
+        await PutLiveDesignAsync();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice(Name);
+        Storage.Files[Theme($"design/{damaged}/meta.json-draft")] = ThemeDesignState.SerializeMeta("Broken", "soft", "2026-12-01T00:00:00.000Z");
+        if (isWarned)
+        {
+            Storage.Files[Theme($"design/{damaged}/sources.json-draft")] = "{\"files\":{\"assets/pre";
+        }
+
+        var preview = await CreatePublisher().PreviewPublishAsync(StoreId, catalog, Ct);
+
+        Assert.Equal(isWarned ? ["The design \"Broken\" cannot be read, so its drafts are not published and stay drafts."] : [], preview.Warnings);
+    }
+
+    [Theory]
+    [InlineData(Name, "light", "assets/presets/sb-acme.json")]
+    [InlineData(Name, "dark", "assets/presets/sb-acme.dark.json")]
+    // the store shows a built-in design, so the colors of the own one are not seen
+    [InlineData("soft", "light", null)]
+    public async Task PreviewPublishAsync_PresetOfTheDesignShownBelowContrast_WarnsAsTheDesignServiceDoes(string shown, string scheme, string file)
+    {
+        const string failing = """{ "color_additional_50": "#ffffff", "color_price": "#eeeeee" }""";
+        var catalog = await new SchemaCatalogService(StorageFactory).SaveAsync(StoreId,
+            $$"""{ "hash": "abc12345", "sections": {}, "blocks": {}, "shared": {}, "theme": { "frontendVersion": "{{FrontendVersion}}", "designs": ["soft"] } }""", Ct);
+        var files = new Dictionary<string, string>(Sources)
+        {
+            ["assets/presets/sb-acme.json"] = scheme == "light" ? failing : """{ "color_additional_50": "#ffffff", "color_price": "#000000" }""",
+            ["assets/presets/sb-acme.dark.json"] = scheme == "dark" ? failing : """{ "color_additional_50": "#000000", "color_price": "#ffffff" }""",
+        };
+        var build = LiveBuild();
+        build.SourcesHash = ThemeDesignFiles.ComputeSourcesHash(files);
+        await PutLiveDesignAsync();
+        Storage.Files[Theme("design/sb-acme/sources.json")] = ThemeDesignState.SerializeSources(files);
+        Storage.Files[Theme("design/sb-acme/build.json")] = ThemeDesignState.SerializeBuild(Css, build);
+        Storage.Files[Theme("design/choice.json-draft")] = ThemeDesignState.SerializeChoice(shown);
+
+        var preview = await CreatePublisher().PreviewPublishAsync(StoreId, catalog, Ct);
+        var failures = await CreateService().CheckColorsAsync(StoreId, Name, files, Ct);
+
+        Assert.NotEmpty(failures);
+        Assert.All(failures, x => Assert.Contains("less than the", x, StringComparison.Ordinal));
+        if (file == null)
+        {
+            Assert.Empty(preview.Warnings);
+
+            return;
+        }
+
+        Assert.All(failures, x => Assert.StartsWith(file + ": ", x, StringComparison.Ordinal));
+        Assert.Equal(
+            [$"The colors of the design \"{Name}\", which the store is to show, fail WCAG 2.2 AA and are published as they are: {string.Join("; ", failures)}"],
+            preview.Warnings);
+    }
+
+    [Theory]
+    [InlineData(Name, false)]
+    [InlineData("soft", true)]
+    public async Task PublishAsync_PaletteDraftBelowContrast_IsRefusedOnlyWhenTheStoreShowsThePalette(string shown, bool isRefused)
+    {
+        var catalog = await new SchemaCatalogService(StorageFactory).SaveAsync(StoreId,
+            $$"""{ "hash": "abc12345", "sections": {}, "blocks": {}, "shared": {}, "theme": { "frontendVersion": "{{FrontendVersion}}", "designs": ["soft"] } }""", Ct);
+        await PutLiveDesignAsync();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice(shown);
+        Storage.Files[Theme("config/palette.json-draft")] = """{ "color_additional_50": "#ffffff", "color_price": "#eeeeee" }""";
+        var publisher = CreatePublisher();
+
+        if (isRefused)
+        {
+            await Assert.ThrowsAsync<ThemeValidationException>(() => publisher.PreviewPublishAsync(StoreId, catalog, Ct));
+            await Assert.ThrowsAsync<ThemeValidationException>(() => publisher.PublishAsync(StoreId, catalog, null, Ct));
+
+            return;
+        }
+
+        var preview = await publisher.PreviewPublishAsync(StoreId, catalog, Ct);
+        await publisher.PublishAsync(StoreId, catalog, null, Ct);
+
+        Assert.StartsWith($"The palette, which the design \"{Name}\" hides, fails WCAG 2.2 AA and is published as it is: config/palette.json",
+            Assert.Single(preview.Warnings), StringComparison.Ordinal);
+        Assert.True(Storage.Files.ContainsKey(Theme("config/palette.json")));
+    }
+
+    [Theory]
+    // the theme's palette passes and the design's preset fails, and the other way round
+    [InlineData("header", "#ffffff", "#000000", "#777777", "#ffffff", "sections/header-group.json: 'bar' has a contrast of 4.48:1 in the design's light palette")]
+    [InlineData("header", "#ffffff", "#777777", "#ffffff", "#000000", null)]
+    // the header stays live and its colors change with the sources of the design, or with the design shown
+    [InlineData("sources", "#ffffff", "#000000", "#777777", "#ffffff", "sections/header-group.json: 'bar' has a contrast of 4.48:1 in the design's light palette")]
+    [InlineData("choice", "#ffffff", "#000000", "#777777", "#ffffff", "sections/header-group.json: 'bar' has a contrast of 4.48:1 in the design's light palette")]
+    // a live header that fails under the design already shown holds nothing back
+    [InlineData("palette", "#ffffff", "#000000", "#777777", "#ffffff", null)]
+    public async Task PreviewPublishAsync_SectionColors_AreCheckedInThePresetOfTheDesignShown(string draft, string themeText, string themeBackground,
+        string designText, string designBackground, string error)
+    {
+        var catalog = await new SchemaCatalogService(StorageFactory).SaveAsync(StoreId,
+            $$"""{ "hash": "abc12345", "sections": { "announcement-bar": {} }, "blocks": {}, "shared": {}, "theme": { "frontendVersion": "{{FrontendVersion}}", "designs": ["soft"] } }""", Ct);
+        var files = new Dictionary<string, string>(Sources) { ["assets/presets/sb-acme.json"] = GetPalette(designText, designBackground) };
+        var build = LiveBuild();
+        build.SourcesHash = ThemeDesignFiles.ComputeSourcesHash(files);
+        Storage.Files[Theme("config/palette.json" + DraftOf("palette"))] = GetPalette(themeText, themeBackground);
+        Storage.Files[Theme("sections/header-group.json" + DraftOf("header"))] =
+            """{ "content": [ { "id": "bar", "type": "announcement-bar", "background": "bar_bg", "color": "bar_text" } ] }""";
+        Storage.Files[Theme("design/sb-acme/sources.json")] = ThemeDesignState.SerializeSources(draft == "sources" ? Sources : files);
+        Storage.Files[Theme("design/sb-acme/sources.json" + DraftOf("sources"))] = ThemeDesignState.SerializeSources(files);
+        Storage.Files[Theme("design/sb-acme/build.json")] = ThemeDesignState.SerializeBuild(Css, build);
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice(draft == "choice" ? "soft" : Name);
+        Storage.Files[Theme("design/choice.json" + DraftOf("choice"))] = ThemeDesignState.SerializeChoice(Name);
+
+        var exception = await Record.ExceptionAsync(() => CreatePublisher().PreviewPublishAsync(StoreId, catalog, Ct));
+
+        Assert.Equal(error == null ? [] : [error], (exception as ThemeValidationException)?.Errors.Select(x => x.Split(" (")[0]) ?? []);
+
+        string DraftOf(string file) => file == draft ? "-draft" : string.Empty;
+    }
+
+    private static string GetPalette(string text, string background) => $$"""{ "bar_text": "{{text}}", "bar_bg": "{{background}}" }""";
+
     [Fact]
     public async Task PublishAsync_DesignChosenNotBuiltOrChangedSince_IsRefusedNamingIt()
     {
         var catalog = await SaveCatalogAsync();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice(Name);
         var service = CreateService();
         var request = SourcesRequest();
         request.Title = "Acme spring";
@@ -112,6 +237,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         var request = SourcesRequest();
         request.Files["designs/sb-acme/styles.json"] = """{ "tokens": { "vc_radius": "4px", "vc_card_radius_big": "4px" } }""";
         await CreateService().SaveSourcesAsync(StoreId, request, Ct);
+        await CreateService().SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = Name }, Ct);
 
         var refused = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
 
@@ -157,6 +283,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     public async Task PublishAsync_ExtensionTheWhitelistRefuses_IsRefusedBeforeAnyWrite()
     {
         var catalog = await SaveCatalogAsync();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice(Name);
         var service = CreateService();
         var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
         var build = await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
@@ -221,6 +348,25 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         await Assert.ThrowsAsync<ThemeValidationException>(() => service.RestoreAsync(StoreId, null, dryRun: false, Ct));
     }
 
+    [Theory]
+    [InlineData("{\"files\":{\"assets/pre")]
+    [InlineData(null)]
+    public async Task PublishAsync_OnlyDesignNeverChosen_IsNeitherShownNorHoldsBackTheRest(string damagedSources)
+    {
+        var catalog = await SaveCatalogAsync();
+        var service = CreateService();
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
+        if (damagedSources != null)
+        {
+            Storage.Files[Theme("design/sb-acme/sources.json-draft")] = damagedSources;
+        }
+
+        await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
+
+        Assert.Equal(damagedSources == null, Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
+        Assert.Null(JObject.Parse((await CreateSnapshotService().GetPublishedAsync(StoreId, "en-US", Ct)).Content)["design"]);
+    }
+
     [Fact]
     public async Task PublishAsync_ChosenDesignDeleted_ShowsItsBase()
     {
@@ -252,7 +398,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Next", KeepChoice = true }, Ct);
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
 
-        Assert.Equal("""{"default":true}""", Storage.Files[Theme("design/choice.json")]);
+        Assert.False(Storage.Files.ContainsKey(Theme("design/choice.json")));
         var list = await service.ListAsync(StoreId, Ct);
         Assert.Equal((null, null), (list.Choice.Draft, list.Choice.Live));
         Assert.Null(JObject.Parse((await CreateSnapshotService().GetPublishedAsync(StoreId, "en-US", Ct)).Content)["design"]?.Value<string>("name"));
@@ -264,7 +410,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         await PutLiveDesignAsync();
         var catalog = await SaveCatalogAsync();
         var service = CreateService();
-        await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Name = Name, Title = "Acme winter" }, Ct);
+        await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Name = Name, Title = "Acme winter", BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources) }, Ct);
         var publisher = CreatePublisher();
         var reviewed = await publisher.GetStatusAsync(StoreId, Ct);
 
@@ -276,6 +422,55 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
 
         await publisher.PublishAsync(StoreId, catalog, (await publisher.GetStatusAsync(StoreId, Ct)).DraftVersions, null, Ct);
         Assert.False(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
+    }
+
+    [Theory]
+    [InlineData("design/choice.json-draft")]
+    [InlineData("design/sb-other/meta.json-draft")]
+    [InlineData("config/palette.json-draft")]
+    public async Task GetStatusAsync_Drafts_HaveTheVersionsOfThePublicationWithoutAReadOfTheLiveTheme(string draft)
+    {
+        var catalog = await SaveCatalogAsync();
+        await PutLiveDesignAsync();
+        PutLiveOtherDesign();
+        Storage.Files[Theme("config/palette.json")] = """{ "color_body_bg": "#ffffff" }""";
+        Storage.Files[Theme("config/styles.json")] = "{}";
+        Storage.Files[Theme("templates/product.json")] = """{ "content": [] }""";
+        Storage.Files[Theme(draft)] = draft.StartsWith("config/", StringComparison.Ordinal)
+            ? """{ "color_body_bg": "#fefefe" }"""
+            : """{ "name": "sb-acme", "title": "Acme" }""";
+        var publisher = CreatePublisher();
+        await publisher.GetStatusAsync(StoreId, Ct);
+        Storage.Read.Clear();
+
+        var status = await publisher.GetStatusAsync(StoreId, Ct);
+
+        Assert.DoesNotContain(Theme("config/palette.json"), Storage.Read);
+        Assert.DoesNotContain(Theme("config/styles.json"), Storage.Read);
+        Assert.DoesNotContain(Theme("templates/product.json"), Storage.Read);
+        Assert.Equal(!draft.StartsWith("design/", StringComparison.Ordinal), !Storage.Read.Contains(Theme("design/sb-other/sources.json")));
+        Assert.Equal((await publisher.PreviewPublishAsync(StoreId, catalog, Ct)).Drafts.ToDictionary(x => x.Path, x => x.ETag), status.DraftVersions);
+        Assert.Single(status.DraftVersions);
+    }
+
+    [Fact]
+    public async Task GetStatusAsync_ChosenDesignThatDoesNotReadLive_HasTheVersionsThePublicationAccepts()
+    {
+        await PutLiveDesignAsync();
+        PutLiveOtherDesign();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice("sb-other");
+        Storage.Files[Theme("design/sb-other/meta.json")] = ThemeDesignState.SerializeMeta("Other", "soft", "2026-12-01T00:00:00.000Z");
+        Storage.Files[Theme("design/sb-other/sources.json")] = "{}";
+        Storage.Files[Theme("config/palette.json-draft")] = """{ "color_body_bg": "#ffffff" }""";
+        var catalog = await SaveCatalogAsync();
+        var publisher = CreatePublisher();
+
+        var status = await publisher.GetStatusAsync(StoreId, Ct);
+
+        // refused for the design, not for the versions
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            publisher.PublishAsync(StoreId, catalog, status.DraftVersions, null, Ct));
+        Assert.Contains("design/sb-other/sources.json", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -297,6 +492,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     public async Task PublishAsync_ProjectsOwnCssValidator_ChecksThePublicationAsTheSave()
     {
         var catalog = await SaveCatalogAsync();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice(Name);
         var validator = new ThemeCssValidatorOfAProject();
         var service = CreateService(cssValidator: validator);
         var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);

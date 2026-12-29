@@ -52,7 +52,7 @@ public class ThemeDesignTools(
     [Description("List the designs a store's theme can show: the storefront's built-in ones (kind built-in, as classic and soft) and the " +
         "theme's own ones (kind own, named sb-...), deleted ones too until the next publication removes them. Each row says whether the store " +
         "shows it now (live) and once the drafts are published (chosen). One with the status broken has its sources cut short: delete it, or save " +
-        "them again, with edit_theme_design and an empty base_hash. The theme keeps as many own designs as the store's " +
+        "them again, with edit_theme_design and an empty base_hash, or take it back to its published sources with reset_theme_design. The theme keeps as many own designs as the store's " +
         "\"SiteBuilder.Store.DesignLimit\" setting, 50 by default, deleted ones counted. Read one with get_theme_design.")]
     public async Task<McpPage<ThemeDesignRow>> ListThemeDesigns(
         RequestContext<CallToolRequestParams> context,
@@ -114,6 +114,7 @@ public class ThemeDesignTools(
         var hasDesign = sources.Name != null;
         var frontendVersion = ThemeDesignCatalog.GetFrontendVersion(catalog);
 
+        var leftOut = new List<string>();
         var view = new ThemeDesignView
         {
             StoreId = store_id,
@@ -128,12 +129,17 @@ public class ThemeDesignTools(
             BuiltWith = sources.Build?.BuiltWith,
             Stale = sources.Stale,
             FrontendVersion = frontendVersion,
-            Layers = ReadCatalogPart(catalog, "layers"),
-            Blocks = ReadCatalogPart(catalog, "blocks"),
-            Tokens = ReadCatalogPart(catalog, "tokens"),
-            StyleTokenTypes = ReadPart(catalog?[ThemeStyles.CatalogTokensKey] as JObject),
+            Layers = ReadCatalogPart(catalog, "layers", leftOut),
+            Blocks = ReadCatalogPart(catalog, "blocks", leftOut),
+            Tokens = ReadCatalogPart(catalog, "tokens", leftOut),
+            StyleTokenTypes = ReadPart(catalog?[ThemeStyles.CatalogTokensKey] as JObject, "style_token_types", leftOut),
             Example = hasDesign ? null : GetExample(catalog, designs),
         };
+        if (leftOut.Count > 0)
+        {
+            view.LeftOutNote = $"Too long for this answer, so null here although the storefront lists them: {string.Join(", ", leftOut)}.";
+        }
+
         view.RebuildNeeded = hasDesign && !sources.Stale && IsBuiltWithOther(view.BuiltWith, frontendVersion);
         var hasOthers = !hasDesign && (await themeDesignService.ListAsync(store_id, cancellationToken)).Designs.Count > 0;
         view.NextStep = GetNextStep(view, sources, catalog?[ThemeDesignCatalog.ThemeKey] is JObject, hasOthers);
@@ -147,11 +153,12 @@ public class ThemeDesignTools(
     [Authorize(Theme)]
     [Description("Save one own design of a store's theme as a draft: every file of its folder, which replaces the folder. delete_design deletes " +
         "the design instead: restore_theme_design brings it back until the theme is published (publish_theme), and nothing does after; one with the status broken is not brought back. A design the theme has not is made, with an " +
-        "empty base_hash, within the store's limit of designs; the store shows it only when it is the theme's only own design and none was ever " +
-        "chosen: call choose_theme_design to show it otherwise. title names it or renames one, and title without files only renames it. Read it " +
+        "empty base_hash, within the store's limit of designs; it does not change what the store shows: call " +
+        "choose_theme_design to show it. title names it or renames one, and title without files only renames it. Read it " +
         "first with get_theme_design and pass its sources_hash as base_hash; a save over sources changed since is refused. The files are checked " +
         "(paths, sizes, the theme name, the presets, the fonts of design.json and the shape of styles.json); the CSS is not built here: the storefront's preview in the " +
-        "designer builds it, and the theme cannot be published before. Returns what changes in each file; call it with dryRun first to show it.")]
+        "designer builds it, and the theme cannot be published before. Colors of the presets below WCAG 2.2 AA contrast are saved, with a warning that names each pair. " +
+        "Returns what changes in each file; call it with dryRun first to show it.")]
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
         Justification = "Each parameter is a field of the tool's input schema that agents call.")]
     public async Task<ThemeDesignChange> EditThemeDesign(
@@ -181,13 +188,17 @@ public class ThemeDesignTools(
         await EnsureCanEditAsync(context.User, store_id);
 
         name = GetThemeToEdit(name, files);
-        var edit = new DesignEdit(name, delete_design ? null : files, title, base_hash, delete_design);
         var current = await themeDesignService.GetSourcesAsync(store_id, name, cancellationToken);
         var change = CreateEditChange(store_id, name ?? current.Name, delete_design, dryRun);
-        if (delete_design && await GetNothingToDeleteErrorAsync(store_id, name, current, cancellationToken) is { } nothingToDelete)
+        var toDelete = delete_design ? await FindListedAsync(store_id, name ?? current.Name, cancellationToken) : null;
+        if (delete_design && toDelete == null)
         {
+            var nothingToDelete = GetNothingToDeleteError(store_id, name);
+
             return dryRun ? WithErrors(change, [nothingToDelete]) : throw new McpException(nothingToDelete);
         }
+
+        var edit = new DesignEdit(name, delete_design ? null : files, title, base_hash, toDelete);
 
         AddEdit(change, current, edit);
         if (dryRun)
@@ -196,9 +207,10 @@ public class ThemeDesignTools(
         }
 
         var saved = await SaveEditAsync(store_id, edit, cancellationToken);
-        AddChoice(change, current, saved);
+        AddChoice(change, current.Choice, saved);
+        await AddColorWarningAsync(change, saved.Name, edit.Files, cancellationToken);
 
-        return delete_design ? DescribeDeletion(change, isBroken: current.Name == null) : DescribeSave(change, saved, onlyRenamed: files == null);
+        return delete_design ? DescribeDeletion(change, toDelete) : DescribeSave(change, saved, onlyRenamed: files == null);
     }
 
     [McpServerTool(Name = "create_theme_design", ReadOnly = false, Destructive = false, Idempotent = false)]
@@ -206,8 +218,8 @@ public class ThemeDesignTools(
     [Authorize(Update)]
     [Authorize(Theme)]
     [Description("Make a new own design of a store's theme as a draft, named after its title: from the storefront's example of a built-in design " +
-        "(base, as soft or classic) with the theme's colors and styles, as the store shows it, which becomes the design the store is to show, or as a copy of another own design (copy_of), which leaves " +
-        "the choice as it is. The theme keeps as many designs as the store's limit, deleted ones counted until the next publication. The new " +
+        "(base, as soft or classic) with the theme's colors and styles, as the store shows it, or as a copy of another own design (copy_of). It does not change what the " +
+        "store shows: call choose_theme_design to show the new design. The theme keeps as many designs as the store's limit, deleted ones counted until the next publication. The new " +
         "design has no CSS until the designer's preview builds it. Returns its theme name and sources_hash, which edit_theme_design takes to change it. Call it with " +
         "dryRun first to show the design it makes.")]
     public async Task<ThemeDesignChange> CreateThemeDesign(
@@ -237,8 +249,7 @@ public class ThemeDesignTools(
             StoreId = store_id,
             DryRun = dryRun,
         };
-        var request = new ThemeDesignCreateRequest { Base = @base?.Trim(), CopyOf = copy_of?.Trim(), Title = title?.Trim(), DryRun = dryRun };
-        var before = await themeDesignService.GetSourcesAsync(store_id, null, cancellationToken);
+        var request = new ThemeDesignCreateRequest { Base = @base?.Trim(), CopyOf = copy_of?.Trim(), Title = title?.Trim(), KeepChoice = true, DryRun = dryRun };
         ThemeDesignSources created;
         try
         {
@@ -259,7 +270,6 @@ public class ThemeDesignTools(
         change.Stale = created.Stale;
         change.NextStep = dryRun ? "Call create_theme_design again without dryRun to make the design." : GetSavedStep(created, needsBuild: true);
         change.AddChange("design", null, created.Title ?? created.Name);
-        AddChoice(change, before, created);
 
         return change;
     }
@@ -287,7 +297,7 @@ public class ThemeDesignTools(
 
         await EnsureCanEditAsync(context.User, store_id);
 
-        var before = await themeDesignService.GetSourcesAsync(store_id, null, cancellationToken);
+        var choice = await themeDesignService.GetChoiceAsync(store_id, cancellationToken);
         var change = new ThemeDesignChange
         {
             Action = "choose_theme_design",
@@ -312,10 +322,10 @@ public class ThemeDesignTools(
             throw new McpException($"The design of store '{store_id}' was not chosen: {string.Join("; ", ex.Errors)}.");
         }
 
-        return DescribeChoice(change, before, chosen);
+        return DescribeChoice(change, choice, chosen);
     }
 
-    private static ThemeDesignChange DescribeChoice(ThemeDesignChange change, ThemeDesignSources before, ThemeDesignSources chosen)
+    private static ThemeDesignChange DescribeChoice(ThemeDesignChange change, string before, ThemeDesignSources chosen)
     {
         // an own design chosen is to be built before a publication; a built-in one is the storefront's
         var own = chosen.Name != null && string.Equals(chosen.Name, chosen.Choice, StringComparison.Ordinal);
@@ -419,19 +429,20 @@ public class ThemeDesignTools(
     [Description("Discard the unpublished changes of an own design, as the designer's Theme tab does: every file of it goes back to the " +
         "published one, and only its title stays. A design never published has nothing to go " +
         "back to, and a deleted one is brought back first with restore_theme_design. Read it first with get_theme_design and pass its " +
-        "sources_hash as base_hash; a reset over sources changed since is refused. Call it with dryRun first to show the files it changes. " + DraftOnly)]
+        "sources_hash as base_hash; a reset over sources changed since is refused. A design with the status broken goes back too when its published " +
+        "sources can be read: pass an empty base_hash for it. Call it with dryRun first to show the files it changes. " + DraftOnly)]
     public async Task<ThemeDesignChange> ResetThemeDesign(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
-        [Description("sources_hash of the last get_theme_design or edit_theme_design answer of this design.")] string base_hash,
+        [Description("sources_hash of the last get_theme_design or edit_theme_design answer of this design; an empty text for one with the status broken.")] string base_hash,
         [Description("The own design, as \"sb-acme\"; omit it for the one the store shows, or the only one.")] string name = null,
         [Description("true to check the reset and return the files it would change, without changing them.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
         RequireStore(store_id);
-        if (string.IsNullOrWhiteSpace(base_hash))
+        if (base_hash == null)
         {
-            throw new McpException("Pass base_hash: sources_hash of get_theme_design for the design.");
+            throw new McpException("Pass base_hash: sources_hash of get_theme_design for the design, or an empty text for one with the status broken.");
         }
 
         await EnsureCanEditAsync(context.User, store_id);
@@ -490,8 +501,11 @@ public class ThemeDesignTools(
         return change;
     }
 
-    // no files and no deletion renames the design only
-    private sealed record DesignEdit(string Name, Dictionary<string, string> Files, string Title, string BaseHash, bool IsDeletion);
+    // no files and nothing to delete renames the design only
+    private sealed record DesignEdit(string Name, Dictionary<string, string> Files, string Title, string BaseHash, ThemeDesignSummary ToDelete)
+    {
+        public bool IsDeletion => ToDelete != null;
+    }
 
     private static string GetThemeToEdit(string theme, Dictionary<string, string> files) =>
         GetTheme(theme) ?? (files is { Count: > 0 } ? ThemeDesignFiles.GetName(files.Keys) : null);
@@ -510,14 +524,14 @@ public class ThemeDesignTools(
 
     private static void AddEdit(ThemeDesignChange change, ThemeDesignSources current, DesignEdit edit)
     {
-        if (edit.IsDeletion && IsDeleted(current))
+        if (edit.ToDelete is { Deleted: true })
         {
             change.AddWarning("The call changes nothing: the design is deleted already.");
 
             return;
         }
 
-        if (edit.IsDeletion && current.Name == null)
+        if (edit.ToDelete is { CanUndoDelete: false })
         {
             change.AddChange("deleted", "false", "true");
             change.AddWarning($"The design's sources cannot be read, so its files are not listed. {BrokenDeletion}");
@@ -535,21 +549,21 @@ public class ThemeDesignTools(
     }
 
     // the design the store is to show, when the call changes it
-    private static void AddChoice(ThemeDesignChange change, ThemeDesignSources before, ThemeDesignSources after)
+    private static void AddChoice(ThemeDesignChange change, string before, ThemeDesignSources after)
     {
-        if (!string.Equals(before.Choice, after.Choice, StringComparison.Ordinal))
+        if (!string.Equals(before, after.Choice, StringComparison.Ordinal))
         {
-            change.AddChange("choice", before.Choice, after.Choice);
+            change.AddChange("choice", before, after.Choice);
         }
     }
 
-    private static ThemeDesignChange DescribeDeletion(ThemeDesignChange change, bool isBroken)
+    private static ThemeDesignChange DescribeDeletion(ThemeDesignChange change, ThemeDesignSummary deleted)
     {
         change.Theme = null;
         change.SourcesHash = string.Empty;
-        change.NextStep = isBroken
-            ? $"The design is deleted in the draft; the next publication (publish_theme) removes it. {BrokenDeletion}"
-            : "The design is deleted in the draft: restore_theme_design brings it back until the theme is published (publish_theme), which removes it.";
+        change.NextStep = deleted.CanUndoDelete
+            ? "The design is deleted in the draft: restore_theme_design brings it back until the theme is published (publish_theme), which removes it."
+            : $"The design is deleted in the draft; the next publication (publish_theme) removes it. {BrokenDeletion}";
 
         return change;
     }
@@ -600,7 +614,7 @@ public class ThemeDesignTools(
     {
         try
         {
-            AddChoice(change, current, await SaveDesignAsync(change.StoreId, edit, dryRun: true, cancellationToken));
+            AddChoice(change, current.Choice, await SaveDesignAsync(change.StoreId, edit, dryRun: true, cancellationToken));
 
             return [];
         }
@@ -614,24 +628,31 @@ public class ThemeDesignTools(
         }
     }
 
-    // a design whose files do not read has no sources here, yet it is listed and can be deleted
-    private async Task<string> GetNothingToDeleteErrorAsync(string storeId, string name, ThemeDesignSources current, CancellationToken cancellationToken)
+    // a design whose files do not read has no sources, yet it is listed and can be deleted
+    private async Task<ThemeDesignSummary> FindListedAsync(string storeId, string name, CancellationToken cancellationToken)
     {
-        if (current.Name != null)
-        {
-            return null;
-        }
+        var list = name == null ? null : await themeDesignService.ListAsync(storeId, cancellationToken);
 
-        if (name == null)
-        {
-            return $"The theme of store '{storeId}' has no design of its own to delete, or several: pass the one to delete as name; list_theme_designs lists them.";
-        }
+        return list?.Designs.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.Ordinal));
+    }
 
-        var list = await themeDesignService.ListAsync(storeId, cancellationToken);
-
-        return list.Designs.Any(x => string.Equals(x.Name, name, StringComparison.Ordinal))
-            ? null
+    private static string GetNothingToDeleteError(string storeId, string name) =>
+        name == null
+            ? $"The theme of store '{storeId}' has no design of its own to delete, or several: pass the one to delete as name; list_theme_designs lists them."
             : $"The theme of store '{storeId}' has no design \"{name}\", so nothing was deleted; list_theme_designs lists its designs.";
+
+    private async Task AddColorWarningAsync(ThemeDesignChange change, string name, Dictionary<string, string> files, CancellationToken cancellationToken)
+    {
+        if (files == null)
+        {
+            return;
+        }
+
+        var failures = await themeDesignService.CheckColorsAsync(change.StoreId, name, files, cancellationToken);
+        if (failures.Count > 0)
+        {
+            change.AddWarning($"Colors of the design {name} fail WCAG 2.2 AA, which refuses neither the save nor the publication: {string.Join("; ", failures)}.");
+        }
     }
 
     // a dry run answers what the call would refuse as its errors, as edit_theme_design does, and no next step
@@ -683,28 +704,33 @@ public class ThemeDesignTools(
             errors.AddRange(await CheckSaveAsync(change, current, edit, cancellationToken));
         }
 
+        if (errors.Count == 0)
+        {
+            await AddColorWarningAsync(change, edit.Name, edit.Files, cancellationToken);
+        }
+
         change.Errors = errors.Count > 0 ? errors : null;
         change.SourcesHash = current.SourcesHash ?? string.Empty;
         change.Stale = current.Stale;
-        change.NextStep = GetDryRunNextStep(errors.Count > 0, edit.IsDeletion, isBroken: current.Name == null);
+        change.NextStep = GetDryRunNextStep(errors.Count > 0, edit.ToDelete);
 
         return change;
     }
 
-    private static string GetDryRunNextStep(bool hasErrors, bool isDeletion, bool isBroken)
+    private static string GetDryRunNextStep(bool hasErrors, ThemeDesignSummary toDelete)
     {
         if (hasErrors)
         {
             return null;
         }
 
-        if (!isDeletion)
+        if (toDelete == null)
         {
             return "Call edit_theme_design again without dryRun to save the changes.";
         }
 
         return "Call edit_theme_design again without dryRun to delete the design" +
-            (isBroken ? "." : ": restore_theme_design brings it back until the theme is published.");
+            (toDelete.CanUndoDelete ? ": restore_theme_design brings it back until the theme is published." : ".");
     }
 
     private static void CheckEditArguments(Dictionary<string, string> files, string title, bool deleteDesign)
@@ -767,11 +793,11 @@ public class ThemeDesignTools(
     }
 
     // what the storefront's version takes, as it says it
-    private static JsonNode ReadCatalogPart(JObject catalog, string key) =>
-        catalog?[ThemeDesignCatalog.ThemeKey] is JObject theme ? ReadPart(theme[key]) : null;
+    private static JsonNode ReadCatalogPart(JObject catalog, string key, List<string> leftOut) =>
+        catalog?[ThemeDesignCatalog.ThemeKey] is JObject theme ? ReadPart(theme[key], key, leftOut) : null;
 
     // the storefront sends lists of names or objects by name: anything else, or a text too long for an answer, is not passed on
-    private static JsonNode ReadPart(JToken part)
+    private static JsonNode ReadPart(JToken part, string name, List<string> leftOut)
     {
         if (part is not (JArray or JObject))
         {
@@ -780,7 +806,13 @@ public class ThemeDesignTools(
 
         var json = part.ToString(Formatting.None);
 
-        return json.Length <= MaxCatalogPartLength ? JsonNode.Parse(json) : null;
+        if (json.Length > MaxCatalogPartLength)
+        {
+            leftOut.Add(name);
+            return null;
+        }
+
+        return JsonNode.Parse(json);
     }
 
     // the example of soft, else of the first built-in design the storefront has one for
@@ -910,6 +942,11 @@ public sealed class ThemeDesignView
     [JsonPropertyName("storefront_data_note")]
     public string StorefrontDataNote { get; } =
         $"layers, blocks, tokens, style_token_types and example are the storefront's own, as its catalog sends them: {SectionKitGuide.StorefrontData}.";
+
+    // the storefront's lists over the size limit, by name
+    [JsonPropertyName("left_out_note")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string LeftOutNote { get; set; }
 
     // only when the theme has no design: the storefront's example, named sb-example
     [JsonPropertyName("example")]

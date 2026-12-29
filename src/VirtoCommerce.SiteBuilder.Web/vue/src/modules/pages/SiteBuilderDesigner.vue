@@ -1566,7 +1566,13 @@ function notifyForbidden(changed: HistoryFile[]) {
   else notification.error(t("SITE_BUILDER.DESIGNER.SAVE_FORBIDDEN", { parts: refused.map((part) => t(partLabel(part, template))).join(", ") }));
 }
 
-const { publishTheme: publishConfirmed } = useThemePublication({ designer, design: themeDesign, versionShown: () => !!previewing.value, notifyFailure });
+const { publishTheme: publishConfirmed } = useThemePublication({
+  designer,
+  design: themeDesign,
+  mayReadDesigns: mayEditTheme,
+  versionShown: () => !!previewing.value,
+  notifyFailure,
+});
 
 async function publishTheme() {
   if (await publishConfirmed()) await reloadHistory();

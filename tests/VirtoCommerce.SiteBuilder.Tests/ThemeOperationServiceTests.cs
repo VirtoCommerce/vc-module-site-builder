@@ -140,7 +140,6 @@ public class ThemeOperationServiceTests
     {
         const string sources = "default/design/sb-acme/sources.json";
         await SeedThemeAsync();
-        _storage.Files[Theme("default/" + ThemeDesignFiles.ChoiceFile)] = ThemeDesignState.SerializeDefaultChoice();
         _storage.Files[Theme(sources + "-draft")] =
             ThemeDesignState.SerializeSources(new Dictionary<string, string> { ["designs/sb-acme/index.scss"] = "" });
 

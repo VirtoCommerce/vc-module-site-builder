@@ -2,24 +2,27 @@ import { useI18n } from "vue-i18n";
 import { notification, usePopup } from "@vc-shell/framework";
 import { ApiError } from "./api";
 import { themePublishChanges, type ThemePublishChanges, type ThemePublishLine } from "./themePublication";
+import type { ThemeDesignList } from "./themeDesign";
 import type { useDesigner } from "./useDesigner";
 import type { ThemeDesignState } from "./useThemeDesign";
 
 export interface ThemePublicationOptions {
   designer: Pick<ReturnType<typeof useDesigner>, "storeId" | "themeStatus" | "refreshThemeStatus" | "publishTheme">;
   design: ThemeDesignState;
+  /** The user may read the theme's designs; without it they are published unnamed. */
+  mayReadDesigns: boolean;
   /** The preview shows a version of the history, not the drafts. */
   versionShown: () => boolean;
   notifyFailure: (heading: string, e: unknown) => void;
 }
 
 /** Publishes the theme's drafts, those the owner confirmed. */
-export function useThemePublication({ designer, design, versionShown, notifyFailure }: ThemePublicationOptions) {
+export function useThemePublication({ designer, design, mayReadDesigns, versionShown, notifyFailure }: ThemePublicationOptions) {
   const { t } = useI18n({ useScope: "global" });
   const { showConfirmation } = usePopup();
 
-  function ownDesignChanges({ design: shown, changed, deleted }: ThemePublishChanges): string[] {
-    if (!design.list.value) {
+  function ownDesignChanges({ design: shown, changed, deleted }: ThemePublishChanges, list: ThemeDesignList | undefined): string[] {
+    if (!list) {
       // which design the site will show, and which are deleted, is not known without the list
       return shown || changed.length || deleted.length ? [t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_UNREAD")] : [];
     }
@@ -30,10 +33,11 @@ export function useThemePublication({ designer, design, versionShown, notifyFail
   }
 
   // What goes live, by the theme's drafts, for the owner to confirm: the store's design is the whole store's, whichever is open.
-  function confirmPublication(changedMeanwhile: boolean) {
-    const choice = design.choice.value;
+  // `list` is unset for a user who may not read the designs.
+  function confirmPublication(changedMeanwhile: boolean, list: ThemeDesignList | undefined) {
+    const choice = list?.choice.draft;
     const own = (name: string) => {
-      const stored = design.list.value?.designs.find((x) => x.name === name);
+      const stored = list?.designs.find((x) => x.name === name);
       return stored && { label: design.label(name), deleted: stored.deleted };
     };
     const changes = themePublishChanges(designer.themeStatus.value, { shown: choice ? design.label(choice) : undefined, own });
@@ -41,7 +45,7 @@ export function useThemePublication({ designer, design, versionShown, notifyFail
     const line = ({ key, params }: ThemePublishLine) => t(key, params ?? {});
     const sentences = [t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.QUESTION")];
     if (changedMeanwhile) sentences.unshift(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGED_MEANWHILE"));
-    const designs = design.list.value && (design.designs.value.length || design.list.value.designs.length);
+    const designs = list && (design.designs.value.length || list.designs.length);
     // the design the site will show says a change of it as well
     if (designs && !versionShown()) {
       sentences.push(
@@ -49,10 +53,10 @@ export function useThemePublication({ designer, design, versionShown, notifyFail
           ? t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS", { name: design.label(choice) })
           : t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.SITE_SHOWS_DEFAULT"),
       );
-    } else if (changes.design && design.list.value) {
+    } else if (changes.design && list) {
       sentences.push(line(changes.design));
     }
-    sentences.push(...ownDesignChanges(changes));
+    sentences.push(...ownDesignChanges(changes, list));
     if (parts.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGES", { parts: parts.map(line).join(", ") }));
     return showConfirmation(sentences.join(" "));
   }
@@ -84,11 +88,16 @@ export function useThemePublication({ designer, design, versionShown, notifyFail
         notification.error(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_FAILED"));
         return true;
       }
-      if (!(await confirmPublication(changedMeanwhile))) return false;
+      // read after the versions, so that a change in between is refused by them
+      const list = mayReadDesigns && designer.storeId.value ? await design.readList(designer.storeId.value) : undefined;
+      if (mayReadDesigns && !list) {
+        notification.error(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_DESIGNS_UNREAD"));
+        return true;
+      }
+      if (!(await confirmPublication(changedMeanwhile, list))) return false;
       if (await send(confirmed)) return true;
       // the user is asked about the drafts as they are now, the status being read again
       changedMeanwhile = true;
-      if (designer.storeId.value) await design.load(designer.storeId.value);
       if (!designer.themeStatus.value?.drafts.length) {
         notification.error(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGED_MEANWHILE"));
         return true;

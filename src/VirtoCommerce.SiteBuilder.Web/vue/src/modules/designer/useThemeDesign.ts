@@ -169,6 +169,16 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     return readOpened(id);
   }
 
+  /** Reads the list again and answers it as last read, whichever read that was; undefined when that read failed. */
+  async function readList(id: string): Promise<ThemeDesignList | undefined> {
+    let read: number;
+    do {
+      read = listReads + 1;
+      await load(id);
+    } while (read !== listReads && id === storeId);
+    return id === storeId && !listFailed.value ? list.value : undefined;
+  }
+
   async function readOpened(id: string): Promise<ThemeDesign | undefined> {
     const read = ++sourceReads;
     const name = opened.value;
@@ -234,8 +244,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     } catch (e) {
       if (id !== storeId) return false;
       actionErrors.value = e instanceof ApiError ? themeErrors(e.status, e.body) : [];
-      // the sources changed since they were read: those stored are shown instead
-      if (e instanceof ApiError && e.status === 412) void load(id);
+      // the designs may have changed elsewhere since they were read: those stored are shown instead
+      if (e instanceof ApiError) void load(id);
       return false;
     } finally {
       acting.value = false;
@@ -368,6 +378,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     actionErrors: shallowReadonly(actionErrors),
     maySave: options.maySave,
     load,
+    readList,
     retry,
     open,
     handshake,
