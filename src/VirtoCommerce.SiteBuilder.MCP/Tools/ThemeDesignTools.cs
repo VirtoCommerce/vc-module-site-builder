@@ -161,7 +161,8 @@ public class ThemeDesignTools(
         [Description("Every file of the design by its path in the folder, for example { \"designs/sb-acme/index.scss\": \"...\" }: " +
             "assets/presets/<theme>.json, <theme>.dark.json and <theme>.scss, and designs/<theme>/index.scss, design.json, _tokens.scss, styles.json, " +
             "blocks/*.scss and dark/*.scss. A file left out is deleted; an empty object is refused. A call holds about 1 MB, so a larger design is edited in the designer or over REST. Omit it with delete_design, or with title to rename only.")] Dictionary<string, string> files = null,
-        [Description("The design's name, \"sb-\" and lowercase letters, digits and hyphens; taken from designs/<theme>/index.scss when left out.")] string name = null,
+        [Description("The design's name, \"sb-\" and lowercase letters, digits and hyphens. Left out, it is taken from " +
+            "designs/<theme>/index.scss of files; a call with title or delete_design alone is then of the design the store shows, or the only one.")] string name = null,
         [Description("The name people see, as \"Acme spring\", at most 60 characters: a new design gets it, another one is renamed; its theme name stays.")] string title = null,
         [Description("true to delete the design with all its files; pass it without files and title.")] bool delete_design = false,
         [Description("true to check the files and return what the save would change, without saving it.")] bool dryRun = false,
@@ -446,6 +447,7 @@ public class ThemeDesignTools(
             StoreId = store_id,
             Theme = name ?? before.Name,
             SourcesHash = before.SourcesHash ?? string.Empty,
+            Stale = before.Stale,
             DryRun = dryRun,
         };
         ThemeDesignSources reset;
@@ -472,12 +474,15 @@ public class ThemeDesignTools(
 
         change.ObjectName = $"The design {reset.Name} of the theme of store '{store_id}'";
         change.Theme = reset.Name;
-        change.SourcesHash = reset.SourcesHash ?? string.Empty;
-        change.Stale = reset.Stale;
-        change.NextStep = GetSavedStep(reset, reset.Stale);
         if (dryRun)
         {
             change.NextStep = "Call reset_theme_design again without dryRun to discard the changes.";
+        }
+        else
+        {
+            change.SourcesHash = reset.SourcesHash ?? string.Empty;
+            change.Stale = reset.Stale;
+            change.NextStep = GetSavedStep(reset, reset.Stale);
         }
 
         AddChanges(change, before.Files, reset.Files, changed: false);
@@ -680,6 +685,7 @@ public class ThemeDesignTools(
 
         change.Errors = errors.Count > 0 ? errors : null;
         change.SourcesHash = current.SourcesHash ?? string.Empty;
+        change.Stale = current.Stale;
         change.NextStep = GetDryRunNextStep(errors.Count > 0, edit.IsDeletion, isBroken: current.Name == null);
 
         return change;
@@ -969,11 +975,11 @@ public sealed class ThemeDesignChange : McpChangePreview
     [JsonPropertyName("theme")]
     public string Theme { get; set; }
 
-    // after a save, the base_hash of the next one; on a dry run, that of the sources as they are
+    // after a save, the base_hash of the next one; on a dry run, that of the sources as they are, or of the design a creation would make
     [JsonPropertyName("sources_hash")]
     public string SourcesHash { get; set; }
 
-    // after a save: the CSS is to be built from the saved sources
+    // the CSS is to be built from the sources that sources_hash is of
     [JsonPropertyName("stale")]
     public bool Stale { get; set; }
 

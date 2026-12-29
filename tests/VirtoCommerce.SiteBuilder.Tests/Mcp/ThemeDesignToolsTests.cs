@@ -272,6 +272,23 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         Assert.Equal(dryRun ? changed : Sources, (await ReadDesignAsync("sb-acme")).Files);
     }
 
+    [Theory]
+    [InlineData(Tool)]
+    [InlineData("reset_theme_design")]
+    public async Task TheTools_DryRunOverAnUnbuiltDraft_AnswerTheHashAndStateOfTheSourcesAsTheyAre(string name)
+    {
+        var (hash, _) = await ChangePublishedDesignAsync();
+        object arguments = name == Tool
+            ? new { store_id = StoreA, base_hash = hash, files = Sources, dryRun = true }
+            : new { store_id = StoreA, name = "sb-acme", base_hash = hash, dryRun = true };
+
+        var change = (await _context.CallAsync(Designer(), name, arguments)).EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Null(change.Errors);
+        Assert.Equal(hash, change.SourcesHash);
+        Assert.True(change.Stale);
+    }
+
     [Fact]
     public async Task ResetThemeDesign_Declined_KeepsTheFiles()
     {
