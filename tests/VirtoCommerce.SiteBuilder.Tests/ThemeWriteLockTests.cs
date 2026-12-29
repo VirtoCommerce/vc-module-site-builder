@@ -48,6 +48,25 @@ public class ThemeWriteLockTests
     }
 
     [Fact]
+    public async Task ThemeWrites_StoreIdInAnotherCase_WaitForTheStoresLockAndWriteToItsFolder()
+    {
+        _live.Files[Theme($"{Path}-draft")] = "{}";
+        var held = await _lock.AcquireAsync(ThemeStorage.GetLockResource("s1"), cancellationToken: Ct);
+
+        var save = Builder().SaveTemplates("S1", "default", Files("themes", "default/sections/footer-group.json"), draft: true);
+        var discard = ThemeDrafts().DiscardDraftsAsync("S1", [Path], null, _ => Task.CompletedTask, Ct);
+        await Task.Delay(50, Ct);
+
+        Assert.False(save.IsCompleted);
+        Assert.False(discard.IsCompleted);
+        await held.DisposeAsync();
+        await save;
+        await discard;
+        Assert.True(_live.Files.ContainsKey(Theme("default/sections/footer-group.json-draft")));
+        Assert.False(_live.Files.ContainsKey(Theme($"{Path}-draft")));
+    }
+
+    [Fact]
     public async Task SaveTemplates_PageWhileThemePublicationRuns_DoesNotWait()
     {
         await using var publication = await _lock.AcquireAsync(ThemeStorage.GetLockResource("s1"), cancellationToken: Ct);

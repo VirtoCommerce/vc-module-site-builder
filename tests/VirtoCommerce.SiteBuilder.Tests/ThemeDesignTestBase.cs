@@ -68,7 +68,8 @@ public abstract class ThemeDesignTestBase : IDisposable
 
     protected ThemeDesignService CreateService(IFileExtensionService fileExtensions = null, ThemeCssValidator cssValidator = null) =>
         new(StorageFactory, Lock, Stores, TestServices.CustomSectionUrlPolicy(), fileExtensions ?? TestServices.FileExtensions(),
-            NullLogger<ThemeDesignService>.Instance, new SchemaCatalogService(StorageFactory), cssValidator ?? TestServices.ThemeCssValidator());
+            NullLogger<ThemeDesignService>.Instance, new SchemaCatalogService(StorageFactory), cssValidator ?? TestServices.ThemeCssValidator(), Storage,
+            new ThemePaletteService());
 
     // the first open of a theme writes the marker of its copy to Site Builder's folder, which is no write of the design
     protected async Task<IThemeStorage> OpenThemeAsync()
@@ -79,19 +80,20 @@ public abstract class ThemeDesignTestBase : IDisposable
         return storage;
     }
 
+    // published and shown by the store
     protected async Task PutLiveDesignAsync()
     {
         var storage = await OpenThemeAsync();
+        await storage.WriteAsync(ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(Name));
         await storage.WriteAsync(ThemeDesignFiles.GetSourcesFile(Name), ThemeDesignState.SerializeSources(Sources));
         await storage.WriteAsync(ThemeDesignFiles.GetBuildFile(Name), ThemeDesignState.SerializeBuild(Css, LiveBuild()));
         Storage.Written.Clear();
     }
 
-    // a second design beside the one a test reads or writes, with the store showing the first
+    // a second design beside the one a test reads or writes
     private protected void PutLiveOtherDesign()
     {
         Storage.Files[Theme("design/sb-other/sources.json")] = ThemeDesignState.SerializeSources(ThemeDesignFiles.RenameDesign(Sources, Name, "sb-other"));
-        Storage.Files[Theme(ThemeDesignFiles.ChoiceFile)] = ThemeDesignState.SerializeChoice(Name);
         Storage.LookedUp.Clear();
     }
 

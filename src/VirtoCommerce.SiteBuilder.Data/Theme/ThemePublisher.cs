@@ -246,11 +246,11 @@ public class ThemePublisher(
             }
 
             // a store with no publication yet is answered from its live files, which a read may have caught half written
-            ThemeSnapshotCacheRegion.ExpireTokenForKey(storeId, propagate: true);
+            ThemeSnapshotCacheRegion.ExpireTokenForKey(store.Id, propagate: true);
             throw;
         }
 
-        ThemeSnapshotCacheRegion.ExpireTokenForKey(storeId, propagate: true);
+        ThemeSnapshotCacheRegion.ExpireTokenForKey(store.Id, propagate: true);
         await RemoveDraftsAsync(storeId, storage, source.Drafts.Keys);
 
         var result = AbstractTypeFactory<ThemePublishResult>.TryCreateInstance();
