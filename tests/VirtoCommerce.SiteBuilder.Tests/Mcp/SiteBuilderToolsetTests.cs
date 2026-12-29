@@ -34,8 +34,6 @@ public sealed class SiteBuilderToolsetTests : IAsyncDisposable
                 "Changes a draft only: customers see it after a publication, which waits for approval; base_hash refuses a save over sources changed since they were read.")
             .Ignore(McpConventionRules.Safeguard, "change_section_type", DraftOnly)
             .Ignore(McpConventionRules.Safeguard, "choose_theme_design", DraftOnly + " It replaces the choice only, which the call can set back.")
-            .Ignore(McpConventionRules.Safeguard, "reset_theme_design",
-                "Changes a draft only: customers see it after a publication, which waits for approval; base_hash refuses a reset over sources changed since they were read.")
             .Ignore(McpConventionRules.Safeguard, "set_translations", DraftOnly + " A background job saves the pages, after a dry run of every item.")
             .Ignore(McpConventionRules.Safeguard, "update_sections_bulk", DraftOnly + " A background job saves the pages, after a dry run of the first ones."));
     }

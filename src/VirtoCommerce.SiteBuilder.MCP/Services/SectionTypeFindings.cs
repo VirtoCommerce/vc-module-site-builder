@@ -102,7 +102,7 @@ public class SectionTypeFindings(
                 "Create them with create_section_type and publish the theme, or remove those sections from the page.", "theme", group));
         }
 
-        var status = await themeOperationService.GetStatusAsync(new SiteBuilderOperationRequest { StoreId = storeId }, user, cancellationToken);
+        var status = await themeOperationService.GetStatusAsync(new ThemeStatusOperationRequest { StoreId = storeId, IncludeDraftVersions = false }, user, cancellationToken);
         SiteBuilderChanges.EnsureSucceeded(status, $"The theme of store '{storeId}'", $"Your builder:read permission does not cover store '{storeId}'.");
         var drafts = valid
             .Where(x => types.Contains(x) && status.Value.NewDrafts.Contains(ThemeStorage.GetCustomSectionFile(x), StringComparer.OrdinalIgnoreCase))

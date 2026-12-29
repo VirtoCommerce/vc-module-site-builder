@@ -13,7 +13,8 @@ public class SiteThemeStates(
     ISiteBuilderContentQueryService contentQueryService,
     IDesignerOperationService designerOperationService,
     IThemeOperationService themeOperationService,
-    IThemeStorageFactory themeStorageFactory)
+    IThemeStorageFactory themeStorageFactory,
+    IThemeDesignService themeDesignService)
 {
     private static readonly (string Part, string File)[] Parts =
     [
@@ -39,7 +40,7 @@ public class SiteThemeStates(
 
     private async Task<ThemeOverview> ReadThemeAsync(ClaimsPrincipal user, string storeId, bool full, CancellationToken cancellationToken)
     {
-        var status = await themeOperationService.GetStatusAsync(new SiteBuilderOperationRequest { StoreId = storeId }, user, cancellationToken);
+        var status = await themeOperationService.GetStatusAsync(new ThemeStatusOperationRequest { StoreId = storeId, IncludeDraftVersions = false }, user, cancellationToken);
         if (!status.Succeeded || status.Value == null)
         {
             return new ThemeOverview { Available = false, Note = $"Not available: the theme's state could not be read ({status.Error ?? status.Status.ToString()})." };
@@ -64,6 +65,14 @@ public class SiteThemeStates(
 
         if (full)
         {
+            // the draft choice: what the store is to show once the theme is published
+            overview.Design = (await themeDesignService.GetSourcesAsync(storeId, null, cancellationToken)).Choice;
+            if (ThemeDesignFiles.IsName(overview.Design))
+            {
+                overview.Notes.Add($"The store is to show its own design {overview.Design}, whose colors and styles replace the theme's palette and styles: " +
+                    "change them with edit_theme_design, not edit_theme_draft.");
+            }
+
             overview.Rules = await ReadRulesAsync(user, storeId, status.Value, cancellationToken);
             overview.Parts = await ReadPartsAsync(user, storeId, status.Value, cancellationToken);
         }

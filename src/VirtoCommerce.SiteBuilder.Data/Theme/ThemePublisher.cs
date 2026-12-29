@@ -41,8 +41,9 @@ public class ThemePublisher(
     IThemePaletteService themePaletteService,
     ICustomSectionValidator customSectionValidator,
     IThemeTemplatePageReferenceService templatePageReferenceService,
-    Func<CustomSectionUrlPolicy> urlPolicyFactory = null,
-    IFileExtensionService fileExtensionService = null) : IThemePublisher
+    Func<CustomSectionUrlPolicy> urlPolicyFactory,
+    IFileExtensionService fileExtensionService,
+    ThemeCssValidator themeCssValidator) : IThemePublisher
 {
     private const string PaletteTokensKey = "paletteTokens";
 
@@ -132,14 +133,18 @@ public class ThemePublisher(
             DateTime.UtcNow);
     }
 
-    public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
+    public virtual Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default) =>
+        GetStatusAsync(storeId, includeDraftVersions: true, cancellationToken);
+
+    public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, bool includeDraftVersions, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         var result = AbstractTypeFactory<ThemeStatus>.TryCreateInstance();
         result.Publication = await storage.GetCurrentPublicationAsync();
         result.Drafts = await GetDraftsAsync(storage);
-        if (result.Drafts.Count > 0)
+        // the versions take a read of the whole theme with its designs
+        if (includeDraftVersions && result.Drafts.Count > 0)
         {
             var source = await GetThemeSourceWithDesignAsync(storeId, storage);
             result.DraftVersions = GetDraftVersions(storeId, storage, source).ToDictionary(x => x.Path, x => x.ETag, StringComparer.Ordinal);
@@ -690,16 +695,10 @@ public class ThemePublisher(
             return [];
         }
 
-        var urlPolicy = urlPolicyFactory?.Invoke();
-        if (urlPolicy == null)
-        {
-            return ["design: the server cannot check the theme's design here, so the publication would serve it unchecked"];
-        }
-
         var palette = GetPaletteTokens(catalog);
         var paletteTokens = (palette.Light ?? []).Concat(palette.Dark ?? []).ToHashSet(StringComparer.Ordinal);
 
-        return ThemeDesignPublication.Validate(source.Design, storeId, catalog, paletteTokens, urlPolicy);
+        return ThemeDesignPublication.Validate(source.Design, storeId, catalog, paletteTokens, urlPolicyFactory(), themeCssValidator);
     }
 
     /// <summary>Every file the publication puts live, and the design's published CSS, must be of a type the platform stores.</summary>
@@ -712,15 +711,7 @@ public class ThemePublisher(
             files.Add(ThemeDesignFiles.GetPublishedCssFile(source.Design.Build.CssHash));
         }
 
-        if (fileExtensionService != null)
-        {
-            await ThemeFileExtensions.CheckAsync(fileExtensionService, files);
-        }
-        else if (files.Exists(ThemeDesignFiles.IsDesignFile))
-        {
-            throw new ThemeValidationException(
-                ["design: the server cannot check here whether the platform stores the design's files, so the publication could stop halfway"]);
-        }
+        await ThemeFileExtensions.CheckAsync(fileExtensionService, files);
     }
 
     /// <summary>A draft that deletes its live file: a template's, or a file of the design's.</summary>

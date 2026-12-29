@@ -1027,6 +1027,9 @@ const previewAs = usePreviewUser({
   onFailed: (failedUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: failedUser?.name ?? "" })),
 });
 
+// The built-in designs of the storefront last loaded: they stay while the frame loads again, as when a page or a language is switched.
+const storefrontDesigns = shallowRef<string[]>([]);
+
 // The sources have no history: while a version is shown the preview gets none. `previewing` is set and cleared with `versionView`, and is reactive.
 const themeDesign = useThemeDesign({
   builds: () => (bridge.loaded.value ? !previewing.value && buildsThemes(bridge.loaded.value.catalog) : undefined),
@@ -1036,7 +1039,7 @@ const themeDesign = useThemeDesign({
   maySave: mayEditTheme && hasAccess(PERMISSIONS.update),
   leave: (): Promise<boolean> => designLook.leave(),
   onSaved: () => void designer.refreshThemeStatus(),
-  designs: () => catalogDesigns(bridge.loaded.value?.catalog),
+  designs: () => (bridge.unsupported.value ? [] : storefrontDesigns.value),
   catalogHash: () => designer.handshake.value?.hash,
 });
 // The sources may change elsewhere, as by an agent: the theme's drafts tell.
@@ -1072,6 +1075,7 @@ const bridge = usePreviewBridge({
       paletteTokens: loaded.paletteTokens,
       styleTokens: loaded.styleTokens,
     };
+    storefrontDesigns.value = catalogDesigns(loaded.catalog);
     showCatalog(loaded.catalog);
   },
   // Saves, publications and agents check the theme against the catalog of the storefront previewed.
@@ -1355,9 +1359,9 @@ function notifyFailure(heading: string, e: unknown) {
 
 /** `told`: the conflict a merge without asking answers, so that the editor learns what the other side changed. */
 async function saveChanges(options: SaveOptions = {}, told?: SaveConflict) {
-  // a design's look refused says so itself and stays unsaved: the page and the store's files are saved all the same.
-  // An answer to their conflict is none to the design's own, which another save would put the look over.
-  if (!options.versions) await designLook.save();
+  // a design's look refused says so itself and stays unsaved: the page and the store's files are saved all the same;
+  // resolving a page's conflict saves it no second time, as that could write over a design changed elsewhere unasked
+  if (!options.merge && !options.versions) await designLook.save();
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
   keptEdits.flush();

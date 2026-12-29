@@ -114,6 +114,45 @@ describe("ThemePanel: an own design open", () => {
     expect([inert(), reasons()]).toEqual([[false, false], []]);
   });
 
+  const ACME = { theme: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false, isLive: true };
+
+  it("lets no own design be edited without the permission to save it, and says so", async () => {
+    const { wrapper, look } = await mountPanel();
+    const design = await openOwnDesign(wrapper);
+    await wrapper.setProps({ designReadOnly: true });
+    look.setDesign(ACME);
+    await settle();
+
+    expect(wrapper.find("[data-look-colors]").attributes("inert")).toBeDefined();
+    expect(wrapper.findAll("[data-look-read-only]").length + wrapper.findAll("[data-look-unread]").length).toBe(2);
+
+    look.setDesign(undefined);
+    await design.open("soft");
+    await settle();
+    expect(wrapper.find("[data-look-colors]").attributes("inert")).toBeUndefined();
+    expect(wrapper.find("[data-look-read-only]").exists()).toBe(false);
+  });
+
+  it("holds the way back to the published design while it runs, and says next to it why it failed", async () => {
+    const { wrapper, look } = await mountPanel();
+    // a storefront of before the list of designs: the choice, which says it as well, is not there
+    const design = await openOwnDesign(wrapper, []);
+    look.setDesign(ACME);
+    platform.on("POST", "/api/site-builder/theme/design/reset", status(500));
+    await settle();
+    const button = () => wrapper.find("[data-reset-design-look]");
+    expect(button().attributes("disabled")).toBeUndefined();
+
+    const resetting = design.resetLook();
+    await wrapper.vm.$nextTick();
+    expect(button().attributes("disabled")).toBeDefined();
+    await resetting;
+    await settle();
+
+    expect(button().attributes("disabled")).toBeUndefined();
+    expect(wrapper.find("[data-reset-error]").text()).toBe("The design wasn't changed. Try again.");
+  });
+
   it("says whose the colors and styles are", async () => {
     const { wrapper, look } = await mountPanel();
     const scopes = () => wrapper.findAll("[data-look-scope]").map((x) => x.text());

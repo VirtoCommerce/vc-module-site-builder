@@ -44,6 +44,16 @@ describe("the Theme tab over an own design", () => {
     expect(pending.files[TOKENS]).toBe("$a: 1;");
   });
 
+  it("keeps a preset's keys that are no colors, and the colors the generator does not make", () => {
+    const design = acme({});
+    design.files![LIGHT] = JSON.stringify({ color_primary_500: "#000000", color_vc_focus: "#123456", meta: { by: "Acme" } });
+    const look = lookOf(design);
+
+    look.applyGenerated({ light: { color_primary_500: "#00ff00" }, dark: {} } as never);
+
+    expect(JSON.parse(look.pendingDesign()!.files[LIGHT])).toEqual({ color_primary_500: "#00ff00", color_vc_focus: "#123456", meta: { by: "Acme" } });
+  });
+
   it("keeps the edits over the sources they were made at while others come, and reads those once the edits are dropped", () => {
     const look = lookOf(acme({ color_primary_500: "#000000" }));
     look.setColor("light", "color_primary_500", "#ff0000");
@@ -303,15 +313,18 @@ describe("the way back to an own design's own colors", () => {
     expect(look.dirty.value).toBe(false);
   });
 
-  it("leaves no step to undo that would put the colors of before over those given elsewhere", () => {
+  it("leaves steps to undo that lead to the colors given elsewhere, not to those of before", () => {
     const look = opened();
     look.applyPreset(COFFEE);
     look.setDesign(acme({ [PRIMARY]: "#00ff00" }, "h2"));
-    expect(look.canUndoColors.value).toBe(true);
 
     look.applyOwnColors();
+    look.undoColors();
+    expect(colors(look).light).toEqual(COFFEE.light);
+    look.undoColors();
 
-    expect(look.canUndoColors.value).toBe(false);
+    expect(colors(look)).toEqual({ ...OWN, light: { [PRIMARY]: "#00ff00" } });
+    expect(look.pendingDesign()).toBeUndefined();
   });
 
   it("leads to the colors a refused save found", () => {

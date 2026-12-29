@@ -373,6 +373,24 @@ public static class ThemeFileEdits
     }
 
     // The lines from the first to the last that differ; a new text is all of its lines.
+    /// <summary>What changed in a file of a theme design: a JSON file's values, another file's lines; an added or removed file by its size.</summary>
+    public static IList<PageDocumentChange> CompareDesignFile(string path, string before, string after)
+    {
+        if (before == null || after == null)
+        {
+            return [new(path, DescribeSize(before), DescribeSize(after))];
+        }
+
+        var changes = path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && Parse(before) != null && Parse(after) != null
+            ? CompareValues(before, after).Select(x => new PageDocumentChange($"{path}: {x.Field}", x.From, x.To)).ToList()
+            : [CompareText($"{path}:", before, after)];
+
+        // texts cut to the same start, or JSON written another way, would show no difference
+        return changes.Exists(x => x != null && x.From != x.To) ? changes : [new(path, "stored content", "new content")];
+    }
+
+    private static string DescribeSize(string content) => content == null ? null : $"{ThemeDesignFiles.GetSize(content)} bytes";
+
     private static PageDocumentChange CompareText(string field, string before, string after)
     {
         if ((before ?? string.Empty) == (after ?? string.Empty))
