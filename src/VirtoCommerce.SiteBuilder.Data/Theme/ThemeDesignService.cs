@@ -78,6 +78,13 @@ public class ThemeDesignService(
         return ToSources(designs, FindDesign(designs, theme));
     }
 
+    public virtual async Task<string> GetChoiceAsync(string storeId, CancellationToken cancellationToken = default)
+    {
+        var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
+
+        return (await ThemeDesigns.ReadForShownNameAsync(storage)).ShownName;
+    }
+
     public virtual Task<ThemeDesignSources> SaveSourcesAsync(string storeId, ThemeDesignSourcesSaveRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -142,7 +149,7 @@ public class ThemeDesignService(
 
         if (design is not { HasDesign: true })
         {
-            return GetFirstSourcesDrafts(designs, design, name, files, title);
+            return GetFirstSourcesDrafts(design, name, files, title);
         }
 
         (string File, string Content) sources = (ThemeDesignFiles.GetSourcesFile(name), ThemeDesignState.SerializeSources(files));
@@ -152,16 +159,15 @@ public class ThemeDesignService(
             : [(ThemeDesignFiles.GetMetaFile(name), design.SerializeMeta(title: title)), sources];
     }
 
-    /// <summary>The drafts of the first sources under a name, with what the store has of the design and the choice the new design keeps.</summary>
+    /// <summary>The drafts of the first sources under a name, with what the store has of the design; what the store shows stays.</summary>
     /// <param name="design">Null for a new design.</param>
     /// <param name="title">Null leaves the title.</param>
-    protected virtual IList<(string File, string Content)> GetFirstSourcesDrafts(ThemeDesigns designs, ThemeDesignState design, string name,
-        IDictionary<string, string> files, string title)
+    protected virtual IList<(string File, string Content)> GetFirstSourcesDrafts(ThemeDesignState design, string name, IDictionary<string, string> files,
+        string title)
     {
-        var choice = GetChoiceForNewDesign(designs) is { } kept ? ThemeDesignState.SerializeChoice(kept) : null;
         var meta = ThemeDesignState.SerializeMeta(title ?? design?.Title, design?.Base, design?.Created ?? GetCreated());
 
-        return GetNewDesignDrafts(name, meta, files, choice);
+        return GetNewDesignDrafts(name, meta, files, choice: null);
     }
 
     /// <summary>The drafts that make a design: what the owner calls it, its sources, and the choice when it changes.</summary>
@@ -187,8 +193,7 @@ public class ThemeDesignService(
     protected virtual ThemeDesignSources ToSavedSources(ThemeDesigns designs, ThemeDesignState design, string name, IDictionary<string, string> files,
         string title)
     {
-        var isShown = design is not { HasDesign: true } && IsNewDesignShown(designs, name);
-        var result = ToNewSources(designs, name, title ?? design?.Title, design?.Base, files, isShown ? name : null);
+        var result = ToNewSources(designs, name, title ?? design?.Title, design?.Base, files, designs.GetShownWith(name));
         result.IsLive = design is { IsLive: true };
         result.Stale = design?.IsBuiltFrom(result.SourcesHash) != true;
 
@@ -360,7 +365,7 @@ public class ThemeDesignService(
 
             var name = GetFreeName(designs, title);
             var files = await GetFilesWithLookAsync(storage, name, example);
-            var choice = request.KeepChoice ? GetKeptChoice(designs) : ThemeDesignState.SerializeChoice(name);
+            var choice = request.KeepChoice ? null : ThemeDesignState.SerializeChoice(name);
             var drafts = GetNewDesignDrafts(name, ThemeDesignState.SerializeMeta(title, baseDesign, GetCreated()), files, choice);
             if (request.DryRun)
             {
@@ -481,12 +486,14 @@ public class ThemeDesignService(
             var design = GetDesignToDelete(designs, theme);
             CheckDeletedVersion(design, baseHash);
 
-            // deleted already, it stays as it is
-            IList<(string File, string Content)> drafts = design.IsDeleted ? [] : GetDeletionDrafts(designs, design);
+            // deleted already, it stays as it is; its files stay until the next publication removes them, and so does the choice
+            IList<(string File, string Content)> drafts = design.IsDeleted
+                ? []
+                : [(ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(deleted: true))];
             if (dryRun)
             {
                 await CheckFileExtensionsAsync(storage, drafts);
-                var left = designs.WithDeleted(design, drafts.FirstOrDefault(x => x.File == ThemeDesignFiles.ChoiceFile).Content);
+                var left = designs.WithDeleted(design);
 
                 return ToSources(left, FindDesign(left, theme));
             }
@@ -547,7 +554,10 @@ public class ThemeDesignService(
             {
                 await CheckFileExtensionsAsync(storage, drafts);
 
-                return ToSources(designs, design);
+                var preview = ToSources(designs, design);
+                preview.Choice = designs.GetShownWith(design.Name);
+
+                return preview;
             }
 
             var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
@@ -621,7 +631,7 @@ public class ThemeDesignService(
 
         // of a broken design ToSources answers nothing, so all of it is filled in
         var result = ToSources(designs, design);
-        result.Choice = designs.GetShownWith(design);
+        result.Choice = designs.GetShownWith(design.Name);
         result.Theme = design.Name;
         result.Title = design.Title;
         result.Base = design.Base;
@@ -741,31 +751,6 @@ public class ThemeDesignService(
         ThemeFileExtensions.CheckAsync(fileExtensionService, drafts.Select(x => storage.GetDraftPath(x.File)));
 
     /// <summary>
-    /// The drafts that delete an own design: that of its <see cref="ThemeDesignFiles.MetaFileName"/>, which keeps its files until the next publication
-    /// removes them. The design the store shows stays chosen: a deleted one shows its base, or the storefront's default.
-    /// </summary>
-    protected virtual IList<(string File, string Content)> GetDeletionDrafts(ThemeDesigns designs, ThemeDesignState design)
-    {
-        ArgumentNullException.ThrowIfNull(designs);
-        ArgumentNullException.ThrowIfNull(design);
-
-        var drafts = new List<(string File, string Content)> { (ThemeDesignFiles.GetMetaFile(design.Name), design.SerializeMeta(deleted: true)) };
-
-        // shown as the only one, it is chosen, so the store shows its base and not another design that becomes the only one
-        if (designs.IsNothingChosen && designs.Shown == design)
-        {
-            drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(design.Name)));
-        }
-        // one of two, none shown, it leaves an only one, which the store would show unasked
-        else if (designs.IsNothingChosen && designs.Shown == null && designs.Active.Count(x => x != design) == 1)
-        {
-            drafts.Add((ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeDefaultChoice()));
-        }
-
-        return drafts;
-    }
-
-    /// <summary>
     /// Under the store's theme lock, <paramref name="action"/> gets the designs read with their drafts and the lock's token. The event of the
     /// files it changed is published once the lock is released.
     /// </summary>
@@ -848,7 +833,7 @@ public class ThemeDesignService(
             // a longer name makes the files larger, and a copy over a limit could be neither saved nor published
             ThrowIfAny(ValidateSources(name, files));
 
-            var drafts = GetNewDesignDrafts(name, ThemeDesignState.SerializeMeta(copyTitle, source.Base, GetCreated()), files, GetKeptChoice(designs));
+            var drafts = GetNewDesignDrafts(name, ThemeDesignState.SerializeMeta(copyTitle, source.Base, GetCreated()), files, choice: null);
             if (dryRun)
             {
                 await CheckFileExtensionsAsync(storage, drafts);
@@ -948,46 +933,6 @@ public class ThemeDesignService(
         }
 
         return deleted[0];
-    }
-
-    /// <summary>
-    /// The design to choose with a new one saved by its sources: the one the store showed as the only one, so the new one does not take its place;
-    /// null to leave the choice. What was chosen stays; with nothing chosen, the theme's first design is shown as the only one.
-    /// </summary>
-    protected virtual string GetChoiceForNewDesign(ThemeDesigns designs)
-    {
-        ArgumentNullException.ThrowIfNull(designs);
-
-        return designs.IsNothingChosen ? designs.Only?.Name : null;
-    }
-
-    /// <summary>Whether the store is to show a new design once its sources are saved: as the only one with nothing chosen, or as the one chosen.</summary>
-    protected virtual bool IsNewDesignShown(ThemeDesigns designs, string name)
-    {
-        ArgumentNullException.ThrowIfNull(designs);
-
-        return designs.IsNothingChosen ? !designs.Active.Any() : string.Equals(designs.Choice, name, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The content of <see cref="ThemeDesignFiles.ChoiceFile"/> that keeps the store showing what it shows once another design is added: with
-    /// nothing chosen, the theme's only design, or the storefront's default when it has none; null when nothing is to be written.
-    /// </summary>
-    protected virtual string GetKeptChoice(ThemeDesigns designs)
-    {
-        ArgumentNullException.ThrowIfNull(designs);
-
-        if (!designs.IsNothingChosen)
-        {
-            return null;
-        }
-
-        if (designs.Shown is { } shown)
-        {
-            return ThemeDesignState.SerializeChoice(shown.Name);
-        }
-
-        return !designs.Active.Any() ? ThemeDesignState.SerializeDefaultChoice() : null;
     }
 
     /// <summary>A new design past the store's limit is refused: deleted ones count until the publication removes them.</summary>
@@ -1112,7 +1057,7 @@ public class ThemeDesignService(
         ArgumentNullException.ThrowIfNull(designs);
 
         var result = AbstractTypeFactory<ThemeDesignSources>.TryCreateInstance();
-        result.Choice = designs.ShownBuiltIn ?? designs.Shown?.Name;
+        result.Choice = designs.ShownName;
         if (design is { HasDesign: true })
         {
             result.Theme = design.Name;

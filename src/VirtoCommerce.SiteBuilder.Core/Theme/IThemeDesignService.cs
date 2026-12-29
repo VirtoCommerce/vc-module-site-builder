@@ -14,6 +14,12 @@ public interface IThemeDesignService
     Task<ThemeDesignSources> GetSourcesAsync(string storeId, string theme, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The design the store is to show, its draft over the live choice: a built-in one, as "soft", or an own one, as "sb-acme"; null for the
+    /// storefront's default. The same as <see cref="ThemeDesignSources.Choice"/>, without reading the designs it does not depend on.
+    /// </summary>
+    Task<string> GetChoiceAsync(string storeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Under the store's theme lock, replaces the drafts of the design's sources with the folder. An empty folder is refused:
     /// <see cref="DeleteAsync"/> deletes a design. A design the theme has not is made, within the store's limit of designs.
     /// </summary>

@@ -79,19 +79,20 @@ public abstract class ThemeDesignTestBase : IDisposable
         return storage;
     }
 
+    // published and shown by the store
     protected async Task PutLiveDesignAsync()
     {
         var storage = await OpenThemeAsync();
+        await storage.WriteAsync(ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(Name));
         await storage.WriteAsync(ThemeDesignFiles.GetSourcesFile(Name), ThemeDesignState.SerializeSources(Sources));
         await storage.WriteAsync(ThemeDesignFiles.GetBuildFile(Name), ThemeDesignState.SerializeBuild(Css, LiveBuild()));
         Storage.Written.Clear();
     }
 
-    // a second design beside the one a test reads or writes, with the store showing the first
+    // a second design beside the one a test reads or writes
     private protected void PutLiveOtherDesign()
     {
         Storage.Files[Theme("design/sb-other/sources.json")] = ThemeDesignState.SerializeSources(ThemeDesignFiles.RenameDesign(Sources, Name, "sb-other"));
-        Storage.Files[Theme(ThemeDesignFiles.ChoiceFile)] = ThemeDesignState.SerializeChoice(Name);
         Storage.LookedUp.Clear();
     }
 

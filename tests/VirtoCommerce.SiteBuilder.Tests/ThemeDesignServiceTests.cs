@@ -77,32 +77,63 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         Assert.Empty(saved.Files);
         Assert.Equal(Name, saved.Deleted.Theme);
         Assert.True(JObject.Parse(Storage.Files[Theme("design/sb-acme/meta.json-draft")]).Value<bool>("deleted"));
-        // the only design shown is chosen, so another design made meanwhile does not take its place
-        Assert.Equal(Name, JObject.Parse(Storage.Files[Theme("design/choice.json-draft")]).Value<string>("name"));
+        // it stays chosen, so a restore shows it again
+        Assert.False(Storage.Files.ContainsKey(Theme("design/choice.json-draft")));
         Assert.False(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json-draft")));
         Assert.True(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
     }
 
     [Fact]
-    public async Task DeleteAsync_SecondWriteFails_PutsTheFirstDraftBack()
+    public async Task SaveSourcesAsync_SecondWriteFails_PutsTheFirstDraftBack()
     {
         await PutLiveDesignAsync();
         var draft = ThemeDesignState.SerializeMeta("Acme spring", "soft", "2026-12-01T00:00:00.000Z");
         Storage.Files[Theme("design/sb-acme/meta.json-draft")] = draft;
         Storage.BeforeWrite = path =>
         {
-            if (path == Theme("design/choice.json-draft"))
+            if (path == Theme("design/sb-acme/sources.json-draft"))
             {
                 throw new IOException("The connection drops.");
             }
         };
         var service = CreateService();
+        var request = SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;");
+        request.Title = "Acme summer";
 
-        await Assert.ThrowsAsync<IOException>(() =>
-            service.DeleteAsync(StoreId, null, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct));
+        await Assert.ThrowsAsync<IOException>(() => service.SaveSourcesAsync(StoreId, request, Ct));
 
         Assert.Equal(draft, Storage.Files[Theme("design/sb-acme/meta.json-draft")]);
-        Assert.False(Storage.Files.ContainsKey(Theme("design/choice.json-draft")));
+        Assert.False(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json-draft")));
+    }
+
+    [Theory]
+    [InlineData("soft", "soft", false)]
+    [InlineData(Name, Name, false)]
+    // a deleted design chosen shows its base
+    [InlineData("sb-gone", "soft", false)]
+    // nothing chosen is the storefront's default, though the theme has an own design
+    [InlineData(null, null, false)]
+    public async Task GetChoiceAsync_AnswersAsTheSourcesDo_ReadingOnlyTheDesignsItDependsOn(string chosen, string expected, bool readsAll)
+    {
+        await PutLiveDesignAsync();
+        Storage.Files[Theme("design/sb-gone/meta.json")] = ThemeDesignState.SerializeMeta("Gone", "soft", "2026-12-01T00:00:00.000Z");
+        Storage.Files[Theme("design/sb-gone/sources.json")] = ThemeDesignState.SerializeSources(Sources);
+        var service = CreateService();
+        await service.DeleteAsync(StoreId, "sb-gone", ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct);
+        Storage.Files.Remove(Theme("design/choice.json"));
+        if (chosen != null)
+        {
+            Storage.Files[Theme("design/choice.json-draft")] = ThemeDesignState.SerializeChoice(chosen);
+        }
+
+        var sources = await service.GetSourcesAsync(StoreId, null, Ct);
+        Storage.Read.Clear();
+
+        Assert.Equal(expected, await service.GetChoiceAsync(StoreId, Ct));
+
+        Assert.Equal(expected, sources.Choice);
+        var read = new[] { Name, "sb-gone" }.Where(x => Storage.Read.Any(file => file.StartsWith(Theme($"design/{x}/"), StringComparison.Ordinal)));
+        Assert.Equal(readsAll ? [Name, "sb-gone"] : new[] { Name, "sb-gone" }.Where(x => x == chosen), read);
     }
 
     [Fact]
@@ -290,7 +321,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         await SaveCatalogAsync();
         var service = CreateService();
         var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
-        Storage.Files.Remove(Theme("design/choice.json-draft"));
+        Storage.Files.Remove(Theme("design/choice.json"));
         Assert.Null((await service.ListAsync(StoreId, Ct)).Choice.Draft);
 
         await service.DeleteAsync(StoreId, copy.Theme, copy.SourcesHash, dryRun: false, Ct);
@@ -313,9 +344,8 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Theory]
-    [InlineData(null, Name)]
+    [InlineData(null, null)]
     [InlineData("""{"name":"soft"}""", "soft")]
-    [InlineData("""{"default":true}""", null)]
     public async Task SaveSourcesAsync_NewDesign_LeavesWhatWasChosen(string choice, string expected)
     {
         if (choice != null)
@@ -334,14 +364,30 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Fact]
+    public async Task ListAsync_OnlyDesignLiveAndNeverChosen_ShowsTheStorefrontsDefaultInBothAnswers()
+    {
+        await PutLiveDesignAsync();
+        Storage.Files.Remove(Theme("design/choice.json"));
+        var service = CreateService();
+
+        var choice = (await service.ListAsync(StoreId, Ct)).Choice;
+
+        Assert.Equal((null, null), (choice.Draft, choice.Live));
+        // a request that names no design is still of the only one
+        Assert.Equal(Name, (await service.GetSourcesAsync(StoreId, null, Ct)).Theme);
+    }
+
+    [Fact]
     public async Task RestoreAsync_DeletedDesign_ComesBackChosenAsItWas()
     {
         await PutLiveDesignAsync();
         var service = CreateService();
         await service.DeleteAsync(StoreId, null, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct);
 
+        var preview = await service.RestoreAsync(StoreId, null, dryRun: true, Ct);
         var restored = await service.RestoreAsync(StoreId, null, dryRun: false, Ct);
 
+        Assert.Equal(Name, preview.Choice);
         Assert.Equal(Name, restored.Theme);
         Assert.Equal(Name, restored.Choice);
         Assert.Equal(Sources, restored.Files);
@@ -444,19 +490,6 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
 
         Assert.Equal(("sb-acme-spring", Name), (created.Theme, created.Choice));
         Assert.Equal(Name, (await service.ListAsync(StoreId, Ct)).Choice.Draft);
-    }
-
-    [Fact]
-    public async Task CreateAsync_CopyOfTheOnlyDesignShownWithNoneChosen_KeepsTheStoreShowingIt()
-    {
-        await PutLiveDesignAsync();
-        await SaveCatalogAsync();
-        var service = CreateService();
-
-        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
-
-        Assert.NotEqual(Name, copy.Theme);
-        Assert.Equal(Name, copy.Choice);
     }
 
     [Fact]
