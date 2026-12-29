@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SiteBuilder.Core;
+using VirtoCommerce.SiteBuilder.Core.Events;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Theme;
@@ -465,7 +466,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         await PutLiveDesignAsync();
         var service = CreateService();
 
-        var renamed = await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "  Acme winter " }, Ct);
+        var renamed = await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "  Acme winter ", BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources) }, Ct);
 
         Assert.Equal((Name, "Acme winter"), (renamed.Theme, renamed.Title));
         Assert.Equal([Theme("design/sb-acme/meta.json-draft")], Storage.Written);
@@ -585,14 +586,14 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         var edited = SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;");
         edited.DryRun = true;
         Assert.True((await service.SaveSourcesAsync(StoreId, edited, Ct)).Stale);
-        Assert.Equal("Acme", (await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", DryRun = true }, Ct)).Title);
+        Assert.Equal("Acme", (await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = edited.BaseHash, DryRun = true }, Ct)).Title);
         Assert.Empty(Storage.Written);
 
         await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct);
         Storage.Written.Clear();
         await Assert.ThrowsAsync<ThemeValidationException>(() => service.SaveSourcesAsync(StoreId, edited, Ct));
         await Assert.ThrowsAsync<ThemeValidationException>(() =>
-            service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", DryRun = true }, Ct));
+            service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = edited.BaseHash, DryRun = true }, Ct));
         Assert.Empty(Storage.Written);
     }
 
@@ -645,7 +646,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         await PutLiveDesignAsync();
         PutLiveOtherDesign();
 
-        await CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme" }, Ct);
+        await CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources) }, Ct);
 
         Assert.Single(Storage.LookedUp, x => x == Theme("design/sb-other/sources.json"));
     }
@@ -682,30 +683,16 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task RenameAsync_SourcesChangedSinceBaseHash_IsAConflictAndWritesNothing(bool dryRun)
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    [InlineData("0123", false)]
+    [InlineData("0123", true)]
+    public async Task RenameAsync_NoOrStaleBaseHash_IsRefusedAndWritesNothing(string baseHash, bool dryRun)
     {
         await PutLiveDesignAsync();
-        var service = CreateService();
-        var request = new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = "0123", DryRun = dryRun };
+        var request = new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = baseHash, DryRun = dryRun };
 
-        await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() => service.RenameAsync(StoreId, request, Ct));
-
-        Assert.Empty(Storage.Written);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task RenameAsync_CurrentBaseHashOrNone_Renames(bool withBaseHash)
-    {
-        await PutLiveDesignAsync();
-        var baseHash = withBaseHash ? ThemeDesignFiles.ComputeSourcesHash(Sources) : null;
-
-        var renamed = await CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = baseHash }, Ct);
-
-        Assert.Equal("Acme", renamed.Title);
+        await AssertVersionRefusedAsync(baseHash, () => CreateService().RenameAsync(StoreId, request, Ct));
     }
 
     [Theory]
@@ -843,6 +830,110 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         await Assert.ThrowsAsync<ThemeValidationException>(() => service.RestoreAsync(StoreId, Name, dryRun: false, Ct));
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("", true)]
+    public async Task ResetLookAsync_DraftCutShortOverALiveDesign_TakesTheLiveOneBack(string baseHash, bool isBuildCutShort)
+    {
+        await PutLiveDesignAsync();
+        Storage.Files[Theme("design/sb-acme/sources.json-draft")] = CutShort;
+        if (isBuildCutShort)
+        {
+            Storage.Files[Theme("design/sb-acme/build.json-draft")] = CutShort;
+        }
+
+        var service = CreateService();
+
+        var preview = await service.ResetLookAsync(StoreId, Name, baseHash, dryRun: true, Ct);
+        Assert.Empty(Storage.Written);
+        Assert.Empty(Storage.Removed);
+        var reset = await service.ResetLookAsync(StoreId, Name, baseHash, dryRun: false, Ct);
+
+        Assert.Equal(Sources, reset.Files);
+        Assert.Equal((Name, false, true), (reset.Theme, reset.Stale, reset.IsLive));
+        Assert.Equal(JObject.FromObject(reset).ToString(), JObject.FromObject(preview).ToString());
+        Assert.DoesNotContain(Storage.Files.Keys, x => x.EndsWith("-draft", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ResetLookAsync_DraftCutShortSinceBaseHash_IsAConflict()
+    {
+        await PutLiveDesignAsync();
+        Storage.Files[Theme("design/sb-acme/sources.json-draft")] = CutShort;
+
+        await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() =>
+            CreateService().ResetLookAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct));
+
+        Assert.Empty(Storage.Removed);
+    }
+
+    [Theory]
+    [InlineData("sources.json-draft", "reset it")]
+    [InlineData("sources.json", "delete it")]
+    public async Task RenameAsync_DesignCutShort_SaysWhatHelps(string damaged, string expected)
+    {
+        await PutLiveDesignAsync();
+        Storage.Files[Theme($"design/sb-acme/{damaged}")] = CutShort;
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = string.Empty }, Ct));
+
+        Assert.Contains(expected, Assert.Single(exception.Errors), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DesignWrites_ChangedDrafts_ArePublishedOnceTheLockIsReleased()
+    {
+        await PutLiveDesignAsync();
+        var isLockFree = new List<bool>();
+        Storage.BeforePublish = async () =>
+        {
+            await using var handle = await Lock.TryAcquireAsync(ThemeStorage.GetLockResource(StoreId), cancellationToken: Ct);
+            isLockFree.Add(handle != null);
+        };
+        var service = CreateService();
+
+        var saved = await service.SaveSourcesAsync(StoreId, SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;"), Ct);
+        await service.SaveCssAsync(StoreId, CssRequest(saved.SourcesHash), Ct);
+        await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = saved.SourcesHash }, Ct);
+        await service.ResetLookAsync(StoreId, Name, saved.SourcesHash, dryRun: false, Ct);
+
+        Assert.Equal(
+            [
+                "default/design/sb-acme/sources.json",
+                "default/design/sb-acme/build.json",
+                "default/design/sb-acme/meta.json",
+                "default/design/sb-acme/sources.json default/design/sb-acme/build.json",
+            ],
+            GetChangedPaths());
+        Assert.Equal([true, true, true, true], isLockFree);
+    }
+
+    [Fact]
+    public async Task DesignWrites_DryRunNoChangeOrFailure_PublishNoEvent()
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var request = new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources), DryRun = true };
+
+        await service.RenameAsync(StoreId, request, Ct);
+        await service.SaveSourcesAsync(StoreId, SourcesRequest(request.BaseHash), Ct);
+        request.DryRun = false;
+        Storage.BeforeWrite = _ => throw new IOException("The connection drops.");
+        await Assert.ThrowsAsync<IOException>(() => service.RenameAsync(StoreId, request, Ct));
+
+        Assert.Empty(GetChangedPaths());
+        // the draft that was not made is not removed: a file system throws on a file that is not there
+        Assert.Empty(Storage.Removed);
+    }
+
+    private const string CutShort = "{\"files\":{\"assets/pre";
+
+    // the paths each event names, as one text
+    private List<string> GetChangedPaths() =>
+        Storage.Events.OfType<SiteBuilderContentChangedEvent>().Select(x => string.Join(' ', x.ChangedEntries.Select(entry => entry.NewEntry.Path))).ToList();
+
     private async Task AssertVersionRefusedAsync(string baseHash, Func<Task> call)
     {
         if (baseHash == null)
@@ -875,7 +966,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
             case "copy":
                 return service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name, DryRun = dryRun }, Ct);
             case "rename":
-                return service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", DryRun = dryRun }, Ct);
+                return service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", BaseHash = hash, DryRun = dryRun }, Ct);
             case "reset":
                 return service.ResetLookAsync(StoreId, Name, hash, dryRun, Ct);
             default:

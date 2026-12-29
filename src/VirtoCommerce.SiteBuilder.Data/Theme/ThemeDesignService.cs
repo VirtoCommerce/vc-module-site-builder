@@ -4,10 +4,13 @@ using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using VirtoCommerce.AssetsModule.Core.Services;
+using VirtoCommerce.ContentModule.Core;
+using VirtoCommerce.SiteBuilder.Core.Events;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.DistributedLock;
+using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.StoreModule.Core.Services;
 
@@ -31,7 +34,8 @@ public class ThemeDesignService(
     CustomSectionUrlPolicy urlPolicy,
     IFileExtensionService fileExtensionService,
     ILogger<ThemeDesignService> logger,
-    ISchemaCatalogService schemaCatalogService) : IThemeDesignService
+    ISchemaCatalogService schemaCatalogService,
+    IEventPublisher eventPublisher) : IThemeDesignService
 {
     private const string ConflictMessage =
         "The theme's sources were saved by someone else since they were read: read them again and apply the changes to them.";
@@ -243,7 +247,7 @@ public class ThemeDesignService(
             return designs;
         }
 
-        await WriteDraftsAsync(storeId, storage, drafts, cancellationToken, requestToken);
+        await WriteDraftsAsync(storeId, storage, designs, drafts, cancellationToken, requestToken);
 
         return await designs.ReadAgainAsync(storage, drafts.Select(x => x.File));
     }
@@ -437,7 +441,12 @@ public class ThemeDesignService(
         return await ExecuteAsync(storeId, request.DryRun, async (storage, designs, lockToken) =>
         {
             var design = GetDesign(designs, request.Theme, "rename");
-            if (request.BaseHash != null && !string.Equals(request.BaseHash, design.SourcesHash, StringComparison.Ordinal))
+            if (request.BaseHash == null)
+            {
+                throw new SiteBuilderContentVersionRequiredException(VersionRequiredMessage);
+            }
+
+            if (!string.Equals(request.BaseHash, design.SourcesHash, StringComparison.Ordinal))
             {
                 throw new SiteBuilderContentConflictException(ConflictMessage);
             }
@@ -550,14 +559,9 @@ public class ThemeDesignService(
     public virtual async Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, bool dryRun,
         CancellationToken cancellationToken = default)
     {
-        if (baseHash == null)
-        {
-            throw new SiteBuilderContentVersionRequiredException(VersionRequiredMessage);
-        }
-
         return await ExecuteAsync(storeId, dryRun, async (storage, designs, lockToken) =>
         {
-            var design = GetDesign(designs, theme, "take back");
+            var design = designs.Find(theme) is { CanGoBackToLive: true } broken ? broken : GetDesign(designs, theme, "take back");
             var live = await ThemeDesigns.ReadOneAsync(storage, design.Name, includeDrafts: false);
             CheckReset(design, live, baseHash);
 
@@ -579,14 +583,21 @@ public class ThemeDesignService(
 
     /// <summary>A reset takes back a design that is not deleted and was published, from the sources the request read.</summary>
     /// <param name="live">The design as it is live; null when it was never published.</param>
+    /// <exception cref="SiteBuilderContentVersionRequiredException"><paramref name="baseHash"/> is null for a design that has a hash.</exception>
     /// <exception cref="SiteBuilderContentConflictException">The sources changed since <paramref name="baseHash"/> and are not the live ones.</exception>
     /// <exception cref="ThemeValidationException">The design is deleted, or was never published.</exception>
     protected virtual void CheckReset(ThemeDesignState design, ThemeDesignState live, string baseHash)
     {
         ArgumentNullException.ThrowIfNull(design);
 
+        // a broken design has no hash, so its reset names none
+        if (baseHash == null && design.SourcesHash != null)
+        {
+            throw new SiteBuilderContentVersionRequiredException(VersionRequiredMessage);
+        }
+
         // sources that are the live ones already pass: a reset sent again has nothing left to discard
-        if (!string.Equals(baseHash, design.SourcesHash, StringComparison.Ordinal) &&
+        if (!string.Equals(baseHash ?? string.Empty, design.SourcesHash ?? string.Empty, StringComparison.Ordinal) &&
             !string.Equals(live?.SourcesHash, design.SourcesHash, StringComparison.Ordinal))
         {
             throw new SiteBuilderContentConflictException(ConflictMessage);
@@ -604,17 +615,22 @@ public class ThemeDesignService(
     /// <param name="takesLiveBuild">Whether the reset takes the live CSS too.</param>
     protected virtual ThemeDesignSources ToResetSources(ThemeDesigns designs, ThemeDesignState design, ThemeDesignState live, bool takesLiveBuild)
     {
+        ArgumentNullException.ThrowIfNull(designs);
         ArgumentNullException.ThrowIfNull(design);
         ArgumentNullException.ThrowIfNull(live);
 
+        // of a broken design ToSources answers nothing, so all of it is filled in
         var result = ToSources(designs, design);
+        result.Choice = designs.GetShownWith(design);
+        result.Theme = design.Name;
+        result.Title = design.Title;
+        result.Base = design.Base;
+        result.IsLive = true;
         result.Files = new Dictionary<string, string>(live.Files, StringComparer.Ordinal);
         result.SourcesHash = live.SourcesHash;
         result.Stale = !takesLiveBuild && !design.IsBuiltFrom(live.SourcesHash);
-        if (takesLiveBuild)
-        {
-            result.Build = live.Build;
-        }
+        var built = takesLiveBuild ? live : design;
+        result.Build = built.Css == null ? null : built.Build;
 
         return result;
     }
@@ -673,8 +689,8 @@ public class ThemeDesignService(
             build.BuiltWith = request.BuiltWith;
             build.CssHash = ThemeDesignFiles.ComputeHash(css);
 
-            await WriteDraftsAsync(storeId, storage, [(ThemeDesignFiles.GetBuildFile(design.Name), ThemeDesignState.SerializeBuild(css, build))], lockToken,
-                cancellationToken);
+            await WriteDraftsAsync(storeId, storage, designs, [(ThemeDesignFiles.GetBuildFile(design.Name), ThemeDesignState.SerializeBuild(css, build))],
+                lockToken, cancellationToken);
 
             return build;
         }, cancellationToken);
@@ -684,10 +700,11 @@ public class ThemeDesignService(
     /// Writes the drafts of design files, each as <see cref="ThemeDesignState.WriteDraftAsync"/> does, once the platform's whitelist allows
     /// every one; a failure puts back the drafts written before it.
     /// </summary>
+    /// <param name="designs">The designs the call read, which keep the files changed.</param>
     /// <param name="cancellationToken">Cancelled when the theme lock is lost: another server may hold it, so nothing more is written.</param>
     /// <param name="requestToken">The request's own token: cancelled with it the lock is still held, so the drafts go back.</param>
     /// <exception cref="ThemeValidationException">The platform refuses a file.</exception>
-    protected virtual async Task WriteDraftsAsync(string storeId, IThemeStorage storage, IList<(string File, string Content)> drafts,
+    protected virtual async Task WriteDraftsAsync(string storeId, IThemeStorage storage, ThemeDesigns designs, IList<(string File, string Content)> drafts,
         CancellationToken cancellationToken, CancellationToken requestToken)
     {
         await CheckFileExtensionsAsync(storage, drafts);
@@ -700,7 +717,10 @@ public class ThemeDesignService(
                 cancellationToken.ThrowIfCancellationRequested();
                 var draftFile = storage.GetDraftPath(file);
                 previousDrafts.Add((draftFile, await storage.ReadAsync(draftFile)));
-                await ThemeDesignState.WriteDraftAsync(storage, file, content, logger);
+                if (await ThemeDesignState.WriteDraftAsync(storage, file, content, logger))
+                {
+                    designs.ChangedFiles.Add(file);
+                }
             }
         }
         catch
@@ -746,7 +766,8 @@ public class ThemeDesignService(
     }
 
     /// <summary>
-    /// Under the store's theme lock, <paramref name="action"/> gets the designs read with their drafts and the lock's token.
+    /// Under the store's theme lock, <paramref name="action"/> gets the designs read with their drafts and the lock's token. The event of the
+    /// files it changed is published once the lock is released.
     /// </summary>
     /// <param name="read">Reads the designs the action needs; every one for an action whose answer depends on the others.</param>
     protected virtual async Task<T> ExecuteLockedAsync<T>(string storeId, Func<IThemeStorage, Task<ThemeDesigns>> read,
@@ -754,10 +775,37 @@ public class ThemeDesignService(
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
-        return await distributedLock.ExecuteAsync(
+        var (result, changedFiles) = await distributedLock.ExecuteAsync(
             ThemeStorage.GetLockResource(storeId),
-            async lockToken => await action(storage, await read(storage), lockToken),
+            async lockToken =>
+            {
+                var designs = await read(storage);
+
+                return (await action(storage, designs, lockToken), designs.ChangedFiles);
+            },
             cancellationToken: cancellationToken);
+        await PublishChangedEventAsync(changedFiles.Select(storage.GetPath), cancellationToken);
+
+        return result;
+    }
+
+    /// <param name="paths">The files changed, by their path with the theme folder.</param>
+    protected virtual async Task PublishChangedEventAsync(IEnumerable<string> paths, CancellationToken cancellationToken)
+    {
+        var entries = paths.Select(CreateChangedEntry).ToList();
+        if (entries.Count > 0)
+        {
+            await eventPublisher.Publish(new SiteBuilderContentChangedEvent(ContentConstants.ContentTypes.Themes, entries), cancellationToken);
+        }
+    }
+
+    protected virtual GenericChangedEntry<FileEntity> CreateChangedEntry(string path)
+    {
+        var file = AbstractTypeFactory<FileEntity>.TryCreateInstance();
+        file.Path = path;
+        file.Type = ContentConstants.ContentTypes.Themes;
+
+        return new GenericChangedEntry<FileEntity>(file, EntryState.Modified);
     }
 
     /// <summary>
@@ -861,10 +909,19 @@ public class ThemeDesignService(
     }
 
     /// <summary>Why the design <paramref name="name"/> names cannot be worked with: there is none, or its sources do not read.</summary>
-    protected virtual string GetNoDesignError(ThemeDesignState design, string name) =>
-        design is { IsBroken: true }
-            ? $"The design \"{design.Title ?? name}\" cannot be read, as its sources are cut short: delete it, or save its sources again."
-            : $"The theme has no design \"{name}\".";
+    protected virtual string GetNoDesignError(ThemeDesignState design, string name)
+    {
+        if (design is not { IsBroken: true })
+        {
+            return $"The theme has no design \"{name}\".";
+        }
+
+        var error = $"The design \"{design.Title ?? name}\" cannot be read, as its sources are cut short";
+
+        return design.CanGoBackToLive
+            ? $"{error} in its draft: reset it to its published sources, or save its sources again."
+            : $"{error}: delete it, or save its sources again.";
+    }
 
     /// <summary>The design a restore that names none brings back: the deleted one chosen, else the only one deleted.</summary>
     /// <exception cref="ThemeValidationException">None was deleted, or several were and none is chosen.</exception>
@@ -999,13 +1056,14 @@ public class ThemeDesignService(
         {
             try
             {
-                if (content == null)
-                {
-                    await storage.RemoveAsync([file]);
-                }
-                else
+                if (content != null)
                 {
                     await storage.WriteAsync(file, content);
+                }
+                // the write may have failed before it made the draft, and a file system throws on a file that is not there
+                else if (await storage.ExistsAsync(file))
+                {
+                    await storage.RemoveAsync([file]);
                 }
             }
             catch (Exception ex)

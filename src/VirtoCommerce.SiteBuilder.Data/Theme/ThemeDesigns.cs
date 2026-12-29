@@ -39,6 +39,9 @@ public sealed class ThemeDesigns
     /// <summary>The choice when it is not what it should be, by its path in the theme folder.</summary>
     public IList<string> DamagedFiles { get; } = new List<string>();
 
+    /// <summary>The files whose drafts a call changed, by their path in the theme folder: its event names them once the theme lock is released.</summary>
+    internal IList<string> ChangedFiles { get; } = new List<string>();
+
     /// <summary>The own designs the store can show and the designer edit.</summary>
     public IEnumerable<ThemeDesignState> Active => Designs.Where(x => x.IsActive);
 
@@ -112,6 +115,14 @@ public sealed class ThemeDesigns
 
             return active.Count == 1 ? active[0] : null;
         }
+    }
+
+    // the design the store shows once the one given reads
+    internal string GetShownWith(ThemeDesignState design)
+    {
+        var isShown = IsNothingChosen ? Active.All(x => x.Name == design.Name) : Choice == design.Name;
+
+        return isShown ? design.Name : ShownBuiltIn ?? Shown?.Name;
     }
 
     public ThemeDesignState Find(string name) => name == null ? null : Designs.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.Ordinal));
