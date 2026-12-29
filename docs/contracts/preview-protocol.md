@@ -414,7 +414,9 @@ interface ThemeBuilt {
   design is open in it, whichever the store shows; again when its sources change, when another own design is opened, and
   when the editor asks for a rebuild. While a version from the history is shown (`isVersion` of the [draft](#draft)) it
   sends none; it sends the sources again when the version's view ends, since they may have changed meanwhile.
-- The storefront compiles the files and applies the CSS to itself at once, then answers `themeBuilt`.
+- The storefront compiles the files, applies the CSS to itself at once and answers `themeBuilt`. CSS that does not compile
+  or breaks a rule the server refuses CSS for is answered but not applied: the last safe build of the same design stays,
+  and that of another design is taken off the page.
 - The designer drops a `themeBuilt` of another design, or of sources older than the last it sent. It shows the error,
   the violations and, apart from them, the `hints`; when there is no error and no violation, it saves the CSS as the
   design's draft whatever the hints (`PUT api/site-builder/theme/design/css`), unless the CSS kept was built from the same

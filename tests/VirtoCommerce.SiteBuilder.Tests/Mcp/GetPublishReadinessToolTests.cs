@@ -239,6 +239,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
             ["assets/presets/sb-acme.dark.json"] = "{ \"primary\": \"#445566\" }",
             ["designs/sb-acme/index.scss"] = "html[data-design=\"sb-acme\"] { color: red; }",
         }), draft: true);
+        _context.SeedThemeFile(StoreA, ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice("sb-acme"), draft: true);
 
         var readiness = await CheckAsync(Reader(), new { theme = true, store_id = StoreA });
 

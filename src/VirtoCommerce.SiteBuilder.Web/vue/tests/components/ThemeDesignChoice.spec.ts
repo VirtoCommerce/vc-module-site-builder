@@ -5,6 +5,7 @@ import ThemeDesignChoice from "../../src/modules/designer/components/ThemeDesign
 import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { VcDropdown } from "./support/dropdown";
 import { fakePlatform, status } from "./support/fakePlatform";
+import { popup } from "./support/vcShell";
 
 const more = (wrapper: VueWrapper) => wrapper.find<HTMLElement>('[data-design-card="sb-acme"] [data-design-more]');
 
@@ -14,11 +15,11 @@ async function pick(wrapper: VueWrapper, action: string) {
   await wrapper.find(`[data-design-card="sb-acme"] [data-design-action="${action}"]`).trigger("click");
 }
 
-async function mountChoice(status = "new") {
+async function mountChoice(status = "new", { canUndoDelete, renames = status !== "broken" }: { canUndoDelete?: boolean; renames?: boolean } = {}) {
   let title = "Acme";
   const platform = fakePlatform()
     .on("GET", "/api/site-builder/theme/designs", () => ({
-      designs: [{ name: "sb-acme", title, base: "soft", sourcesHash: "h1", status, deleted: false }],
+      designs: [{ name: "sb-acme", title, base: "soft", sourcesHash: "h1", status, deleted: false, canUndoDelete }],
       choice: { draft: "soft" },
       limit: 20,
     }))
@@ -40,7 +41,7 @@ async function mountChoice(status = "new") {
   )!;
   await design.load("B2B-store");
   const wrapper = mount(ThemeDesignChoice, { props: { design }, attachTo: document.body, global: { stubs: { VcDropdown } } });
-  if (status !== "broken") await pick(wrapper, "rename");
+  if (renames) await pick(wrapper, "rename");
   await flushPromises();
   return { wrapper, platform, input: wrapper.find<HTMLInputElement>(".pd-design-card__rename input") };
 }
@@ -108,6 +109,10 @@ describe("Enter in a name's field", () => {
     expect(wrapper.find(".pd-design-card__rename").exists()).toBe(true);
 
     await input.setValue("Acme two");
+    await input.trigger("keydown", { key: "Enter", isComposing: true });
+    await flushPromises();
+    expect(wrapper.find(".pd-design-card__rename").exists()).toBe(true);
+
     await input.trigger("keydown", { key: "Enter" });
     await flushPromises();
 
@@ -122,10 +127,15 @@ describe("Enter in a name's field", () => {
     expect(platform.to("/api/site-builder/theme/design", "POST")).toHaveLength(0);
 
     await field.setValue("Spring");
+    await field.trigger("keydown", { key: "Enter", isComposing: true });
+    await flushPromises();
+    expect(platform.to("/api/site-builder/theme/design", "POST")).toHaveLength(0);
+
     await field.trigger("keydown", { key: "Enter" });
     await flushPromises();
 
-    expect(platform.to("/api/site-builder/theme/design", "POST")).toHaveLength(1);
+    // the store keeps the design it shows
+    expect(platform.to("/api/site-builder/theme/design", "POST").map((x) => x.body)).toEqual([{ base: "soft", title: "Spring", keepChoice: true }]);
   });
 });
 
@@ -140,6 +150,40 @@ describe("a design whose files are cut short", () => {
     expect(card.findAll("[data-design-action]").map((x) => x.attributes("data-design-action"))).toEqual(["delete"]);
     expect(card.find("[data-design-open]").attributes("disabled")).toBeDefined();
   });
+
+  it("leaves the gallery once deleted, and leaves the focus in the gallery", async () => {
+    const { wrapper, platform } = await mountChoice("broken");
+    platform
+      .on("GET", "/api/site-builder/theme/designs", { designs: [], choice: { draft: "soft" }, limit: 20 })
+      .on("DELETE", "/api/site-builder/theme/design", { name: null, files: {}, stale: false });
+
+    await pick(wrapper, "delete");
+    await flushPromises();
+
+    expect(wrapper.find('[data-design-card="sb-acme"]').exists()).toBe(false);
+    expect(wrapper.find("[data-design-notice]").exists()).toBe(false);
+    expect(document.activeElement).toBe(wrapper.find("[data-design-open]").element);
+  });
+});
+
+describe("the question before a design is deleted", () => {
+  const RESTORABLE = 'Delete the design "Acme"? You can bring it back until you publish the theme.';
+  const PERMANENT = 'Delete the design "Acme"? You can\'t bring it back.';
+
+  it.each([
+    ["new", true, RESTORABLE],
+    ["new", false, PERMANENT],
+    ["broken", true, RESTORABLE],
+    ["broken", false, PERMANENT],
+    // an older server
+    ["new", undefined, PERMANENT],
+  ])("goes by what the server says of undoing it (%s, %s)", async (status, canUndoDelete, question) => {
+    const { wrapper } = await mountChoice(status, { canUndoDelete, renames: false });
+
+    await pick(wrapper, "delete");
+
+    expect(popup.showConfirmation.mock.calls).toEqual([[question]]);
+  });
 });
 
 interface Gallery {
@@ -149,16 +193,18 @@ interface Gallery {
   choice?: { draft?: string; live?: string; deleted?: string };
   opened?: string;
   limit?: number;
+  /** The name of sb-acme. */
+  title?: string;
 }
 
-async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, limit = 20 }: Gallery = {}) {
+async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, limit = 20, title = "Acme" }: Gallery = {}) {
   const gone = new Set(deleted);
   let refuses = false;
   const platform = fakePlatform()
     .on("GET", "/api/site-builder/theme/designs", () => ({
       designs: ["acme", "beta"].map((x) => ({
         name: `sb-${x}`,
-        title: x.charAt(0).toUpperCase() + x.slice(1),
+        title: x === "acme" ? title : "Beta",
         base: "soft",
         sourcesHash: "h1",
         status: gone.has(`sb-${x}`) ? "deleted" : "new",
@@ -239,6 +285,16 @@ describe("the menu of an own design", () => {
     expect(platform.to("/api/site-builder/theme/design", "POST")).toHaveLength(1);
     expect(wrapper.find("[role=menu]").exists()).toBe(false);
     expect(document.activeElement).toBe(more(wrapper).element);
+  });
+
+  it("copies a long name cut short of an emoji it would halve", async () => {
+    const { wrapper, platform } = await mountGallery({ title: `${"a".repeat(52)}\u{1F600}${"b".repeat(6)}` });
+    await pick(wrapper, "copy");
+    await flushPromises();
+
+    const { title } = platform.to("/api/site-builder/theme/design", "POST")[0].body as { title: string };
+    expect(title).toContain("a".repeat(52));
+    expect(title).not.toMatch(/[\uD800-\uDFFF]/);
   });
 
   it("does not copy once the store has as many designs as it may", async () => {

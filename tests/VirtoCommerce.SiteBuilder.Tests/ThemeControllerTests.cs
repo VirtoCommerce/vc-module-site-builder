@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Claims;
@@ -165,6 +166,19 @@ public class ThemeControllerTests
         await Controller(new FakeAuthorizationService(true)).Publish("s1", "abcdefgh", new ThemePublishRequest { ExpectedVersions = versions }, Ct);
 
         Assert.Equal(versions, _services.ExpectedVersions);
+    }
+
+    [Fact]
+    public async Task Publish_BodyWithoutExpectedVersions_IsRefusedAndNoBodyIsNot()
+    {
+        var controller = Controller(new FakeAuthorizationService(true));
+        Assert.IsType<OkObjectResult>((await controller.Publish("s1", "abcdefgh", cancellationToken: Ct)).Result);
+        _services.Calls.Clear();
+
+        var refused = Assert.IsType<BadRequestObjectResult>((await controller.Publish("s1", "abcdefgh", new ThemePublishRequest(), Ct)).Result);
+
+        Assert.Contains("expectedVersions", PlatformJson.Serialize(refused.Value), StringComparison.Ordinal);
+        Assert.Empty(_services.Calls);
     }
 
     [Fact]
