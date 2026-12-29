@@ -4,7 +4,7 @@ namespace VirtoCommerce.SiteBuilder.Core.Theme;
 public class ThemeDesignCssSaveRequest
 {
     /// <summary>The design built, as "sb-acme"; null for the one the store shows, or the only one.</summary>
-    public string Theme { get; set; }
+    public string Name { get; set; }
 
     public string Css { get; set; }
 

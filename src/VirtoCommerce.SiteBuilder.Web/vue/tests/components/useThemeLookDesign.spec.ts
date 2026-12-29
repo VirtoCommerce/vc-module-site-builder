@@ -9,7 +9,7 @@ const TOKENS = "designs/sb-acme/_tokens.scss";
 
 function acme(light: Record<string, string>, hash = "h1"): ThemeDesign {
   return {
-    theme: "sb-acme",
+    name: "sb-acme",
     title: "Acme",
     files: { [LIGHT]: JSON.stringify(light), [DARK]: JSON.stringify({ color_primary_500: "#111111" }), [TOKENS]: "$a: 1;" },
     sourcesHash: hash,
@@ -157,7 +157,7 @@ describe("the Theme tab over an own design", () => {
 describe("kept edits of an own design that is not the open one", () => {
   const spring = (hash = "h1"): ThemeDesign => ({
     ...acme({ color_primary_500: "#000000" }, hash),
-    theme: "sb-spring",
+    name: "sb-spring",
     files: { "assets/presets/sb-spring.json": "{}" },
   });
 

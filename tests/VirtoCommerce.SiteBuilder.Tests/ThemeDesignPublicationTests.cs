@@ -71,7 +71,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         Assert.Equal(Name, JObject.Parse(Storage.Files[Theme("design/choice.json")]).Value<string>("name"));
         Assert.Equal(brokenSources, Storage.Files[Theme("design/sb-broken/sources.json-draft")]);
 
-        await service.DeleteAsync(StoreId, "sb-broken", string.Empty, Ct);
+        await service.DeleteAsync(StoreId, "sb-broken", string.Empty, dryRun: false, Ct);
         Assert.DoesNotContain((await service.ListAsync(StoreId, Ct)).Designs, x => x.Name == "sb-broken");
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
         Assert.DoesNotContain(Storage.Files.Keys, x => x.Contains("/design/sb-broken/", StringComparison.Ordinal));
@@ -95,6 +95,28 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         var stale = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
         Assert.Contains(stale.Errors, x => x.StartsWith("design: the design \"Acme spring\" the store is to show changed since its CSS was built", StringComparison.Ordinal));
         Assert.False(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
+    }
+
+    [Fact]
+    public async Task PublishAsync_UnbuiltDesignWithAnUnknownStyleToken_IsRefusedForBothAtOnce()
+    {
+        var catalog = await new SchemaCatalogService(StorageFactory).SaveAsync(StoreId,
+            $$$"""
+            {
+              "hash": "abc12345", "sections": {}, "blocks": {}, "shared": {},
+              "styleTokens": { "vc_radius": { "type": "length", "level": "basic" } },
+              "theme": { "frontendVersion": "{{{FrontendVersion}}}", "designs": ["classic", "soft"] }
+            }
+            """, Ct);
+        var request = SourcesRequest();
+        request.Files["designs/sb-acme/styles.json"] = """{ "tokens": { "vc_radius": "4px", "vc_card_radius_big": "4px" } }""";
+        await CreateService().SaveSourcesAsync(StoreId, request, Ct);
+
+        var refused = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
+
+        Assert.Equal(2, refused.Errors.Count);
+        Assert.Contains("is not built", refused.Errors[0], StringComparison.Ordinal);
+        Assert.Contains("vc_card_radius_big", refused.Errors[1], StringComparison.Ordinal);
     }
 
     [Theory]
@@ -155,14 +177,14 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         var catalog = await SaveCatalogAsync();
         var service = CreateService();
         var kept = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Kept" }, Ct);
-        await service.SaveCssAsync(StoreId, CssRequest(kept.SourcesHash, css: Css.Replace(Name, kept.Theme, StringComparison.Ordinal)), Ct);
+        await service.SaveCssAsync(StoreId, CssRequest(kept.SourcesHash, css: Css.Replace(Name, kept.Name, StringComparison.Ordinal)), Ct);
         var gone = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Gone" }, Ct);
         await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = "sb-kept" }, Ct);
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
         Assert.True(Storage.Files.ContainsKey(Theme("design/sb-gone/sources.json")));
 
-        var deleted = await service.SaveSourcesAsync(StoreId, new ThemeDesignSourcesSaveRequest { Theme = "sb-gone", Files = new Dictionary<string, string>(), BaseHash = gone.SourcesHash }, Ct);
-        Assert.Equal(("sb-kept", "sb-kept", "sb-gone"), (deleted.Theme, deleted.Choice, deleted.Deleted.Theme));
+        var deleted = await service.DeleteAsync(StoreId, "sb-gone", gone.SourcesHash, dryRun: false, Ct);
+        Assert.Equal(("sb-kept", "sb-kept", "sb-gone"), (deleted.Name, deleted.Choice, deleted.Deleted.Name));
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
 
         Assert.DoesNotContain(Storage.Files.Keys, x => x.Contains("/design/sb-gone/", StringComparison.Ordinal));
@@ -178,8 +200,8 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         var service = CreateService();
         var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
 
-        var deleted = await service.DeleteAsync(StoreId, null, created.SourcesHash, Ct);
-        Assert.Equal(("soft", "sb-acme"), (deleted.Choice, deleted.Deleted.Theme));
+        var deleted = await service.DeleteAsync(StoreId, null, created.SourcesHash, dryRun: false, Ct);
+        Assert.Equal(("soft", "sb-acme"), (deleted.Choice, deleted.Deleted.Name));
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
 
         Assert.DoesNotContain(Storage.Files.Keys, x => x.Contains("/design/sb-acme/", StringComparison.Ordinal));
@@ -195,7 +217,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         var service = CreateService();
         await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = Name }, Ct);
         await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = Name }, Ct);
-        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
+        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct);
 
         // the copy is not built, which would refuse its publication were it shown
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
@@ -214,11 +236,11 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         await PutLiveDesignAsync();
         var catalog = await SaveCatalogAsync();
         var service = CreateService();
-        await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme winter" }, Ct);
+        await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Name = Name, Title = "Acme winter" }, Ct);
         var publisher = CreatePublisher();
         var reviewed = await publisher.GetStatusAsync(StoreId, Ct);
 
-        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
+        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct);
 
         await Assert.ThrowsAsync<SiteBuilderContentConflictException>(() => publisher.PublishAsync(StoreId, catalog, reviewed.DraftVersions, null, Ct));
         Assert.True(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
@@ -244,28 +266,57 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     }
 
     [Fact]
-    public async Task PublishAsync_NoServiceToCheckTheExtensions_IsRefusedBeforeAnyWrite()
+    public async Task PublishAsync_ProjectsOwnCssValidator_ChecksThePublicationAsTheSave()
     {
         var catalog = await SaveCatalogAsync();
-        var service = CreateService();
+        var validator = new ThemeCssValidatorOfAProject();
+        var service = CreateService(cssValidator: validator);
         var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
         await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
-        Storage.Written.Clear();
+        Assert.Equal([Css], validator.Checked);
 
-        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher(null).PublishAsync(StoreId, catalog, null, Ct));
+        validator.Error = "refused by the project";
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            CreatePublisher(TestServices.FileExtensions(), validator).PublishAsync(StoreId, catalog, null, Ct));
 
-        Assert.StartsWith("design: the server cannot check", Assert.Single(exception.Errors), StringComparison.Ordinal);
-        Assert.Empty(Storage.Written);
+        Assert.Equal(["design: the theme's CSS: refused by the project"], exception.Errors);
+    }
+
+    [Fact]
+    public async Task RemoveAsync_FileThatIsGone_RemovesTheOthers()
+    {
+        var storage = await OpenThemeAsync();
+        await storage.WriteAsync(ThemeStorage.PaletteFile, "{}");
+        Storage.Removed.Clear();
+
+        await storage.RemoveAsync([ThemeStorage.StylesFile, ThemeStorage.PaletteFile]);
+        await storage.RemoveAsync([ThemeStorage.PaletteFile]);
+
+        Assert.Equal([Theme(ThemeStorage.PaletteFile)], Storage.Removed);
     }
 
     private ThemePublisher CreatePublisher() => CreatePublisher(TestServices.FileExtensions());
 
-    private ThemePublisher CreatePublisher(IFileExtensionService fileExtensions) =>
+    private ThemePublisher CreatePublisher(IFileExtensionService fileExtensions, ThemeCssValidator cssValidator = null) =>
         new(StorageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), Stores, new SchemaCatalogService(StorageFactory), Lock, Storage,
             new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
             new ThemePaletteService(), TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences(), () => TestServices.CustomSectionUrlPolicy(),
-            fileExtensions);
+            fileExtensions, cssValidator ?? TestServices.ThemeCssValidator());
 
     private ThemeSnapshotService CreateSnapshotService() =>
         new(Stores, StorageFactory, CreatePublisher(), Cache, Options.Create(new ThemeSnapshotOptions()));
+
+    private sealed class ThemeCssValidatorOfAProject() : ThemeCssValidator(TestServices.CustomSectionUrlPolicy())
+    {
+        public List<string> Checked { get; } = [];
+
+        public string Error { get; set; }
+
+        public override IList<string> Validate(string css, string name)
+        {
+            Checked.Add(css);
+
+            return Error == null ? [] : [Error];
+        }
+    }
 }

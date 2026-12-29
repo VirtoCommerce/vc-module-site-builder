@@ -30,8 +30,8 @@ public interface ISiteBuilderPreviewAccessService
         CancellationToken cancellationToken = default);
 
     /// <summary>False for a link that was not made for <paramref name="storeId"/> or has expired.</summary>
-    /// <param name="theme">The design the link was made for; null for the one chosen in the store's draft.</param>
-    bool TryReadThemeLink(string storeId, string link, out string theme);
+    /// <param name="name">The design the link was made for; null for the one chosen in the store's draft.</param>
+    bool TryReadThemeLink(string storeId, string link, out string name);
 
     /// <summary>The user reads the store's pages (<see cref="ModuleConstants.Security.Permissions.Read"/>): an anonymous visitor never does.</summary>
     Task<bool> CanPreviewAsync(ClaimsPrincipal user, string storeId);

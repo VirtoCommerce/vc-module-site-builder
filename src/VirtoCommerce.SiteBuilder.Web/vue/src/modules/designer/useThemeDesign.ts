@@ -121,18 +121,18 @@ export function useThemeDesign(options: ThemeDesignOptions) {
    */
   async function preview(files: Record<string, string> | undefined) {
     const current = design.value;
-    if (!current?.theme || !options.connected() || !options.builds()) return;
+    if (!current?.name || !options.connected() || !options.builds()) return;
     if (!files) {
       if (previewHash) rebuild();
       return;
     }
     const request = ++previews;
     const hash = await designSourcesHash(files);
-    if (request !== previews || design.value?.theme !== current.theme || hash === previewHash) return;
+    if (request !== previews || design.value?.name !== current.name || hash === previewHash) return;
     reset();
     previewHash = hash;
     building.value = true;
-    options.send({ type: "themeSources", theme: current.theme, files });
+    options.send({ type: "themeSources", theme: current.name, files });
   }
 
   /** An own design the list has, neither deleted nor broken, which can be open. */
@@ -198,7 +198,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   }
 
   function show(next: ThemeDesign) {
-    const changed = next.theme !== design.value?.theme || next.sourcesHash !== design.value?.sourcesHash;
+    const changed = next.name !== design.value?.name || next.sourcesHash !== design.value?.sourcesHash;
     design.value = next;
     if (changed) {
       reset();
@@ -220,8 +220,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       // edits made to the open design meanwhile are saved too; refused, it stays open and the design written is in the list
       const left = opens && (await leave());
       if (id !== storeId) return false;
-      if (left && next.theme && next.theme !== opened.value) {
-        opened.value = next.theme;
+      if (left && next.name && next.name !== opened.value) {
+        opened.value = next.name;
         close();
       }
       await load(id);
@@ -250,7 +250,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const remove = (name: string) => act((id) => deleteThemeDesign(id, summary(name)?.sourcesHash ?? "", name));
   const restore = (name: string) => act((id) => restoreThemeDesign(id, name));
   /** Takes the open own design back to how it was published, dropping all that was saved of it since but its name. */
-  const resetLook = () => act((id) => resetThemeDesignLook(id, design.value?.theme ?? "", design.value?.sourcesHash ?? ""));
+  const resetLook = () => act((id) => resetThemeDesignLook(id, design.value?.name ?? "", design.value?.sourcesHash ?? ""));
 
   /** The design the store shows by the drafts; unset: the storefront's default. */
   const choice = computed(() => list.value?.choice.draft);
@@ -283,7 +283,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   function onBuilt(built: ThemeBuilt) {
     const current = design.value;
-    if (!current?.theme || built.theme !== current.theme) return;
+    if (!current?.name || built.theme !== current.name) return;
     // a late answer for sources or edits sent before the last ones; a build that failed has no hash and shows its error
     const edited = built.sourcesHash !== current.sourcesHash;
     if (edited && built.sourcesHash && built.sourcesHash !== previewHash) return;
@@ -305,9 +305,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     const request = ++saves;
     savingBuild.value = built;
     // another design may be open by the time the server answers, or the same one with other sources
-    const isShown = () => request === saves && design.value?.theme === built.theme && design.value?.sourcesHash === built.sourcesHash;
+    const isShown = () => request === saves && design.value?.name === built.theme && design.value?.sourcesHash === built.sourcesHash;
     try {
-      const build = await saveThemeDesignCss(id, built);
+      const build = await saveThemeDesignCss(id, { ...built, name: built.theme });
       if (id !== storeId) return;
       if (design.value && isShown()) {
         refused.value = undefined;
@@ -330,10 +330,10 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const status = computed<ThemeDesignStatus | undefined>(() => {
     const current = design.value;
     if (readFailed.value || listUnread.value) return "unread";
-    if (!current?.theme) return undefined;
+    if (!current?.name) return undefined;
     const builds = options.builds();
     if (builds === false) return "unsupported";
-    if (builds && (building.value || savingBuild.value?.theme === current.theme)) return "building";
+    if (builds && (building.value || savingBuild.value?.theme === current.name)) return "building";
     if (error.value || violations.value.length || refused.value) return "failed";
     if (current.stale) return "stale";
     const version = options.frontendVersion();
@@ -343,7 +343,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const frontendVersion = computed(() => options.frontendVersion());
 
   /** The open own design's sources are not here, or which design is open is not known: its look has nothing to be edited over. */
-  const locked = computed(() => (isOwnDesign(opened.value) && !design.value?.theme) || listUnread.value);
+  const locked = computed(() => (isOwnDesign(opened.value) && !design.value?.name) || listUnread.value);
 
   return {
     list: shallowReadonly(list),

@@ -102,7 +102,7 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
       : [];
 
   /** Colors changed elsewhere, as by an agent, become the design's own ones; those a save of the tab wrote do not. */
-  function noteColors({ theme, files }: ThemeDesign) {
+  function noteColors({ name: theme, files }: ThemeDesign) {
     if (!theme || !files) return;
     const now = fileColors(theme, files);
     const before = knownColors.value[theme];
@@ -112,8 +112,8 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
     knownColors.value = { ...knownColors.value, [theme]: { own: { light: ownIn("light"), dark: ownIn("dark") }, known: now } };
   }
 
-  function read(next: ThemeDesign & { theme: string }) {
-    const paths = designLookPaths(next.theme);
+  function read(next: ThemeDesign & { name: string }) {
+    const paths = designLookPaths(next.name);
     const hidden = { light: {}, dark: {} } as DesignScope["hidden"];
     const editable = { light: {}, dark: {} } as SchemeColors;
     for (const scheme of SCHEMES) {
@@ -123,7 +123,7 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
       hidden[scheme] = isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([token]) => !(token in editable[scheme]))) : {};
     }
     const saved: DesignLook = { ...editable, styles: readStyles(parseJson(next.files[paths.styles])) };
-    scope.value = { theme: next.theme, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, hidden, saved };
+    scope.value = { theme: next.name, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, hidden, saved };
     look.value = clone(saved);
     giveKept();
   }
@@ -157,29 +157,29 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
   function set(next: ThemeDesign | undefined): boolean {
     latest = next;
     const current = scope.value;
-    if (!next?.theme) {
+    if (!next?.name) {
       keepOpenEdits();
       scope.value = undefined;
       look.value = undefined;
       return !!current;
     }
-    if (current?.theme === next.theme) {
-      takeSources(current, { ...next, theme: next.theme });
+    if (current?.theme === next.name) {
+      takeSources(current, { ...next, name: next.name });
       return false;
     }
     keepOpenEdits();
     noteColors(next);
-    read({ ...next, theme: next.theme });
+    read({ ...next, name: next.name });
     return true;
   }
 
   /** The open design as read again, perhaps with other sources. */
-  function takeSources(current: DesignScope, next: ThemeDesign & { theme: string }) {
+  function takeSources(current: DesignScope, next: ThemeDesign & { name: string }) {
     if (current.sourcesHash === next.sourcesHash) {
       if (current.title !== next.title || current.isLive !== !!next.isLive) scope.value = { ...current, title: next.title, isLive: !!next.isLive };
       return;
     }
-    const saving = [...sent].some((x) => x.theme === next.theme && same(byPath(x.files), byPath(next.files ?? {})));
+    const saving = [...sent].some((x) => x.theme === next.name && same(byPath(x.files), byPath(next.files ?? {})));
     noteColors(next);
     if (dirty.value) return;
     const edited = look.value;
@@ -212,8 +212,8 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
   /** Reads the sources that came while the edits kept their base; false when there are none. */
   function readLatest(): boolean {
     const current = scope.value;
-    if (!current || latest?.theme !== current.theme || latest.sourcesHash === current.sourcesHash) return false;
-    read({ ...latest, theme: current.theme });
+    if (!current || latest?.name !== current.theme || latest.sourcesHash === current.sourcesHash) return false;
+    read({ ...latest, name: current.theme });
     return true;
   }
 
@@ -248,13 +248,13 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
       saved: (next) => {
         noteColors(next);
         sent.delete(save);
-        if (scope.value?.theme !== current.theme || !next.theme) {
+        if (scope.value?.theme !== current.theme || !next.name) {
           settleKept(current, written, next);
           return;
         }
         latest = next;
         const edited = look.value;
-        read({ ...next, theme: next.theme });
+        read({ ...next, name: next.name });
         if (!same(edited, written)) look.value = edited;
       },
     };
@@ -278,11 +278,11 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
   function rebase(next: ThemeDesign): ((colors: PaletteStep) => PaletteStep) | undefined {
     const current = scope.value;
     const edited = look.value;
-    if (!current || !edited || next.theme !== current.theme) return undefined;
+    if (!current || !edited || next.name !== current.theme) return undefined;
     latest = next;
     noteColors(next);
     sent.clear();
-    read({ ...next, theme: current.theme });
+    read({ ...next, name: current.theme });
     const now = scope.value?.saved ?? current.saved;
     const rebased = (from: PaletteStep): PaletteStep => ({
       light: mergeKeys(current.saved.light, from.light, now.light),

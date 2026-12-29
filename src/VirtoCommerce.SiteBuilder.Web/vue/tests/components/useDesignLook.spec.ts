@@ -10,7 +10,7 @@ import { fakePlatform, status } from "./support/fakePlatform";
 import { notification, popup } from "./support/vcShell";
 
 const DESIGN = "/api/site-builder/theme/design";
-const SOURCES = "/api/site-builder/theme/sources";
+const SOURCES = "/api/site-builder/theme/design/sources";
 const PRIMARY = "color_primary_500";
 const RED = { [PRIMARY]: "#ff0000" };
 const BLACK = { [PRIMARY]: "#000000" };
@@ -21,7 +21,7 @@ async function openAcme(connected = false) {
     ["sb-acme", "sb-beta"].map((name) => [name, { version: 1, deleted: false, files: { [`assets/presets/${name}.json`]: JSON.stringify(BLACK) } as Record<string, string> }]),
   );
   const hash = (name: string) => `${name}-h${designs[name].version}`;
-  const sources = (name: string) => ({ theme: name, title: name, files: designs[name].files, sourcesHash: hash(name), stale: false, isLive: true });
+  const sources = (name: string) => ({ name, title: name, files: designs[name].files, sourcesHash: hash(name), stale: false, isLive: true });
   const write = (name: string, files = designs[name].files) => {
     designs[name].version++;
     designs[name].files = files;
@@ -33,18 +33,18 @@ async function openAcme(connected = false) {
       choice: { draft: designs["sb-acme"]?.deleted !== false ? "sb-beta" : "sb-acme" },
       limit: 20,
     }))
-    .on("GET", SOURCES, ({ query }) => sources(query.theme))
+    .on("GET", SOURCES, ({ query }) => sources(query.name))
     .on("PUT", SOURCES, ({ body }) => {
-      const { theme, files, baseHash } = body as { theme: string; files: Record<string, string>; baseHash: string };
-      return baseHash === hash(theme) ? write(theme, files) : status(412);
+      const { name, files, baseHash } = body as { name: string; files: Record<string, string>; baseHash: string };
+      return baseHash === hash(name) ? write(name, files) : status(412);
     })
     .on("DELETE", DESIGN, ({ query }) => {
-      designs[query.theme].deleted = true;
-      return { theme: null, files: {}, stale: false };
+      designs[query.name].deleted = true;
+      return { name: null, files: {}, stale: false };
     })
     .on("POST", `${DESIGN}/restore`, ({ query }) => {
-      designs[query.theme].deleted = false;
-      return sources(query.theme);
+      designs[query.name].deleted = false;
+      return sources(query.name);
     })
     .on("POST", `${DESIGN}/reset`, () => write("sb-acme"))
     .on("POST", DESIGN, () => {
@@ -86,7 +86,7 @@ async function openAcme(connected = false) {
   await page.design.load("B2B-store");
   await flushPromises();
   expect(page.look.design.value?.theme).toBe("sb-acme");
-  const puts = () => platform.to(SOURCES, "PUT").map((x) => x.body as { theme: string; baseHash: string; files: Record<string, string> });
+  const puts = () => platform.to(SOURCES, "PUT").map((x) => x.body as { name: string; baseHash: string; files: Record<string, string> });
   return { ...page, sent, platform, designs, write, puts, hold: (method: string, path: string, answer: () => unknown) => holdAnswer(platform, method, path, answer) };
 }
 
@@ -131,7 +131,7 @@ describe("the preview of an own design with unsaved edits", () => {
     page.design.onBuilt({ theme: "sb-acme", sourcesHash: await designSourcesHash(page.sent[1].files), builtWith: "2.40.0", css: "a{}", violations: [], hints: [] });
     await flushPromises();
 
-    expect(page.platform.to("/api/site-builder/theme/css", "PUT")).toEqual([]);
+    expect(page.platform.to("/api/site-builder/theme/design/css", "PUT")).toEqual([]);
     expect(page.look.dirty.value).toBe(true);
   });
 });
@@ -203,7 +203,7 @@ describe("edits made while a new design is being created", () => {
     const { look, design, designs, hold, puts } = await openAcme();
     const release = hold("POST", DESIGN, () => {
       designs["sb-new"] = { version: 1, deleted: false, files: {} };
-      return { theme: "sb-new", files: {}, sourcesHash: "sb-new-h1", stale: false };
+      return { name: "sb-new", files: {}, sourcesHash: "sb-new-h1", stale: false };
     });
     const created = design.create("soft", "New");
     await flushPromises();
@@ -213,7 +213,7 @@ describe("edits made while a new design is being created", () => {
     await created;
     await flushPromises();
 
-    expect(puts().map((x) => [x.theme, JSON.parse(x.files["assets/presets/sb-acme.json"])])).toEqual([["sb-acme", RED]]);
+    expect(puts().map((x) => [x.name, JSON.parse(x.files["assets/presets/sb-acme.json"])])).toEqual([["sb-acme", RED]]);
     expect(design.opened.value).toBe("sb-new");
   });
 
@@ -221,7 +221,7 @@ describe("edits made while a new design is being created", () => {
     const { look, design, write, hold, designs } = await openAcme();
     const release = hold("POST", DESIGN, () => {
       designs["sb-new"] = { version: 1, deleted: false, files: {} };
-      return { theme: "sb-new", files: {}, sourcesHash: "sb-new-h1", stale: false };
+      return { name: "sb-new", files: {}, sourcesHash: "sb-new-h1", stale: false };
     });
     const created = design.create("soft", "New");
     await flushPromises();

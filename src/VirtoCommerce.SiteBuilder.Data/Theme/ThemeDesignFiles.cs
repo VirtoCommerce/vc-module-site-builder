@@ -250,7 +250,7 @@ public static class ThemeDesignFiles
         var current = currentHash ?? string.Empty;
 
         return string.Equals(baseHash, current, StringComparison.Ordinal) ||
-               string.Equals(files.Count > 0 ? ComputeSourcesHash(files) : string.Empty, current, StringComparison.Ordinal);
+               string.Equals(ComputeSourcesHash(files), current, StringComparison.Ordinal);
     }
 
     /// <summary>The text without a leading byte order mark, which Sass may write and the storage reads back as the file's encoding, not as text.</summary>

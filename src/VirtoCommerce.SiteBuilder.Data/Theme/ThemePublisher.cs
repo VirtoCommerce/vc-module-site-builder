@@ -41,8 +41,9 @@ public class ThemePublisher(
     IThemePaletteService themePaletteService,
     ICustomSectionValidator customSectionValidator,
     IThemeTemplatePageReferenceService templatePageReferenceService,
-    Func<CustomSectionUrlPolicy> urlPolicyFactory = null,
-    IFileExtensionService fileExtensionService = null) : IThemePublisher
+    Func<CustomSectionUrlPolicy> urlPolicyFactory,
+    IFileExtensionService fileExtensionService,
+    ThemeCssValidator cssValidator) : IThemePublisher
 {
     private const string PaletteTokensKey = "paletteTokens";
 
@@ -690,16 +691,10 @@ public class ThemePublisher(
             return [];
         }
 
-        var urlPolicy = urlPolicyFactory?.Invoke();
-        if (urlPolicy == null)
-        {
-            return ["design: the server cannot check the theme's design here, so the publication would serve it unchecked"];
-        }
-
         var palette = GetPaletteTokens(catalog);
         var paletteTokens = (palette.Light ?? []).Concat(palette.Dark ?? []).ToHashSet(StringComparer.Ordinal);
 
-        return ThemeDesignPublication.Validate(source.Design, storeId, catalog, paletteTokens, urlPolicy);
+        return ThemeDesignPublication.Validate(source.Design, storeId, catalog, paletteTokens, urlPolicyFactory(), cssValidator);
     }
 
     /// <summary>Every file the publication puts live, and the design's published CSS, must be of a type the platform stores.</summary>
@@ -712,15 +707,7 @@ public class ThemePublisher(
             files.Add(ThemeDesignFiles.GetPublishedCssFile(source.Design.Build.CssHash));
         }
 
-        if (fileExtensionService != null)
-        {
-            await ThemeFileExtensions.CheckAsync(fileExtensionService, files);
-        }
-        else if (files.Exists(ThemeDesignFiles.IsDesignFile))
-        {
-            throw new ThemeValidationException(
-                ["design: the server cannot check here whether the platform stores the design's files, so the publication could stop halfway"]);
-        }
+        await ThemeFileExtensions.CheckAsync(fileExtensionService, files);
     }
 
     /// <summary>A draft that deletes its live file: a template's, or a file of the design's.</summary>
@@ -874,15 +861,10 @@ public class ThemePublisher(
         foreach (var (file, content) in drafts)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var live = await storage.ReadAsync(file);
-            replaced.Add(new LiveFile(file, live));
+            replaced.Add(new LiveFile(file, await storage.ReadAsync(file)));
             if (IsDeletion(file, content))
             {
-                // a design deleted before its first publication has no live files, and some blob providers fail to remove a missing one
-                if (live != null)
-                {
-                    await storage.RemoveAsync([file]);
-                }
+                await storage.RemoveAsync([file]);
             }
             else
             {
@@ -899,11 +881,7 @@ public class ThemePublisher(
             {
                 if (file.Content == null)
                 {
-                    // the publication may have failed before it wrote the file
-                    if (await storage.ExistsAsync(file.File))
-                    {
-                        await storage.RemoveAsync([file.File]);
-                    }
+                    await storage.RemoveAsync([file.File]);
                 }
                 else
                 {

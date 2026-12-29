@@ -90,6 +90,9 @@ public static class ThemeFileEdits
 {
     private const int MaxTextChange = 400;
 
+    // A repeated key would make reading the parsed object fail.
+    private static readonly JsonDocumentOptions UniqueKeys = new() { AllowDuplicateProperties = false };
+
     // A custom section type's texts, compared by the lines that changed.
     private static readonly string[] SectionTypeTexts = [ThemeCustomSections.TemplateKey, ThemeCustomSections.CssKey];
 
@@ -372,6 +375,38 @@ public static class ThemeFileEdits
         return result;
     }
 
+    // What changed in a file kept whole, such as one of a design's sources: the keys of a JSON file, the lines of another one.
+    public static IList<PageDocumentChange> CompareFile(string path, string before, string after)
+    {
+        if (string.Equals(before, after, StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        var changes = path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && ParseUniqueObject(before) is { } from && ParseUniqueObject(after) is { } to
+            ? CompareValues(Flatten(from), Flatten(to)).Select(x => new PageDocumentChange($"{path}: {x.Field}", Shorten(x.From), Shorten(x.To))).ToList()
+            : [CompareText($"{path}:", before, after)];
+
+        // the layout of a JSON file alone, or an end of line
+        return changes.Count > 0 ? [.. changes.Select(ShowChange)] : [ShowChange(new(path, null, null))];
+    }
+
+    // Texts that look the same, as two cut short before they differ, still are a change to show.
+    private static PageDocumentChange ShowChange(PageDocumentChange change) =>
+        string.Equals(change.From, change.To, StringComparison.Ordinal) ? new(change.Field, "stored content", "new content") : change;
+
+    private static JsonObject ParseUniqueObject(string content)
+    {
+        try
+        {
+            return JsonNode.Parse(content, nodeOptions: null, UniqueKeys) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     // The lines from the first to the last that differ; a new text is all of its lines.
     private static PageDocumentChange CompareText(string field, string before, string after)
     {
@@ -394,7 +429,7 @@ public static class ThemeFileEdits
     private static int CountSameLines(IEnumerable<string> from, IEnumerable<string> to) => from.Zip(to).TakeWhile(x => x.First == x.Second).Count();
 
     private static string Shorten(string text) =>
-        text.Length > MaxTextChange ? $"{text[..MaxTextChange]}… ({text.Length - MaxTextChange} more characters)" : text;
+        text?.Length > MaxTextChange ? $"{text[..MaxTextChange]}… ({text.Length - MaxTextChange} more characters)" : text;
 
     private static List<PageDocumentChange> CompareValues(string before, string after) => CompareValues(Flatten(Parse(before)), Flatten(Parse(after)));
 

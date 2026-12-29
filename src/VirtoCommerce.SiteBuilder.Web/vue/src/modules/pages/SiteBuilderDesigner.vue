@@ -1123,7 +1123,7 @@ const bridge = usePreviewBridge({
 // The open own design's scene shows its look as edited; its CSS is the one last saved. Any other's changes with its sources and its CSS.
 const openDesignFolder = (theme: string) => {
   const open = themeDesign.design.value;
-  return open?.theme === theme ? (look.designPreview.value ?? open.files) : undefined;
+  return open?.name === theme ? (look.designPreview.value ?? open.files) : undefined;
 };
 const storedRevision = (theme: string) => {
   const stored = themeDesign.list.value?.designs.find((x) => x.name === theme);

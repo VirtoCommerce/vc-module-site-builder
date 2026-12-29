@@ -68,7 +68,7 @@ describe("ThemePanel: an own design open", () => {
   async function openOwnDesign(wrapper: VueWrapper, offered = ["classic", "soft"]) {
     platform
       .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
-      .on("GET", "/api/site-builder/theme/sources", status(500));
+      .on("GET", "/api/site-builder/theme/design/sources", status(500));
     const design = scope.run(() =>
       useThemeDesign({
         builds: () => true,
@@ -109,7 +109,7 @@ describe("ThemePanel: an own design open", () => {
     await design.open("soft");
     expect(scopes()).toEqual(Array(2).fill("Shared by the built-in designs: Classic, Soft."));
 
-    look.setDesign({ theme: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false });
+    look.setDesign({ name: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false });
     await flushPromises();
     expect(scopes()).toEqual(['Colors of the design "Acme": only it shows them.', 'Fonts and styles of the design "Acme": only it shows them.']);
     expect(wholeStore()).toBe(false);
@@ -144,7 +144,7 @@ describe("ThemePanel: an own design open", () => {
   it("drops a style typed out of range in a design once another takes its place", async () => {
     const { wrapper, look } = await mountPanel();
     await wrapper.setProps({ styleTokens: { vc_radius: { type: "length", level: "basic" } } satisfies StyleTokens });
-    const own = (theme: string): ThemeDesign => ({ theme, title: theme, files: {}, sourcesHash: `${theme}-h1`, stale: false });
+    const own = (theme: string): ThemeDesign => ({ name: theme, title: theme, files: {}, sourcesHash: `${theme}-h1`, stale: false });
     look.setDesign(own("sb-acme"));
     await flushPromises();
     await wrapper.find('[data-style-token="vc_radius"] input').setValue("200");
@@ -431,7 +431,7 @@ describe("ThemePanel: an own design among the presets", () => {
   it("comes first with its colors, and one entry at most is pressed", async () => {
     const { wrapper, look } = await mountPanel();
     look.setDesign({
-      theme: "sb-aurora",
+      name: "sb-aurora",
       title: "Aurora",
       choice: "sb-aurora",
       files: { "assets/presets/sb-aurora.json": JSON.stringify({ color_primary_500: "#8b3dff" }) },
@@ -471,7 +471,7 @@ describe("ThemePanel: an own design among the presets", () => {
 describe("ThemePanel: generating from the brand colors", () => {
   const GENERATE = "/api/site-builder/theme/palette";
   const own = (theme: string, light: Record<string, string>): ThemeDesign => ({
-    theme,
+    name: theme,
     title: theme,
     choice: theme,
     files: { [`assets/presets/${theme}.json`]: JSON.stringify(light) },

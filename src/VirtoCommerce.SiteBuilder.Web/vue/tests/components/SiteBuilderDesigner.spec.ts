@@ -1685,7 +1685,7 @@ describe("the theme's custom section types", () => {
   });
 
   describe("with a design of the theme", () => {
-    const DESIGN = { theme: "sb-acme", files: { "designs/sb-acme/index.scss": "a{}" }, sourcesHash: "h1", stale: true };
+    const DESIGN = { name: "sb-acme", files: { "designs/sb-acme/index.scss": "a{}" }, sourcesHash: "h1", stale: true };
     const THEME = { theme: { frontendVersion: "2.60.0" } };
     const sent = (page: Awaited<ReturnType<typeof openPage>>) => page.posted.mock.calls.map(([message]) => (message as { type: string }).type);
 
@@ -1693,7 +1693,7 @@ describe("the theme's custom section types", () => {
       const page = await openPage([]);
       platform
         .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
-        .on("GET", "/api/site-builder/theme/sources", DESIGN)
+        .on("GET", "/api/site-builder/theme/design/sources", DESIGN)
         .on("GET", "/api/site-builder/history/v7", PAGE);
       await page.designer.refreshThemeStatus();
       await flushPromises();
@@ -1723,7 +1723,7 @@ describe("the theme's custom section types", () => {
         platform
           .on("POST", PAGE_LINK, { pageId: "preview.page", expiresInSeconds: 3600 })
           .on("POST", THEME_LINK, { link: "signed+look", expiresInSeconds: 3600 })
-          .on("GET", "/api/site-builder/theme/sources", { ...DESIGN, stale: false });
+          .on("GET", "/api/site-builder/theme/design/sources", { ...DESIGN, stale: false });
         await page.designer.refreshThemeStatus();
         await flushPromises();
         (page.wrapper.vm as unknown as { colorScheme: string }).colorScheme = "dark";
@@ -1731,7 +1731,7 @@ describe("the theme's custom section types", () => {
         const tab = await clickPreview(page);
 
         expect(tab.location.replace.mock.calls).toEqual([["https://shop.test/designer-preview?pageId=preview.page&themePreview=signed%2Blook&colorScheme=dark"]]);
-        expect(platform.to(THEME_LINK, "POST").map((x) => x.body)).toEqual([{ storeId: STORE, theme: "sb-acme" }]);
+        expect(platform.to(THEME_LINK, "POST").map((x) => x.body)).toEqual([{ storeId: STORE, name: "sb-acme" }]);
         expect(notification.warning).not.toHaveBeenCalled();
       });
 
@@ -1863,7 +1863,7 @@ describe("the theme's custom section types", () => {
       const page = await openWithDesign();
       const { scenes } = page.wrapper.vm as unknown as { scenes: DesignScenes };
       const revision = async (builtWith: string) => {
-        platform.on("GET", "/api/site-builder/theme/sources", { ...DESIGN, stale: false, build: { sourcesHash: "h1", builtWith } });
+        platform.on("GET", "/api/site-builder/theme/design/sources", { ...DESIGN, stale: false, build: { sourcesHash: "h1", builtWith } });
         await page.designer.refreshThemeStatus();
         await flushPromises();
         return scenes.revision("sb-acme");
@@ -1897,7 +1897,7 @@ describe("the theme's custom section types", () => {
       page.posted.mockClear();
 
       const files = { "designs/sb-acme/index.scss": "b{}" };
-      platform.on("GET", "/api/site-builder/theme/sources", { ...DESIGN, files, sourcesHash: "h2" });
+      platform.on("GET", "/api/site-builder/theme/design/sources", { ...DESIGN, files, sourcesHash: "h2" });
       await page.designer.refreshThemeStatus();
       await flushPromises();
       expect(sent(page)).not.toContain("themeSources");
@@ -1910,8 +1910,8 @@ describe("the theme's custom section types", () => {
     it("whose sources changed meanwhile (412) keeps the look's edits over those sources, which the next save sends", async () => {
       const page = await openWithDesign();
       platform
-        .on("PUT", "/api/site-builder/theme/sources", status(412))
-        .on("GET", "/api/site-builder/theme/sources", { ...DESIGN, files: { "designs/sb-acme/index.scss": "b{}" }, sourcesHash: "h2" });
+        .on("PUT", "/api/site-builder/theme/design/sources", status(412))
+        .on("GET", "/api/site-builder/theme/design/sources", { ...DESIGN, files: { "designs/sb-acme/index.scss": "b{}" }, sourcesHash: "h2" });
       const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };
       look.setColor("light", "color_primary_500", "#ff0000");
       await flushPromises();
@@ -1940,7 +1940,7 @@ describe("the theme's custom section types", () => {
 
     it("whose look the server refuses leaves the page's own changes to be saved", async () => {
       const page = await openWithDesign();
-      platform.on("PUT", "/api/site-builder/theme/sources", status(500)).on("POST", "/api/site-builder/designer/save", { eTag: '"v2"' });
+      platform.on("PUT", "/api/site-builder/theme/design/sources", status(500)).on("POST", "/api/site-builder/designer/save", { eTag: '"v2"' });
       const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };
       look.setColor("light", "color_primary_500", "#ff0000");
       expect(look.pendingDesign()).toBeDefined();
@@ -1950,7 +1950,7 @@ describe("the theme's custom section types", () => {
       await toolbarItem(page.wrapper, "save").clickHandler!();
       await flushPromises();
 
-      expect(platform.to("/api/site-builder/theme/sources", "PUT")).toHaveLength(1);
+      expect(platform.to("/api/site-builder/theme/design/sources", "PUT")).toHaveLength(1);
       expect(platform.to("/api/site-builder/designer/save", "POST")).toHaveLength(1);
       expect(look.pendingDesign()).toBeDefined();
     });
@@ -1981,7 +1981,7 @@ describe("confirming a publication of the theme", () => {
         draft = (body as { name: string }).name;
         return { theme: draft, files: {}, sourcesHash: `${draft}-hash`, stale: false };
       })
-      .on("GET", "/api/site-builder/theme/sources", { theme: "sb-aurora", files: {}, sourcesHash: "sb-aurora-hash", stale: false })
+      .on("GET", "/api/site-builder/theme/design/sources", { name: "sb-aurora", files: {}, sourcesHash: "sb-aurora-hash", stale: false })
       .install();
     if (designs !== undefined) platform.on("GET", "/api/site-builder/theme/designs", designs);
     blade.param.value = "g1";
