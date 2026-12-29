@@ -223,6 +223,16 @@ describe("kept edits of an own design that is not the open one", () => {
     expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000" });
     expect(look.pendingDesign()!.baseHash).toBe("h1");
   });
+
+  it("of an earlier build, without the colors the panel did not show then, remove none of those", () => {
+    const kept = keptOfAcme();
+    const look = lookOf(undefined);
+    look.unsavedEdits.give(kept);
+
+    look.setDesign(acme({ color_primary_500: "#000000", color_vc_focus: "#123456" }));
+
+    expect(JSON.parse(look.pendingDesign()!.files[LIGHT])).toEqual({ color_primary_500: "#ff0000", color_vc_focus: "#123456" });
+  });
 });
 
 describe("a generated palette", () => {
