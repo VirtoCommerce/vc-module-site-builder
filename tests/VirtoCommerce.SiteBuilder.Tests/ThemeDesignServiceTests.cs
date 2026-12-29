@@ -427,6 +427,22 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         Assert.Equal(Name, (await service.GetSourcesAsync(StoreId, null, Ct)).Name);
     }
 
+    [Theory]
+    [InlineData(52, 52)]
+    [InlineData(53, 53)]
+    [InlineData(54, 53)]
+    public async Task CreateAsync_CopyOfALongTitle_CutsNoCharacterInHalf(int lettersBefore, int lettersKept)
+    {
+        await SaveCatalogAsync();
+        var service = CreateService();
+        var title = new string('a', lettersBefore) + "\U0001F3A8" + "bbbb";
+        var source = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = title }, Ct);
+
+        var copy = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { CopyOf = source.Theme }, Ct);
+
+        Assert.Equal(new string('a', lettersKept) + " (copy)", copy.Title);
+    }
+
     [Fact]
     public async Task CreateAsync_CopyOfDeletedDesign_IsRefusedAndWritesNothing()
     {
