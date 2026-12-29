@@ -326,6 +326,19 @@ describe("the way back to an own design's own colors", () => {
     expect(colors(look)).toEqual({ ...OWN, light: { [PRIMARY]: "#00ff00" } });
   });
 
+  it("keeps the steps to undo when the look was put back while its save was on its way", () => {
+    const look = opened();
+    look.setColor("light", PRIMARY, "#0000ff");
+    const pending = look.pendingDesign()!;
+    look.applyPreset(COFFEE);
+    look.applyOwnColors();
+
+    look.setDesign(savedAs(pending.files, "h2"));
+
+    look.undoColors();
+    expect(colors(look).light).toEqual(COFFEE.light);
+  });
+
   it("leads to the saved colors, not to the kept edits given back", () => {
     const first = opened();
     first.applyPreset(COFFEE);
