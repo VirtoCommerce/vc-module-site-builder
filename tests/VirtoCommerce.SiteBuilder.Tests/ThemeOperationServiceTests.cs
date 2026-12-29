@@ -486,7 +486,8 @@ public class ThemeOperationServiceTests
     private ThemePublisher Publisher() =>
         new(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_themes), _lock, _storage, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences(), () => TestServices.CustomSectionUrlPolicy(),
+            TestServices.FileExtensions(), TestServices.ThemeCssValidator());
 
     private ThemeController Controller() =>
         new(Service(), new SchemaCatalogService(_themes), new ThemePaletteService(), new FakeAuthorizationService(true), RequestValidators.Stores(StoreId),

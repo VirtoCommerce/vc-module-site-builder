@@ -244,18 +244,20 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     }
 
     [Fact]
-    public async Task PublishAsync_NoServiceToCheckTheExtensions_IsRefusedBeforeAnyWrite()
+    public async Task PublishAsync_ProjectsOwnCssValidator_ChecksThePublicationAsTheSave()
     {
         var catalog = await SaveCatalogAsync();
-        var service = CreateService();
+        var validator = new ThemeCssValidatorOfAProject();
+        var service = CreateService(cssValidator: validator);
         var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
         await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
-        Storage.Written.Clear();
+        Assert.Equal([Css], validator.Checked);
 
-        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher(null).PublishAsync(StoreId, catalog, null, Ct));
+        validator.Error = "refused by the project";
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            CreatePublisher(TestServices.FileExtensions(), validator).PublishAsync(StoreId, catalog, null, Ct));
 
-        Assert.StartsWith("design: the server cannot check", Assert.Single(exception.Errors), StringComparison.Ordinal);
-        Assert.Empty(Storage.Written);
+        Assert.Equal(["design: the theme's CSS: refused by the project"], exception.Errors);
     }
 
     [Fact]
@@ -273,12 +275,26 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
 
     private ThemePublisher CreatePublisher() => CreatePublisher(TestServices.FileExtensions());
 
-    private ThemePublisher CreatePublisher(IFileExtensionService fileExtensions) =>
+    private ThemePublisher CreatePublisher(IFileExtensionService fileExtensions, ThemeCssValidator cssValidator = null) =>
         new(StorageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), Stores, new SchemaCatalogService(StorageFactory), Lock, Storage,
             new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
             new ThemePaletteService(), TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences(), () => TestServices.CustomSectionUrlPolicy(),
-            fileExtensions);
+            fileExtensions, cssValidator ?? TestServices.ThemeCssValidator());
 
     private ThemeSnapshotService CreateSnapshotService() =>
         new(Stores, StorageFactory, CreatePublisher(), Cache, Options.Create(new ThemeSnapshotOptions()));
+
+    private sealed class ThemeCssValidatorOfAProject() : ThemeCssValidator(TestServices.CustomSectionUrlPolicy())
+    {
+        public List<string> Checked { get; } = [];
+
+        public string Error { get; set; }
+
+        public override IList<string> Validate(string css, string name)
+        {
+            Checked.Add(css);
+
+            return Error == null ? [] : [Error];
+        }
+    }
 }

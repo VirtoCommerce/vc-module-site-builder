@@ -105,6 +105,8 @@ internal static class TestServices
         (await PreviewAccess(storeRequestValidator: RequestValidators.Stores(storeId))
             .CreatePageLinkAsync(new PreviewPageLinkOperationRequest { StoreId = storeId, PageId = pageId }, null)).Value.PageId;
 
+    public static ThemeCssValidator ThemeCssValidator() => new(CustomSectionUrlPolicy());
+
     public static CustomSectionUrlPolicy CustomSectionUrlPolicy(string assetsUrl = AssetsUrl) =>
         new(new AssetUrls(assetsUrl), NullLogger<CustomSectionUrlPolicy>.Instance);
 

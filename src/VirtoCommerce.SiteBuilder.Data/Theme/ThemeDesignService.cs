@@ -31,7 +31,8 @@ public class ThemeDesignService(
     CustomSectionUrlPolicy urlPolicy,
     IFileExtensionService fileExtensionService,
     ILogger<ThemeDesignService> logger,
-    ISchemaCatalogService schemaCatalogService) : IThemeDesignService
+    ISchemaCatalogService schemaCatalogService,
+    ThemeCssValidator cssValidator) : IThemeDesignService
 {
     private const string ConflictMessage =
         "The theme's sources were saved by someone else since they were read: read them again and apply the changes to them.";
@@ -666,7 +667,7 @@ public class ThemeDesignService(
                     "The CSS was built from other sources than the theme holds now: build it again from the sources as they are.");
             }
 
-            ThrowIfAny(CreateCssValidator().Validate(css, design.Name));
+            ThrowIfAny(cssValidator.Validate(css, design.Name));
 
             var build = AbstractTypeFactory<ThemeDesignBuild>.TryCreateInstance();
             build.SourcesHash = design.SourcesHash;
@@ -1017,8 +1018,6 @@ public class ThemeDesignService(
     /// <summary>The checks of the sources, as <see cref="ThemeDesignValidator.Validate"/>.</summary>
     public virtual IList<string> ValidateSources(string name, IDictionary<string, string> files) =>
         ThemeDesignValidator.Validate(name, files, url => urlPolicy?.IsAssetUrl(url) == true);
-
-    protected virtual ThemeCssValidator CreateCssValidator() => new(urlPolicy);
 
     protected virtual IList<string> ValidateCssRequest(ThemeDesignCssSaveRequest request)
     {

@@ -66,9 +66,9 @@ public abstract class ThemeDesignTestBase : IDisposable
         }
     }
 
-    protected ThemeDesignService CreateService(IFileExtensionService fileExtensions = null) =>
+    protected ThemeDesignService CreateService(IFileExtensionService fileExtensions = null, ThemeCssValidator cssValidator = null) =>
         new(StorageFactory, Lock, Stores, TestServices.CustomSectionUrlPolicy(), fileExtensions ?? TestServices.FileExtensions(),
-            NullLogger<ThemeDesignService>.Instance, new SchemaCatalogService(StorageFactory));
+            NullLogger<ThemeDesignService>.Instance, new SchemaCatalogService(StorageFactory), cssValidator ?? TestServices.ThemeCssValidator());
 
     // the first open of a theme writes the marker of its copy to Site Builder's folder, which is no write of the design
     protected async Task<IThemeStorage> OpenThemeAsync()
