@@ -118,7 +118,7 @@ public static class SiteBuilderPrompts
             - designs/<theme>/styles.json: the fonts, style tokens and text shadow the designer's Theme tab edits for this design, in the format of
               the theme's config/styles.json; keep what the owner set there, and the presets' tokens the panel shows, unless asked to change them.
               Its tokens are only those get_theme_design lists in style_token_types: the save takes another name, but the publication refuses it.
-            A file is at most 256 KiB, the folder at most 2 MiB.
+            A file is at most 256 KiB, the folder at most 2 MiB; one call of edit_theme_design holds about 1 MB.
 
             The CSS the storefront builds from it must keep these rules, or the theme cannot be published:
             - Styles go in the layers theme, vc.design.app, vc.design.kit and vc.preset only; outside a layer only @charset and @keyframes.
@@ -132,7 +132,7 @@ public static class SiteBuilderPrompts
             1. Call list_theme_designs{ArgumentClause(store_id)}: the theme keeps several own designs. Read the one to change with get_theme_design
                and its theme; for a new one, create_theme_design makes it from a built-in design or as a copy, or the example (sb-example) of
                get_theme_design is the starting point: rename sb-example in its paths and its content to the new name. Use only the layers, blocks
-               and tokens get_theme_design lists: they are what the storefront takes.
+               and tokens get_theme_design lists, and in styles.json only the names of its style_token_types: they are what the storefront takes.
             2. Propose the design: its name, the light and dark colors, the fonts, the shape and how the blocks look. Blocks take colors from the
                preset's tokens (var(--...)), never as values of their own.
             3. When I agree, call edit_theme_design with every file, base_hash (sources_hash of step 1) and dryRun, fix every error and call it again
@@ -208,7 +208,9 @@ public static class SiteBuilderPrompts
             Help me rebrand the site{StoreClause(store_id)}{(string.IsNullOrEmpty(primary_color) ? "" : $" from the color {primary_color}")}{(string.IsNullOrEmpty(secondary_color) ? "" : $" and {secondary_color}")}.
             If you do not know the store or the brand color, ask me first.
 
-            1. Call get_site_overview{ArgumentClause(store_id)} for the theme's parts and drafts.
+            1. Call get_site_overview{ArgumentClause(store_id)} for the theme's parts and drafts. When its theme.design is an own design (sb-...), the
+               theme's palette and styles do not show: make the colors and styles of steps 2 and 4 in that design, with get_theme_design and
+               edit_theme_design, instead of edit_theme_draft.
             2. Call edit_theme_draft with part palette, the brand colors and dryRun; show me the generated colors and every
                contrast failure. Save it when I agree.
             3. Ask me for the logos. A logo that is not in the asset library yet goes there with upload_asset (folder brand),

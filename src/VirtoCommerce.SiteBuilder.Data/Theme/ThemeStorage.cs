@@ -200,7 +200,7 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
         var paths = new List<string>();
         foreach (var file in files)
         {
-            // the file system provider throws for a file that is gone
+            // the file system provider throws for a file that is not there, as a live file of a design never published
             if (await ExistsAsync(file))
             {
                 paths.Add(GetPath(file));

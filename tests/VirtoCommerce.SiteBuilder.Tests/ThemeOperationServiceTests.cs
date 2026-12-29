@@ -107,6 +107,19 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_DryRunOfADesignsDraft_AsksTheHistoryForNoAuthorOfIt()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/design/choice.json-draft")] = ThemeDesignState.SerializeDefaultChoice();
+
+        var result = await Service(history: new AuthoredHistory()).PublishAsync(DryRun(), User, Ct);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains(result.Preview.Objects, x => x.ObjectId == "default/design/choice.json");
+        Assert.DoesNotContain(result.Preview.Warnings, x => x.Contains("choice.json", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task PublishAsync_DryRunOfADeletedTemplate_CreditsTheRemovalToNoSaver()
     {
         const string alternate = "default/templates/product.with-video.json";

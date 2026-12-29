@@ -308,11 +308,43 @@ describe("the scenes", () => {
     }
   });
 
+  it("draws a scene again, and only it, with a look that came too late for it, until the preview reloads", async () => {
+    vi.useFakeTimers();
+    try {
+      const { sent, draws, scenes, scope } = setup();
+      const asked = () => sent.flatMap((x) => (x.type === "sceneLook" ? [x.id] : []));
+      const revisions = () => ["soft", "classic"].map((x) => scenes.revision(x));
+      draws.value = true;
+      await nextTick();
+      scenes.onKit(KIT);
+      const [soft, classic] = revisions();
+      const drawn = scenes.scene("soft");
+      await vi.advanceTimersByTimeAsync(SCENE_ANSWER_MS);
+      expect(await drawn).toEqual({ unavailable: "unsupported" });
+
+      scenes.onLook({ ...LOOK, id: asked()[0] });
+
+      expect(scenes.revision("soft")).not.toBe(soft);
+      expect(scenes.revision("classic")).toBe(classic);
+      expect(await scenes.scene("soft")).toHaveProperty("srcdoc");
+      expect(asked()).toHaveLength(1);
+
+      draws.value = false;
+      await nextTick();
+      draws.value = true;
+      await nextTick();
+      expect(revisions()).toEqual([soft, classic]);
+      scope.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("draws a scene again when the store's look, the active preset, the scheme or the preview's support changes", () => {
     const { scenes, scope } = setup();
 
-    expect(scenes.revision("soft")).toBe(JSON.stringify([{ palette: { light: { color_primary_500: "#f00" } }, styles: null }, "default", false, false, false]));
-    expect(scenes.revision("sb-acme")).toBe(JSON.stringify(["", "default", false, false, false]));
+    expect(scenes.revision("soft")).toBe(JSON.stringify([{ palette: { light: { color_primary_500: "#f00" } }, styles: null }, "default", false, false, false, null]));
+    expect(scenes.revision("sb-acme")).toBe(JSON.stringify(["", "default", false, false, false, null]));
     scope.stop();
   });
 });

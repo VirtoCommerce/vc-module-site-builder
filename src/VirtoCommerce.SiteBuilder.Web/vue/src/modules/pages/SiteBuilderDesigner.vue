@@ -87,6 +87,7 @@
           :style-tokens="designer.handshake.value?.styleTokens"
           :overridden="whiteLabeled"
           :design="previewing ? undefined : themeDesign"
+          :design-read-only="!themeDesign.maySave"
           :preview-connected="bridge.connected.value"
           :scenes="scenes"
           :presets="storefrontPresets"
@@ -1026,7 +1027,7 @@ const previewAs = usePreviewUser({
   onFailed: (failedUser) => notification.error(t("SITE_BUILDER.DESIGNER.PREVIEW_AS.FAILED", { name: failedUser?.name ?? "" })),
 });
 
-// Kept while the preview reloads: the Theme tab's gallery holds what the owner is typing and the way back from a deletion.
+// The built-in designs of the storefront last loaded: they stay while the frame loads again, as when a page or a language is switched.
 const storefrontDesigns = shallowRef<string[]>([]);
 
 // The sources have no history: while a version is shown the preview gets none. `previewing` is set and cleared with `versionView`, and is reactive.
@@ -1358,8 +1359,9 @@ function notifyFailure(heading: string, e: unknown) {
 
 /** `told`: the conflict a merge without asking answers, so that the editor learns what the other side changed. */
 async function saveChanges(options: SaveOptions = {}, told?: SaveConflict) {
-  // a design's look refused says so itself and stays unsaved: the page and the store's files are saved all the same
-  await designLook.save();
+  // a design's look refused says so itself and stays unsaved: the page and the store's files are saved all the same;
+  // resolving a page's conflict saves it no second time, as that could write over a design changed elsewhere unasked
+  if (!options.merge && !options.versions) await designLook.save();
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
   keptEdits.flush();

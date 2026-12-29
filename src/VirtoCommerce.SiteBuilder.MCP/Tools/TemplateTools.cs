@@ -73,7 +73,7 @@ public class TemplateTools(
 
         var templates = await ThemeTemplates.ListAsync(contentQueryService, context.User, store_id, cancellationToken);
         var (rules, rulesFile) = await ThemeTemplates.ReadRulesAsync(designerOperationService, themeStorageFactory, context.User, store_id, cancellationToken);
-        var status = await themeOperationService.GetStatusAsync(new SiteBuilderOperationRequest { StoreId = store_id }, context.User, cancellationToken);
+        var status = await themeOperationService.GetStatusAsync(new ThemeStatusOperationRequest { StoreId = store_id, IncludeDraftVersions = false }, context.User, cancellationToken);
         var rows = templates
             .Where(x => type == null || x.Type == type)
             .Select(x => TemplateRow.From(x, rules))

@@ -375,12 +375,17 @@ public static class ThemeFileEdits
         return result;
     }
 
-    // What changed in a file kept whole, such as one of a design's sources: the keys of a JSON file, the lines of another one.
+    /// <summary>What changed in a file of a theme design: a JSON file's values, another file's lines; an added or removed file by its size.</summary>
     public static IList<PageDocumentChange> CompareFile(string path, string before, string after)
     {
         if (string.Equals(before, after, StringComparison.Ordinal))
         {
             return [];
+        }
+
+        if (before == null || after == null)
+        {
+            return [new(path, DescribeSize(before), DescribeSize(after))];
         }
 
         var changes = path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && ParseUniqueObject(before) is { } from && ParseUniqueObject(after) is { } to
@@ -406,6 +411,8 @@ public static class ThemeFileEdits
             return null;
         }
     }
+
+    private static string DescribeSize(string content) => content == null ? null : $"{ThemeDesignFiles.GetSize(content)} bytes";
 
     // The lines from the first to the last that differ; a new text is all of its lines.
     private static PageDocumentChange CompareText(string field, string before, string after)

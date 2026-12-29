@@ -146,7 +146,11 @@ public class ThemeOperationService(
             return refused.As<ThemeStatus>();
         }
 
-        return SiteBuilderOperationResult.Success(await themePublisher.GetStatusAsync(request.StoreId, cancellationToken));
+        var status = request is ThemeStatusOperationRequest { IncludeDraftVersions: false }
+            ? await themePublisher.GetStatusAsync(request.StoreId, includeDraftVersions: false, cancellationToken)
+            : await themePublisher.GetStatusAsync(request.StoreId, cancellationToken);
+
+        return SiteBuilderOperationResult.Success(status);
     }
 
     /// <summary>Store access first, so a user bound to another store cannot tell from a refused request which stores exist.</summary>
@@ -182,7 +186,7 @@ public class ThemeOperationService(
             else
             {
                 change.AddField(Status, Draft, Published);
-                // the history leaves the design's files out, so it knows no author of theirs
+                // the history keeps no design files, so it has no author of them
                 if (historyKept && !isDesignFile)
                 {
                     historyKept = await AddAuthorAsync(storeId, change, preview, cancellationToken);

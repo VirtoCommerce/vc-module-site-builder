@@ -43,7 +43,7 @@ public class ThemePublisher(
     IThemeTemplatePageReferenceService templatePageReferenceService,
     Func<CustomSectionUrlPolicy> urlPolicyFactory,
     IFileExtensionService fileExtensionService,
-    ThemeCssValidator cssValidator) : IThemePublisher
+    ThemeCssValidator themeCssValidator) : IThemePublisher
 {
     private const string PaletteTokensKey = "paletteTokens";
 
@@ -133,14 +133,18 @@ public class ThemePublisher(
             DateTime.UtcNow);
     }
 
-    public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
+    public virtual Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default) =>
+        GetStatusAsync(storeId, includeDraftVersions: true, cancellationToken);
+
+    public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, bool includeDraftVersions, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         var result = AbstractTypeFactory<ThemeStatus>.TryCreateInstance();
         result.Publication = await storage.GetCurrentPublicationAsync();
         result.Drafts = await GetDraftsAsync(storage);
-        if (result.Drafts.Count > 0)
+        // the versions take a read of the whole theme with its designs
+        if (includeDraftVersions && result.Drafts.Count > 0)
         {
             var source = await GetThemeSourceWithDesignAsync(storeId, storage);
             result.DraftVersions = GetDraftVersions(storeId, storage, source).ToDictionary(x => x.Path, x => x.ETag, StringComparer.Ordinal);
@@ -694,7 +698,7 @@ public class ThemePublisher(
         var palette = GetPaletteTokens(catalog);
         var paletteTokens = (palette.Light ?? []).Concat(palette.Dark ?? []).ToHashSet(StringComparer.Ordinal);
 
-        return ThemeDesignPublication.Validate(source.Design, storeId, catalog, paletteTokens, urlPolicyFactory(), cssValidator);
+        return ThemeDesignPublication.Validate(source.Design, storeId, catalog, paletteTokens, urlPolicyFactory(), themeCssValidator);
     }
 
     /// <summary>Every file the publication puts live, and the design's published CSS, must be of a type the platform stores.</summary>

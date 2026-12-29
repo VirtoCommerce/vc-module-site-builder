@@ -49,7 +49,7 @@ internal static class ThemeDesignPublication
 
         if (GetBuildError(design) is { } buildError)
         {
-            // together with what a change of the sources mends, so that the CSS is built once
+            // told together: the styles are changed before the CSS is built, not after
             return [buildError, .. ValidateStyles(design, catalog, paletteTokens, urlPolicy)];
         }
 

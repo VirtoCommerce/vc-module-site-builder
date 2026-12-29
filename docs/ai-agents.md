@@ -9,7 +9,7 @@ Site Builder adds its toolset to `/admin/mcp`, the back-office endpoint of the [
 
 They ask an AI agent (Claude, ChatGPT, VS Code or any MCP client) in plain words. The agent works as the signed-in user, with that user's permissions and stores, and goes through the same checks as the designer: page and theme validation, drafts and version history. The [tools](#tools) list what it can do.
 
-Every change has a dry run. Publishing a page or the theme waits for a second person's approval, and so does changing what a published page or a menu shows, or who sees a page. Customers see nothing an agent publishes until then. Restoring a version and discarding a draft ask the user to confirm.
+Every change has a dry run. Publishing a page or the theme waits for a second person's approval, and so does changing what a published page or a menu shows, or who sees a page. Customers see nothing an agent publishes until then. Restoring a version, discarding a draft and resetting a design ask the user to confirm.
 
 ## Work with an agent
 
@@ -127,7 +127,7 @@ The agent sees only the tools the user's permissions allow.
 | Design | `edit_theme_design` | Save the theme design's files as a draft, checked for paths, sizes, the name, the presets and the fonts; the designer builds its CSS; or rename the design, or delete it with `delete_design` | `builder:update`, `builder:theme` | Dry run, sources hash |
 | Design | `create_theme_design` | A new own design from the storefront's example of a built-in one, which becomes the chosen design, or a copy of another own design; within the store's limit of designs | `builder:update`, `builder:theme` | Dry run |
 | Design | `choose_theme_design` | The design the store shows, a built-in one or an own one, as a draft; an own one goes live only once the designer has built it from its sources | `builder:update`, `builder:theme` | Dry run |
-| Design | `reset_theme_design` | Discard an own design's unpublished changes, as the Theme tab's reset does; its title stays | `builder:update`, `builder:theme` | Dry run, sources hash |
+| Design | `reset_theme_design` | Discard an own design's unpublished changes, as the Theme tab's reset does; its title stays | `builder:update`, `builder:theme` | Confirmation, dry run, sources hash |
 | Design | `restore_theme_design` | Bring back an own design deleted since the last theme publication; for one not deleted, answers that nothing changes | `builder:update`, `builder:theme` | Dry run |
 | Design | `upload_asset` | One image (JPEG, PNG, GIF, WebP, ICO) or font file (WOFF2, WOFF, TTF, OTF) into the store's asset library, checked by its first bytes; SVG is refused. Answers the file's public link, for the brand, the styles or a section. A different file under a taken name, or under the name of a missing file that a page or a Shared Component names, is kept under that name with a content hash | `builder:update`, `platform:asset:create` | Dry run. Never writes over a file it finds under the name. Changes nothing customers see until a publication names the file, unless the live theme, a page stored as a file or another store's page already names a missing file of that name |
 | Design | `change_link_lists` | Creates and changes menus in one call: the links of every list, with one level of sub-links, per language. A list has no draft, so the links show once approved | `content:update` | Approval bound to the reviewed lists |

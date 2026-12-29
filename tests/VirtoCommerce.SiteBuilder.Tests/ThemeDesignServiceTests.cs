@@ -654,15 +654,38 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         Assert.False(IsOtherDesignRead());
     }
 
+    [Theory]
+    [InlineData("save")]
+    [InlineData("delete")]
+    [InlineData("reset")]
+    [InlineData("restore")]
+    public async Task AnEditOfOneDesign_StoreWithTwo_DoesNotReadTheOther(string operation)
+    {
+        await PutLiveDesignAsync();
+        PutLiveOtherDesign();
+        var hash = ThemeDesignFiles.ComputeSourcesHash(Sources);
+        var service = CreateService();
+
+        await (operation switch
+        {
+            "save" => service.SaveSourcesAsync(StoreId, SourcesRequest(hash, "$a: 1;"), Ct),
+            "delete" => service.DeleteAsync(StoreId, Name, hash, dryRun: false, Ct),
+            "reset" => service.ResetLookAsync(StoreId, Name, hash, dryRun: false, Ct),
+            _ => service.RestoreAsync(StoreId, Name, dryRun: false, Ct),
+        });
+
+        Assert.False(IsOtherDesignRead());
+    }
+
     [Fact]
-    public async Task RenameAsync_StoreWithTwoDesigns_ReadsTheOtherOnce()
+    public async Task RenameAsync_StoreWithTwoDesigns_DoesNotReadTheOther()
     {
         await PutLiveDesignAsync();
         PutLiveOtherDesign();
 
         await CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Name = Name, Title = "Acme" }, Ct);
 
-        Assert.Single(Storage.LookedUp, x => x == Theme("design/sb-other/sources.json"));
+        Assert.DoesNotContain(Storage.LookedUp, x => x == Theme("design/sb-other/sources.json"));
     }
 
     [Theory]

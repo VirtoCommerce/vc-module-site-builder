@@ -1939,6 +1939,55 @@ describe("the theme's custom section types", () => {
       expect(look.pendingDesign()).toMatchObject({ baseHash: "h2", files: { "designs/sb-acme/index.scss": "b{}" } });
     });
 
+    it.each([
+      ["merges by itself", false],
+      ["is merged from its dialog", true],
+      ["is saved over from its dialog", true],
+    ])("whose sources changed meanwhile (412) is not saved over them when the page's own conflict %s", async (how, conflict) => {
+      const page = await openWithDesign();
+      const change = { key: "section:hero-1", kind: "section", id: "hero-1", type: "hero", theirs: "changed", conflict, ...(conflict && { mine: "changed" }) };
+      const refusals = [{ error: "Saved meanwhile", page: { id: "g1", eTag: '"v2"', content: JSON.stringify(PAGE), changes: [change] }, themeFiles: [] }];
+      platform
+        .on("PUT", "/api/site-builder/theme/design/sources", status(412))
+        .on("GET", "/api/site-builder/theme/design/sources", { ...DESIGN, files: { "designs/sb-acme/index.scss": "b{}" }, sourcesHash: "h2" })
+        .on("POST", "/api/site-builder/designer/save", () => {
+          const refusal = refusals.shift();
+          return refusal ? status(412, refusal) : { eTag: '"v3"', merged: true };
+        });
+      const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };
+      look.setColor("light", "color_primary_500", "#ff0000");
+      page.designer.doc.value = { ...page.designer.doc.value, content: page.designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+      await flushPromises();
+
+      await toolbarItem(page.wrapper, "save").clickHandler!();
+      await flushPromises();
+      const dialog = page.wrapper.findComponent(SaveConflictDialog);
+      expect(dialog.exists()).toBe(conflict);
+      if (conflict) dialog.vm.$emit(...((how.includes("merged") ? ["merge", {}] : ["overwrite"]) as ["merge", object]));
+      await flushPromises();
+
+      expect(platform.to("/api/site-builder/designer/save", "POST")).toHaveLength(2);
+      expect(platform.to("/api/site-builder/theme/design/sources", "PUT")).toHaveLength(1);
+      expect(look.pendingDesign()).toMatchObject({ baseHash: "h2" });
+    });
+
+    it.each([
+      ["may not be edited without the permission to save it", "builder:update", true],
+      ["may be edited with it", undefined, false],
+    ])("%s", async (_, missing, readOnly) => {
+      const has = permissions.has;
+      permissions.has = (permission) => permission !== missing;
+      try {
+        const page = await openWithDesign();
+        (page.wrapper.vm as unknown as { mode: string }).mode = "theme";
+        await flushPromises();
+
+        expect(page.wrapper.findComponent(ThemePanel).props("designReadOnly")).toBe(readOnly);
+      } finally {
+        permissions.has = has;
+      }
+    });
+
     it("deleted with unsaved edits asks before the designer closes, as they would come back with it", async () => {
       const page = await openWithDesign();
       const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };

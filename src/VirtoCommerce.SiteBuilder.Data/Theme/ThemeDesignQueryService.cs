@@ -21,10 +21,13 @@ public class ThemeDesignQueryService(
 {
     public virtual async Task<string> GetPublishedCssAsync(string storeId, string cssHash, CancellationToken cancellationToken = default)
     {
-        if (!ThemeDesignFiles.IsCssStoreId(storeId) || !ThemeDesignFiles.IsHash(cssHash) || await storeService.GetNoCloneAsync(storeId) == null)
+        if (!ThemeDesignFiles.IsCssStoreId(storeId) || !ThemeDesignFiles.IsHash(cssHash) || await storeService.GetNoCloneAsync(storeId) is not { } store)
         {
             return null;
         }
+
+        // the store is found whatever the case of its id, while a cache key and a path are not
+        storeId = store.Id;
 
         // anonymous, and every public snapshot names it: the file is read and its hash checked once, not on each request
         var cacheKey = CacheKey.With(GetType(), nameof(GetPublishedCssAsync), storeId, cssHash);
@@ -64,13 +67,13 @@ public class ThemeDesignQueryService(
 
     public virtual async Task<ThemePreview> GetPreviewAsync(string storeId, string name, CancellationToken cancellationToken = default)
     {
-        if (await storeService.GetNoCloneAsync(storeId) == null)
+        if (await storeService.GetNoCloneAsync(storeId) is not { } store)
         {
             return null;
         }
 
         // an anonymous read: it never starts the theme's migration
-        var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
+        var storage = await themeStorageFactory.OpenForReadingAsync(store.Id, cancellationToken);
         var (shown, state) = await ReadShownAsync(storage, name);
         var design = shown == null ? null : GetPreviewDesign(shown, state);
         if (shown != null && design == null)

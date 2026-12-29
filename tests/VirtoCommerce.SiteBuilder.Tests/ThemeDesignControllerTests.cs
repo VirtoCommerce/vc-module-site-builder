@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
+using Moq;
 using Newtonsoft.Json.Linq;
 using VirtoCommerce.Platform.Core.Exceptions;
 using VirtoCommerce.SiteBuilder.Core.Models;
@@ -19,6 +20,8 @@ using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Web.Controllers.Api;
+using VirtoCommerce.StoreModule.Core.Model;
+using VirtoCommerce.StoreModule.Core.Services;
 using Xunit;
 using Permissions = VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 
@@ -287,6 +290,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     [InlineData("no-such-store", true)]
     [InlineData("../design-endpoints", true)]
     [InlineData("design-endpoints/", true)]
+    [InlineData("", true)]
     [InlineData(null, true)]
     [InlineData("design-endpoints", false)]
     public async Task GetPublishedCss_MalformedOrUnknownAddress_IsNotFoundAndReadsNoFile(string storeId, bool validHash)
@@ -298,6 +302,19 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         Assert.IsType<NotFoundResult>(await controller.GetPublishedCss(storeId, validHash ? hash : $"../{hash}", Ct));
 
         Assert.Empty(Storage.LookedUp);
+    }
+
+    [Fact]
+    public async Task GetPublishedCssAsync_StoreIdInAnotherCase_ReadsTheStoresOwnFolder()
+    {
+        var hash = ThemeDesignFiles.ComputeHash(Css);
+        Storage.Files[Theme($"design/published/{hash}.json")] = ThemeDesignState.SerializePublishedCss(Css);
+        // the database finds a store whatever the case of its id
+        var stores = new Mock<IStoreService>();
+        stores.Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync([new Store { Id = StoreId }]);
+        var service = new ThemeDesignQueryService(StorageFactory, stores.Object, Cache, Options.Create(new ThemeSnapshotOptions()), TestServices.CustomSectionUrlPolicy());
+
+        Assert.Equal(Css, await service.GetPublishedCssAsync(StoreId.ToUpperInvariant(), hash, Ct));
     }
 
     [Fact]

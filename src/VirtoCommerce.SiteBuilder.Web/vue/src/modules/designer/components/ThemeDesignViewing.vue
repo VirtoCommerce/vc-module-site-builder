@@ -60,7 +60,7 @@ async function use() {
   using.value = true;
   if (!(await props.design.choose(opened))) {
     using.value = false;
-    // the Theme tab lists the errors, and this bar is shown without it too
+    // the Theme tab, which lists the reasons, may be closed
     const errors = props.design.actionErrors.value;
     if (errors) notification.error(errors.join(" ") || t("SITE_BUILDER.DESIGNER.THEME.DESIGN.ACTION_FAILED"));
     return;

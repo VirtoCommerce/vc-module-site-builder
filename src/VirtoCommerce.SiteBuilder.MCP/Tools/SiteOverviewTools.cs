@@ -387,6 +387,9 @@ public sealed class ThemeOverview
 {
     public bool Available { get; init; }
 
+    // the design the store is to show, a built-in one as "soft" or an own one by its name; null for the storefront's default
+    public string Design { get; set; }
+
     public int? Publication { get; init; }
 
     public int DraftFiles { get; init; }
