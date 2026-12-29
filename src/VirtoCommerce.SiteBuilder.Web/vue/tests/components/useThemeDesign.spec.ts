@@ -72,6 +72,50 @@ it("empty CSS built from an own design is not saved, which the server would refu
   expect(design.status.value).toBe("stale");
 });
 
+describe("a build of the open own design", () => {
+  const BUILT = { theme: "sb-acme", sourcesHash: "sb-acme-hash", builtWith: "2.40.0", css: "a{}", violations: [], hints: [] };
+  const VIOLATION = { file: "index.scss", line: 1, rule: "selector", message: "Not allowed" };
+
+  async function openStale() {
+    const platform = fakePlatform()
+      .on("GET", "/api/site-builder/theme/designs", { designs: [summary("sb-acme")], choice: { draft: "sb-acme" }, limit: 20 })
+      .on("GET", "/api/site-builder/theme/design/sources", { name: "sb-acme", files: { a: "" }, sourcesHash: "sb-acme-hash", stale: true })
+      .on("PUT", CSS, {})
+      .install();
+    const design = openDesigns();
+    await design.load(STORE);
+    return { design, platform };
+  }
+
+  it.each([
+    ["it failed", { error: "Undefined variable" }, "failed"],
+    ["it breaks the rules", { violations: [VIOLATION] }, "failed"],
+    ["it is of sources sent earlier", { sourcesHash: "older-hash" }, "building"],
+    ["it is of another design", { theme: "sb-spring" }, "building"],
+  ])("is not saved when %s", async (_, answer, shown) => {
+    const { design, platform } = await openStale();
+
+    design.onBuilt({ ...BUILT, ...answer });
+    await flushPromises();
+
+    expect(platform.to(CSS, "PUT")).toEqual([]);
+    expect(design.status.value).toBe(shown);
+  });
+
+  it("is saved once when the preview sends it again", async () => {
+    const { design, platform } = await openStale();
+
+    design.onBuilt(BUILT);
+    design.onBuilt(BUILT);
+    await flushPromises();
+    design.onBuilt(BUILT);
+    await flushPromises();
+
+    expect(platform.to(CSS, "PUT")).toHaveLength(1);
+    expect(design.status.value).toBe("built");
+  });
+});
+
 it("a list that could not be read is still said so once a built-in design is opened, until it is read", async () => {
   const LIST = "/api/site-builder/theme/designs";
   const platform = fakePlatform().on("GET", LIST, status(500)).install();
@@ -150,6 +194,19 @@ describe("the open own design", () => {
     await flushPromises();
 
     expect(design.design.value?.sourcesHash).toBe("h2");
+  });
+
+  it("leaves the list, with the server's reason shown, when its deletion is refused because it was deleted elsewhere (400)", async () => {
+    const { design, platform } = await openAcme();
+    platform
+      .on("DELETE", DESIGN, () => new Response(JSON.stringify({ errors: ["The theme has no design sb-acme."] }), { status: 400 }))
+      .on("GET", "/api/site-builder/theme/designs", { designs: [summary("sb-spring")], choice: { draft: "sb-spring" }, limit: 20 });
+
+    expect(await design.remove("sb-acme")).toBe(false);
+    await flushPromises();
+
+    expect(design.list.value?.designs.map((x) => x.name)).toEqual(["sb-spring"]);
+    expect(design.actionErrors.value).toEqual(["The theme has no design sb-acme."]);
   });
 });
 

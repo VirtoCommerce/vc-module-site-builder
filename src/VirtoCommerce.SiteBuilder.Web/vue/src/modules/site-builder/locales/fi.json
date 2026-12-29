@@ -585,6 +585,7 @@
           "READ_ONLY": "Sinulla ei ole oikeutta muuttaa kaupan designia.",
           "DELETE": "Poista design",
           "CONFIRM_DELETE": "Poistetaanko design \"{name}\"? Voit palauttaa sen, kunnes julkaiset teeman.",
+          "CONFIRM_DELETE_PERMANENT": "Poistetaanko design \"{name}\"? Et voi palauttaa sitä.",
           "CREATE_TITLE": "Luo design",
           "CREATE_HINT": "Kauppa pitää designinsa, kunnes valitset ”Käytä kaupassa”.",
           "BASE": "Pohjana",

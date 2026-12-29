@@ -585,6 +585,7 @@
           "READ_ONLY": "No tiene permiso para cambiar el diseño de la tienda.",
           "DELETE": "Eliminar diseño",
           "CONFIRM_DELETE": "¿Eliminar el diseño «{name}»? Puede recuperarlo hasta que publique el tema.",
+          "CONFIRM_DELETE_PERMANENT": "¿Eliminar el diseño «{name}»? No podrá recuperarlo.",
           "CREATE_TITLE": "Crear un diseño",
           "CREATE_HINT": "La tienda conserva su diseño hasta que elija «Usar en la tienda».",
           "BASE": "Basado en",

@@ -585,6 +585,7 @@
           "READ_ONLY": "You don't have permission to change the store's design.",
           "DELETE": "Delete design",
           "CONFIRM_DELETE": "Delete the design \"{name}\"? You can bring it back until you publish the theme.",
+          "CONFIRM_DELETE_PERMANENT": "Delete the design \"{name}\"? You can't bring it back.",
           "CREATE_TITLE": "Create a design",
           "CREATE_HINT": "The store keeps its design until you choose \"Use for the store\".",
           "BASE": "Based on",

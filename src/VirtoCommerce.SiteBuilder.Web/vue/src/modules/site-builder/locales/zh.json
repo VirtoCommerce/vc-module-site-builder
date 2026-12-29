@@ -585,6 +585,7 @@
           "READ_ONLY": "你没有更改商店设计的权限。",
           "DELETE": "删除设计",
           "CONFIRM_DELETE": "删除设计“{name}”？在发布主题之前，你可以将其恢复。",
+          "CONFIRM_DELETE_PERMANENT": "删除设计“{name}”？删除后无法恢复。",
           "CREATE_TITLE": "创建设计",
           "CREATE_HINT": "在你选择“用于商店”之前，商店保持原有设计。",
           "BASE": "基于",

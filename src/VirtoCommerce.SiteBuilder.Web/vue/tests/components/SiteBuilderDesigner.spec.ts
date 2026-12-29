@@ -1175,6 +1175,7 @@ describe("the theme's custom section types", () => {
       load,
       sendLoaded,
       resolved: (data: unknown) => fromPreview("resolved", data),
+      themeBuilt: (data: unknown) => fromPreview("themeBuilt", data),
       frameLoaded: () => frame.dispatchEvent(new Event("load")),
       lastDraft,
       lastRender,
@@ -1860,6 +1861,39 @@ describe("the theme's custom section types", () => {
       });
     });
 
+    it("save the CSS the preview answers with", async () => {
+      const page = await openWithDesign();
+      const CSS = "/api/site-builder/theme/design/css";
+      platform.on("PUT", CSS, () => {
+        platform.on("GET", "/api/site-builder/theme/design/sources", { ...DESIGN, stale: false });
+        return {};
+      });
+      (page.wrapper.vm as unknown as { mode: string }).mode = "theme";
+      await flushPromises();
+      const { design } = page.wrapper.findComponent(ThemePanel).props() as { design: ThemeDesignState };
+      expect(design.status.value).toBe("building");
+
+      await page.themeBuilt({ theme: "sb-acme", sourcesHash: "h1", builtWith: "2.60.0", css: "a{}", violations: [], hints: [] });
+
+      expect(platform.to(CSS, "PUT").map((x) => x.body)).toEqual([expect.objectContaining({ name: "sb-acme", sourcesHash: "h1", css: "a{}" })]);
+      expect(design.status.value).toBe("built");
+    });
+
+    it.each([
+      ["a built-in one by its name", { draft: "soft" }, { name: "soft", fonts: [] }],
+      ["the storefront's default as none", {}, null],
+      ["an own one by its sources only", { draft: "sb-acme" }, undefined],
+    ])("name the design open in the draft: %s", async (_, choice, named) => {
+      const page = await openWithDesign();
+      platform.on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice, limit: 20 });
+      await (page.wrapper.vm as unknown as { openDesign: (name?: string) => Promise<void> }).openDesign(choice.draft);
+      await page.designer.refreshThemeStatus();
+      await flushPromises();
+      await page.load("c0ffee24", {}, { theme: { ...THEME.theme, designs: ["classic", "soft"] } });
+
+      expect(page.lastDraft()?.theme?.design).toEqual(named);
+    });
+
     it("keep their gallery while the preview reloads, and lose it when the storefront offers none", async () => {
       const page = await openWithDesign();
       (page.wrapper.vm as unknown as { mode: string }).mode = "theme";
@@ -2012,6 +2046,32 @@ describe("confirming a publication of the theme", () => {
     expect(notification.error).toHaveBeenCalledTimes(1);
   });
 
+  it("names the designs as they are now, not as they were read before", async () => {
+    const wrapper = await mountDesigner(["design/sb-walk/meta.json"]);
+    platform.on("GET", "/api/site-builder/theme/designs", {
+      designs: [design("sb-aurora", "Aurora"), design("sb-walk", "Walk test", true)],
+      choice: { draft: "sb-aurora", live: "soft" },
+      limit: 20,
+    });
+
+    await toolbarItem(wrapper, "publish-theme").clickHandler!();
+
+    expect(popup.showConfirmation.mock.lastCall?.[0]).toContain("Deleted designs: Walk test.");
+  });
+
+  it("asks nothing and publishes nothing when the designs cannot be read now, though they were before", async () => {
+    const wrapper = await mountDesigner(["design/sb-walk/meta.json"]);
+    popup.confirm = true;
+    platform.on("GET", "/api/site-builder/theme/designs", status(500));
+    notification.error.mockClear();
+
+    await toolbarItem(wrapper, "publish-theme").clickHandler!();
+
+    expect(popup.showConfirmation).not.toHaveBeenCalled();
+    expect(platform.to("/api/site-builder/theme/publish", "POST")).toHaveLength(0);
+    expect(notification.error).toHaveBeenCalledWith("The theme couldn't be published.");
+  });
+
   it("names the design the site will show once, then the designs changed and deleted, and the theme's other changes", async () => {
     const asked = await publish([
       "design/choice.json",
@@ -2030,8 +2090,9 @@ describe("confirming a publication of the theme", () => {
   it.each([
     ["the choice", "design/choice.json"],
     ["a design", "design/sb-old/meta.json"],
-  ])("does not say how the designs change when they could not be read and %s does", async (_, file) => {
-    const wrapper = await mountDesigner([file, "config/palette.json"], status(500));
+  ])("does not say how the designs change to a user who may not read them when %s does", async (_, file) => {
+    permissions.has = (permission) => permission !== "builder:theme";
+    const wrapper = await mountDesigner([file, "config/palette.json"], status(403));
     await toolbarItem(wrapper, "publish-theme").clickHandler!();
 
     expect(popup.showConfirmation.mock.lastCall).toEqual([
@@ -2039,8 +2100,9 @@ describe("confirming a publication of the theme", () => {
     ]);
   });
 
-  it("says nothing of designs that could not be read when none of them changes", async () => {
-    const wrapper = await mountDesigner(["config/palette.json"], status(500));
+  it("says nothing of designs the user may not read when none of them changes", async () => {
+    permissions.has = (permission) => permission !== "builder:theme";
+    const wrapper = await mountDesigner(["config/palette.json"], status(403));
     await toolbarItem(wrapper, "publish-theme").clickHandler!();
 
     expect(popup.showConfirmation.mock.lastCall).toEqual([

@@ -585,6 +585,7 @@
           "READ_ONLY": "Você não tem permissão para alterar o design da loja.",
           "DELETE": "Excluir design",
           "CONFIRM_DELETE": "Excluir o design \"{name}\"? Você pode recuperá-lo até publicar o tema.",
+          "CONFIRM_DELETE_PERMANENT": "Excluir o design \"{name}\"? Você não poderá recuperá-lo.",
           "CREATE_TITLE": "Criar um design",
           "CREATE_HINT": "A loja mantém seu design até você escolher \"Usar na loja\".",
           "BASE": "Baseado em",

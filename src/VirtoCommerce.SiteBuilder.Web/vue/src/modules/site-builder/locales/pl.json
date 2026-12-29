@@ -585,6 +585,7 @@
           "READ_ONLY": "Nie masz uprawnień do zmiany projektu sklepu.",
           "DELETE": "Usuń projekt",
           "CONFIRM_DELETE": "Usunąć projekt „{name}”? Możesz go przywrócić, dopóki nie opublikujesz motywu.",
+          "CONFIRM_DELETE_PERMANENT": "Usunąć projekt „{name}”? Nie będzie można go przywrócić.",
           "CREATE_TITLE": "Utwórz projekt",
           "CREATE_HINT": "Sklep zachowuje swój projekt, dopóki nie wybierzesz „Użyj w sklepie”.",
           "BASE": "Na podstawie",

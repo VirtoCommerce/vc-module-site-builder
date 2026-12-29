@@ -585,6 +585,7 @@
           "READ_ONLY": "Du har ikke tillatelse til å endre butikkens design.",
           "DELETE": "Slett design",
           "CONFIRM_DELETE": "Slette designet «{name}»? Du kan hente det tilbake til du publiserer temaet.",
+          "CONFIRM_DELETE_PERMANENT": "Slette designet «{name}»? Du kan ikke hente det tilbake.",
           "CREATE_TITLE": "Lag et design",
           "CREATE_HINT": "Butikken beholder designet sitt til du velger «Bruk for butikken».",
           "BASE": "Basert på",

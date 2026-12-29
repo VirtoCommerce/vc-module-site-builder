@@ -585,6 +585,7 @@
           "READ_ONLY": "Du har inte behörighet att ändra butikens design.",
           "DELETE": "Ta bort design",
           "CONFIRM_DELETE": "Ta bort designen \"{name}\"? Du kan återställa den tills du publicerar temat.",
+          "CONFIRM_DELETE_PERMANENT": "Ta bort designen \"{name}\"? Du kan inte återställa den.",
           "CREATE_TITLE": "Skapa en design",
           "CREATE_HINT": "Butiken behåller sin design tills du väljer ”Använd för butiken”.",
           "BASE": "Baserad på",

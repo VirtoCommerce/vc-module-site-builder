@@ -585,6 +585,7 @@
           "READ_ONLY": "Non hai l'autorizzazione per cambiare il design del negozio.",
           "DELETE": "Elimina design",
           "CONFIRM_DELETE": "Eliminare il design \"{name}\"? Puoi ripristinarlo finché non pubblichi il tema.",
+          "CONFIRM_DELETE_PERMANENT": "Eliminare il design \"{name}\"? Non potrai ripristinarlo.",
           "CREATE_TITLE": "Crea un design",
           "CREATE_HINT": "Il negozio mantiene il suo design finché non scegli «Usa per il negozio».",
           "BASE": "Basato su",

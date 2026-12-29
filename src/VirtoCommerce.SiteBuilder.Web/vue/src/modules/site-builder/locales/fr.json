@@ -585,6 +585,7 @@
           "READ_ONLY": "Vous n'avez pas l'autorisation de modifier le design de la boutique.",
           "DELETE": "Supprimer le design",
           "CONFIRM_DELETE": "Supprimer le design « {name} » ? Vous pouvez le récupérer jusqu'à la publication du thème.",
+          "CONFIRM_DELETE_PERMANENT": "Supprimer le design « {name} » ? Vous ne pourrez pas le récupérer.",
           "CREATE_TITLE": "Créer un design",
           "CREATE_HINT": "La boutique garde son design jusqu'à ce que vous choisissiez « Utiliser pour la boutique ».",
           "BASE": "Basé sur",
