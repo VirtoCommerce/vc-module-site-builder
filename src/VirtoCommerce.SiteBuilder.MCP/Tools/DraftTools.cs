@@ -207,8 +207,9 @@ public class DraftTools(
         {
             // a design's drafts are its own tools' to change
             var drafts = status.Drafts.Where(x => !ThemeDesignFiles.IsDesignFile(x)).ToList();
+            var designs = drafts.Count < status.Drafts.Count ? " The theme's designs have drafts too: reset_theme_design discards those of a design." : null;
             throw new McpException($"'{path}' has no unpublished changes, so there is nothing to discard. The files with drafts: " +
-                $"{(drafts.Count == 0 ? "none" : string.Join(", ", drafts))}.");
+                $"{(drafts.Count == 0 ? "none" : string.Join(", ", drafts))}.{designs}");
         }
     }
 
