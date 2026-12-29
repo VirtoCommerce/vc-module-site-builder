@@ -398,6 +398,7 @@
       "PUBLISH_THEME_COUNT": "نشر السمة ({count})",
       "THEME_PUBLISHED": "تم نشر السمة: النشر رقم {publication}.",
       "PUBLISH_THEME_FAILED": "تعذّر نشر السمة.",
+      "PUBLISH_THEME_DESIGNS_UNREAD": "لم تُنشر السمة لأنه تعذّر تحميل تصاميمها. حاول النشر مرة أخرى.",
       "DISCARD": "لديك تغييرات غير محفوظة. هل تريد إغلاق المصمم على أي حال؟",
       "CONFIRM_DISCARD_UNSAVED": "هل تريد تجاهل تغييراتك غير المحفوظة؟ ستعود الصفحة إلى آخر حالة محفوظة لها.",
       "PICK_ASSET": "اختر ملفًا",

@@ -398,6 +398,7 @@
       "PUBLISH_THEME_COUNT": "Publish theme ({count})",
       "THEME_PUBLISHED": "Theme published: publication {publication}.",
       "PUBLISH_THEME_FAILED": "The theme couldn't be published.",
+      "PUBLISH_THEME_DESIGNS_UNREAD": "The theme wasn't published, because its designs couldn't be loaded. Try publishing it again.",
       "DISCARD": "You have unsaved changes. Close the designer anyway?",
       "CONFIRM_DISCARD_UNSAVED": "Discard your unsaved changes? The page goes back to how it was last saved.",
       "PICK_ASSET": "Choose a file",

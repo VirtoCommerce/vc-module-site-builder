@@ -398,6 +398,7 @@
       "PUBLISH_THEME_COUNT": "Theme veröffentlichen ({count})",
       "THEME_PUBLISHED": "Theme veröffentlicht: Veröffentlichung {publication}.",
       "PUBLISH_THEME_FAILED": "Das Theme konnte nicht veröffentlicht werden.",
+      "PUBLISH_THEME_DESIGNS_UNREAD": "Das Theme wurde nicht veröffentlicht, weil seine Designs nicht geladen werden konnten. Versuchen Sie erneut, es zu veröffentlichen.",
       "DISCARD": "Sie haben ungespeicherte Änderungen. Designer trotzdem schließen?",
       "CONFIRM_DISCARD_UNSAVED": "Ungespeicherte Änderungen verwerfen? Die Seite kehrt zum zuletzt gespeicherten Stand zurück.",
       "PICK_ASSET": "Datei auswählen",

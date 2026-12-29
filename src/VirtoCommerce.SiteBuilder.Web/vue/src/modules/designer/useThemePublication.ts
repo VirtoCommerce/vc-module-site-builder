@@ -91,7 +91,7 @@ export function useThemePublication({ designer, design, mayReadDesigns, versionS
       // read after the versions, so that a change in between is refused by them
       const list = mayReadDesigns && designer.storeId.value ? await design.readList(designer.storeId.value) : undefined;
       if (mayReadDesigns && !list) {
-        notification.error(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_FAILED"));
+        notification.error(t("SITE_BUILDER.DESIGNER.PUBLISH_THEME_DESIGNS_UNREAD"));
         return true;
       }
       if (!(await confirmPublication(changedMeanwhile, list))) return false;

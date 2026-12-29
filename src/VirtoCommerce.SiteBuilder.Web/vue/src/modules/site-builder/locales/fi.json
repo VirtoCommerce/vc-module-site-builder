@@ -398,6 +398,7 @@
       "PUBLISH_THEME_COUNT": "Julkaise teema ({count})",
       "THEME_PUBLISHED": "Teema julkaistu: julkaisu {publication}.",
       "PUBLISH_THEME_FAILED": "Teemaa ei voitu julkaista.",
+      "PUBLISH_THEME_DESIGNS_UNREAD": "Teemaa ei julkaistu, koska sen designeja ei voitu ladata. Yritä julkaista se uudelleen.",
       "DISCARD": "Sinulla on tallentamattomia muutoksia. Suljetaanko suunnittelija silti?",
       "CONFIRM_DISCARD_UNSAVED": "Hylätäänkö tallentamattomat muutokset? Sivu palaa viimeksi tallennettuun tilaan.",
       "PICK_ASSET": "Valitse tiedosto",

@@ -398,6 +398,7 @@
       "PUBLISH_THEME_COUNT": "Pubblica tema ({count})",
       "THEME_PUBLISHED": "Tema pubblicato: pubblicazione {publication}.",
       "PUBLISH_THEME_FAILED": "Impossibile pubblicare il tema.",
+      "PUBLISH_THEME_DESIGNS_UNREAD": "Il tema non è stato pubblicato perché non è stato possibile caricare i suoi design. Prova a pubblicarlo di nuovo.",
       "DISCARD": "Hai modifiche non salvate. Chiudere comunque il designer?",
       "CONFIRM_DISCARD_UNSAVED": "Annullare le modifiche non salvate? La pagina torna all'ultimo salvataggio.",
       "PICK_ASSET": "Scegli un file",

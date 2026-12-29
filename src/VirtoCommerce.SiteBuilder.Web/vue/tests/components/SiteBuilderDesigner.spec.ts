@@ -2069,7 +2069,7 @@ describe("confirming a publication of the theme", () => {
 
     expect(popup.showConfirmation).not.toHaveBeenCalled();
     expect(platform.to("/api/site-builder/theme/publish", "POST")).toHaveLength(0);
-    expect(notification.error).toHaveBeenCalledWith("The theme couldn't be published.");
+    expect(notification.error).toHaveBeenCalledWith("The theme wasn't published, because its designs couldn't be loaded. Try publishing it again.");
   });
 
   it("names the design the site will show once, then the designs changed and deleted, and the theme's other changes", async () => {

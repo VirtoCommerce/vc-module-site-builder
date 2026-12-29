@@ -398,6 +398,7 @@
       "PUBLISH_THEME_COUNT": "Publier le thème ({count})",
       "THEME_PUBLISHED": "Thème publié : publication {publication}.",
       "PUBLISH_THEME_FAILED": "Le thème n'a pas pu être publié.",
+      "PUBLISH_THEME_DESIGNS_UNREAD": "Le thème n'a pas été publié, car ses designs n'ont pas pu être chargés. Essayez de le publier à nouveau.",
       "DISCARD": "Vous avez des modifications non enregistrées. Fermer le concepteur quand même ?",
       "CONFIRM_DISCARD_UNSAVED": "Annuler les modifications non enregistrées ? La page revient à son dernier enregistrement.",
       "PICK_ASSET": "Choisir un fichier",

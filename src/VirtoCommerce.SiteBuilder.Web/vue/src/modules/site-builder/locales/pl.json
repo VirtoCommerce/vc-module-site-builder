@@ -398,6 +398,7 @@
       "PUBLISH_THEME_COUNT": "Opublikuj motyw ({count})",
       "THEME_PUBLISHED": "Motyw opublikowany: publikacja {publication}.",
       "PUBLISH_THEME_FAILED": "Nie udało się opublikować motywu.",
+      "PUBLISH_THEME_DESIGNS_UNREAD": "Motyw nie został opublikowany, ponieważ nie udało się wczytać jego projektów. Spróbuj opublikować go ponownie.",
       "DISCARD": "Masz niezapisane zmiany. Zamknąć projektant mimo to?",
       "CONFIRM_DISCARD_UNSAVED": "Odrzucić niezapisane zmiany? Strona wróci do ostatnio zapisanej wersji.",
       "PICK_ASSET": "Wybierz plik",
