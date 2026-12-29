@@ -91,23 +91,21 @@ public class ThemeDesignService(
                 "The save names no version of the sources it replaces: read them and send their sourcesHash as baseHash, or an empty text for a new design.");
         }
 
-        // no files delete the design, so a body that leaves them out is not taken for that
-        var files = request.Files ?? throw new ThemeValidationException(["files: missing; send every file of the design, or {} to delete it."]);
+        // a client that builds an empty list by mistake must not lose the design
+        if (request.Files is not { Count: > 0 } files)
+        {
+            throw new ThemeValidationException(["files: missing; send every file of the design. A save does not delete a design: its deletion is a request of its own."]);
+        }
+
         var title = request.Title?.Trim();
 
         // the publication takes the same lock: the sources it checks are those it puts live
         return await ExecuteAsync(storeId, request.DryRun, async (storage, designs, lockToken) =>
         {
-            // no files delete the design, so there must be one
-            var design = files.Count == 0 ? GetDesignToDelete(designs, request.Theme) : FindDesign(designs, request.Theme);
+            var design = FindDesign(designs, request.Theme);
             if (!ThemeDesignFiles.CanReplaceSources(request.BaseHash, design?.SourcesHash, files))
             {
                 throw new SiteBuilderContentConflictException(ConflictMessage);
-            }
-
-            if (files.Count == 0)
-            {
-                return await DeleteBySourcesAsync(storeId, storage, designs, design, request.DryRun, lockToken, cancellationToken);
             }
 
             CheckFolder(request.Theme, files, title);
@@ -125,32 +123,6 @@ public class ThemeDesignService(
 
             return ToSources(saved, FindDesign(saved, request.Theme));
         }, cancellationToken);
-    }
-
-    /// <summary>A save of no files, which deletes the design; one deleted already stays as it is.</summary>
-    protected virtual Task<ThemeDesignSources> DeleteBySourcesAsync(string storeId, IThemeStorage storage, ThemeDesigns designs, ThemeDesignState design,
-        bool dryRun, CancellationToken cancellationToken, CancellationToken requestToken)
-    {
-        ArgumentNullException.ThrowIfNull(design);
-
-        return DeleteBySourcesInternalAsync(storeId, storage, designs, design, dryRun, cancellationToken, requestToken);
-    }
-
-    private async Task<ThemeDesignSources> DeleteBySourcesInternalAsync(string storeId, IThemeStorage storage, ThemeDesigns designs,
-        ThemeDesignState design, bool dryRun, CancellationToken cancellationToken, CancellationToken requestToken)
-    {
-        IList<(string File, string Content)> drafts = design.IsDeleted ? [] : GetDeletionDrafts(designs, design);
-        if (dryRun)
-        {
-            await CheckFileExtensionsAsync(storage, drafts);
-            var left = designs.WithDeleted(design, drafts.FirstOrDefault(x => x.File == ThemeDesignFiles.ChoiceFile).Content);
-
-            return ToSources(left, left.Default);
-        }
-
-        var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, cancellationToken, requestToken);
-
-        return ToSources(saved, saved.Default);
     }
 
     /// <summary>The drafts a save of a design's sources writes: the whole folder is one file, with the title when it is a new one.</summary>
@@ -492,15 +464,24 @@ public class ThemeDesignService(
         }, cancellationToken);
     }
 
-    public virtual async Task<ThemeDesignSources> DeleteAsync(string storeId, string theme, string baseHash, CancellationToken cancellationToken = default)
+    public virtual async Task<ThemeDesignSources> DeleteAsync(string storeId, string theme, string baseHash, bool dryRun,
+        CancellationToken cancellationToken = default)
     {
-        return await ExecuteLockedAsync(storeId, ReadAllAsync, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, dryRun, async (storage, designs, lockToken) =>
         {
             var design = GetDesignToDelete(designs, theme);
             CheckDeletedVersion(design, baseHash);
 
             // deleted already, it stays as it is
             IList<(string File, string Content)> drafts = design.IsDeleted ? [] : GetDeletionDrafts(designs, design);
+            if (dryRun)
+            {
+                await CheckFileExtensionsAsync(storage, drafts);
+                var left = designs.WithDeleted(design, drafts.FirstOrDefault(x => x.File == ThemeDesignFiles.ChoiceFile).Content);
+
+                return ToSources(left, FindDesign(left, theme));
+            }
+
             var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
             return ToSources(saved, FindDesign(saved, theme));
