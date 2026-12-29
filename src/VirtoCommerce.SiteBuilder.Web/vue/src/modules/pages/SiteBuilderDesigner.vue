@@ -1108,7 +1108,7 @@ const bridge = usePreviewBridge({
 // An own design's scene changes with its sources and its CSS; those of the open one are here.
 const openDesignFolder = (theme: string) => {
   const open = themeDesign.design.value;
-  return open?.theme === theme ? open.files : undefined;
+  return open?.name === theme ? open.files : undefined;
 };
 const storedRevision = (theme: string) => {
   const stored = themeDesign.list.value?.designs.find((x) => x.name === theme);

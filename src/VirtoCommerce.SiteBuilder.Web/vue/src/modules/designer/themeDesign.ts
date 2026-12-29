@@ -14,8 +14,8 @@ export interface ThemeDesignBuild {
 /** The sources of the theme's design as the designer reads them: their drafts, else what is live. */
 export interface ThemeDesign {
   /** Unset when the theme has no design. */
-  theme?: string;
-  /** The name the owner gave the design when the designer created it, as "Acme"; `theme` is its slug, as "sb-acme". */
+  name?: string;
+  /** The name the owner gave the design when the designer created it, as "Acme"; `name` is its slug, as "sb-acme". */
   title?: string;
   /** The design's folder by path, as "designs/sb-acme/index.scss". */
   files: Record<string, string>;
@@ -79,7 +79,7 @@ export const replacedDesigns = (list: ThemeDesignList | undefined): string[] =>
   (list?.designs ?? []).filter((x) => x.deleted && (x.name === list?.choice.deleted || x.name === list?.choice.live)).map((x) => x.name);
 
 export const themeDesignUrl = (
-  part: "sources" | "css" | "design" | "design/choice" | "design/restore" | "design/css" | "designs",
+  part: "design" | "design/sources" | "design/css" | "design/choice" | "design/restore" | "designs",
   storeId: string,
   query: Record<string, string> = {},
 ) => `/api/site-builder/theme/${part}?${new URLSearchParams({ storeId, ...query })}`;
@@ -121,7 +121,7 @@ export function parseThemeDesign(body: unknown): ThemeDesign {
   const files = isRecord(value.files) ? Object.fromEntries(Object.entries(value.files).filter((x): x is [string, string] => typeof x[1] === "string")) : {};
   const build = parseThemeDesignBuild(value.build);
   return {
-    ...(isText(value.theme) ? { theme: value.theme } : {}),
+    ...(isText(value.name) ? { name: value.name } : {}),
     ...(isText(value.title) ? { title: value.title } : {}),
     files,
     sourcesHash: typeof value.sourcesHash === "string" ? value.sourcesHash : "",
@@ -161,7 +161,7 @@ export function parseThemeDesignList(body: unknown): ThemeDesignList {
 }
 
 export const themeSourcesMessage = (design: ThemeDesign | undefined): ThemeSourcesMessage | undefined =>
-  design?.theme && Object.keys(design.files).length ? { type: "themeSources", theme: design.theme, files: design.files } : undefined;
+  design?.name && Object.keys(design.files).length ? { type: "themeSources", theme: design.name, files: design.files } : undefined;
 
 /** Why the server refused the CSS: its violations (400), or the sources changed since they were built (409). */
 export function cssRefusal(status: number, body: string): string[] {

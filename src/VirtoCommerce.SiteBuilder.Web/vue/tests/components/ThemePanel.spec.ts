@@ -67,7 +67,7 @@ describe("ThemePanel: an own design open", () => {
   async function openOwnDesign(wrapper: VueWrapper, offered = ["classic", "soft"]) {
     platform
       .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
-      .on("GET", "/api/site-builder/theme/sources", status(500));
+      .on("GET", "/api/site-builder/theme/design/sources", status(500));
     const design = scope.run(() =>
       useThemeDesign({
         builds: () => true,

@@ -31,7 +31,8 @@ public class ThemeDesignService(
     CustomSectionUrlPolicy urlPolicy,
     IFileExtensionService fileExtensionService,
     ILogger<ThemeDesignService> logger,
-    ISchemaCatalogService schemaCatalogService) : IThemeDesignService
+    ISchemaCatalogService schemaCatalogService,
+    ThemeCssValidator cssValidator) : IThemeDesignService
 {
     private const string ConflictMessage =
         "The theme's sources were saved by someone else since they were read: read them again and apply the changes to them.";
@@ -66,12 +67,12 @@ public class ThemeDesignService(
         return result;
     }
 
-    public virtual async Task<ThemeDesignSources> GetSourcesAsync(string storeId, string theme, CancellationToken cancellationToken = default)
+    public virtual async Task<ThemeDesignSources> GetSourcesAsync(string storeId, string name, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
-        var designs = await ThemeDesigns.ReadForAsync(storage, theme);
+        var designs = await ThemeDesigns.ReadForAsync(storage, name);
 
-        return ToSources(designs, FindDesign(designs, theme));
+        return ToSources(designs, FindDesign(designs, name));
     }
 
     public virtual Task<ThemeDesignSources> SaveSourcesAsync(string storeId, ThemeDesignSourcesSaveRequest request,
@@ -91,66 +92,38 @@ public class ThemeDesignService(
                 "The save names no version of the sources it replaces: read them and send their sourcesHash as baseHash, or an empty text for a new design.");
         }
 
-        // no files delete the design, so a body that leaves them out is not taken for that
-        var files = request.Files ?? throw new ThemeValidationException(["files: missing; send every file of the design, or {} to delete it."]);
+        // a client that builds an empty list by mistake must not lose the design
+        if (request.Files is not { Count: > 0 } files)
+        {
+            throw new ThemeValidationException(["files: missing; send every file of the design. A save does not delete a design: its deletion is a request of its own."]);
+        }
+
         var title = request.Title?.Trim();
 
         // the publication takes the same lock: the sources it checks are those it puts live
         return await ExecuteAsync(storeId, request.DryRun, async (storage, designs, lockToken) =>
         {
-            // no files delete the design, so there must be one
-            var design = files.Count == 0 ? GetDesignToDelete(designs, request.Theme) : FindDesign(designs, request.Theme);
+            var design = FindDesign(designs, request.Name);
             if (!ThemeDesignFiles.CanReplaceSources(request.BaseHash, design?.SourcesHash, files))
             {
                 throw new SiteBuilderContentConflictException(ConflictMessage);
             }
 
-            if (files.Count == 0)
-            {
-                return await DeleteBySourcesAsync(storeId, storage, designs, design, request.DryRun, lockToken, cancellationToken);
-            }
-
-            CheckFolder(request.Theme, files, title);
+            CheckFolder(request.Name, files, title);
             CheckNotDeleted(design, "change it");
 
-            var drafts = await GetSourcesDraftsAsync(storeId, designs, design, request.Theme, files, title);
+            var drafts = await GetSourcesDraftsAsync(storeId, designs, design, request.Name, files, title);
             if (request.DryRun)
             {
                 await CheckFileExtensionsAsync(storage, drafts);
 
-                return ToSavedSources(designs, design, request.Theme, files, title);
+                return ToSavedSources(designs, design, request.Name, files, title);
             }
 
             var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return ToSources(saved, FindDesign(saved, request.Theme));
+            return ToSources(saved, FindDesign(saved, request.Name));
         }, cancellationToken);
-    }
-
-    /// <summary>A save of no files, which deletes the design; one deleted already stays as it is.</summary>
-    protected virtual Task<ThemeDesignSources> DeleteBySourcesAsync(string storeId, IThemeStorage storage, ThemeDesigns designs, ThemeDesignState design,
-        bool dryRun, CancellationToken cancellationToken, CancellationToken requestToken)
-    {
-        ArgumentNullException.ThrowIfNull(design);
-
-        return DeleteBySourcesInternalAsync(storeId, storage, designs, design, dryRun, cancellationToken, requestToken);
-    }
-
-    private async Task<ThemeDesignSources> DeleteBySourcesInternalAsync(string storeId, IThemeStorage storage, ThemeDesigns designs,
-        ThemeDesignState design, bool dryRun, CancellationToken cancellationToken, CancellationToken requestToken)
-    {
-        IList<(string File, string Content)> drafts = design.IsDeleted ? [] : GetDeletionDrafts(designs, design);
-        if (dryRun)
-        {
-            await CheckFileExtensionsAsync(storage, drafts);
-            var left = designs.WithDeleted(design, drafts.FirstOrDefault(x => x.File == ThemeDesignFiles.ChoiceFile).Content);
-
-            return ToSources(left, left.Default);
-        }
-
-        var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, cancellationToken, requestToken);
-
-        return ToSources(saved, saved.Default);
     }
 
     /// <summary>The drafts a save of a design's sources writes: the whole folder is one file, with the title when it is a new one.</summary>
@@ -464,7 +437,7 @@ public class ThemeDesignService(
 
         return await ExecuteAsync(storeId, request.DryRun, async (storage, designs, lockToken) =>
         {
-            var design = GetDesign(designs, request.Theme, "rename");
+            var design = GetDesign(designs, request.Name, "rename");
             if (request.BaseHash != null && !string.Equals(request.BaseHash, design.SourcesHash, StringComparison.Ordinal))
             {
                 throw new SiteBuilderContentConflictException(ConflictMessage);
@@ -492,18 +465,27 @@ public class ThemeDesignService(
         }, cancellationToken);
     }
 
-    public virtual async Task<ThemeDesignSources> DeleteAsync(string storeId, string theme, string baseHash, CancellationToken cancellationToken = default)
+    public virtual async Task<ThemeDesignSources> DeleteAsync(string storeId, string name, string baseHash, bool dryRun,
+        CancellationToken cancellationToken = default)
     {
-        return await ExecuteLockedAsync(storeId, ReadAllAsync, async (storage, designs, lockToken) =>
+        return await ExecuteAsync(storeId, dryRun, async (storage, designs, lockToken) =>
         {
-            var design = GetDesignToDelete(designs, theme);
+            var design = GetDesignToDelete(designs, name);
             CheckDeletedVersion(design, baseHash);
 
             // deleted already, it stays as it is
             IList<(string File, string Content)> drafts = design.IsDeleted ? [] : GetDeletionDrafts(designs, design);
+            if (dryRun)
+            {
+                await CheckFileExtensionsAsync(storage, drafts);
+                var left = designs.WithDeleted(design, drafts.FirstOrDefault(x => x.File == ThemeDesignFiles.ChoiceFile).Content);
+
+                return ToSources(left, FindDesign(left, name));
+            }
+
             var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
 
-            return ToSources(saved, FindDesign(saved, theme));
+            return ToSources(saved, FindDesign(saved, name));
         }, cancellationToken);
     }
 
@@ -539,14 +521,14 @@ public class ThemeDesignService(
         }
     }
 
-    public virtual async Task<ThemeDesignSources> RestoreAsync(string storeId, string theme, bool dryRun, CancellationToken cancellationToken = default)
+    public virtual async Task<ThemeDesignSources> RestoreAsync(string storeId, string name, bool dryRun, CancellationToken cancellationToken = default)
     {
         return await ExecuteAsync(storeId, dryRun, async (storage, designs, lockToken) =>
         {
-            var design = theme == null ? GetDeletedToRestore(designs) : designs.Find(theme);
+            var design = name == null ? GetDeletedToRestore(designs) : designs.Find(name);
             if (design is not { HasDesign: true })
             {
-                throw new ThemeValidationException([GetNoDesignError(design, theme)]);
+                throw new ThemeValidationException([GetNoDesignError(design, name)]);
             }
 
             // brought back already, it stays as it is
@@ -566,7 +548,7 @@ public class ThemeDesignService(
         }, cancellationToken);
     }
 
-    public virtual async Task<ThemeDesignSources> ResetLookAsync(string storeId, string theme, string baseHash, bool dryRun,
+    public virtual async Task<ThemeDesignSources> ResetLookAsync(string storeId, string name, string baseHash, bool dryRun,
         CancellationToken cancellationToken = default)
     {
         if (baseHash == null)
@@ -576,7 +558,7 @@ public class ThemeDesignService(
 
         return await ExecuteAsync(storeId, dryRun, async (storage, designs, lockToken) =>
         {
-            var design = GetDesign(designs, theme, "take back");
+            var design = GetDesign(designs, name, "take back");
             var live = await ThemeDesigns.ReadOneAsync(storage, design.Name, includeDrafts: false);
             CheckReset(design, live, baseHash);
 
@@ -666,14 +648,14 @@ public class ThemeDesignService(
         // kept with a byte order mark, the CSS would be read back without it and never match its hash
         var css = ThemeDesignFiles.WithoutByteOrderMark(request.Css);
 
-        return await ExecuteLockedAsync(storeId, x => ThemeDesigns.ReadForAsync(x, request.Theme), async (storage, designs, lockToken) =>
+        return await ExecuteLockedAsync(storeId, x => ThemeDesigns.ReadForAsync(x, request.Name), async (storage, designs, lockToken) =>
         {
-            var design = FindDesign(designs, request.Theme);
+            var design = FindDesign(designs, request.Name);
             if (design is not { HasDesign: true })
             {
-                throw new ThemeValidationException([request.Theme == null
+                throw new ThemeValidationException([request.Name == null
                     ? "The theme has no design to build: save its sources first."
-                    : $"The theme has no design \"{request.Theme}\" to build: save its sources first."]);
+                    : $"The theme has no design \"{request.Name}\" to build: save its sources first."]);
             }
 
             CheckNotDeleted(design, "build it");
@@ -685,7 +667,7 @@ public class ThemeDesignService(
                     "The CSS was built from other sources than the theme holds now: build it again from the sources as they are.");
             }
 
-            ThrowIfAny(CreateCssValidator().Validate(css, design.Name));
+            ThrowIfAny(cssValidator.Validate(css, design.Name));
 
             var build = AbstractTypeFactory<ThemeDesignBuild>.TryCreateInstance();
             build.SourcesHash = design.SourcesHash;
@@ -699,12 +681,12 @@ public class ThemeDesignService(
         }, cancellationToken);
     }
 
-    public virtual async Task<string> GetDesignCssAsync(string storeId, string theme, CancellationToken cancellationToken = default)
+    public virtual async Task<string> GetDesignCssAsync(string storeId, string name, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
-        var design = theme == null
+        var design = name == null
             ? (await ThemeDesigns.ReadForAsync(storage, null)).Default
-            : await ThemeDesigns.ReadOneAsync(storage, theme, includeDrafts: true);
+            : await ThemeDesigns.ReadOneAsync(storage, name, includeDrafts: true);
 
         return design is { HasDesign: true } ? design.Css : null;
     }
@@ -1047,8 +1029,6 @@ public class ThemeDesignService(
     public virtual IList<string> ValidateSources(string name, IDictionary<string, string> files) =>
         ThemeDesignValidator.Validate(name, files, url => urlPolicy?.IsAssetUrl(url) == true);
 
-    protected virtual ThemeCssValidator CreateCssValidator() => new(urlPolicy);
-
     protected virtual IList<string> ValidateCssRequest(ThemeDesignCssSaveRequest request)
     {
         var errors = new List<string>();
@@ -1062,9 +1042,9 @@ public class ThemeDesignService(
             errors.Add("sourcesHash: not a SHA-256 in lowercase hex.");
         }
 
-        if (request.Theme != null && !ThemeDesignFiles.IsName(request.Theme))
+        if (request.Name != null && !ThemeDesignFiles.IsName(request.Name))
         {
-            errors.Add("theme: the name of one of the theme's own designs, as \"sb-acme\".");
+            errors.Add("name: the name of one of the theme's own designs, as \"sb-acme\".");
         }
 
         if (string.IsNullOrWhiteSpace(request.BuiltWith) || request.BuiltWith.Length > ThemeDesignFiles.MaxBuiltWithLength || request.BuiltWith.Any(char.IsControl))
@@ -1084,7 +1064,7 @@ public class ThemeDesignService(
         result.Choice = designs.ShownBuiltIn ?? designs.Shown?.Name;
         if (design is { HasDesign: true })
         {
-            result.Theme = design.Name;
+            result.Name = design.Name;
             result.Title = design.Title;
             result.Base = design.Base;
             result.Files = new Dictionary<string, string>(design.Files, StringComparer.Ordinal);
@@ -1104,7 +1084,7 @@ public class ThemeDesignService(
         if (deleted != null)
         {
             result.Deleted = AbstractTypeFactory<ThemeDesignDeleted>.TryCreateInstance();
-            result.Deleted.Theme = deleted.Name;
+            result.Deleted.Name = deleted.Name;
             result.Deleted.Title = deleted.Title;
         }
 
@@ -1120,7 +1100,7 @@ public class ThemeDesignService(
 
         var result = ToSources(designs, null);
         result.Choice = choice ?? result.Choice;
-        result.Theme = name;
+        result.Name = name;
         result.Title = title;
         result.Base = baseDesign;
         result.Files = new Dictionary<string, string>(files, StringComparer.Ordinal);

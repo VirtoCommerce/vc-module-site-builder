@@ -164,7 +164,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   }
 
   function show(next: ThemeDesign) {
-    const changed = next.theme !== design.value?.theme || next.sourcesHash !== design.value?.sourcesHash;
+    const changed = next.name !== design.value?.name || next.sourcesHash !== design.value?.sourcesHash;
     design.value = next;
     if (changed) {
       reset();
@@ -181,8 +181,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     try {
       const next = await write(id);
       if (id !== storeId) return false;
-      if (opens && next.theme && next.theme !== opened.value) {
-        opened.value = next.theme;
+      if (opens && next.name && next.name !== opened.value) {
+        opened.value = next.name;
         close();
       }
       await load(id);
@@ -223,7 +223,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   function onBuilt(built: ThemeBuilt) {
     const current = design.value;
-    if (!current?.theme || built.theme !== current.theme) return;
+    if (!current?.name || built.theme !== current.name) return;
     // a late answer for sources sent before the last ones; a build that failed has no hash and shows its error
     const other = built.sourcesHash !== current.sourcesHash;
     if (other && built.sourcesHash) return;
@@ -245,9 +245,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     const request = ++saves;
     savingBuild.value = built;
     // another design may be open by the time the server answers, or the same one with other sources
-    const isShown = () => request === saves && design.value?.theme === built.theme && design.value?.sourcesHash === built.sourcesHash;
+    const isShown = () => request === saves && design.value?.name === built.theme && design.value?.sourcesHash === built.sourcesHash;
     try {
-      const build = await saveThemeDesignCss(id, built);
+      const build = await saveThemeDesignCss(id, { ...built, name: built.theme });
       if (id !== storeId) return;
       if (design.value && isShown()) {
         refused.value = undefined;
@@ -270,10 +270,10 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const status = computed<ThemeDesignStatus | undefined>(() => {
     const current = design.value;
     if (readFailed.value || listUnread.value) return "unread";
-    if (!current?.theme) return undefined;
+    if (!current?.name) return undefined;
     const builds = options.builds();
     if (builds === false) return "unsupported";
-    if (builds && (building.value || savingBuild.value?.theme === current.theme)) return "building";
+    if (builds && (building.value || savingBuild.value?.theme === current.name)) return "building";
     if (error.value || violations.value.length || refused.value) return "failed";
     if (current.stale) return "stale";
     const version = options.frontendVersion();

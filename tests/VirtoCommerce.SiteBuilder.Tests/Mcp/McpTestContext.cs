@@ -400,7 +400,7 @@ internal sealed class McpTestContext : IAsyncDisposable
             .AddSingleton(Previews.Object)
             .AddSingleton<IThemeTemplateService>(new ThemeTemplateService(ThemeStorage, TemplatePageReferences.Object, Lock, Blobs))
             .AddSingleton<IThemeDesignService>(new ThemeDesignService(ThemeStorage, Lock, Stores, TestServices.CustomSectionUrlPolicy(),
-                TestServices.FileExtensions(), NullLogger<ThemeDesignService>.Instance, new SchemaCatalogService(ThemeStorage)))
+                TestServices.FileExtensions(), NullLogger<ThemeDesignService>.Instance, new SchemaCatalogService(ThemeStorage), TestServices.ThemeCssValidator()))
             .AddSingleton<IThemeOperationService>(provider => new ThemeOperationService(provider.GetRequiredService<IAuthorizationService>(),
                 RequestValidators.Stores(StoreA, StoreB, StoreC), CreateThemePublisher(), SavedVersions,
                 provider.GetRequiredService<IThemeTemplateService>()))
@@ -500,7 +500,7 @@ internal sealed class McpTestContext : IAsyncDisposable
         new(ThemeStorage, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), Stores, new SchemaCatalogService(ThemeStorage), Lock, Blobs, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, TestServices.ContentGuard, new ThemePaletteService(),
             TestServices.CustomSectionValidator(), TemplatePageReferences.Object, () => TestServices.CustomSectionUrlPolicy(),
-            TestServices.FileExtensions());
+            TestServices.FileExtensions(), TestServices.ThemeCssValidator());
 
     public Task<string> SeedCatalogAsync(string storeId, string[] sections, string paletteTokens = null, string kit = null, string templates = null,
         string shared = null, string styleTokens = null)

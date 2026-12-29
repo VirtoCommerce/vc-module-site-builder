@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Testing;
@@ -190,6 +191,58 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         Assert.Equal("sb-acme", Assert.Single(change.Changes, x => x.Field == "choice").To.ToString());
     }
 
+    // the first two keep the size of the file
+    [Theory]
+    [InlineData("assets/presets/sb-acme.json", """{ "primary": "#0a5f38" }""", "assets/presets/sb-acme.json: primary", "#112233", "#0a5f38")]
+    [InlineData("designs/sb-acme/index.scss", """html[data-design="sb-acme"] { color: tan; }""", "designs/sb-acme/index.scss: line 1",
+        """html[data-design="sb-acme"] { color: red; }""", """html[data-design="sb-acme"] { color: tan; }""")]
+    [InlineData("assets/presets/sb-acme.json", """{"primary":"#112233"}""", "assets/presets/sb-acme.json", "stored content", "new content")]
+    [InlineData("designs/sb-acme/index.scss", "html[data-design=\"sb-acme\"] { color: red; }\n", "designs/sb-acme/index.scss: line 2", "stored content", "new content")]
+    public async Task EditThemeDesign_ChangedFileDryRun_ShowsWhatChangedInIt(string path, string content, string field, string from, string to)
+    {
+        var hash = await SaveDesignAsync();
+        var files = new Dictionary<string, string>(Sources) { [path] = content };
+
+        var change = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = hash, files, dryRun = true }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        var shown = Assert.Single(change.Changes);
+        Assert.Equal((field, from, to), (shown.Field, shown.From?.ToString(), shown.To?.ToString()));
+        Assert.Empty(change.Warnings ?? []);
+    }
+
+    [Fact]
+    public async Task EditThemeDesign_AddedAndRemovedFiles_AreShownByTheirSizes()
+    {
+        const string tokens = "designs/sb-acme/_tokens.scss";
+        var hash = await SaveDesignAsync();
+        var files = new Dictionary<string, string>(Sources) { [tokens] = "$a: 1;" };
+
+        var added = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = hash, files })).EnsureSucceeded().Read<ThemeDesignChange>();
+        var removed = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = added.SourcesHash, files = Sources, dryRun = true }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        var addition = Assert.Single(added.Changes);
+        Assert.Equal((tokens, (string)null, "6 bytes"), (addition.Field, addition.From?.ToString(), addition.To?.ToString()));
+        var removal = Assert.Single(removed.Changes);
+        Assert.Equal((tokens, "6 bytes", (string)null), (removal.Field, removal.From?.ToString(), removal.To?.ToString()));
+    }
+
+    [Fact]
+    public async Task EditThemeDesign_JsonThatRepeatsAKeyDryRun_IsShownByItsLines()
+    {
+        const string preset = "assets/presets/sb-acme.json";
+        const string content = """{ "primary": "#112233", "primary": "#0a5f38" }""";
+        var hash = await SaveDesignAsync();
+        var files = new Dictionary<string, string>(Sources) { [preset] = content };
+
+        var change = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = hash, files, dryRun = true }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        var shown = Assert.Single(change.Changes);
+        Assert.Equal(($"{preset}: line 1", content), (shown.Field, shown.To?.ToString()));
+    }
+
     [Fact]
     public async Task EditThemeDesign_BaseHashWithSpaces_IsTakenAsTheHash()
     {
@@ -211,7 +264,9 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
             .EnsureSucceeded().Read<ThemeDesignChange>();
 
         Assert.Null(change.Errors);
-        Assert.Equal("designs/sb-acme/index.scss", Assert.Single(change.Changes).Field);
+        var line = Assert.Single(change.Changes);
+        Assert.Equal("designs/sb-acme/index.scss: line 1", line.Field);
+        Assert.Equal(("html { color: blue; }", Sources["designs/sb-acme/index.scss"]), (line.From?.ToString(), line.To?.ToString()));
         Assert.Equal(dryRun ? changed : Sources, (await ReadDesignAsync("sb-acme")).Files);
     }
 
@@ -329,6 +384,17 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task GetThemeDesign_StorefrontWithStyleTokens_ListsThoseStylesJsonMaySet()
+    {
+        const string styleTokens = """{ "vc_radius": { "type": "length", "level": "basic" } }""";
+        await _context.SeedThemeAsync(StoreA, styleTokens: styleTokens);
+
+        var view = await ReadDesignAsync();
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(styleTokens), view.StyleTokenTypes));
+    }
+
+    [Fact]
     public async Task CreateAndChooseThemeDesign_DryRunFirst_ChangeTheDraftOnlyWithoutIt()
     {
         await _context.SaveCatalogAsync(StoreA, CatalogWithDesigns);
@@ -365,9 +431,40 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
             .EnsureSucceeded().Read<ThemeDesignChange>();
 
         Assert.Equal("design", Assert.Single(created.Changes).Field);
+        Assert.Contains("Open the design sb-acme-spring in the Theme tab", created.NextStep, StringComparison.Ordinal);
+        Assert.Contains("choose_theme_design with the name sb-acme-spring makes it the one shown", created.NextStep, StringComparison.Ordinal);
         var copy = await ReadDesignAsync(created.Theme);
+        Assert.Equal(created.NextStep, copy.NextStep);
         Assert.Equal("sb-acme", copy.Choice);
         Assert.Contains("designs/sb-acme-spring/index.scss", copy.Files.Keys);
+    }
+
+    [Fact]
+    public async Task EditThemeDesign_DesignTheStoreShows_NamesItToOpenAndAsksForNoChoice()
+    {
+        var hash = await SaveDesignAsync();
+        var files = new Dictionary<string, string>(Sources) { ["designs/sb-acme/_tokens.scss"] = "$a: 1;" };
+
+        var saved = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = hash, files })).EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.Contains("Open the design sb-acme in the Theme tab", saved.NextStep, StringComparison.Ordinal);
+        Assert.DoesNotContain("choose_theme_design", saved.NextStep, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("sb-acme", false)]
+    [InlineData("soft", true)]
+    public async Task EditThemeDesign_BuiltDesignRenamed_AsksToChooseItOnlyWhenTheStoreShowsAnother(string choice, bool asks)
+    {
+        await SeedPublishedDesignAsync(builtWith: "2.40.0");
+        (await _context.CallAsync(Designer(), "choose_theme_design", new { store_id = StoreA, name = choice })).EnsureSucceeded();
+        var hash = (await ReadDesignAsync("sb-acme")).SourcesHash;
+
+        var saved = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, theme = "sb-acme", base_hash = hash, title = "Acme spring" }))
+            .EnsureSucceeded().Read<ThemeDesignChange>();
+
+        Assert.DoesNotContain("Open the design", saved.NextStep, StringComparison.Ordinal);
+        Assert.Equal(asks, saved.NextStep.Contains("choose_theme_design with the name sb-acme ", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -406,6 +503,35 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         Assert.Equal(McpToolCallOutcome.Forbidden, (await _context.CallAsync(user, "choose_theme_design", new { store_id = StoreB, name = "soft" })).Outcome);
         Assert.Equal(McpToolCallOutcome.Forbidden, (await _context.CallAsync(user, "restore_theme_design", new { store_id = StoreB })).Outcome);
         Assert.Equal(McpToolCallOutcome.Forbidden, (await _context.CallAsync(user, "reset_theme_design", new { store_id = StoreB, base_hash = "0123" })).Outcome);
+    }
+
+    [Theory]
+    [InlineData("list_theme_designs")]
+    [InlineData("get_theme_design")]
+    [InlineData(Tool)]
+    [InlineData("create_theme_design")]
+    [InlineData("choose_theme_design")]
+    [InlineData("restore_theme_design")]
+    [InlineData("reset_theme_design")]
+    public async Task TheTools_StoreThatDoesNotExist_AreRefusedAndWriteNothing(string name)
+    {
+        const string store = "nowhere";
+        object arguments = name switch
+        {
+            Tool => new { store_id = store, base_hash = string.Empty, files = Sources },
+            "create_theme_design" => new { store_id = store, title = "Acme", @base = "soft" },
+            "choose_theme_design" => new { store_id = store, name = "soft" },
+            "reset_theme_design" => new { store_id = store, base_hash = "0123" },
+            _ => new { store_id = store },
+        };
+        var other = McpTestUser.Create("store-a-designer").WithScopedPermission(Permissions.Read, StoreScope, StoreA)
+            .WithPermissions(Permissions.Update, Permissions.Theme);
+
+        var result = await _context.CallAsync(Designer(), name, arguments);
+
+        Assert.Contains("Store 'nowhere' was not found", result.Error, StringComparison.Ordinal);
+        Assert.Null(_context.ReadThemeFile(store, ThemeDesignFiles.GetSourcesFile("sb-acme"), draft: true));
+        Assert.Equal(McpToolCallOutcome.Forbidden, (await _context.CallAsync(other, name, arguments)).Outcome);
     }
 
     private async Task<string> SaveDesignAsync()

@@ -4,7 +4,7 @@ import ThemeDesignStatus from "../../src/modules/designer/components/ThemeDesign
 import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { fakePlatform, status } from "./support/fakePlatform";
 
-const SOURCES = "/api/site-builder/theme/sources";
+const SOURCES = "/api/site-builder/theme/design/sources";
 
 it("says that the design couldn't be loaded, and reads it again on a click", async () => {
   const platform = fakePlatform()
@@ -26,7 +26,7 @@ it("says that the design couldn't be loaded, and reads it again on a click", asy
   // a live region with the button in it would read the button with every change
   expect(wrapper.get('[role="status"]').text()).toBe("The design couldn't be loaded.");
 
-  platform.on("GET", SOURCES, { theme: "sb-acme", files: { "designs/sb-acme/index.scss": "a{}" }, sourcesHash: "h1", stale: false });
+  platform.on("GET", SOURCES, { name: "sb-acme", files: { "designs/sb-acme/index.scss": "a{}" }, sourcesHash: "h1", stale: false });
   await wrapper.get("button").trigger("click");
   await flushPromises();
 
@@ -38,7 +38,7 @@ it("says that the design couldn't be loaded, and reads it again on a click", asy
 it("keeps the style hints closed under a title with their count, and the problems in sight", async () => {
   fakePlatform()
     .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
-    .on("GET", SOURCES, { theme: "sb-acme", files: { "designs/sb-acme/index.scss": "a{}" }, sourcesHash: "h1", stale: false })
+    .on("GET", SOURCES, { name: "sb-acme", files: { "designs/sb-acme/index.scss": "a{}" }, sourcesHash: "h1", stale: false })
     .install();
   const design = useThemeDesign({
     builds: () => true,
@@ -85,7 +85,7 @@ it("keeps the style hints closed under a title with their count, and the problem
 it("names a problem of a whole file by the file alone", async () => {
   fakePlatform()
     .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: { draft: "sb-acme" }, limit: 20 })
-    .on("GET", SOURCES, { theme: "sb-acme", files: { "designs/sb-acme/index.scss": "" }, sourcesHash: "h1", stale: false })
+    .on("GET", SOURCES, { name: "sb-acme", files: { "designs/sb-acme/index.scss": "" }, sourcesHash: "h1", stale: false })
     .install();
   const design = useThemeDesign({
     builds: () => true,
