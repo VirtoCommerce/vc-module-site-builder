@@ -18,6 +18,8 @@ using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Extensions;
+using VirtoCommerce.SiteBuilder.MCP.Services;
+using VirtoCommerce.StoreModule.Core.Services;
 using static VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 using Formatting = Newtonsoft.Json.Formatting;
 
@@ -31,11 +33,9 @@ namespace VirtoCommerce.SiteBuilder.MCP.Tools;
 public class ThemeDesignTools(
     IAuthorizationService authorizationService,
     IThemeDesignService themeDesignService,
-    ISchemaCatalogService schemaCatalogService)
+    ISchemaCatalogService schemaCatalogService,
+    IStoreService storeService)
 {
-    private const string BuildStep = "Open the store's theme in the designer: its preview builds the CSS from the sources and saves it. " +
-        "Then check get_publish_readiness and publish the theme (publish_theme), which a second person approves.";
-
     private const string PublishStep = "Customers see it only after the theme is published (publish_theme), which a second person approves.";
 
     private const string BrokenDeletion = "restore_theme_design cannot bring it back: only its files saved again with edit_theme_design do.";
@@ -59,8 +59,7 @@ public class ThemeDesignTools(
         CancellationToken cancellationToken = default)
     {
         RequireStore(store_id);
-        await authorizationService.EnsureStoreAllowedAsync(context.User, store_id);
-        await authorizationService.EnsureStoreAllowedAsync(context.User, store_id, Theme);
+        await EnsureCanReadAsync(context.User, store_id);
 
         var list = await themeDesignService.ListAsync(store_id, cancellationToken);
         var rows = list.BuiltIns
@@ -103,8 +102,7 @@ public class ThemeDesignTools(
         CancellationToken cancellationToken = default)
     {
         RequireStore(store_id);
-        await authorizationService.EnsureStoreAllowedAsync(context.User, store_id);
-        await authorizationService.EnsureStoreAllowedAsync(context.User, store_id, Theme);
+        await EnsureCanReadAsync(context.User, store_id);
 
         var sources = await themeDesignService.GetSourcesAsync(store_id, GetTheme(theme), cancellationToken);
         var catalog = await schemaCatalogService.GetCatalogObjectAsync(store_id, hash: null, cancellationToken);
@@ -148,7 +146,7 @@ public class ThemeDesignTools(
         "chosen: call choose_theme_design to show it otherwise. title names it or renames one, and title without files only renames it. Read it " +
         "first with get_theme_design and pass its sources_hash as base_hash; a save over sources changed since is refused. The files are checked " +
         "(paths, sizes, the theme name, the presets, the fonts of design.json and the shape of styles.json); the CSS is not built here: the storefront's preview in the " +
-        "designer builds it, and the theme cannot be published before. Returns the changed files; call it with dryRun first to show them.")]
+        "designer builds it, and the theme cannot be published before. Returns what changes in each file; call it with dryRun first to show it.")]
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
         Justification = "Each parameter is a field of the tool's input schema that agents call.")]
     public async Task<ThemeDesignChange> EditThemeDesign(
@@ -253,7 +251,9 @@ public class ThemeDesignTools(
         change.Theme = created.Name;
         change.SourcesHash = created.SourcesHash ?? string.Empty;
         change.Stale = created.Stale;
-        change.NextStep = dryRun ? "Call create_theme_design again without dryRun to make the design." : BuildStep;
+        change.NextStep = dryRun
+            ? "Call create_theme_design again without dryRun to make the design."
+            : GetBuildStep(created.Name, created.Choice);
         change.AddChange("design", null, created.Title ?? created.Name);
         AddChoice(change, before, created);
 
@@ -319,7 +319,7 @@ public class ThemeDesignTools(
         change.Theme = chosen.Choice;
         change.SourcesHash = own ? chosen.SourcesHash ?? string.Empty : null;
         change.Stale = isUnbuilt;
-        change.NextStep = isUnbuilt ? BuildStep : PublishStep;
+        change.NextStep = isUnbuilt ? GetBuildStep(chosen.Name, chosen.Choice) : PublishStep;
         if (change.DryRun)
         {
             change.NextStep = "Call choose_theme_design again without dryRun to choose the design.";
@@ -398,7 +398,7 @@ public class ThemeDesignTools(
         change.Theme = restored.Name;
         change.SourcesHash = restored.SourcesHash ?? string.Empty;
         change.Stale = restored.Stale;
-        change.NextStep = restored.Stale ? BuildStep : PublishStep;
+        change.NextStep = GetSavedStep(restored);
         if (dryRun)
         {
             change.NextStep = "Call restore_theme_design again without dryRun to bring the design back.";
@@ -470,7 +470,7 @@ public class ThemeDesignTools(
         change.Theme = reset.Name;
         change.SourcesHash = reset.SourcesHash ?? string.Empty;
         change.Stale = reset.Stale;
-        change.NextStep = reset.Stale ? BuildStep : PublishStep;
+        change.NextStep = GetSavedStep(reset);
         if (dryRun)
         {
             change.NextStep = "Call reset_theme_design again without dryRun to discard the changes.";
@@ -550,7 +550,7 @@ public class ThemeDesignTools(
         change.Theme = saved.Name;
         change.SourcesHash = saved.SourcesHash ?? string.Empty;
         change.Stale = saved.Stale;
-        change.NextStep = onlyRenamed && !saved.Stale ? PublishStep : BuildStep;
+        change.NextStep = onlyRenamed ? GetSavedStep(saved) : GetBuildStep(saved.Name, saved.Choice);
 
         return change;
     }
@@ -719,11 +719,25 @@ public class ThemeDesignTools(
         }
     }
 
+    private async Task EnsureCanReadAsync(ClaimsPrincipal user, string storeId)
+    {
+        await authorizationService.EnsureStoreAllowedAsync(user, storeId);
+        await authorizationService.EnsureStoreAllowedAsync(user, storeId, Theme);
+        await EnsureStoreExistsAsync(storeId);
+    }
+
     private async Task EnsureCanEditAsync(ClaimsPrincipal user, string storeId)
     {
         await authorizationService.EnsureStoreAllowedAsync(user, storeId);
         await authorizationService.EnsureStoreAllowedAsync(user, storeId, Update);
         await authorizationService.EnsureStoreAllowedAsync(user, storeId, Theme);
+        await EnsureStoreExistsAsync(storeId);
+    }
+
+    // after the permissions, so that the answer tells nobody without them which stores there are
+    private async Task EnsureStoreExistsAsync(string storeId)
+    {
+        _ = await storeService.GetNoCloneAsync(storeId) ?? throw new McpException($"Store '{storeId}' was not found.");
     }
 
     // what the storefront's version takes, as it says it
@@ -742,7 +756,7 @@ public class ThemeDesignTools(
             var to = after.TryGetValue(path, out var newContent) ? newContent : null;
             if (!string.Equals(from, to, StringComparison.Ordinal))
             {
-                change.AddChange(path, Describe(from), Describe(to));
+                AddFileChange(change, path, from, to);
                 changed = true;
             }
         }
@@ -753,8 +767,38 @@ public class ThemeDesignTools(
         }
     }
 
+    // a file added or removed by its size, a changed one by what changed in it: the size alone may stay the same
+    private static void AddFileChange(ThemeDesignChange change, string path, string from, string to)
+    {
+        if (from == null || to == null)
+        {
+            change.AddChange(path, Describe(from), Describe(to));
+
+            return;
+        }
+
+        foreach (var item in ThemeFileEdits.CompareFile(path, from, to))
+        {
+            change.AddChange(item.Field, item.From, item.To);
+        }
+    }
+
     private static string Describe(string content) =>
         content == null ? null : $"{ThemeDesignFiles.GetSize(content)} bytes";
+
+    // The designer opens the design the store is to show, so another one is named to be opened, and chosen to be seen.
+    private static string GetBuildStep(string name, string choice) =>
+        $"Open the design {name} in the Theme tab of the store's designer: its preview builds the CSS from the sources and saves it. " +
+        GetChoiceStep(name, choice) +
+        "Then check get_publish_readiness and publish the theme (publish_theme), which a second person approves.";
+
+    private static string GetSavedStep(ThemeDesignSources saved) =>
+        saved.Stale ? GetBuildStep(saved.Name, saved.Choice) : GetChoiceStep(saved.Name, saved.Choice) + PublishStep;
+
+    private static string GetChoiceStep(string name, string choice) =>
+        string.Equals(name, choice, StringComparison.Ordinal)
+            ? string.Empty
+            : $"The store is not to show this design: choose_theme_design with the name {name} makes it the one shown. ";
 
     private static string GetNextStep(ThemeDesignView view, bool hasCatalogTheme, bool hasOthers)
     {
@@ -780,7 +824,7 @@ public class ThemeDesignTools(
             return "The design is deleted until the next publication removes it: restore_theme_design brings it back.";
         }
 
-        return view.Stale || view.RebuildNeeded ? BuildStep : null;
+        return view.Stale || view.RebuildNeeded ? GetBuildStep(view.Theme, view.Choice) : null;
     }
 }
 

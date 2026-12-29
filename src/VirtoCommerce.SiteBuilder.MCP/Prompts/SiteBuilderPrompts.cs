@@ -136,8 +136,9 @@ public static class SiteBuilderPrompts
                preset's tokens (var(--...)), never as values of their own.
             3. When I agree, call edit_theme_design with every file, base_hash (sources_hash of step 1) and dryRun, fix every error and call it again
                until it answers none; then save it.
-            4. Ask me to open the theme in the designer: its preview builds the CSS from the sources and saves it, or lists the rules a file breaks,
-               with the line. Fix those with edit_theme_design.
+            4. Ask me to open the design, by its name, in the Theme tab of the designer: its preview builds the CSS from the sources and saves it,
+               or lists the rules a file breaks, with the line. Fix those with edit_theme_design. If the answer's next_step says the store is not
+               to show this design, ask me whether it should, and then call choose_theme_design: a publication checks and shows only the chosen one.
             5. Call get_publish_readiness{ArgumentClause(store_id)} and theme true: it says while the CSS is still to be built.
 
             Do not publish: when I ask, call publish_theme with dryRun, show me the preview, then call it with its expected_versions; it waits for

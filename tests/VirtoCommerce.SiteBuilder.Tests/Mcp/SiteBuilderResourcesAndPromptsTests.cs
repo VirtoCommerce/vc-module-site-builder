@@ -56,6 +56,17 @@ public sealed partial class SiteBuilderResourcesAndPromptsTests : IAsyncDisposab
     }
 
     [Fact]
+    public async Task TheDesignThemePrompt_NamesTheDesignToOpen_AndItsChoice()
+    {
+        var prompt = Prompts().Single(x => x.ProtocolPrompt.Name == "design_theme");
+
+        var text = await GetPromptAsync(prompt, new Dictionary<string, JsonElement> { ["store_id"] = JsonSerializer.SerializeToElement(StoreA) });
+
+        Assert.Contains("open the design, by its name, in the Theme tab", text, StringComparison.Ordinal);
+        Assert.Contains("choose_theme_design", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task APrompt_NumbersItsToolCalls_AndChangesNothingInAReview()
     {
         var prompt = Prompts().Single(x => x.ProtocolPrompt.Name == "weekly_content_review");
