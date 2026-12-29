@@ -13,22 +13,13 @@ public sealed class ThemeDesigns
     }
 
     /// <summary>
-    /// The design the store is to show, its draft over the live file: a built-in design, as "soft", or an own one; null for none or the
-    /// storefront's default, which <see cref="IsNothingChosen"/> tells apart.
+    /// The design the store is to show, its draft over the live file: a built-in design, as "soft", or an own one; null for the storefront's
+    /// default, which the store shows until a design is chosen, whatever own designs it has.
     /// </summary>
     public string Choice { get; private set; }
 
-    /// <summary>The design the store shows by the live file alone; null for none or the storefront's default.</summary>
+    /// <summary>The design the store shows by the live file alone; null for the storefront's default.</summary>
     public string LiveChoice { get; private set; }
-
-    /// <summary>
-    /// Nobody chose a design, so the store shows the theme's only own one; false when the storefront's default is chosen, which stays shown
-    /// whatever own designs there are.
-    /// </summary>
-    public bool IsNothingChosen { get; private set; }
-
-    /// <summary><see cref="IsNothingChosen"/> by the live file alone.</summary>
-    public bool IsNothingChosenLive { get; private set; }
 
     /// <summary>The theme's own designs, deleted ones too, the oldest first.</summary>
     public IList<ThemeDesignState> Designs { get; } = new List<ThemeDesignState>();
@@ -39,23 +30,14 @@ public sealed class ThemeDesigns
     /// <summary>The choice when it is not what it should be, by its path in the theme folder.</summary>
     public IList<string> DamagedFiles { get; } = new List<string>();
 
+    /// <summary>The files whose drafts a call changed, by their path in the theme folder: its event names them once the theme lock is released.</summary>
+    internal IList<string> ChangedFiles { get; } = new List<string>();
+
     /// <summary>The own designs the store can show and the designer edit.</summary>
     public IEnumerable<ThemeDesignState> Active => Designs.Where(x => x.IsActive);
 
     /// <summary>The own design the store shows; null when it shows a built-in one or the storefront's default.</summary>
-    public ThemeDesignState Shown
-    {
-        get
-        {
-            if (IsNothingChosen)
-            {
-                // none chosen shows the theme's own design when it has one only
-                return Only;
-            }
-
-            return Find(Choice) is { IsActive: true } chosen ? chosen : null;
-        }
-    }
+    public ThemeDesignState Shown => Find(Choice) is { IsActive: true } chosen ? chosen : null;
 
     /// <summary>
     /// The built-in design the store shows; null when it shows an own one or the storefront's default. A deleted design chosen shows its base
@@ -74,6 +56,9 @@ public sealed class ThemeDesigns
         }
     }
 
+    /// <summary>The design the store shows, a built-in one, as "soft", or an own one by its name; null for the storefront's default.</summary>
+    public string ShownName => ShownBuiltIn ?? Shown?.Name;
+
     /// <summary>The own design chosen and deleted since; null when the one chosen stands.</summary>
     public string DeletedChoice => Find(Choice) is { IsDeleted: true } chosen ? chosen.Name : null;
 
@@ -90,13 +75,7 @@ public sealed class ThemeDesigns
                 return LiveChoice;
             }
 
-            var live = Designs.Where(x => x.IsLive).ToList();
-            if (IsNothingChosenLive)
-            {
-                return live.Count == 1 ? live[0].Name : null;
-            }
-
-            return live.Exists(x => string.Equals(x.Name, LiveChoice, StringComparison.Ordinal)) ? LiveChoice : null;
+            return Find(LiveChoice) is { IsLive: true } live ? live.Name : null;
         }
     }
 
@@ -113,6 +92,9 @@ public sealed class ThemeDesigns
             return active.Count == 1 ? active[0] : null;
         }
     }
+
+    /// <summary><see cref="ShownName"/> once the own design of <paramref name="name"/> can be shown, as after a save, a reset or a restore.</summary>
+    internal string GetShownWith(string name) => string.Equals(Choice, name, StringComparison.Ordinal) ? name : ShownName;
 
     public ThemeDesignState Find(string name) => name == null ? null : Designs.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.Ordinal));
 
@@ -133,8 +115,8 @@ public sealed class ThemeDesigns
     }
 
     /// <summary>
-    /// The choice with only the designs an answer about one of them needs: the one of <paramref name="name"/> and the one chosen. With nothing
-    /// chosen, or for null and a choice that shows no own design, the answer depends on which others there are, so it reads all of them.
+    /// The choice with only the designs an answer about one of them needs: the one of <paramref name="name"/> and the one chosen. For null and
+    /// a choice that shows no own design, the answer depends on which others there are, so it reads all of them.
     /// </summary>
     /// <param name="name">Null for <see cref="Default"/>.</param>
     public static Task<ThemeDesigns> ReadForAsync(IThemeStorage storage, string name)
@@ -147,17 +129,29 @@ public sealed class ThemeDesigns
     private static async Task<ThemeDesigns> ReadForCoreAsync(IThemeStorage storage, string name)
     {
         var result = await ReadChoiceAsync(storage, includeDrafts: true);
-        if (!result.IsNothingChosen)
+        var names = new[] { name, result.Choice }.Where(ThemeDesignFiles.IsName).Distinct(StringComparer.Ordinal);
+        result.AddDesigns(await ReadDesignsAsync(storage, names, includeDrafts: true));
+
+        return name != null || result.Shown != null ? result : await ReadCoreAsync(storage, includeDrafts: true);
+    }
+
+    /// <summary>What <see cref="ShownName"/> needs and no more: the choice and the own design it names.</summary>
+    public static Task<ThemeDesigns> ReadForShownNameAsync(IThemeStorage storage)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+
+        return ReadForShownNameCoreAsync(storage);
+    }
+
+    private static async Task<ThemeDesigns> ReadForShownNameCoreAsync(IThemeStorage storage)
+    {
+        var result = await ReadChoiceAsync(storage, includeDrafts: true);
+        if (ThemeDesignFiles.IsName(result.Choice))
         {
-            var names = new[] { name, result.Choice }.Where(ThemeDesignFiles.IsName).Distinct(StringComparer.Ordinal);
-            result.AddDesigns(await ReadDesignsAsync(storage, names, includeDrafts: true));
-            if (name != null || result.Shown != null)
-            {
-                return result;
-            }
+            result.AddDesigns(await ReadDesignsAsync(storage, [result.Choice], includeDrafts: true));
         }
 
-        return await ReadCoreAsync(storage, includeDrafts: true);
+        return result;
     }
 
     /// <summary>The own design of <paramref name="name"/> alone; null when the theme has none.</summary>
@@ -193,22 +187,9 @@ public sealed class ThemeDesigns
     }
 
     /// <summary>The designs as they are once <paramref name="design"/> is deleted, for a dry run.</summary>
-    /// <param name="choice">The content of <see cref="ThemeDesignFiles.ChoiceFile"/> the deletion writes; null when it leaves the choice.</param>
-    internal ThemeDesigns WithDeleted(ThemeDesignState design, string choice)
+    internal ThemeDesigns WithDeleted(ThemeDesignState design)
     {
-        var result = new ThemeDesigns
-        {
-            Choice = Choice,
-            LiveChoice = LiveChoice,
-            IsNothingChosen = IsNothingChosen,
-            IsNothingChosenLive = IsNothingChosenLive,
-        };
-        if (choice != null)
-        {
-            result.Choice = ThemeDesignState.ReadChoice(choice, out var isDefault, out _);
-            result.IsNothingChosen = result.Choice == null && !isDefault;
-        }
-
+        var result = new ThemeDesigns { Choice = Choice, LiveChoice = LiveChoice };
         result.AddDesigns(Designs.Select(x => x == design ? x.AsDeleted() : x));
 
         return result;
@@ -283,10 +264,8 @@ public sealed class ThemeDesigns
             Drafts[ThemeDesignFiles.ChoiceFile] = draft;
         }
 
-        Choice = ThemeDesignState.ReadChoice(draft ?? live, out var isDefault, out var damaged);
-        IsNothingChosen = Choice == null && !isDefault;
-        LiveChoice = ThemeDesignState.ReadChoice(live, out var isLiveDefault, out _);
-        IsNothingChosenLive = LiveChoice == null && !isLiveDefault;
+        Choice = ThemeDesignState.ReadChoice(draft ?? live, out var damaged);
+        LiveChoice = ThemeDesignState.ReadChoice(live, out _);
         if (damaged)
         {
             DamagedFiles.Add(ThemeDesignFiles.ChoiceFile);

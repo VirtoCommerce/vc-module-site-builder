@@ -307,6 +307,10 @@ public static class ThemeDesignFiles
     private static Dictionary<string, string> ReadPreset(IDictionary<string, string> files, string path) =>
         files.TryGetValue(path, out var content) ? ThemePaletteValues.ReadColors(ThemeJson.TryParse(content)) : null;
 
+    /// <summary>The colors of the design's light and dark presets; null for one it has no colors of.</summary>
+    internal static (Dictionary<string, string> Light, Dictionary<string, string> Dark) ReadPresets(IDictionary<string, string> files, string name) =>
+        (ReadPreset(files, GetLightPresetPath(name)), ReadPreset(files, GetDarkPresetPath(name)));
+
     /// <summary>What a published snapshot and a preview of the drafts both say of an own design, read from its folder's files.</summary>
     internal static void Describe(ThemeSnapshotDesign target, string name, IDictionary<string, string> files, string sourcesHash, ThemeDesignBuild build)
     {
@@ -315,8 +319,7 @@ public static class ThemeDesignFiles
         target.BuiltWith = build.BuiltWith;
         target.Fonts = ReadFonts(files, name);
         target.Preset = AbstractTypeFactory<ThemePalette>.TryCreateInstance();
-        target.Preset.Light = ReadPreset(files, GetLightPresetPath(name));
-        target.Preset.Dark = ReadPreset(files, GetDarkPresetPath(name));
+        (target.Preset.Light, target.Preset.Dark) = ReadPresets(files, name);
         target.Styles = ReadStyles(files, name);
     }
 

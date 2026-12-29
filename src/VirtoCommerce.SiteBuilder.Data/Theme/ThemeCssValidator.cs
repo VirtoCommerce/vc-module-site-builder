@@ -41,8 +41,8 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
     /// Text that runs script in some browser, refused anywhere in the CSS, a comment included; not inside a longer name, so that
     /// scroll-behavior: stays allowed.
     /// </summary>
-    private static readonly Regex ForbiddenTextPattern = new("(?<![A-Za-z0-9_-])(?:expression\\(|behavior:|-moz-binding|javascript:)",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex ForbiddenTextPattern = new("(?<![A-Za-z0-9_-])(?i:expression\\(|behavior:|-moz-binding|javascript:)",
+        RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     // .NET's $ also matches before a final line feed; a raw '#' is refused apart: an SVG with a fragment may load as a document
     private static readonly Regex DataImagePattern = new("\\Adata:image/(?:svg\\+xml|png|webp|gif|jpeg)[;,]",
@@ -70,6 +70,11 @@ public class ThemeCssValidator(CustomSectionUrlPolicy urlPolicy)
 
         CheckForbiddenText(css, errors);
         var tokens = TokenizeWithLines(css);
+        if (errors.Count == 0 && tokens.All(x => x.Token.Kind == TokenKind.Whitespace))
+        {
+            errors.Add(new CssError(1, SyntaxRule, "the CSS has no rules"));
+        }
+
         CheckValues(tokens, errors);
         new Parser(tokens, name, errors).ParseStylesheet();
 

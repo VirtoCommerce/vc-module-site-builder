@@ -20,7 +20,8 @@ internal sealed class FakeStoreService(params Store[] stores) : IStoreService
     {
         LastRequestedId = ids.Single();
         LastClone = clone;
-        return Task.FromResult<IList<Store>>((stores ?? []).Where(store => store != null && ids.Contains(store.Id)).ToList());
+        // as the platform's cached lookup, it finds a store whatever the case of the id
+        return Task.FromResult<IList<Store>>((stores ?? []).Where(store => store != null && ids.Contains(store.Id, StringComparer.OrdinalIgnoreCase)).ToList());
     }
 
     public Task SaveChangesAsync(IList<Store> models)
