@@ -123,9 +123,6 @@ public abstract class ThemeDesignTestBase : IDisposable
         return new() { Theme = Name, Files = files, BaseHash = baseHash };
     }
 
-    protected static ThemeDesignSourcesSaveRequest DeleteRequest(string baseHash) =>
-        new() { Files = new Dictionary<string, string>(), BaseHash = baseHash };
-
     protected static ThemeDesignCssSaveRequest CssRequest(string sourcesHash, string builtWith = FrontendVersion, string css = Css) =>
         new() { Css = css, SourcesHash = sourcesHash, BuiltWith = builtWith };
 

@@ -65,12 +65,12 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Fact]
-    public async Task SaveSourcesAsync_NoFiles_MarksTheDesignDeletedAndKeepsItsFiles()
+    public async Task DeleteAsync_LiveDesign_MarksTheDesignDeletedAndKeepsItsFiles()
     {
         await PutLiveDesignAsync();
         var service = CreateService();
 
-        var saved = await service.SaveSourcesAsync(StoreId, DeleteRequest(ThemeDesignFiles.ComputeSourcesHash(Sources)), Ct);
+        var saved = await service.DeleteAsync(StoreId, null, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct);
 
         Assert.Null(saved.Theme);
         Assert.Empty(saved.Files);
@@ -83,7 +83,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Fact]
-    public async Task SaveSourcesAsync_NoFilesAndTheSecondWriteFails_PutsTheFirstDraftBack()
+    public async Task DeleteAsync_SecondWriteFails_PutsTheFirstDraftBack()
     {
         await PutLiveDesignAsync();
         var draft = ThemeDesignState.SerializeMeta("Acme spring", "soft", "2026-12-01T00:00:00.000Z");
@@ -98,7 +98,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         var service = CreateService();
 
         await Assert.ThrowsAsync<IOException>(() =>
-            service.SaveSourcesAsync(StoreId, DeleteRequest(ThemeDesignFiles.ComputeSourcesHash(Sources)), Ct));
+            service.DeleteAsync(StoreId, null, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct));
 
         Assert.Equal(draft, Storage.Files[Theme("design/sb-acme/meta.json-draft")]);
         Assert.False(Storage.Files.ContainsKey(Theme("design/choice.json-draft")));
@@ -161,19 +161,19 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Fact]
-    public async Task SaveSourcesAsync_SameFolderSentAgain_Passes()
+    public async Task SaveSourcesAndDeleteAsync_SentAgain_Pass()
     {
         var service = CreateService();
         var first = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
 
         var second = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
-        await service.SaveSourcesAsync(StoreId, DeleteRequest(first.SourcesHash), Ct);
-        var again = DeleteRequest(first.SourcesHash);
-        again.Theme = Name;
-        var deleted = await service.SaveSourcesAsync(StoreId, again, Ct);
+        await service.DeleteAsync(StoreId, Name, first.SourcesHash, dryRun: false, Ct);
+        Storage.Written.Clear();
+        var deleted = await service.DeleteAsync(StoreId, Name, first.SourcesHash, dryRun: false, Ct);
 
         Assert.Equal(first.SourcesHash, second.SourcesHash);
-        Assert.Null(deleted.Theme);
+        Assert.Equal(Name, deleted.Deleted.Theme);
+        Assert.Empty(Storage.Written);
     }
 
     [Theory]
@@ -257,7 +257,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         await SaveCatalogAsync();
         var service = CreateService();
         var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
-        await service.DeleteAsync(StoreId, null, created.SourcesHash, Ct);
+        await service.DeleteAsync(StoreId, null, created.SourcesHash, dryRun: false, Ct);
         Storage.Written.Clear();
 
         var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
@@ -277,7 +277,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         Storage.Files.Remove(Theme("design/choice.json-draft"));
         Assert.Null((await service.ListAsync(StoreId, Ct)).Choice.Draft);
 
-        await service.DeleteAsync(StoreId, copy.Theme, copy.SourcesHash, Ct);
+        await service.DeleteAsync(StoreId, copy.Theme, copy.SourcesHash, dryRun: false, Ct);
 
         Assert.Null((await service.ListAsync(StoreId, Ct)).Choice.Draft);
     }
@@ -322,7 +322,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     {
         await PutLiveDesignAsync();
         var service = CreateService();
-        await service.DeleteAsync(StoreId, null, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
+        await service.DeleteAsync(StoreId, null, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct);
 
         var restored = await service.RestoreAsync(StoreId, null, dryRun: false, Ct);
 
@@ -360,7 +360,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         var service = CreateService();
         var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
 
-        await service.DeleteAsync(StoreId, Name, created.SourcesHash, Ct);
+        await service.DeleteAsync(StoreId, Name, created.SourcesHash, dryRun: false, Ct);
         var deleted = (await service.ListAsync(StoreId, Ct)).Choice;
         await service.RestoreAsync(StoreId, Name, dryRun: false, Ct);
         var restored = (await service.ListAsync(StoreId, Ct)).Choice;
@@ -418,7 +418,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         await SaveCatalogAsync();
         var service = CreateService();
         var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
-        await service.DeleteAsync(StoreId, null, created.SourcesHash, Ct);
+        await service.DeleteAsync(StoreId, null, created.SourcesHash, dryRun: false, Ct);
         Storage.Written.Clear();
 
         var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
@@ -467,7 +467,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         Assert.Equal(("Acme", "sb-other"), ((await service.GetSourcesAsync(StoreId, Name, Ct)).Title, other.Choice));
         Assert.Null((await service.GetSourcesAsync(StoreId, "sb-none", Ct)).Theme);
 
-        var deleted = await service.DeleteAsync(StoreId, Name, created.SourcesHash, Ct);
+        var deleted = await service.DeleteAsync(StoreId, Name, created.SourcesHash, dryRun: false, Ct);
         Assert.Equal(Name, deleted.Deleted.Theme);
         Assert.Equal("sb-other", deleted.Choice);
         await Assert.ThrowsAsync<ThemeValidationException>(() =>
@@ -532,7 +532,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         Assert.Equal(Sources["assets/presets/sb-acme.json"], reset.Files["assets/presets/sb-acme.json"]);
         Assert.Empty(Storage.Written);
 
-        await service.DeleteAsync(StoreId, Name, saved.SourcesHash, Ct);
+        await service.DeleteAsync(StoreId, Name, saved.SourcesHash, dryRun: false, Ct);
         Storage.Written.Clear();
 
         Assert.Equal(Name, (await service.RestoreAsync(StoreId, Name, dryRun: true, Ct)).Theme);
@@ -557,7 +557,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         Assert.Equal("Acme", (await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme", DryRun = true }, Ct)).Title);
         Assert.Empty(Storage.Written);
 
-        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), Ct);
+        await service.DeleteAsync(StoreId, Name, ThemeDesignFiles.ComputeSourcesHash(Sources), dryRun: false, Ct);
         Storage.Written.Clear();
         await Assert.ThrowsAsync<ThemeValidationException>(() => service.SaveSourcesAsync(StoreId, edited, Ct));
         await Assert.ThrowsAsync<ThemeValidationException>(() =>
@@ -636,7 +636,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         var hash = (await editor.SaveSourcesAsync(StoreId, SourcesRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), "$a: 1;"), Ct)).SourcesHash;
         if (operation == "restore")
         {
-            await editor.DeleteAsync(StoreId, Name, hash, Ct);
+            await editor.DeleteAsync(StoreId, Name, hash, dryRun: false, Ct);
         }
 
         Storage.Written.Clear();
@@ -682,16 +682,37 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     [InlineData(null, false)]
     [InlineData("sb-none", true)]
     [InlineData("sb-none", false)]
-    public async Task SaveSourcesAsync_NoFilesOfADesignThereIsNot_IsRefusedAndWritesNothing(string theme, bool dryRun)
+    public async Task DeleteAsync_DesignThereIsNot_IsRefusedAndWritesNothing(string theme, bool dryRun)
     {
         await OpenThemeAsync();
-        var request = DeleteRequest(string.Empty);
-        request.Theme = theme;
-        request.DryRun = dryRun;
 
-        await Assert.ThrowsAsync<ThemeValidationException>(() => CreateService().SaveSourcesAsync(StoreId, request, Ct));
+        await Assert.ThrowsAsync<ThemeValidationException>(() => CreateService().DeleteAsync(StoreId, theme, string.Empty, dryRun, Ct));
 
         Assert.Empty(Storage.Written);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task SaveSourcesAsync_NoFiles_IsRefusedAndKeepsTheDesign(bool withEmptyList, bool dryRun)
+    {
+        await PutLiveDesignAsync();
+        var service = CreateService();
+        var request = new ThemeDesignSourcesSaveRequest
+        {
+            Theme = Name,
+            Files = withEmptyList ? new Dictionary<string, string>() : null,
+            BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources),
+            DryRun = dryRun,
+        };
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() => service.SaveSourcesAsync(StoreId, request, Ct));
+
+        Assert.StartsWith("files: missing;", Assert.Single(exception.Errors), StringComparison.Ordinal);
+        Assert.Empty(Storage.Written);
+        Assert.Equal(Name, (await service.GetSourcesAsync(StoreId, null, Ct)).Theme);
     }
 
     [Theory]
@@ -709,14 +730,16 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("0123")]
-    public async Task DeleteAsync_NoOrStaleBaseHash_IsRefusedAndWritesNothing(string baseHash)
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    [InlineData("", false)]
+    [InlineData("0123", false)]
+    [InlineData("0123", true)]
+    public async Task DeleteAsync_NoOrStaleBaseHash_IsRefusedAndWritesNothing(string baseHash, bool dryRun)
     {
         await PutLiveDesignAsync();
 
-        await AssertVersionRefusedAsync(baseHash, () => CreateService().DeleteAsync(StoreId, Name, baseHash, Ct));
+        await AssertVersionRefusedAsync(baseHash, () => CreateService().DeleteAsync(StoreId, Name, baseHash, dryRun, Ct));
     }
 
     [Fact]
@@ -735,7 +758,7 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     [InlineData(Name, false)]
     [InlineData(Name, true)]
     [InlineData("classic", true)]
-    public async Task SaveSourcesAsync_DryRunOfNoFiles_AnswersWhatTheDeletionDoes(string choice, bool withOther)
+    public async Task DeleteAsync_DryRun_AnswersWhatTheDeletionDoes(string choice, bool withOther)
     {
         await PutLiveDesignAsync();
         if (withOther)
@@ -750,15 +773,12 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
 
         Storage.Files[Theme("design/sb-acme/meta.json")] = ThemeDesignState.SerializeMeta("Acme", "soft", "2026-12-01T00:00:00.000Z");
         var service = CreateService();
-        var request = DeleteRequest(ThemeDesignFiles.ComputeSourcesHash(Sources));
-        request.Theme = Name;
-        request.DryRun = true;
+        var hash = ThemeDesignFiles.ComputeSourcesHash(Sources);
 
-        var preview = await service.SaveSourcesAsync(StoreId, request, Ct);
+        var preview = await service.DeleteAsync(StoreId, Name, hash, dryRun: true, Ct);
         Assert.Empty(Storage.Written);
 
-        request.DryRun = false;
-        var deleted = await service.SaveSourcesAsync(StoreId, request, Ct);
+        var deleted = await service.DeleteAsync(StoreId, Name, hash, dryRun: false, Ct);
         Assert.Equal(Name, deleted.Deleted.Theme);
         Assert.Equal(JObject.FromObject(deleted).ToString(), JObject.FromObject(preview).ToString());
     }
@@ -782,10 +802,10 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         await OpenThemeAsync();
         Storage.Files[Theme("design/sb-acme/sources.json")] = "{\"files\":{\"assets/pre";
         var service = CreateService();
-        await service.DeleteAsync(StoreId, Name, null, Ct);
+        await service.DeleteAsync(StoreId, Name, null, dryRun: false, Ct);
         Storage.Written.Clear();
 
-        var again = await service.DeleteAsync(StoreId, Name, null, Ct);
+        var again = await service.DeleteAsync(StoreId, Name, null, dryRun: false, Ct);
 
         Assert.Null(again.Deleted);
         Assert.Empty(Storage.Written);
@@ -811,11 +831,12 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         switch (operation)
         {
             case "save":
-            case "delete":
-                var request = operation == "save" ? SourcesRequest(hash, "$b: 2;") : DeleteRequest(hash);
+                var request = SourcesRequest(hash, "$b: 2;");
                 request.DryRun = dryRun;
 
                 return service.SaveSourcesAsync(StoreId, request, Ct);
+            case "delete":
+                return service.DeleteAsync(StoreId, Name, hash, dryRun, Ct);
             case "choose":
                 return service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = "classic", DryRun = dryRun }, Ct);
             case "create":
