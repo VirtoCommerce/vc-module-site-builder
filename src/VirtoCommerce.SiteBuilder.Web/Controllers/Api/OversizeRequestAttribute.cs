@@ -12,7 +12,7 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api;
 internal sealed class OversizeRequestAttribute(string subject, int megabytes) : ExceptionFilterAttribute
 {
     /// <summary>The megabyte of every request limit, as the messages name it.</summary>
-    public const int BytesInMegabyte = 1024 * 1024;
+    public const int BytesInMegabyte = 1_000_000;
 
     public string Subject { get; } = subject;
 
