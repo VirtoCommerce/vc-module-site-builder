@@ -1,7 +1,7 @@
 import { useI18n } from "vue-i18n";
 import { notification, usePopup } from "@vc-shell/framework";
 import { ApiError } from "./api";
-import { themePublishChanges, type ThemePublishLine } from "./themePublication";
+import { themePublishChanges, type ThemePublishChanges, type ThemePublishLine } from "./themePublication";
 import type { useDesigner } from "./useDesigner";
 import type { ThemeDesignState } from "./useThemeDesign";
 
@@ -18,6 +18,17 @@ export function useThemePublication({ designer, design, versionShown, notifyFail
   const { t } = useI18n({ useScope: "global" });
   const { showConfirmation } = usePopup();
 
+  function ownDesignChanges({ design: shown, changed, deleted }: ThemePublishChanges): string[] {
+    if (!design.list.value) {
+      // which design the site will show, and which are deleted, is not known without the list
+      return shown || changed.length || deleted.length ? [t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_UNREAD")] : [];
+    }
+    const sentences: string[] = [];
+    if (changed.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_CHANGED", { names: changed.join(", ") }));
+    if (deleted.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_DELETED", { names: deleted.join(", ") }));
+    return sentences;
+  }
+
   // What goes live, by the theme's drafts, for the owner to confirm: the store's design is the whole store's, whichever is open.
   function confirmPublication(changedMeanwhile: boolean) {
     const choice = design.choice.value;
@@ -26,7 +37,7 @@ export function useThemePublication({ designer, design, versionShown, notifyFail
       return stored && { label: design.label(name), deleted: stored.deleted };
     };
     const changes = themePublishChanges(designer.themeStatus.value, { shown: choice ? design.label(choice) : undefined, own });
-    const { changed, deleted, parts } = changes;
+    const { parts } = changes;
     const line = ({ key, params }: ThemePublishLine) => t(key, params ?? {});
     const sentences = [t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.QUESTION")];
     if (changedMeanwhile) sentences.unshift(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGED_MEANWHILE"));
@@ -41,13 +52,7 @@ export function useThemePublication({ designer, design, versionShown, notifyFail
     } else if (changes.design && design.list.value) {
       sentences.push(line(changes.design));
     }
-    if (!design.list.value) {
-      // which design the site will show, and which are deleted, is not known without the list
-      if (changes.design || changed.length || deleted.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_UNREAD"));
-    } else {
-      if (changed.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_CHANGED", { names: changed.join(", ") }));
-      if (deleted.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.DESIGNS_DELETED", { names: deleted.join(", ") }));
-    }
+    sentences.push(...ownDesignChanges(changes));
     if (parts.length) sentences.push(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGES", { parts: parts.map(line).join(", ") }));
     return showConfirmation(sentences.join(" "));
   }
