@@ -140,6 +140,16 @@ public class ThemeCssValidatorTests
         AssertRefused(css, ThemeCssValidator.SyntaxRule, message);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("\uFEFF \n")]
+    [InlineData("/* no rules */\n")]
+    public void Validate_NothingButSpaceOrComments_NamesTheSyntaxRule(string css)
+    {
+        Assert.Equal(["line 1: syntax: the CSS has no rules"], Validate(css));
+    }
+
     [Fact]
     public void Validate_RulesNestedPastTheLimit_NamesTheSyntaxRule()
     {
