@@ -143,7 +143,8 @@ export function useDesignLookEdits() {
   }
 
   /**
-   * Takes the own design open, or none; true when another design's look is edited from now on. The edits stay while other sources of the same
+   * Takes the own design open, or none; true when the look edited from now on is another design's or was changed elsewhere, so that no undo
+   * step of before is to go over it. The edits stay while other sources of the same
    * design are read, as after an agent's edit, so that their save is refused rather than written over those.
    */
   function set(next: ThemeDesign | undefined): boolean {
@@ -156,8 +157,7 @@ export function useDesignLookEdits() {
       return !!current;
     }
     if (current?.theme === next.theme) {
-      takeSources(current, { ...next, theme: next.theme });
-      return false;
+      return takeSources(current, { ...next, theme: next.theme });
     }
     keepOpenEdits();
     noteColors(next);
@@ -165,19 +165,20 @@ export function useDesignLookEdits() {
     return true;
   }
 
-  /** The open design as read again, perhaps with other sources. */
-  function takeSources(current: DesignScope, next: ThemeDesign & { theme: string }) {
+  /** The open design as read again, perhaps with other sources; true when its look became that of sources changed elsewhere. */
+  function takeSources(current: DesignScope, next: ThemeDesign & { theme: string }): boolean {
     if (current.sourcesHash === next.sourcesHash) {
       if (current.title !== next.title || current.isLive !== !!next.isLive) scope.value = { ...current, title: next.title, isLive: !!next.isLive };
-      return;
+      return false;
     }
     const saving = [...sent].some((x) => x.theme === next.theme && same(byPath(x.files), byPath(next.files ?? {})));
     noteColors(next);
-    if (dirty.value) return;
+    if (dirty.value) return false;
     const edited = look.value;
     read(next);
     // the look was put back while its save was on its way: that is an edit over what was saved
     if (saving) look.value = edited;
+    return !saving;
   }
 
   /** The open design's own colors: those it had when it was first opened here, or that it was given elsewhere since. */
@@ -190,12 +191,13 @@ export function useDesignLookEdits() {
     return !!own && !!edited && SCHEMES.every((x) => sameColors(own[x], edited[x]));
   });
 
-  /** Puts the design's own colors back in place of all the present ones. */
-  function applyColors() {
-    if (!look.value) return;
+  /** Puts the design's own colors back in place of all the present ones; true when they are those of sources changed elsewhere meanwhile. */
+  function applyColors(): boolean {
+    if (!look.value) return false;
     // with no other edits left, the sources that came meanwhile are the ones to go on from
-    if (same(look.value.styles, scope.value?.saved.styles)) readLatest();
+    const changed = same(look.value.styles, scope.value?.saved.styles) && readLatest();
     look.value = { ...look.value, ...clone(colors.value) };
+    return changed;
   }
 
   /** Reads the sources that came while the edits kept their base; false when there are none. */

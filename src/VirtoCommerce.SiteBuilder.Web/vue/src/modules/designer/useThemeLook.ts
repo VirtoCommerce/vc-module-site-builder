@@ -154,12 +154,13 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     put(own.look.value ? { ...current, light: { ...current.light, ...light }, dark: { ...current.dark, ...dark } } : { ...current, light, dark });
   }
 
-  /** Puts the own design's own colors back in place of all the present ones, as one step to undo. */
+  /** Puts the own design's own colors back in place of all the present ones, as one step to undo unless they were changed elsewhere. */
   function applyOwnColors() {
     if (!own.colors.value || own.colorsShown.value) return;
-    steps.value = withStep(steps.value, look.value);
+    const before = look.value;
+    if (own.applyColors()) return forgetSteps();
+    steps.value = withStep(steps.value, before);
     lastEdited = undefined;
-    own.applyColors();
   }
 
   /** Whether the colors are the preset's, as far as it sets them. */

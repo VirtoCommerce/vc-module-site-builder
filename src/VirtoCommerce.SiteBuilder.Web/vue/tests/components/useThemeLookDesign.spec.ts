@@ -56,6 +56,25 @@ describe("the Theme tab over an own design", () => {
     expect(look.look.value.light).toEqual({ color_primary_500: "#00ff00" });
   });
 
+  it.each(["before", "after"])("undoes an edit after its save, the saved sources coming %s the answer, but not over colors changed elsewhere since", (order) => {
+    const look = lookOf(acme({ color_primary_500: "#ff0000" }));
+    look.setColor("light", "color_primary_500", "#0000ff");
+    const save = look.pendingDesign()!;
+    const next = { ...acme({}, "h2"), files: save.files };
+    if (order === "before") look.setDesign(next);
+    save.saved(next);
+    if (order === "after") look.setDesign({ ...next });
+    look.setDesign({ ...next, title: "Renamed" });
+    expect(look.canUndoColors.value).toBe(true);
+
+    look.setDesign(acme({ color_primary_500: "#00ff00" }, "h3"));
+
+    expect(look.canUndoColors.value).toBe(false);
+    look.undoColors();
+    expect(look.look.value.light).toEqual({ color_primary_500: "#00ff00" });
+    expect(look.pendingDesign()).toBeUndefined();
+  });
+
   it("puts the edits over the sources as they are now after a refused save", () => {
     const look = lookOf(acme({ color_primary_500: "#000000" }));
     look.setColor("light", "color_primary_500", "#ff0000");
@@ -282,6 +301,17 @@ describe("the way back to an own design's own colors", () => {
 
     expect(colors(look)).toEqual({ ...OWN, light: { [PRIMARY]: "#00ff00" } });
     expect(look.dirty.value).toBe(false);
+  });
+
+  it("leaves no step to undo that would put the colors of before over those given elsewhere", () => {
+    const look = opened();
+    look.applyPreset(COFFEE);
+    look.setDesign(acme({ [PRIMARY]: "#00ff00" }, "h2"));
+    expect(look.canUndoColors.value).toBe(true);
+
+    look.applyOwnColors();
+
+    expect(look.canUndoColors.value).toBe(false);
   });
 
   it("leads to the colors a refused save found", () => {
