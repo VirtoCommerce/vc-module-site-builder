@@ -165,9 +165,9 @@ describe("the preview's scene messages", () => {
 });
 
 describe("the scenes", () => {
-  function setup(folder?: Record<string, string>) {
+  function setup(folder?: Record<string, string>, dark = false) {
     const sent: DesignerMessage[] = [];
-    const draws = ref(false);
+    const draws = ref<boolean | undefined>(false);
     const presets = ref<StorefrontPresets | undefined>(PRESETS);
     const scope = effectScope();
     const scenes = scope.run(() =>
@@ -180,9 +180,11 @@ describe("the scenes", () => {
         presets: () => presets.value,
         openFolder: () => folder,
         storefrontUrl: () => "https://shop.example/",
+        dark: () => dark,
       }),
     )!;
-    return { sent, draws, presets, scenes, scope };
+    const looks = () => sent.flatMap((x) => (x.type === "sceneLook" ? [x.id] : []));
+    return { sent, draws, presets, scenes, scope, looks };
   }
 
   it("asks for the kit once the preview draws scenes, and not again from a reloaded preview of the same storefront", async () => {
@@ -245,11 +247,10 @@ describe("the scenes", () => {
   });
 
   it("draws two scenes at once, and the next as one of them is drawn", async () => {
-    const { sent, draws, scenes, scope } = setup();
+    const { draws, scenes, scope, looks } = setup();
     draws.value = true;
     await nextTick();
     scenes.onKit(KIT);
-    const looks = () => sent.filter((x) => x.type === "sceneLook").map((x) => (x.type === "sceneLook" ? x.id : ""));
 
     const drawn = ["soft", "classic", "soft"].map((x) => scenes.scene(x));
     await nextTick();
@@ -263,6 +264,57 @@ describe("the scenes", () => {
       .slice(1)
       .forEach((id) => scenes.onLook({ ...LOOK, id }));
     await Promise.all(drawn);
+    scope.stop();
+  });
+
+  it("skips a scene nobody wants when its turn comes, and hands the turn on", async () => {
+    const { draws, scenes, scope, looks } = setup();
+    draws.value = true;
+    await nextTick();
+    scenes.onKit(KIT);
+    let wanted = true;
+    const drawn = [scenes.scene("soft"), scenes.scene("soft"), scenes.scene("classic", () => wanted), scenes.scene("soft")];
+    await nextTick();
+
+    wanted = false;
+    scenes.onLook({ ...LOOK, id: looks()[0] });
+    expect(await drawn[2]).toBeUndefined();
+    await vi.waitFor(() => expect(looks()).toHaveLength(3));
+
+    looks().forEach((id) => scenes.onLook({ ...LOOK, id }));
+    expect(await drawn[3]).toHaveProperty("srcdoc");
+    scope.stop();
+  });
+
+  it("does not wait for a look asked of a preview that is gone", async () => {
+    const { draws, scenes, scope, looks } = setup();
+    draws.value = true;
+    await nextTick();
+    scenes.onKit(KIT);
+    const drawn = scenes.scene("soft");
+    await vi.waitFor(() => expect(looks()).toHaveLength(1));
+
+    draws.value = undefined;
+
+    expect(await drawn).toEqual({ unavailable: "unanswered" });
+    scope.stop();
+  });
+
+  it.each([
+    ["stays light without dark colors, as the storefront does", {}, false],
+    ["is dark with them", { "assets/presets/sb-acme.dark.json": '{"color_primary_500":"#0f0"}' }, true],
+  ])("with the dark scheme on, %s", async (_, folder, dark) => {
+    vi.spyOn(api, "loadThemeDesignCss").mockResolvedValue(".a {}");
+    const { draws, scenes, scope, looks } = setup(folder, true);
+    draws.value = true;
+    await nextTick();
+    scenes.onKit(KIT);
+    const drawn = scenes.scene("sb-acme");
+    await vi.waitFor(() => expect(looks()).toHaveLength(1));
+    scenes.onLook({ ...LOOK, id: looks()[0] });
+
+    const scene = await drawn;
+    expect(scene && "srcdoc" in scene && scene.srcdoc.includes('class="dark"')).toBe(dark);
     scope.stop();
   });
 
@@ -296,7 +348,7 @@ describe("the scenes", () => {
       const drawn = scenes.scene("soft");
       const before = scenes.revision("soft");
       await vi.advanceTimersByTimeAsync(SCENE_ANSWER_MS);
-      expect(await drawn).toEqual({ unavailable: "unsupported" });
+      expect(await drawn).toEqual({ unavailable: "unanswered" });
       expect(scenes.revision("soft")).toBe(before);
 
       scenes.onKit(KIT);

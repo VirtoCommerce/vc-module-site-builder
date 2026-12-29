@@ -9,14 +9,15 @@ import type { ThemeStyles } from "./themeStyles";
 /** How long the preview has to answer a scene's request. */
 export const SCENE_ANSWER_MS = 10_000;
 /** How many scenes are drawn at once: each one's document carries the storefront's whole CSS. */
-export const SCENES_AT_ONCE = 2;
+const SCENES_AT_ONCE = 2;
 
 /**
  * - connecting: the preview is not connected yet.
- * - unsupported: the storefront previewed draws no scenes, or did not answer.
+ * - unsupported: the storefront previewed draws no scenes.
+ * - unanswered: the preview did not answer in time, which says nothing about the scene drawn before.
  * - unbuilt: the own design has no CSS yet, so a scene would not show it.
  */
-export type DesignScene = { srcdoc: string } | { unavailable: "connecting" | "unsupported" | "unbuilt" };
+export type DesignScene = { srcdoc: string } | { unavailable: "connecting" | "unsupported" | "unanswered" | "unbuilt" };
 
 export interface DesignScenesOptions {
   storeId: () => string | undefined;
@@ -43,7 +44,7 @@ export interface DesignScenesOptions {
  */
 export function useDesignScenes(options: DesignScenesOptions) {
   const kit = shallowRef<SceneKit>();
-  const looks = new Map<string, (look: SceneLook | undefined) => void>();
+  const looks = new Map<string, (look?: SceneLook) => void>();
   let kitAsked: string | undefined;
   let next = 0;
   let drawing = 0;
@@ -64,6 +65,8 @@ export function useDesignScenes(options: DesignScenesOptions) {
     [options.draws, options.frontendVersion],
     ([draws]) => {
       if (!draws) kitAsked = undefined;
+      // The document asked for these looks is gone.
+      if (draws === undefined) [...looks.values()].forEach((answer) => answer());
       askKit();
     },
     { immediate: true },
@@ -103,8 +106,8 @@ export function useDesignScenes(options: DesignScenesOptions) {
     if (!options.draws()) return Promise.resolve(undefined);
     const id = `scene-${++next}`;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => answer(undefined), SCENE_ANSWER_MS);
-      function answer(look: SceneLook | undefined) {
+      const timer = setTimeout(() => answer(), SCENE_ANSWER_MS);
+      function answer(look?: SceneLook) {
         clearTimeout(timer);
         looks.delete(id);
         resolve(look);
@@ -120,13 +123,16 @@ export function useDesignScenes(options: DesignScenesOptions) {
     return { files, css };
   }
 
-  /** The design's scene as of now, drawn once fewer than SCENES_AT_ONCE are; the server's and the preview's failures reject. */
-  async function scene(design: string): Promise<DesignScene> {
+  /**
+   * The design's scene as of now, drawn once fewer than SCENES_AT_ONCE are; undefined when it is no longer `wanted` by then. The server's
+   * failures reject.
+   */
+  async function scene(design: string, wanted: () => boolean = () => true): Promise<DesignScene | undefined> {
     if (drawing < SCENES_AT_ONCE) drawing++;
     // the one that finishes hands its turn on
     else await new Promise<void>((resolve) => queued.push(resolve));
     try {
-      return await draw(design);
+      return wanted() ? await draw(design) : undefined;
     } finally {
       const turn = queued.shift();
       if (turn) turn();
@@ -142,12 +148,13 @@ export function useDesignScenes(options: DesignScenesOptions) {
     const own = isOwnDesign(design) ? await ownDesign(storeId, design) : undefined;
     if (own && own.css === undefined) return { unavailable: "unbuilt" };
     const presets = await waitFor(options.presets);
-    if (!presets) return { unavailable: "unsupported" };
+    if (!presets) return { unavailable: "unanswered" };
     const ownLook = own && ownDesignLook(design, own.files);
     const { palette, styles } = ownLook ?? options.storeLook();
     const preset = basePreset(presets, design);
-    const [current, look] = await Promise.all([waitForKit(), askLook(sceneLookRequest(preset, palette, styles, ownLook?.fonts))]);
-    if (!current || !look) return { unavailable: "unsupported" };
+    const request = sceneLookRequest(preset, palette, styles, ownLook?.fonts);
+    const [current, look] = await Promise.all([waitForKit(), askLook(request)]);
+    if (!current || !look) return { unavailable: "unanswered" };
     return {
       srcdoc: sceneDocument({
         kit: current,
@@ -156,7 +163,8 @@ export function useDesignScenes(options: DesignScenesOptions) {
         look,
         preset: preset?.name,
         base: options.storefrontUrl(),
-        dark: options.dark?.(),
+        // without dark colors the storefront stays light, and its light ones do not apply under .dark
+        dark: !!request.darkPreset && options.dark?.(),
       }),
     };
   }
