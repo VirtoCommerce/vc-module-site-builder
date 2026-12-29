@@ -123,6 +123,22 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_DryRunOfADesignsDraft_WarnsOfNoAuthorTheHistoryNeverKeeps()
+    {
+        const string sources = "default/design/sb-acme/sources.json";
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/" + ThemeDesignFiles.ChoiceFile)] = ThemeDesignState.SerializeDefaultChoice();
+        _storage.Files[Theme(sources + "-draft")] =
+            ThemeDesignState.SerializeSources(new Dictionary<string, string> { ["designs/sb-acme/index.scss"] = "" });
+
+        var result = await Service(history: new AuthoredHistory()).PublishAsync(DryRun(), User, Ct);
+
+        Assert.Contains(result.Preview.Objects, x => x.ObjectId == sources);
+        Assert.DoesNotContain(result.Preview.Warnings, x => x.Contains(sources, StringComparison.Ordinal));
+        Assert.Contains($"The history records no author of the draft of {Product}.", result.Preview.Warnings);
+    }
+
+    [Fact]
     public async Task PublishAsync_DryRunOfAStoreWithoutHistory_SaysWhoChangedTheDraftsIsNotKnown()
     {
         await SeedThemeAsync();
