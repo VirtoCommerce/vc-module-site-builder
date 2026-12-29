@@ -155,14 +155,14 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         var catalog = await SaveCatalogAsync();
         var service = CreateService();
         var kept = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Kept" }, Ct);
-        await service.SaveCssAsync(StoreId, CssRequest(kept.SourcesHash, css: Css.Replace(Name, kept.Theme, StringComparison.Ordinal)), Ct);
+        await service.SaveCssAsync(StoreId, CssRequest(kept.SourcesHash, css: Css.Replace(Name, kept.Name, StringComparison.Ordinal)), Ct);
         var gone = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Gone" }, Ct);
         await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = "sb-kept" }, Ct);
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
         Assert.True(Storage.Files.ContainsKey(Theme("design/sb-gone/sources.json")));
 
         var deleted = await service.DeleteAsync(StoreId, "sb-gone", gone.SourcesHash, dryRun: false, Ct);
-        Assert.Equal(("sb-kept", "sb-kept", "sb-gone"), (deleted.Theme, deleted.Choice, deleted.Deleted.Theme));
+        Assert.Equal(("sb-kept", "sb-kept", "sb-gone"), (deleted.Name, deleted.Choice, deleted.Deleted.Name));
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
 
         Assert.DoesNotContain(Storage.Files.Keys, x => x.Contains("/design/sb-gone/", StringComparison.Ordinal));
@@ -179,7 +179,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         var created = await service.CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct);
 
         var deleted = await service.DeleteAsync(StoreId, null, created.SourcesHash, dryRun: false, Ct);
-        Assert.Equal(("soft", "sb-acme"), (deleted.Choice, deleted.Deleted.Theme));
+        Assert.Equal(("soft", "sb-acme"), (deleted.Choice, deleted.Deleted.Name));
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
 
         Assert.DoesNotContain(Storage.Files.Keys, x => x.Contains("/design/sb-acme/", StringComparison.Ordinal));
@@ -214,7 +214,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         await PutLiveDesignAsync();
         var catalog = await SaveCatalogAsync();
         var service = CreateService();
-        await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme winter" }, Ct);
+        await service.RenameAsync(StoreId, new ThemeDesignRenameRequest { Name = Name, Title = "Acme winter" }, Ct);
         var publisher = CreatePublisher();
         var reviewed = await publisher.GetStatusAsync(StoreId, Ct);
 

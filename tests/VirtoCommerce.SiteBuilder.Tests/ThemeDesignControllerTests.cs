@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
@@ -158,7 +159,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
         Storage.Written.Clear();
 
-        var result = await CreateController(service).SaveSources(StoreId, new ThemeDesignSourcesSaveRequest { Theme = Name, BaseHash = sources.SourcesHash }, cancellationToken: Ct);
+        var result = await CreateController(service).SaveSources(StoreId, new ThemeDesignSourcesSaveRequest { Name = Name, BaseHash = sources.SourcesHash }, cancellationToken: Ct);
 
         Assert.StartsWith("files: missing", Assert.Single(GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result))));
         Assert.Empty(Storage.Written);
@@ -206,7 +207,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
 
         var result = await controller.SaveSources(StoreId, SourcesRequest(), "sb-other", Ct);
 
-        Assert.Equal(["theme: the query names another design than the body."], GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result)));
+        Assert.Equal(["name: the query names another design than the body."], GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result)));
         Assert.Empty(Storage.Written);
     }
 
@@ -364,6 +365,18 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     }
 
     [Theory]
+    [InlineData(nameof(ThemeDesignController.GetSources), "theme/design/sources")]
+    [InlineData(nameof(ThemeDesignController.SaveSources), "theme/design/sources")]
+    [InlineData(nameof(ThemeDesignController.SaveCss), "theme/design/css")]
+    [InlineData(nameof(ThemeDesignController.GetPublishedCss), "theme/css/{storeId}/{hash}.css")]
+    public void Route_OfADesignOrItsPublishedCss_IsTheContracts(string action, string template)
+    {
+        var route = typeof(ThemeDesignController).GetMethod(action)!.GetCustomAttribute<HttpMethodAttribute>();
+
+        Assert.Equal(template, route!.Template);
+    }
+
+    [Theory]
     [InlineData(nameof(ThemeDesignController.SaveSources), "The design is larger than 6 MB.")]
     [InlineData(nameof(ThemeDesignController.SaveCss), "The CSS is larger than 3 MB.")]
     public void OversizeBody_OfASave_AnswersBadRequestWithTheLimit(string action, string error)
@@ -444,7 +457,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     }
 
     private async Task<string> CreateThemeLinkAsync(SiteBuilderPreviewAccessService links, string theme) =>
-        (await links.CreateThemeLinkAsync(new PreviewThemeLinkOperationRequest { StoreId = StoreId, Theme = theme }, null, Ct)).Value.Link;
+        (await links.CreateThemeLinkAsync(new PreviewThemeLinkOperationRequest { StoreId = StoreId, Name = theme }, null, Ct)).Value.Link;
 
     private static string GetError(BadRequestObjectResult result) => JObject.FromObject(result.Value!).Value<string>("error");
 

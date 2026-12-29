@@ -62,7 +62,7 @@ public class ThemeDesignQueryService(
         cacheOptions.AddExpirationToken(ThemeSnapshotCacheRegion.CreateChangeTokenForKey(storeId));
     }
 
-    public virtual async Task<ThemePreview> GetPreviewAsync(string storeId, string theme, CancellationToken cancellationToken = default)
+    public virtual async Task<ThemePreview> GetPreviewAsync(string storeId, string name, CancellationToken cancellationToken = default)
     {
         if (await storeService.GetNoCloneAsync(storeId) == null)
         {
@@ -71,9 +71,9 @@ public class ThemeDesignQueryService(
 
         // an anonymous read: it never starts the theme's migration
         var storage = await themeStorageFactory.OpenForReadingAsync(storeId, cancellationToken);
-        var (name, state) = await ReadShownAsync(storage, theme);
-        var design = name == null ? null : GetPreviewDesign(name, state);
-        if (name != null && design == null)
+        var (shown, state) = await ReadShownAsync(storage, name);
+        var design = shown == null ? null : GetPreviewDesign(shown, state);
+        if (shown != null && design == null)
         {
             return null;
         }
@@ -94,11 +94,11 @@ public class ThemeDesignQueryService(
     }
 
     // a design named is read alone; the one the store shows may depend on which others there are
-    private static async Task<(string Name, ThemeDesignState Design)> ReadShownAsync(IThemeStorage storage, string theme)
+    private static async Task<(string Name, ThemeDesignState Design)> ReadShownAsync(IThemeStorage storage, string name)
     {
-        if (theme != null)
+        if (name != null)
         {
-            return (theme, await ThemeDesigns.ReadOneAsync(storage, theme, includeDrafts: true));
+            return (name, await ThemeDesigns.ReadOneAsync(storage, name, includeDrafts: true));
         }
 
         var designs = await ThemeDesigns.ReadForAsync(storage, null);

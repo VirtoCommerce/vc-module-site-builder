@@ -4,7 +4,7 @@ namespace VirtoCommerce.SiteBuilder.Core.Theme;
 public class ThemeDesignSourcesSaveRequest
 {
     /// <summary>The design's name, as "sb-acme".</summary>
-    public string Theme { get; set; }
+    public string Name { get; set; }
 
     /// <summary>The sources by their path in the design's folder, as "designs/sb-acme/index.scss"; at least one is required.</summary>
     public IDictionary<string, string> Files { get; set; }

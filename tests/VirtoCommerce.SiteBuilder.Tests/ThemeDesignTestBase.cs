@@ -120,7 +120,7 @@ public abstract class ThemeDesignTestBase : IDisposable
             files["designs/sb-acme/_tokens.scss"] = tokens;
         }
 
-        return new() { Theme = Name, Files = files, BaseHash = baseHash };
+        return new() { Name = Name, Files = files, BaseHash = baseHash };
     }
 
     protected static ThemeDesignCssSaveRequest CssRequest(string sourcesHash, string builtWith = FrontendVersion, string css = Css) =>

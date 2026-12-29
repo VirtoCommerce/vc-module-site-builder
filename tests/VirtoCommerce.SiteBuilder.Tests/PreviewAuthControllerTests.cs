@@ -51,7 +51,7 @@ public class PreviewAuthControllerTests
     }
 
     private static async Task<ActionResult> CreateThemeLinkAsync(SiteBuilderPreviewAccessService links, string storeId, string theme) =>
-        (await Controller(links).CreateThemeLink(new PreviewThemeLinkRequest { StoreId = storeId, Theme = theme }, TestContext.Current.CancellationToken)).Result;
+        (await Controller(links).CreateThemeLink(new PreviewThemeLinkRequest { StoreId = storeId, Name = theme }, TestContext.Current.CancellationToken)).Result;
 
     // a link needs no code, so there is no service of the codes
     private static PreviewAuthController Controller(SiteBuilderPreviewAccessService links) =>
