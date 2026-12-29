@@ -268,6 +268,21 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Fact]
+    public async Task CreateAsync_CatalogWithoutExamples_IsRefusedAndWritesNothing()
+    {
+        await OpenThemeAsync();
+        await new SchemaCatalogService(StorageFactory).SaveAsync(StoreId,
+            $$"""{ "hash": "abc12345", "sections": {}, "theme": { "designs": ["classic", "soft"], "example": {{Example}} } }""", Ct);
+        Storage.Written.Clear();
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() =>
+            CreateService().CreateAsync(StoreId, new ThemeDesignCreateRequest { Base = "soft", Title = "Acme" }, Ct));
+
+        Assert.StartsWith("base: the storefront has no example", Assert.Single(exception.Errors), StringComparison.Ordinal);
+        Assert.Empty(Storage.Written);
+    }
+
+    [Fact]
     public async Task DeleteAsync_OneOfTwoWithNothingChosen_LeavesTheOtherNotShown()
     {
         await PutLiveDesignAsync();
