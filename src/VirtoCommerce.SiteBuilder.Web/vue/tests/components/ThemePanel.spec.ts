@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { effectScope, markRaw, ref } from "vue";
+import StylesPanel from "../../src/modules/designer/components/StylesPanel.vue";
 import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
 import { PaletteTokensKey, PickAssetKey } from "../../src/modules/designer/types";
 import { PALETTE_CHECK_DEBOUNCE_MS, type PaletteFailure } from "../../src/modules/designer/paletteContrast";
@@ -96,6 +97,21 @@ describe("ThemePanel: an own design open", () => {
 
     await design.open("soft");
     expect(fields()).toBeUndefined();
+  });
+
+  it("lets one who may not save a design only look at the open one, and says so at its colors and styles", async () => {
+    const { wrapper, look } = await mountPanel();
+    const inert = () => [wrapper.find("[data-look-colors]"), wrapper.findComponent(StylesPanel)].map((x) => x.attributes("inert") !== undefined);
+    const reasons = () => wrapper.findAll("[data-look-read-only]").map((x) => x.text());
+    await wrapper.setProps({ designReadOnly: true });
+    expect([inert(), reasons()]).toEqual([[false, false], []]);
+
+    look.setDesign({ theme: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false });
+    await flushPromises();
+    expect([inert(), reasons()]).toEqual([[true, true], Array(2).fill("You don't have permission to change the store's design.")]);
+
+    await wrapper.setProps({ designReadOnly: false });
+    expect([inert(), reasons()]).toEqual([[false, false], []]);
   });
 
   it("says whose the colors and styles are", async () => {

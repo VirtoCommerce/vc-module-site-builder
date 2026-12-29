@@ -8,6 +8,7 @@ import { VcBlade } from "@vc-shell/framework/ui";
 import SiteBuilderDesigner from "../../src/modules/pages/SiteBuilderDesigner.vue";
 import AssetsLibraryContent from "../../src/modules/asset-library/components/AssetsLibraryContent.vue";
 import DiscardDialog from "../../src/modules/designer/components/DiscardDialog.vue";
+import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
 import SaveConflictDialog from "../../src/modules/designer/components/SaveConflictDialog.vue";
 import SectionTree from "../../src/modules/designer/components/SectionTree.vue";
 import VersionHistory from "../../src/modules/designer/components/VersionHistory.vue";
@@ -1952,6 +1953,23 @@ describe("the theme's custom section types", () => {
       expect(platform.to("/api/site-builder/designer/save", "POST")).toHaveLength(2);
       expect(platform.to("/api/site-builder/theme/sources", "PUT")).toHaveLength(1);
       expect(look.pendingDesign()).toMatchObject({ baseHash: "h2" });
+    });
+
+    it.each([
+      ["may not be edited without the permission to save it", "builder:update", true],
+      ["may be edited with it", undefined, false],
+    ])("%s", async (_, missing, readOnly) => {
+      const has = permissions.has;
+      permissions.has = (permission) => permission !== missing;
+      try {
+        const page = await openWithDesign();
+        (page.wrapper.vm as unknown as { mode: string }).mode = "theme";
+        await flushPromises();
+
+        expect(page.wrapper.findComponent(ThemePanel).props("designReadOnly")).toBe(readOnly);
+      } finally {
+        permissions.has = has;
+      }
     });
 
     it("deleted with unsaved edits asks before the designer closes, as they would come back with it", async () => {

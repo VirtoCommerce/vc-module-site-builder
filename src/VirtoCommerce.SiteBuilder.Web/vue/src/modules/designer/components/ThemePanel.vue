@@ -116,6 +116,13 @@
       >
         {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_FAILED") }}
       </VcHint>
+      <VcHint
+        v-if="readOnly"
+        class="pd-theme__styles-scope"
+        data-look-read-only
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_ONLY") }}
+      </VcHint>
       <div
         v-if="!look.loadError.value"
         class="pd-theme__fields"
@@ -323,6 +330,13 @@
         {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_FAILED") }}
       </VcHint>
       <VcHint
+        v-if="readOnly"
+        class="pd-theme__styles-scope"
+        data-look-read-only
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_ONLY") }}
+      </VcHint>
+      <VcHint
         v-if="ownDesign || sharedBy"
         class="pd-theme__styles-scope"
         data-look-scope
@@ -375,6 +389,8 @@ const props = defineProps<{
   overridden?: string[];
   /** The theme's design, whose CSS the preview builds; its block shows while the theme has one. */
   design?: ThemeDesignState;
+  /** The user may not save an own design: the open one's look is shown, not edited. */
+  designReadOnly?: boolean;
   previewConnected?: boolean;
   /** Draws each design's small scene. */
   scenes?: DesignScenes;
@@ -400,9 +416,10 @@ const sharedBy = computed(() => (props.design?.designs.value ?? []).map(designLa
 // Only a published design has a look to go back to, and only one who may change the design takes it back.
 const resettable = computed(() => !!props.look.design.value?.isLive && !!props.design?.maySave);
 
+const readOnly = computed(() => !!ownDesign.value && !!props.designReadOnly);
 // Without the open design's sources, an edit would be of the store's look.
-const locked = computed(() => !!props.design?.locked.value);
-const unread = computed(() => locked.value && props.design?.status.value === "unread");
+const locked = computed(() => !!props.design?.locked.value || readOnly.value);
+const unread = computed(() => !!props.design?.locked.value && props.design.status.value === "unread");
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);

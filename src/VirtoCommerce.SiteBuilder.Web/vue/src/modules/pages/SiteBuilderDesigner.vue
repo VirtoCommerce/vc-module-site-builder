@@ -87,6 +87,7 @@
           :style-tokens="designer.handshake.value?.styleTokens"
           :overridden="whiteLabeled"
           :design="previewing ? undefined : themeDesign"
+          :design-read-only="!themeDesign.maySave"
           :preview-connected="bridge.connected.value"
           :scenes="scenes"
           :presets="storefrontPresets"
