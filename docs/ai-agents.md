@@ -125,7 +125,7 @@ The agent sees only the tools the user's permissions allow.
 | Design | `change_link_lists` | Creates and changes menus in one call: the links of every list, with one level of sub-links, per language. A list has no draft, so the links show once approved | `content:update` | Approval bound to the reviewed lists |
 | Design | `create_section_type` | A custom section type: an HTML template, its CSS and its settings, which pages then place like any section | `builder:update`, `builder:theme` | Dry run with the errors and warnings |
 | Design | `change_section_type` | Replace a custom section type; every page that places it changes with it | `builder:update`, `builder:theme` | Dry run with the errors and warnings, version token |
-| Design | `publish_theme` | Publish every theme draft; refused when the palette, the header icons or a section's own colors fall below WCAG 2.2 AA contrast | `builder:publish` | Approval bound to the reviewed drafts |
+| Design | `publish_theme` | Publish every theme draft; refused when the palette, the header icons or a section's own colors fall below WCAG 2.2 AA contrast; the preset of an own design the store shows is only warned of | `builder:publish` | Approval bound to the reviewed drafts |
 | Shared Components | `create_shared_component` | Create a component, not placed anywhere yet | `builder:shared-components:create` | Dry run |
 | Shared Components | `change_shared_component` | Change the content or the name; the content changes everywhere the component is placed | `builder:shared-components:update` | Approval bound to the reviewed content when the content changes |
 

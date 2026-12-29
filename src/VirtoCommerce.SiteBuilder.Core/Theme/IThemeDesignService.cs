@@ -88,4 +88,10 @@ public interface IThemeDesignService
 
     /// <summary>The checks <see cref="SaveSourcesAsync"/> runs on a folder, without saving it: the errors, empty when it passes.</summary>
     IList<string> ValidateSources(string name, IDictionary<string, string> files);
+
+    /// <summary>
+    /// The color pairs of the folder's presets below WCAG 2.2 AA, as the publication warns of them for the design the store shows; empty when
+    /// they pass. They refuse neither a save nor a publication.
+    /// </summary>
+    Task<IList<string>> CheckColorsAsync(string storeId, string name, IDictionary<string, string> files, CancellationToken cancellationToken = default);
 }

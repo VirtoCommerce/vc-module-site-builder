@@ -604,6 +604,11 @@ token the storefront announced and the palette leaves out keeps the preset's col
 and the pair is not checked. A value that is not `#rrggbb` or `#rgb` is not checked either. The light and the dark
 part are checked each with its own tokens; a part without colors is not checked.
 
+The publication also checks the two colors an announcement bar sets for itself (4.5:1), in the light and the dark
+palette. While an own design is shown, its presets take the place of both, as they do in the storefront. A file whose
+draft is published is checked, and every file when those colors change: with a palette's draft, or, with an own design,
+with the draft of its sources or a change of the design shown.
+
 ### Palette generation
 
 The generator builds both parts over every announced token from one or two colors: the primary, and an optional
@@ -676,16 +681,14 @@ at most 50, then `and N more`; the rule is one of these:
 - a built-in design of the storefront (`classic`, `soft`), which the catalog's `designs` names: the snapshot's
   `design` is then `{ name, fonts: [] }`, and an own design the theme still has is neither checked nor shown,
   though its drafts go live with the rest;
-- the theme's own design, by its `sb-` name: the snapshot's `design` is the own design, as without a choice.
+- the theme's own design, by its `sb-` name: the snapshot's `design` is the own design.
 
-Without the file a theme with exactly one own design shows it, and any other theme the storefront's default (no
-`design`). Naming an own design that is deleted, the store shows the design's base, or the default when the base is
-not a built-in design; a publication then writes that base as the choice, or the default as `{ "default": true }`.
+Without the file, or with one that names none, the store shows the storefront's default (no `design`), whatever own
+designs the theme has; the services answer it as a `null` choice. Naming an own design that is deleted, the store shows
+the design's base, or the default when the base is not a built-in design; a publication then writes that base as the
+choice, or removes the file.
 
-`{ "default": true }` chooses the storefront's default, whatever own designs the theme has, and the services answer it as
-a `null` choice. It is written where a design nobody chose would otherwise go live as the only one: by that publication,
-by a design created with `keepChoice: true` when nothing was chosen and the theme had no design, and by the deletion of
-one of two designs when nothing was chosen.
+Only a choice writes the file: no save, copy, deletion or restore of a design does.
 
 ### Publishing a design
 
@@ -702,7 +705,8 @@ With a built-in design chosen, the publication checks only that the catalog it n
 A failure refuses the publication like any other, each error starting with `design:`. The
 publication then writes the CSS to `design/published/{cssHash}.json`, unless it is there already with that content,
 and puts the drafts of every design live with the rest: those of the designs the store does not show are not checked
-beyond reading as JSON (one whose sources or title do not read keeps its drafts, and does not hold back the rest), and
+beyond reading as JSON (one whose sources or title do not read keeps its drafts, and does not hold back the rest; the
+dry run names it in a warning), and
 the folders of the deleted designs are removed. A published CSS file stays when a later step of the publication
 fails: it is named by its content and nothing names it. The history's version and the change events leave the design's
 files out, so a restore does not bring back a design. The snapshot of the live files (publication 0) has no design.
