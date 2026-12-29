@@ -23,6 +23,7 @@ public class ThemeStorageFactory(
 
     public virtual async Task<IThemeStorage> OpenAsync(string storeId, string themeName, CancellationToken cancellationToken = default)
     {
+        storeId = await GetStoredIdAsync(storeId);
         await MigrateAsync(storeId, themeName, cancellationToken);
 
         return CreateStorage(CreateBuilderProvider(storeId, themeName), themeName);
@@ -30,6 +31,7 @@ public class ThemeStorageFactory(
 
     public virtual async Task<IThemeStorage> OpenForReadingAsync(string storeId, CancellationToken cancellationToken = default)
     {
+        storeId = await GetStoredIdAsync(storeId);
         var themeName = await GetThemeNameAsync(storeId);
         var themeFolder = CreateThemeFolderProvider(storeId, themeName);
         var builderRootReadable = IsBuilderRootTheThemeFolder(storeId, themeName) ||
@@ -47,6 +49,7 @@ public class ThemeStorageFactory(
             return contentPathResolver.GetContentBasePath(contentType, storeId, themeName);
         }
 
+        storeId = await GetStoredIdAsync(storeId);
         var fileTheme = SiteBuilderContentPaths.GetThemeName(path);
         await MigrateAsync(storeId, fileTheme, cancellationToken);
 
@@ -55,13 +58,18 @@ public class ThemeStorageFactory(
 
     public virtual async Task<string> GetThemeNameAsync(string storeId)
     {
-        var store = await storeService.GetNoCloneAsync(storeId, StoreResponseGroup.DynamicProperties.ToString());
+        var store = await GetStoreAsync(storeId);
         var themeName = store?.DynamicProperties?
             .FirstOrDefault(x => x.Name == ModuleConstants.Theme.ThemeNamePropertyName)?
             .Values?.FirstOrDefault()?.Value?.ToString();
 
         return string.IsNullOrEmpty(themeName) ? ModuleConstants.Theme.DefaultThemeName : themeName;
     }
+
+    /// <summary>The id as the store has it: a store is found whatever the case of the id asked for, while a folder may not be.</summary>
+    protected virtual async Task<string> GetStoredIdAsync(string storeId) => (await GetStoreAsync(storeId))?.Id ?? storeId;
+
+    private Task<Store> GetStoreAsync(string storeId) => storeService.GetNoCloneAsync(storeId, StoreResponseGroup.DynamicProperties.ToString());
 
     protected virtual IThemeStorage CreateStorage(IBlobContentStorageProvider provider, string themeName)
     {

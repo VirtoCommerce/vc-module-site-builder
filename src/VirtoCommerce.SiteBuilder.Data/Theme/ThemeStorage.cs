@@ -109,7 +109,8 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
         SiteBuilderContentPaths.IsInsideAThemeFolder(path ?? string.Empty) &&
         IsBuilderPath(SiteBuilderContentPaths.GetPathInTheme(path));
 
-    public static string GetLockResource(string storeId) => $"SiteBuilder:Theme:{storeId}";
+    /// <summary>One lock per store whatever the case of the id asked for, as a store is found so too.</summary>
+    public static string GetLockResource(string storeId) => $"SiteBuilder:Theme:{storeId?.ToLowerInvariant()}";
 
     /// <summary>The lock's token is cancelled by either a lost lock or a cancelled request.</summary>
     public static bool IsLockLost(CancellationToken lockToken, CancellationToken requestToken) =>

@@ -18,6 +18,12 @@ public class ThemeDesignSummary
     /// <summary>Deleted since the last publication, which removes it; until then it can be brought back.</summary>
     public bool Deleted { get; set; }
 
+    /// <summary>
+    /// A deletion made now can be undone until the next publication: false for a design whose sources do not read, which a deletion loses for
+    /// good. For one deleted already, it can be brought back now.
+    /// </summary>
+    public bool CanUndoDelete { get; set; }
+
     /// <summary>It has changes the next publication puts live.</summary>
     public bool HasDraft { get; set; }
 

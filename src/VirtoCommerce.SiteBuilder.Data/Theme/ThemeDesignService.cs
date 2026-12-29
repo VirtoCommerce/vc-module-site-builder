@@ -534,7 +534,7 @@ public class ThemeDesignService(
         return await ExecuteAsync(storeId, dryRun, async (storage, designs, lockToken) =>
         {
             var design = theme == null ? GetDeletedToRestore(designs) : designs.Find(theme);
-            if (design is not { HasDesign: true })
+            if (design is not { CanUndoDelete: true })
             {
                 throw new ThemeValidationException([GetNoDesignError(design, theme)]);
             }
@@ -929,12 +929,12 @@ public class ThemeDesignService(
     {
         ArgumentNullException.ThrowIfNull(designs);
 
-        if (designs.Find(designs.Choice) is { IsDeleted: true, HasDesign: true } chosen)
+        if (designs.Find(designs.Choice) is { IsDeleted: true, CanUndoDelete: true } chosen)
         {
             return chosen;
         }
 
-        var deleted = designs.Designs.Where(x => x.IsDeleted && x.HasDesign).ToList();
+        var deleted = designs.Designs.Where(x => x.IsDeleted && x.CanUndoDelete).ToList();
         if (deleted.Count == 0)
         {
             throw new ThemeValidationException(["No design was deleted since the theme was published: there is nothing to bring back."]);
@@ -1171,6 +1171,7 @@ public class ThemeDesignService(
         result.Base = design.Base;
         result.Created = design.Created;
         result.Deleted = design.IsDeleted;
+        result.CanUndoDelete = design.CanUndoDelete;
         result.HasDraft = design.HasDraft;
         result.IsLive = design.IsLive;
         result.Stale = !design.IsBuilt;

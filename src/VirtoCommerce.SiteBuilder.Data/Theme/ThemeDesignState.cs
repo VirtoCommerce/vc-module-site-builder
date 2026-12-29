@@ -85,6 +85,9 @@ public sealed class ThemeDesignState
     /// <summary>The design is broken by its draft alone: its live sources read, so a reset can go back to them.</summary>
     public bool CanGoBackToLive { get; private set; }
 
+    /// <summary>A deletion keeps the sources, and a restore brings back the ones that read: with none there is nothing to bring back.</summary>
+    public bool CanUndoDelete => HasDesign;
+
     /// <summary>A publication put the design's sources live.</summary>
     public bool IsLive => LiveFiles.Contains(ThemeDesignFiles.GetSourcesFile(Name));
 

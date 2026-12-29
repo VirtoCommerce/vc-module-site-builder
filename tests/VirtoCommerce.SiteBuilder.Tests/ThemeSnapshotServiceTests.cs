@@ -653,6 +653,20 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task PublishAsync_StoreIdInAnotherCase_WritesToTheStoresFolderAndResetsItsSnapshot()
+    {
+        _storage.Files[Theme(Product + "-draft")] = Template("product-info");
+        var catalog = await SaveCatalogAsync("product-info");
+        await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct);
+        _storage.Written.Clear();
+
+        await _publisher.PublishAsync(StoreId.ToUpperInvariant(), catalog, null, Ct);
+
+        Assert.All(_storage.Written, x => Assert.StartsWith(Theme(string.Empty), x, StringComparison.Ordinal));
+        Assert.Equal(1, (await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct)).Publication);
+    }
+
+    [Fact]
     public async Task GetPublishedAsync_CachingOff_ReadsSnapshotAgain()
     {
         using var uncached = new TestPlatformMemoryCache(() => new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromTicks(1) });
