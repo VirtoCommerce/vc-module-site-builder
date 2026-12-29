@@ -1354,8 +1354,9 @@ function notifyFailure(heading: string, e: unknown) {
 
 /** `told`: the conflict a merge without asking answers, so that the editor learns what the other side changed. */
 async function saveChanges(options: SaveOptions = {}, told?: SaveConflict) {
-  // a design's look refused says so itself and stays unsaved: the page and the store's files are saved all the same
-  await designLook.save();
+  // a design's look refused says so itself and stays unsaved: the page and the store's files are saved all the same.
+  // An answer to their conflict is none to the design's own, which another save would put the look over.
+  if (!options.versions) await designLook.save();
   const parts = [rules.pending(), ...look.pending()].filter((x) => !!x);
   if (!designer.dirty.value && !parts.length) return;
   keptEdits.flush();
