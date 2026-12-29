@@ -4,7 +4,7 @@ namespace VirtoCommerce.SiteBuilder.Core.Theme;
 public class ThemeDesignRenameRequest
 {
     /// <summary>The design, as "sb-acme"; null for the one the store shows, or the only one.</summary>
-    public string Theme { get; set; }
+    public string Name { get; set; }
 
     /// <summary>The new title, as "Acme spring".</summary>
     public string Title { get; set; }

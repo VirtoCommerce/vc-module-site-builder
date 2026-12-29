@@ -132,11 +132,9 @@ interface Catalog {
     layers: string[];
     blocks: string[];
     tokens: string[];
-    /** a design in the folder format, by path, named `sb-example`, that a new design starts from */
-    example: Record<string, string>;
     /** the storefront's built-in designs a store may show, in the order the designer offers them */
     designs?: string[];
-    /** by built-in design, the one in the folder format that a new design based on it starts from */
+    /** by built-in design, the files by path of the one, named `sb-example`, that a new design based on it starts from */
     examples?: Record<string, Record<string, string>>;
   };
 }
@@ -296,8 +294,8 @@ Protection keys, and opens the page's draft in that store only, for one hour. A 
 in the store gets drafts without a link.
 
 The theme of that tab comes from the public snapshot, so the designer signs its look the same way:
-`POST /api/site-builder/preview-auth/theme-link` (`{ storeId, theme? }` → `{ link, expiresInSeconds }`), which asks for
-`builder:read` and `builder:theme` in the store; `theme` is the design open in the designer, and without it the link
+`POST /api/site-builder/preview-auth/theme-link` (`{ storeId, name? }` → `{ link, expiresInSeconds }`), which asks for
+`builder:read` and `builder:theme` in the store; `name` is the design open in the designer, and without it the link
 shows the one chosen in the store's draft. The designer adds the link to the address as `themePreview`, with its light
 or dark as `colorScheme=light|dark`, on `/designer-preview` and on the page a template opens. For a page kept in Git it
 opens `GET /api/site-builder/git/preview` with the two, which passes them on to `/designer-preview`. The storefront reads
@@ -418,7 +416,7 @@ interface ThemeBuilt {
 - The storefront compiles the files and applies the CSS to itself at once, then answers `themeBuilt`.
 - The designer drops a `themeBuilt` of another design, or of sources older than the last it sent. It shows the error,
   the violations and, apart from them, the `hints`; when there is no error and no violation, it saves the CSS as the
-  design's draft whatever the hints (`PUT api/site-builder/theme/css`), unless the CSS kept was built from the same
+  design's draft whatever the hints (`PUT api/site-builder/theme/design/css`), unless the CSS kept was built from the same
   sources by the same version. The server checks the CSS again ([CSS rules](theme-snapshot.md#css-rules)) and refuses
   one built from other sources than it holds; the designer shows its errors. Only an editor with `builder:update` and `builder:theme` saves a build.
 - The Theme tab shows whether the CSS is built, being built, stale, built by another storefront version than the

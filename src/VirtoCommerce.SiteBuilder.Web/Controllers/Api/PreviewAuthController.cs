@@ -79,7 +79,7 @@ public class PreviewAuthController(IPreviewAuthCodeService previewAuthCodeServic
         var operationRequest = new PreviewThemeLinkOperationRequest
         {
             StoreId = request.StoreId,
-            Theme = request.Theme,
+            Name = request.Name,
             BindingErrors = ModelState.GetBindingErrors(),
         };
 

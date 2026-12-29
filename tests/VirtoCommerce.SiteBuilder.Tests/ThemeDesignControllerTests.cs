@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
@@ -129,10 +130,8 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         request.Files["designs/sb-acme/_tokens.scss"] = "$a: 1;";
 
         var saved = await controller.SaveSources(StoreId, request, cancellationToken: Ct);
-        var deleted = await controller.SaveSources(StoreId, DeleteRequest(baseHash), cancellationToken: Ct);
 
         Assert.Equal(status, Assert.IsType<ObjectResult>(saved.Result).StatusCode);
-        Assert.Equal(status, Assert.IsType<ObjectResult>(deleted.Result).StatusCode);
         Assert.Empty(Storage.Written);
     }
 
@@ -160,7 +159,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
         Storage.Written.Clear();
 
-        var result = await CreateController(service).SaveSources(StoreId, new ThemeDesignSourcesSaveRequest { Theme = Name, BaseHash = sources.SourcesHash }, cancellationToken: Ct);
+        var result = await CreateController(service).SaveSources(StoreId, new ThemeDesignSourcesSaveRequest { Name = Name, BaseHash = sources.SourcesHash }, cancellationToken: Ct);
 
         Assert.StartsWith("files: missing", Assert.Single(GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result))));
         Assert.Empty(Storage.Written);
@@ -208,7 +207,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
 
         var result = await controller.SaveSources(StoreId, SourcesRequest(), "sb-other", Ct);
 
-        Assert.Equal(["theme: the query names another design than the body."], GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result)));
+        Assert.Equal(["name: the query names another design than the body."], GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result)));
         Assert.Empty(Storage.Written);
     }
 
@@ -342,16 +341,39 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     }
 
     [Fact]
-    public async Task SaveSources_NoFilesOfADesignThereIsNot_AnswersBadRequestAsTheDeletionDoes()
+    public async Task SaveSources_NoFiles_AnswersBadRequestAndDeletesNothing()
+    {
+        await PutLiveDesignAsync();
+        var controller = CreateController(CreateService());
+        var request = new ThemeDesignSourcesSaveRequest { Files = [], BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources) };
+
+        var saved = await controller.SaveSources(StoreId, request, Name, Ct);
+
+        Assert.NotEmpty(GetErrors(Assert.IsType<BadRequestObjectResult>(saved.Result)));
+        Assert.Empty(Storage.Written);
+    }
+
+    [Fact]
+    public async Task DeleteDesign_DesignThereIsNot_AnswersBadRequestAndWritesNothing()
     {
         await OpenThemeAsync();
-        var controller = CreateController(CreateService());
 
-        var saved = await controller.SaveSources(StoreId, DeleteRequest(string.Empty), "sb-none", Ct);
-        var deleted = await controller.DeleteDesign(StoreId, string.Empty, "sb-none", Ct);
+        var deleted = await CreateController(CreateService()).DeleteDesign(StoreId, string.Empty, "sb-none", Ct);
 
-        Assert.Equal(GetErrors(Assert.IsType<BadRequestObjectResult>(deleted.Result)), GetErrors(Assert.IsType<BadRequestObjectResult>(saved.Result)));
+        Assert.NotEmpty(GetErrors(Assert.IsType<BadRequestObjectResult>(deleted.Result)));
         Assert.Empty(Storage.Written);
+    }
+
+    [Theory]
+    [InlineData(nameof(ThemeDesignController.GetSources), "theme/design/sources")]
+    [InlineData(nameof(ThemeDesignController.SaveSources), "theme/design/sources")]
+    [InlineData(nameof(ThemeDesignController.SaveCss), "theme/design/css")]
+    [InlineData(nameof(ThemeDesignController.GetPublishedCss), "theme/css/{storeId}/{hash}.css")]
+    public void Route_OfADesignOrItsPublishedCss_IsTheContracts(string action, string template)
+    {
+        var route = typeof(ThemeDesignController).GetMethod(action)!.GetCustomAttribute<HttpMethodAttribute>();
+
+        Assert.Equal(template, route!.Template);
     }
 
     [Theory]
@@ -435,7 +457,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     }
 
     private async Task<string> CreateThemeLinkAsync(SiteBuilderPreviewAccessService links, string theme) =>
-        (await links.CreateThemeLinkAsync(new PreviewThemeLinkOperationRequest { StoreId = StoreId, Theme = theme }, null, Ct)).Value.Link;
+        (await links.CreateThemeLinkAsync(new PreviewThemeLinkOperationRequest { StoreId = StoreId, Name = theme }, null, Ct)).Value.Link;
 
     private static string GetError(BadRequestObjectResult result) => JObject.FromObject(result.Value!).Value<string>("error");
 

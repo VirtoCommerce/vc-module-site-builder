@@ -529,7 +529,8 @@ public class ThemeTemplateDeleteTests
     private ThemePublisher Publisher() =>
         new(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_themes), _lock, _storage, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator(), _pages);
+            TestServices.CustomSectionValidator(), _pages, () => TestServices.CustomSectionUrlPolicy(),
+            TestServices.FileExtensions(), TestServices.ThemeCssValidator());
 
     private static ThemeTemplateDeleteRequest Request(string key, string eTag = null) => new() { StoreId = StoreId, Key = key, ETag = eTag };
 

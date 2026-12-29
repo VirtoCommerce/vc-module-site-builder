@@ -4,7 +4,7 @@ namespace VirtoCommerce.SiteBuilder.Core.Theme;
 public class ThemeDesignSources
 {
     /// <summary>The design's name; null when the theme has no such design.</summary>
-    public string Theme { get; set; }
+    public string Name { get; set; }
 
     /// <summary>The name the owner gave the design, as "Acme spring"; null when it has none.</summary>
     public string Title { get; set; }
