@@ -94,7 +94,8 @@ public class ThemeDesignTools(
     [Description("Read one own design of a store's theme: its files in the storefront's format (presets, the design's index, tokens, blocks and " +
         "dark styles), sources_hash, which edit_theme_design takes as base_hash, and whether its CSS is built from them. Without theme it reads " +
         "the design the store shows, or the only one; list_theme_designs lists them all. When there is no such design, the answer carries " +
-        "the storefront's example design (sb-example) to start from. It also lists what the storefront's version takes: its layers, blocks and tokens.")]
+        "the storefront's example design (sb-example) to start from. It also lists what the storefront's version takes: its layers, blocks and tokens, " +
+        "and in style_token_types the only tokens styles.json may set, each with the type of its value.")]
     public async Task<ThemeDesignView> GetThemeDesign(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
@@ -127,6 +128,7 @@ public class ThemeDesignTools(
             Layers = ReadCatalogPart(catalog, "layers"),
             Blocks = ReadCatalogPart(catalog, "blocks"),
             Tokens = ReadCatalogPart(catalog, "tokens"),
+            StyleTokenTypes = ReadPart(catalog, ThemeStyles.CatalogTokensKey),
             Example = hasDesign ? null : GetExample(catalog, designs),
         };
         view.RebuildNeeded = hasDesign && !sources.Stale && IsBuiltWithOther(view.BuiltWith, frontendVersion);
@@ -742,7 +744,10 @@ public class ThemeDesignTools(
 
     // what the storefront's version takes, as it says it
     private static JsonNode ReadCatalogPart(JObject catalog, string key) =>
-        catalog?[ThemeDesignCatalog.ThemeKey] is JObject theme && theme[key] is { } part ? JsonNode.Parse(part.ToString(Formatting.None)) : null;
+        ReadPart(catalog?[ThemeDesignCatalog.ThemeKey] as JObject, key);
+
+    private static JsonNode ReadPart(JObject source, string key) =>
+        source?[key] is { } part ? JsonNode.Parse(part.ToString(Formatting.None)) : null;
 
     // the example of soft, else of the first built-in design the storefront has one for
     private static Dictionary<string, string> GetExample(JObject catalog, IList<string> designs) =>
@@ -892,6 +897,11 @@ public sealed class ThemeDesignView
 
     [JsonPropertyName("tokens")]
     public JsonNode Tokens { get; set; }
+
+    // the tokens styles.json may set, each with the type of its value and its level, as edit_theme_draft answers them
+    [JsonPropertyName("style_token_types")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonNode StyleTokenTypes { get; set; }
 
     // only when the theme has no design: the storefront's example, named sb-example
     [JsonPropertyName("example")]

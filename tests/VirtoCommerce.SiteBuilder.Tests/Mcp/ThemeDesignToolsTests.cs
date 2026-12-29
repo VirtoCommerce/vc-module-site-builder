@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Testing;
@@ -380,6 +381,17 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         Assert.Equal("""{"button":{"tokens":["--radius"]}}""", view.Blocks.ToJsonString());
         Assert.Null(view.Tokens);
         Assert.Contains("soft", view.Example["designs/sb-example/index.scss"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetThemeDesign_StorefrontWithStyleTokens_ListsThoseStylesJsonMaySet()
+    {
+        const string styleTokens = """{ "vc_radius": { "type": "length", "level": "basic" } }""";
+        await _context.SeedThemeAsync(StoreA, styleTokens: styleTokens);
+
+        var view = await ReadDesignAsync();
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(styleTokens), view.StyleTokenTypes));
     }
 
     [Fact]

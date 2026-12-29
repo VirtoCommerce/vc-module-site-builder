@@ -49,7 +49,8 @@ internal static class ThemeDesignPublication
 
         if (GetBuildError(design) is { } buildError)
         {
-            return [buildError];
+            // together with what a change of the sources mends, so that the CSS is built once
+            return [buildError, .. ValidateStyles(design, catalog, paletteTokens, urlPolicy)];
         }
 
         errors.AddRange(ValidateStyles(design, catalog, paletteTokens, urlPolicy));

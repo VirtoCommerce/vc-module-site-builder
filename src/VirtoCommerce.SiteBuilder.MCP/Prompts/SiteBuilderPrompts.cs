@@ -116,7 +116,8 @@ public static class SiteBuilderPrompts
               a font file of the asset library goes in an @font-face of the design instead.
             - designs/<theme>/_tokens.scss: the shape tokens; blocks/*.scss: how the blocks look; dark/*.scss: their dark values.
             - designs/<theme>/styles.json: the fonts, style tokens and text shadow of this design, in the format of
-              the theme's config/styles.json; keep what the owner set there and in the presets unless asked to change it.
+              the theme's config/styles.json; keep what the owner set there and in the presets unless asked to change it. Its tokens are only
+              those get_theme_design lists in style_token_types: the save takes another name, but the publication refuses it.
             A file is at most 256 KiB, the folder at most 2 MiB.
 
             The CSS the storefront builds from it must keep these rules, or the theme cannot be published:

@@ -97,6 +97,28 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         Assert.False(Storage.Files.ContainsKey(Theme("design/sb-acme/sources.json")));
     }
 
+    [Fact]
+    public async Task PublishAsync_UnbuiltDesignWithAnUnknownStyleToken_IsRefusedForBothAtOnce()
+    {
+        var catalog = await new SchemaCatalogService(StorageFactory).SaveAsync(StoreId,
+            $$$"""
+            {
+              "hash": "abc12345", "sections": {}, "blocks": {}, "shared": {},
+              "styleTokens": { "vc_radius": { "type": "length", "level": "basic" } },
+              "theme": { "frontendVersion": "{{{FrontendVersion}}}", "designs": ["classic", "soft"] }
+            }
+            """, Ct);
+        var request = SourcesRequest();
+        request.Files["designs/sb-acme/styles.json"] = """{ "tokens": { "vc_radius": "4px", "vc_card_radius_big": "4px" } }""";
+        await CreateService().SaveSourcesAsync(StoreId, request, Ct);
+
+        var refused = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
+
+        Assert.Equal(2, refused.Errors.Count);
+        Assert.Contains("is not built", refused.Errors[0], StringComparison.Ordinal);
+        Assert.Contains("vc_card_radius_big", refused.Errors[1], StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(StoreName, "2.41.0", Css, Name, "design: rebuild needed: the CSS was built by storefront 2.40.0, the storefront is 2.41.0")]
     [InlineData(StoreName, null, Css, Name, "design: the storefront does not say its version")]
