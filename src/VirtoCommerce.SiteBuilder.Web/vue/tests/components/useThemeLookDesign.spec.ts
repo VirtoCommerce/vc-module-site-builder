@@ -25,11 +25,13 @@ function lookOf(design: ThemeDesign | undefined) {
 }
 
 describe("the Theme tab over an own design", () => {
-  it("edits the design's presets and keeps the keys the panel does not show", () => {
-    const look = lookOf(acme({ color_primary_500: "#000000", color_vc_focus: "#123456" }));
+  it("edits the design's presets and keeps the colors the storefront does not name and the keys that are no colors", () => {
+    const design = acme({});
+    design.files![LIGHT] = JSON.stringify({ color_primary_500: "#000000", color_vc_focus: "#123456", version: 2 });
+    const look = lookOf(design);
 
     expect(look.design.value).toEqual({ theme: "sb-acme", title: "Acme", isLive: true });
-    expect(look.look.value.light).toEqual({ color_primary_500: "#000000" });
+    expect(look.look.value.light).toEqual({ color_primary_500: "#000000", color_vc_focus: "#123456" });
 
     look.setColor("light", "color_primary_500", "#ff0000");
     const pending = look.pendingDesign()!;
@@ -37,7 +39,7 @@ describe("the Theme tab over an own design", () => {
     expect(look.dirty.value).toBe(true);
     expect(look.pending()).toEqual([]);
     expect(pending.baseHash).toBe("h1");
-    expect(JSON.parse(pending.files[LIGHT])).toEqual({ color_primary_500: "#ff0000", color_vc_focus: "#123456" });
+    expect(JSON.parse(pending.files[LIGHT])).toEqual({ color_primary_500: "#ff0000", color_vc_focus: "#123456", version: 2 });
     expect(pending.files[DARK]).toBe(acme({}).files[DARK]);
     expect(pending.files[TOKENS]).toBe("$a: 1;");
   });
@@ -194,6 +196,22 @@ describe("kept edits of an own design that is not the open one", () => {
   });
 });
 
+describe("a generated palette", () => {
+  const generated = { light: { color_primary_500: "#ff0000" }, dark: { color_primary_500: "#aa0000" }, check: { failures: [], unchecked: 0 } };
+
+  it("keeps an own design's colors the storefront does not name, and drops those it names and did not generate", () => {
+    const look = effectScope().run(() =>
+      useThemeLook({ paletteTokens: () => ({ light: ["color_primary_500", "color_accent_500"], dark: ["color_primary_500"] }) }),
+    )!;
+    look.setDesign(acme({ color_primary_500: "#000000", color_accent_500: "#222222", color_vc_focus: "#123456" }));
+
+    look.applyGenerated(generated);
+
+    expect(look.look.value.light).toEqual({ color_primary_500: "#ff0000", color_vc_focus: "#123456" });
+    expect(look.look.value.dark).toEqual({ color_primary_500: "#aa0000" });
+  });
+});
+
 describe("the way back to an own design's own colors", () => {
   const PRIMARY = "color_primary_500";
   const EXTRA = "color_accent_500";
@@ -231,11 +249,11 @@ describe("the way back to an own design's own colors", () => {
     if (order === "after") look.setDesign(next);
     look.setDesign(undefined);
     look.setDesign(next);
-    expect(colors(look).light).toEqual(COFFEE.light);
+    expect(colors(look).light).toEqual({ ...COFFEE.light, color_vc_focus: "#123456" });
 
     look.applyOwnColors();
 
-    expect(colors(look)).toEqual(OWN);
+    expect(colors(look)).toEqual({ ...OWN, light: { ...OWN.light, color_vc_focus: "#123456" } });
     const again = look.pendingDesign()!;
     expect(again.baseHash).toBe("h2");
     expect(JSON.parse(again.files[LIGHT])).toEqual({ ...OWN.light, color_vc_focus: "#123456" });
@@ -373,16 +391,39 @@ describe("starting the colors from a storefront preset", () => {
   });
 });
 
-describe("kept edits of a design read before the preview named its tokens", () => {
-  it("keep the colors only the later read shows", () => {
+describe("a design read before the preview named its tokens", () => {
+  const design = acme({ color_primary_500: "#000000", color_vc_focus: "#123456" });
+
+  function editedBefore() {
     let tokens: { light: string[]; dark: string[] } | undefined;
     const look = effectScope().run(() => useThemeLook({ paletteTokens: () => tokens }))!;
-    const design = acme({ color_primary_500: "#000000", color_vc_focus: "#123456" });
     look.setDesign(design);
     look.setColor("light", "color_primary_500", "#ff0000");
+    return { look, nameTokens: () => (tokens = { light: ["color_primary_500", "color_vc_focus"], dark: ["color_primary_500"] }) };
+  }
+
+  it.each([
+    ["an undo", (look: ReturnType<typeof useThemeLook>) => look.undoColors(), "#000000"],
+    ["an edit made while the save was on its way", () => undefined, "#0000ff"],
+  ])("keeps all its colors after a save and %s", (_, after, primary) => {
+    const { look, nameTokens } = editedBefore();
+    const save = look.pendingDesign()!;
+    if (primary !== "#000000") look.setColor("light", "color_primary_500", primary);
+    nameTokens();
+    save.saved({ ...design, files: save.files, sourcesHash: "h2" });
+
+    after(look);
+
+    const { files, baseHash } = look.pendingDesign()!;
+    expect(baseHash).toBe("h2");
+    expect(JSON.parse(files[LIGHT])).toEqual({ color_primary_500: primary, color_vc_focus: "#123456" });
+  });
+
+  it("keeps them in the kept edits too", () => {
+    const { look, nameTokens } = editedBefore();
     look.setDesign(undefined);
 
-    tokens = { light: ["color_primary_500", "color_vc_focus"], dark: ["color_primary_500"] };
+    nameTokens();
     look.setDesign(design);
 
     expect(look.pendingDesign()?.baseHash).toBe("h1");

@@ -11,13 +11,13 @@ import { useDesignLookEdits, type KeptDesign } from "./useDesignLookEdits";
 import type { EditsSource } from "./useKeptEdits";
 import { undoStep, withGenerated, withStep, type GeneratedPalettes, type PaletteStep } from "./paletteContrast";
 
-// Without the storefront's tokens, the panel's are the palette's: the kit's own (color_vc_*) are the design's to keep.
+// Without the storefront's tokens, a preset gives the palette's: the kit's own (color_vc_*) are the design's to keep.
 const PANEL_TOKEN = /^color_(?!vc_)/;
 
 const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {}, styles: {} });
 
 export interface ThemeLookOptions {
-  /** The palette tokens the panel shows, by the storefront previewed; a preset's other keys are kept as they are. */
+  /** The palette tokens of the storefront previewed: a preset or a generated palette replaces no other color of an own design. */
   paletteTokens?: () => Partial<Record<ColorScheme, string[]>> | undefined;
 }
 
@@ -30,11 +30,11 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
   /** The store's look files as edited, and as saved. */
   const store = ref<ThemeLook>(emptyLook());
   const saved = ref<ThemeLook>(emptyLook());
-  const shownToken = (scheme: ColorScheme, token: string) => {
+  const knownToken = (scheme: ColorScheme, token: string) => {
     const tokens = options.paletteTokens?.()?.[scheme];
     return tokens?.length ? tokens.includes(token) : PANEL_TOKEN.test(token);
   };
-  const own = useDesignLookEdits(shownToken);
+  const own = useDesignLookEdits();
   const loaded = ref(false);
   const loadError = ref<unknown>();
   let eTags: Record<string, string> = {};
@@ -122,8 +122,14 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     removeFont: (family: string, tokens: StyleTokens) => setStyles((x) => removeFont(x, family, tokens)),
   };
 
+  /** The generated colors with those of an own design that the storefront does not name, which are not generated. */
+  function overUnknown(current: PaletteStep, generated: GeneratedPalettes): GeneratedPalettes {
+    const unknown = (scheme: ColorScheme) => Object.fromEntries(Object.entries(current[scheme]).filter(([token]) => !knownToken(scheme, token)));
+    return { ...generated, light: { ...unknown("light"), ...generated.light }, dark: { ...unknown("dark"), ...generated.dark } };
+  }
+
   function applyGenerated(generated: GeneratedPalettes) {
-    const next = withGenerated(look.value, steps.value, generated);
+    const next = withGenerated(look.value, steps.value, own.look.value ? overUnknown(own.look.value, generated) : generated);
     put(next.look);
     steps.value = next.steps;
     lastEdited = undefined;
@@ -132,7 +138,7 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
   // The storefront sets the dark colors over the light ones, so a dark color may name a light one.
   const presetColors = (scheme: ColorScheme, { light, dark = {} }: StorefrontPreset) => {
     const colors = scheme === "dark" ? plainColors(dark, { ...light, ...dark }) : plainColors(light);
-    return Object.fromEntries(Object.entries(colors).filter(([token]) => shownToken(scheme, token)));
+    return Object.fromEntries(Object.entries(colors).filter(([token]) => knownToken(scheme, token)));
   };
 
   /**

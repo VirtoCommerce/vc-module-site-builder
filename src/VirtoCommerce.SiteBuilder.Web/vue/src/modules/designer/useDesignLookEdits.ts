@@ -13,14 +13,14 @@ type SchemeColors = Record<ColorScheme, Record<string, string>>;
 
 const SCHEMES: ColorScheme[] = ["light", "dark"];
 
-/** The own design whose look the tab edits, as it was read; `hidden` holds the keys of its presets the panel does not show. */
+/** The own design whose look the tab edits, as it was read; `rest` holds the keys of its presets that are no colors. */
 interface DesignScope {
   theme: string;
   title?: string;
   isLive: boolean;
   files: Record<string, string>;
   sourcesHash: string;
-  hidden: Record<ColorScheme, Record<string, unknown>>;
+  rest: Record<ColorScheme, Record<string, unknown>>;
   saved: DesignLook;
 }
 
@@ -61,12 +61,12 @@ function fileColors(theme: string, files: Record<string, string>): SchemeColors 
   return { light: readColors(parseJson(files[paths.light])), dark: readColors(parseJson(files[paths.dark])) };
 }
 
-/** The own design's folder with its look as edited: only the files whose part changed are written again, keeping the keys not shown. */
+/** The own design's folder with its look as edited: only the files whose part changed are written again, keeping the keys that are no colors. */
 function designFiles(current: DesignScope, edited: DesignLook): Record<string, string> {
   const paths = designLookPaths(current.theme);
   const files = { ...current.files };
   for (const scheme of SCHEMES) {
-    if (!same(edited[scheme], current.saved[scheme])) files[paths[scheme]] = JSON.stringify({ ...current.hidden[scheme], ...edited[scheme] }, null, 2);
+    if (!same(edited[scheme], current.saved[scheme])) files[paths[scheme]] = JSON.stringify({ ...current.rest[scheme], ...edited[scheme] }, null, 2);
   }
   if (!same(edited.styles, current.saved.styles)) files[paths.styles] = JSON.stringify(stylesFile(edited.styles), null, 2);
   return files;
@@ -74,9 +74,9 @@ function designFiles(current: DesignScope, edited: DesignLook): Record<string, s
 
 /**
  * The colors and styles of the own design open, as edited over the sources read: what is saved of them, what waits for its design to be open
- * again, and the colors to go back to. `shownToken` tells the tokens the panel shows; a preset's other keys are kept as they are.
+ * again, and the colors to go back to.
  */
-export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: string) => boolean) {
+export function useDesignLookEdits() {
   /** Unset, as `look`, while no own design is open. */
   const scope = shallowRef<DesignScope>();
   const look = ref<DesignLook>();
@@ -114,16 +114,14 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
 
   function read(next: ThemeDesign & { theme: string }) {
     const paths = designLookPaths(next.theme);
-    const hidden = { light: {}, dark: {} } as DesignScope["hidden"];
-    const editable = { light: {}, dark: {} } as SchemeColors;
+    const presetColors = fileColors(next.theme, next.files);
+    const rest = { light: {}, dark: {} } as DesignScope["rest"];
     for (const scheme of SCHEMES) {
       const preset = parseJson(next.files[paths[scheme]]);
-      const shown = readColors(preset);
-      editable[scheme] = Object.fromEntries(Object.entries(shown).filter(([token]) => shownToken(scheme, token)));
-      hidden[scheme] = isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([token]) => !(token in editable[scheme]))) : {};
+      rest[scheme] = isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([key]) => !(key in presetColors[scheme]))) : {};
     }
-    const saved: DesignLook = { ...editable, styles: readStyles(parseJson(next.files[paths.styles])) };
-    scope.value = { theme: next.theme, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, hidden, saved };
+    const saved: DesignLook = { ...presetColors, styles: readStyles(parseJson(next.files[paths.styles])) };
+    scope.value = { theme: next.theme, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, rest, saved };
     look.value = clone(saved);
     giveKept();
   }
@@ -134,14 +132,8 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
     const kept = keptDesigns.value.find((x) => x.theme === current?.theme);
     if (!current || !kept) return;
     keptDesigns.value = keptDesigns.value.filter((x) => x !== kept);
-    if (kept.sourcesHash === current.sourcesHash) {
-      // the preview may have named other tokens since: a color shown only now is not one the edits removed
-      const over = (scheme: ColorScheme) => mergeKeys(kept.saved[scheme], kept.look[scheme], current.saved[scheme]);
-      look.value = clone({ light: over("light"), dark: over("dark"), styles: kept.look.styles });
-      return;
-    }
     look.value = clone(kept.look);
-    if (dirty.value) scope.value = { ...current, sourcesHash: kept.sourcesHash, saved: kept.saved };
+    if (kept.sourcesHash !== current.sourcesHash && dirty.value) scope.value = { ...current, sourcesHash: kept.sourcesHash, saved: kept.saved };
   }
 
   // Another design takes the open one's place, as when it is deleted, here or by an agent: its edits wait for it to be back.
@@ -191,10 +183,7 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
   /** The open design's own colors: those it had when it was first opened here, or that it was given elsewhere since. */
   const colors = computed<SchemeColors | undefined>(() => {
     const current = scope.value;
-    const own = current && knownColors.value[current.theme]?.own;
-    if (!own) return undefined;
-    const shown = (scheme: ColorScheme) => Object.fromEntries(Object.entries(own[scheme]).filter(([token]) => !(token in current.hidden[scheme])));
-    return { light: shown("light"), dark: shown("dark") };
+    return current && knownColors.value[current.theme]?.own;
   });
   const colorsShown = computed(() => {
     const [own, edited] = [colors.value, look.value];
