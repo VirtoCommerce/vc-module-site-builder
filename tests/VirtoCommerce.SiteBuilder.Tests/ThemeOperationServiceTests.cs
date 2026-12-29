@@ -110,7 +110,9 @@ public class ThemeOperationServiceTests
     public async Task PublishAsync_DryRunOfADesignsDraft_AsksTheHistoryForNoAuthorOfIt()
     {
         await SeedThemeAsync();
-        _storage.Files[Theme("default/design/choice.json-draft")] = ThemeDesignState.SerializeDefaultChoice();
+        _catalog = await new SchemaCatalogService(_themes).SaveAsync(StoreId,
+            """{ "hash": "catalog-with-designs", "sections": { "product-info": {} }, "theme": { "frontendVersion": "2.40.0", "designs": ["classic"] } }""", Ct);
+        _storage.Files[Theme("default/design/choice.json-draft")] = ThemeDesignState.SerializeChoice("classic");
 
         var result = await Service(history: new AuthoredHistory()).PublishAsync(DryRun(), User, Ct);
 

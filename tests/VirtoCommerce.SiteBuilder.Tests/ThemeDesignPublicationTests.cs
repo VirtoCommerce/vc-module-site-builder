@@ -541,6 +541,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         var request = SourcesRequest();
         request.Files["designs/sb-acme/styles.json"] = """{ "tokens": { "vc_made_up": "4px" } }""";
         await CreateService().SaveSourcesAsync(StoreId, request, Ct);
+        await CreateService().SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = Name }, Ct);
 
         var exception = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
 
@@ -552,7 +553,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     public async Task GetStatusAsync_WithoutDraftVersions_ListsTheDraftsAndReadsNoDesign()
     {
         await PutLiveDesignAsync();
-        await CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Name = Name, Title = "Acme winter" }, Ct);
+        await CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Name = Name, Title = "Acme winter", BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources) }, Ct);
         var publisher = CreatePublisher();
         Storage.Read.Clear();
 

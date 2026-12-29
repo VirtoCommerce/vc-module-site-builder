@@ -66,7 +66,7 @@ public class SiteThemeStates(
         if (full)
         {
             // the draft choice: what the store is to show once the theme is published
-            overview.Design = (await themeDesignService.GetSourcesAsync(storeId, null, cancellationToken)).Choice;
+            overview.Design = await themeDesignService.GetChoiceAsync(storeId, cancellationToken);
             if (ThemeDesignFiles.IsName(overview.Design))
             {
                 overview.Notes.Add($"The store is to show its own design {overview.Design}, whose colors and styles replace the theme's palette and styles: " +

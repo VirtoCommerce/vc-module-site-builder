@@ -209,8 +209,9 @@ public static class SiteBuilderPrompts
             If you do not know the store or the brand color, ask me first.
 
             1. Call get_site_overview{ArgumentClause(store_id)} for the theme's parts and drafts. When its theme.design is an own design (sb-...), the
-               theme's palette and styles do not show: make the colors and styles of steps 2 and 4 in that design, with get_theme_design and
-               edit_theme_design, instead of edit_theme_draft.
+               theme's palette and styles do not show, so change that design instead. For step 2 let edit_theme_draft generate the colors, with
+               dryRun only, and copy its light and dark values into the design's two preset files; for step 4 change its styles.json. Read the
+               design with get_theme_design and save it with edit_theme_design, dryRun first: its warnings name the colors below contrast.
             2. Call edit_theme_draft with part palette, the brand colors and dryRun; show me the generated colors and every
                contrast failure. Save it when I agree.
             3. Ask me for the logos. A logo that is not in the asset library yet goes there with upload_asset (folder brand),

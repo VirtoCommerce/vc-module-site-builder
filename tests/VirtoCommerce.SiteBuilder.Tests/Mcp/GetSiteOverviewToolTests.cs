@@ -163,7 +163,7 @@ public sealed class GetSiteOverviewToolTests : IAsyncDisposable
         Assert.Equal(StoreA, overview.StoreId);
         Assert.Null(overview.RecentChanges);
         Assert.Null(overview.LanguageCoverage);
-        Assert.Contains(overview.Notes, x => x.StartsWith("Short form", StringComparison.Ordinal));
+        Assert.Contains(overview.Notes, x => x.StartsWith("Short form", StringComparison.Ordinal) && x.Contains("the design the store shows", StringComparison.Ordinal));
     }
 
     [Fact]

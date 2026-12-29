@@ -148,7 +148,7 @@ public class ThemeDraftTools(
             return;
         }
 
-        var choice = (await themeDesignService.GetSourcesAsync(storeId, null, cancellationToken)).Choice;
+        var choice = await themeDesignService.GetChoiceAsync(storeId, cancellationToken);
         if (ThemeDesignFiles.IsName(choice))
         {
             change.AddWarning($"The store is to show its own design {choice}, which has colors and styles of its own: the theme's {part} does not show " +

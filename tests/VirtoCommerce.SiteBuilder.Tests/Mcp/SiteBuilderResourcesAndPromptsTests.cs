@@ -56,6 +56,17 @@ public sealed partial class SiteBuilderResourcesAndPromptsTests : IAsyncDisposab
     }
 
     [Fact]
+    public async Task TheRebrandPrompt_StoreShowsAnOwnDesign_GeneratesTheColors_AndCopiesThemIntoTheDesign()
+    {
+        var prompt = Prompts().Single(x => x.ProtocolPrompt.Name == "rebrand_site");
+
+        var text = await GetPromptAsync(prompt, new Dictionary<string, JsonElement> { ["store_id"] = JsonSerializer.SerializeToElement(StoreA) });
+
+        Assert.Contains("let edit_theme_draft generate the colors", text, StringComparison.Ordinal);
+        Assert.Contains("copy its light and dark values into the design's two preset files", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task TheDesignThemePrompt_NamesTheDesignToOpen_AndItsChoice()
     {
         var prompt = Prompts().Single(x => x.ProtocolPrompt.Name == "design_theme");

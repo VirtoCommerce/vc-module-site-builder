@@ -30,6 +30,9 @@ public interface IThemePublisher
 
     Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The status with or without the drafts' versions. A class derived from the module's publisher overrides this one, which the other calls.
+    /// </summary>
     /// <param name="includeDraftVersions">False leaves <see cref="ThemeStatus.DraftVersions"/> empty, which saves a read of the whole theme.</param>
     Task<ThemeStatus> GetStatusAsync(string storeId, bool includeDraftVersions, CancellationToken cancellationToken = default) =>
         GetStatusAsync(storeId, cancellationToken);
