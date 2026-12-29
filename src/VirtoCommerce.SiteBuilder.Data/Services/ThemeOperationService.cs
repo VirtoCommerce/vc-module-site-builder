@@ -166,7 +166,8 @@ public class ThemeOperationService(
         foreach (var draft in publication.Drafts)
         {
             var change = preview.AddObject(ThemeFile, draft.Path, draft.ETag);
-            if (draft.Deleted && ThemeDesignFiles.IsDesignFile(SiteBuilderContentPaths.GetPathInTheme(draft.Path)))
+            var isDesignFile = ThemeDesignFiles.IsDesignFile(SiteBuilderContentPaths.GetPathInTheme(draft.Path));
+            if (draft.Deleted && isDesignFile)
             {
                 // the design's sources go with it: its own files, which no page names
                 change.AddField(Status, Published, Removed);
@@ -181,7 +182,8 @@ public class ThemeOperationService(
             else
             {
                 change.AddField(Status, Draft, Published);
-                if (historyKept)
+                // the history leaves the design's files out, so it knows no author of theirs
+                if (historyKept && !isDesignFile)
                 {
                     historyKept = await AddAuthorAsync(storeId, change, preview, cancellationToken);
                 }

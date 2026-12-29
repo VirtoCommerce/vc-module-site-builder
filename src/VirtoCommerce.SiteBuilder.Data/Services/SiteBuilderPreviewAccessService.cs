@@ -127,23 +127,23 @@ public class SiteBuilderPreviewAccessService(
             return refused.As<PreviewThemeLink>();
         }
 
-        if (request.Theme != null && !ThemeDesignFiles.IsName(request.Theme) && !ThemeDesignFiles.IsBuiltInName(request.Theme))
+        if (request.Name != null && !ThemeDesignFiles.IsName(request.Name) && !ThemeDesignFiles.IsBuiltInName(request.Name))
         {
-            return SiteBuilderOperationResult.Invalid("theme: not the name of a design.").As<PreviewThemeLink>();
+            return SiteBuilderOperationResult.Invalid("name: not the name of a design.").As<PreviewThemeLink>();
         }
 
         var link = AbstractTypeFactory<PreviewThemeLink>.TryCreateInstance();
-        link.Link = Protect(PreviewAuth.ThemeLinkPurpose, new ThemeLinkTicket { StoreId = request.StoreId, Theme = request.Theme });
+        link.Link = Protect(PreviewAuth.ThemeLinkPurpose, new ThemeLinkTicket { StoreId = request.StoreId, Name = request.Name });
         link.ExpiresInSeconds = (int)PreviewAuth.PageLinkLifetime.TotalSeconds;
 
         return SiteBuilderOperationResult.Success(link);
     }
 
-    public virtual bool TryReadThemeLink(string storeId, string link, out string theme)
+    public virtual bool TryReadThemeLink(string storeId, string link, out string name)
     {
         var ticket = string.IsNullOrEmpty(storeId) || string.IsNullOrEmpty(link) ? null : Unprotect<ThemeLinkTicket>(PreviewAuth.ThemeLinkPurpose, link);
         var isOfStore = ticket != null && storeId.EqualsIgnoreCase(ticket.StoreId);
-        theme = isOfStore ? ticket.Theme : null;
+        name = isOfStore ? ticket.Name : null;
 
         return isOfStore;
     }
@@ -291,6 +291,6 @@ public class SiteBuilderPreviewAccessService(
     {
         public string StoreId { get; set; }
 
-        public string Theme { get; set; }
+        public string Name { get; set; }
     }
 }

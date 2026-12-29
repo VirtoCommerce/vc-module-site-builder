@@ -172,7 +172,7 @@ public class SiteBuilderPreviewAccessServiceTests
 
     private static PreviewPageLinkOperationRequest Request(string pageId) => new() { StoreId = StoreId, PageId = pageId };
 
-    private static PreviewThemeLinkOperationRequest ThemeRequest(string theme) => new() { StoreId = StoreId, Theme = theme };
+    private static PreviewThemeLinkOperationRequest ThemeRequest(string theme) => new() { StoreId = StoreId, Name = theme };
 
     private static string DocumentId(string storeId, string relativeUrl) =>
         Convert.ToBase64String(Encoding.ASCII.GetBytes($"{storeId}::pages::{relativeUrl}")).Replace('=', '-');

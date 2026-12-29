@@ -497,7 +497,8 @@ internal sealed class McpTestContext : IAsyncDisposable
     private ThemePublisher CreateThemePublisher() =>
         new(ThemeStorage, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), Stores, new SchemaCatalogService(ThemeStorage), Lock, Blobs, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, TestServices.ContentGuard, new ThemePaletteService(),
-            TestServices.CustomSectionValidator(), TemplatePageReferences.Object);
+            TestServices.CustomSectionValidator(), TemplatePageReferences.Object, () => TestServices.CustomSectionUrlPolicy(),
+            TestServices.FileExtensions(), TestServices.ThemeCssValidator());
 
     public Task<string> SeedCatalogAsync(string storeId, string[] sections, string paletteTokens = null, string kit = null, string templates = null,
         string shared = null, string styleTokens = null)

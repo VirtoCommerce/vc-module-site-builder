@@ -24,7 +24,7 @@ async function mountChoice(status = "new") {
     }))
     .on("PATCH", "/api/site-builder/theme/design", ({ body }: { body: { title: string } }) => {
       title = body.title;
-      return { theme: "sb-acme", title, files: {}, sourcesHash: "h1", stale: false };
+      return { name: "sb-acme", title, files: {}, sourcesHash: "h1", stale: false };
     })
     .install();
   const design = effectScope().run(() =>
@@ -167,19 +167,19 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, 
       choice,
       limit,
     }))
-    .on("GET", "/api/site-builder/theme/sources", ({ query }) => ({ theme: query.theme, files: {}, sourcesHash: "h1", stale: false }))
+    .on("GET", "/api/site-builder/theme/design/sources", ({ query }) => ({ name: query.name, files: {}, sourcesHash: "h1", stale: false }))
     .on("PUT", "/api/site-builder/theme/design/choice", ({ body }) => {
       choice = { draft: (body as { name: string }).name };
-      return { theme: "sb-acme", files: {}, stale: false };
+      return { name: "sb-acme", files: {}, stale: false };
     })
     .on("DELETE", "/api/site-builder/theme/design", () => {
       gone.add("sb-acme");
-      return { theme: null, files: {}, stale: false };
+      return { name: null, files: {}, stale: false };
     })
     .on("POST", "/api/site-builder/theme/design/restore", () => {
       if (refuses) return status(400);
       gone.clear();
-      return { theme: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false };
+      return { name: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false };
     })
     .install();
   const design = effectScope().run(() =>

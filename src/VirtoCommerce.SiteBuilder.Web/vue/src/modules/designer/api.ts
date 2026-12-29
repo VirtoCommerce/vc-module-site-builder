@@ -302,19 +302,19 @@ export async function listThemeDesigns(storeId: string): Promise<ThemeDesignList
 }
 
 /** An own design's sources by its slug. */
-export async function loadThemeDesign(storeId: string, theme: string): Promise<ThemeDesign> {
-  return parseThemeDesign(await jsonOf(await call(themeDesignUrl("sources", storeId, { theme }))));
+export async function loadThemeDesign(storeId: string, name: string): Promise<ThemeDesign> {
+  return parseThemeDesign(await jsonOf(await call(themeDesignUrl("design/sources", storeId, { name }))));
 }
 
 /** The server checks the CSS and that it was built from the sources it stores before it keeps it as the design's draft. */
 export async function saveThemeDesignCss(
   storeId: string,
-  { theme, css, sourcesHash, builtWith }: { theme: string; css: string; sourcesHash: string; builtWith: string },
+  { name, css, sourcesHash, builtWith }: { name: string; css: string; sourcesHash: string; builtWith: string },
 ): Promise<ThemeDesignBuild | undefined> {
-  const res = await call(themeDesignUrl("css", storeId), {
+  const res = await call(themeDesignUrl("design/css", storeId), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ theme, css, sourcesHash, builtWith }),
+    body: JSON.stringify({ name, css, sourcesHash, builtWith }),
   });
   return parseThemeDesignBuild(await jsonOf(res));
 }
@@ -340,15 +340,15 @@ export const copyThemeDesign = (storeId: string, copyOf: string, title?: string)
   writeThemeDesign(themeDesignUrl("design", storeId), "POST", { copyOf, ...(title ? { title } : {}) });
 
 /** Renames an own design: its title only, as its slug scopes its CSS; 412 when it changed since `baseHash`. */
-export const renameThemeDesign = (storeId: string, theme: string, title: string, baseHash?: string) =>
-  writeThemeDesign(themeDesignUrl("design", storeId), "PATCH", { theme, title, ...(baseHash ? { baseHash } : {}) });
+export const renameThemeDesign = (storeId: string, name: string, title: string, baseHash?: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "PATCH", { name, title, ...(baseHash ? { baseHash } : {}) });
 
 /** Deletes an own design as a draft; the next theme publication makes it final. */
-export const deleteThemeDesign = (storeId: string, baseHash: string, theme: string) =>
-  writeThemeDesign(themeDesignUrl("design", storeId, { baseHash, theme }), "DELETE");
+export const deleteThemeDesign = (storeId: string, baseHash: string, name: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId, { baseHash, name }), "DELETE");
 
 /** Brings back an own design deleted since the last theme publication. */
-export const restoreThemeDesign = (storeId: string, theme: string) => writeThemeDesign(themeDesignUrl("design/restore", storeId, { theme }), "POST");
+export const restoreThemeDesign = (storeId: string, name: string) => writeThemeDesign(themeDesignUrl("design/restore", storeId, { name }), "POST");
 
 /** 412 when the theme's drafts are not `expectedVersions` any more. */
 export async function publishTheme(storeId: string, catalogHash?: string, expectedVersions?: Record<string, string>): Promise<number> {
@@ -551,9 +551,9 @@ export async function signPreviewUrl(storeId: string, href: string): Promise<str
 
 export const previewThemeLinkUrl = "/api/site-builder/preview-auth/theme-link";
 
-/** Outside the designer the storefront shows the published look, so the link carries the saved one: of `theme`, else of the store's draft choice. */
-export async function signThemePreviewUrl(storeId: string, href: string, theme: string | undefined, colorScheme: "light" | "dark"): Promise<string> {
-  const res = await call(previewThemeLinkUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, theme }) });
+/** Outside the designer the storefront shows the published look, so the link carries the saved one: of the design `name`, else of the store's draft choice. */
+export async function signThemePreviewUrl(storeId: string, href: string, name: string | undefined, colorScheme: "light" | "dark"): Promise<string> {
+  const res = await call(previewThemeLinkUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, name }) });
   const body = (await jsonOf(res)) as { link?: string };
   if (!body?.link) throw new ApiError(res.status, "The server gave no preview link.");
   const url = new URL(href);

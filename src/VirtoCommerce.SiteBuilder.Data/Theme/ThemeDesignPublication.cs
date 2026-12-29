@@ -39,7 +39,7 @@ internal static class ThemeDesignPublication
     /// </summary>
     /// <param name="paletteTokens">The color tokens the catalog announces; empty when it names none.</param>
     public static IList<string> Validate(ThemeDesignSource design, string storeId, JObject catalog, ISet<string> paletteTokens,
-        CustomSectionUrlPolicy urlPolicy)
+        CustomSectionUrlPolicy urlPolicy, ThemeCssValidator cssValidator)
     {
         var errors = ThemeDesignValidator.Validate(design.Name, design.Files, urlPolicy.IsAssetUrl).Select(x => $"design: {x}").ToList();
         if (errors.Count > 0)
@@ -53,7 +53,7 @@ internal static class ThemeDesignPublication
         }
 
         errors.AddRange(ValidateStyles(design, catalog, paletteTokens, urlPolicy));
-        errors.AddRange(new ThemeCssValidator(urlPolicy).Validate(design.Css, design.Name).Select(x => $"design: the theme's CSS: {x}"));
+        errors.AddRange(cssValidator.Validate(design.Css, design.Name).Select(x => $"design: the theme's CSS: {x}"));
 
         CheckFrontendVersion(design, ThemeDesignCatalog.GetFrontendVersion(catalog), errors);
 

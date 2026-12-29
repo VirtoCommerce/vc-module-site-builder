@@ -36,7 +36,7 @@ public class ThemeDesignController(
     // named by its content, a published file never changes
     private const string ImmutableCacheControl = "public, max-age=31536000, immutable";
 
-    private const string ThemeMismatchError = "theme: the query names another design than the body.";
+    private const string NameMismatchError = "name: the query names another design than the body.";
 
     /// <summary>The storefront's built-in designs, the theme's own ones, deleted ones too, and the design the store shows.</summary>
     [HttpGet("theme/designs")]
@@ -54,12 +54,12 @@ public class ThemeDesignController(
         return Ok(await themeDesignService.ListAsync(storeId, cancellationToken));
     }
 
-    [HttpGet("theme/sources")]
+    [HttpGet("theme/design/sources")]
     [Authorize(ModuleConstants.Security.Permissions.Theme)]
     [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<ThemeDesignSources>> GetSources([FromQuery] string storeId, [FromQuery] string theme = null,
+    public async Task<ActionResult<ThemeDesignSources>> GetSources([FromQuery] string storeId, [FromQuery] string name = null,
         CancellationToken cancellationToken = default)
     {
         if (await CheckRequestAsync(storeId, write: false, cancellationToken) is { } refused)
@@ -67,14 +67,14 @@ public class ThemeDesignController(
             return refused;
         }
 
-        return Ok(await themeDesignService.GetSourcesAsync(storeId, GetTheme(theme), cancellationToken));
+        return Ok(await themeDesignService.GetSourcesAsync(storeId, GetName(name), cancellationToken));
     }
 
     /// <summary>
-    /// Replaces the design's sources in the theme's draft with the folder; an empty folder deletes the design. Answers 412 when the sources changed
-    /// since <see cref="ThemeDesignSourcesSaveRequest.BaseHash"/>, 428 without it, and 400 for an empty folder of a design there is not.
+    /// Replaces the design's sources in the theme's draft with the folder. Answers 412 when the sources changed since
+    /// <see cref="ThemeDesignSourcesSaveRequest.BaseHash"/>, 428 without it, and 400 for a folder without files: DELETE theme/design deletes a design.
     /// </summary>
-    [HttpPut("theme/sources")]
+    [HttpPut("theme/design/sources")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
     [Authorize(ModuleConstants.Security.Permissions.Theme)]
     [RequestSizeLimit(MaxSourcesMegabytes * BytesInMegabyte)]
@@ -85,11 +85,11 @@ public class ThemeDesignController(
     [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
     [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
     public Task<ActionResult<ThemeDesignSources>> SaveSources([FromQuery] string storeId, [FromBody] ThemeDesignSourcesSaveRequest request,
-        [FromQuery] string theme = null, CancellationToken cancellationToken = default)
+        [FromQuery] string name = null, CancellationToken cancellationToken = default)
     {
         return WriteBodyAsync(storeId, request, () =>
         {
-            request.Theme = TakeTheme(theme, request.Theme);
+            request.Name = TakeName(name, request.Name);
 
             return themeDesignService.SaveSourcesAsync(storeId, request, cancellationToken);
         }, StatusCodes.Status412PreconditionFailed, cancellationToken);
@@ -99,7 +99,7 @@ public class ThemeDesignController(
     /// Saves the CSS the storefront's preview built from the stored sources as the design's draft, once the server's checks pass. Answers 400 with
     /// the violations, each "line N: rule: message", and 409 when the CSS was built from other sources than those stored.
     /// </summary>
-    [HttpPut("theme/css")]
+    [HttpPut("theme/design/css")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
     [Authorize(ModuleConstants.Security.Permissions.Theme)]
     [RequestSizeLimit(MaxCssMegabytes * BytesInMegabyte)]
@@ -109,11 +109,11 @@ public class ThemeDesignController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<ActionResult<ThemeDesignBuild>> SaveCss([FromQuery] string storeId, [FromBody] ThemeDesignCssSaveRequest request,
-        [FromQuery] string theme = null, CancellationToken cancellationToken = default)
+        [FromQuery] string name = null, CancellationToken cancellationToken = default)
     {
         return WriteBodyAsync(storeId, request, () =>
         {
-            request.Theme = TakeTheme(theme, request.Theme);
+            request.Name = TakeName(name, request.Name);
 
             return themeDesignService.SaveCssAsync(storeId, request, cancellationToken);
         }, StatusCodes.Status409Conflict, cancellationToken);
@@ -166,11 +166,11 @@ public class ThemeDesignController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
     public Task<ActionResult<ThemeDesignSources>> RenameDesign([FromQuery] string storeId, [FromBody] ThemeDesignRenameRequest request,
-        [FromQuery] string theme = null, CancellationToken cancellationToken = default)
+        [FromQuery] string name = null, CancellationToken cancellationToken = default)
     {
         return WriteBodyAsync(storeId, request, () =>
         {
-            request.Theme = TakeTheme(theme, request.Theme);
+            request.Name = TakeName(name, request.Name);
 
             return themeDesignService.RenameAsync(storeId, request, cancellationToken);
         }, StatusCodes.Status412PreconditionFailed, cancellationToken);
@@ -188,10 +188,10 @@ public class ThemeDesignController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
     [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
-    public Task<ActionResult<ThemeDesignSources>> DeleteDesign([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string theme = null,
+    public Task<ActionResult<ThemeDesignSources>> DeleteDesign([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string name = null,
         CancellationToken cancellationToken = default)
     {
-        return WriteAsync(storeId, () => themeDesignService.DeleteAsync(storeId, GetTheme(theme), baseHash, cancellationToken),
+        return WriteAsync(storeId, () => themeDesignService.DeleteAsync(storeId, GetName(name), baseHash, dryRun: false, cancellationToken),
             StatusCodes.Status412PreconditionFailed, cancellationToken);
     }
 
@@ -204,10 +204,10 @@ public class ThemeDesignController(
     [ProducesResponseType(typeof(ThemeDesignSources), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public Task<ActionResult<ThemeDesignSources>> RestoreDesign([FromQuery] string storeId, [FromQuery] string theme = null,
+    public Task<ActionResult<ThemeDesignSources>> RestoreDesign([FromQuery] string storeId, [FromQuery] string name = null,
         CancellationToken cancellationToken = default)
     {
-        return WriteAsync(storeId, () => themeDesignService.RestoreAsync(storeId, GetTheme(theme), dryRun: false, cancellationToken),
+        return WriteAsync(storeId, () => themeDesignService.RestoreAsync(storeId, GetName(name), dryRun: false, cancellationToken),
             StatusCodes.Status412PreconditionFailed, cancellationToken);
     }
 
@@ -223,10 +223,10 @@ public class ThemeDesignController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
     [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
-    public Task<ActionResult<ThemeDesignSources>> ResetDesignLook([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string theme = null,
+    public Task<ActionResult<ThemeDesignSources>> ResetDesignLook([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string name = null,
         CancellationToken cancellationToken = default)
     {
-        return WriteAsync(storeId, () => themeDesignService.ResetLookAsync(storeId, GetTheme(theme), baseHash, dryRun: false, cancellationToken),
+        return WriteAsync(storeId, () => themeDesignService.ResetLookAsync(storeId, GetName(name), baseHash, dryRun: false, cancellationToken),
             StatusCodes.Status412PreconditionFailed, cancellationToken);
     }
 
@@ -266,8 +266,8 @@ public class ThemeDesignController(
     {
         Response.Headers.CacheControl = "no-store";
 
-        if (!previewAccessService.TryReadThemeLink(storeId, link, out var theme)
-            || await themeDesignQueryService.GetPreviewAsync(storeId, theme, cancellationToken) is not { } preview)
+        if (!previewAccessService.TryReadThemeLink(storeId, link, out var name)
+            || await themeDesignQueryService.GetPreviewAsync(storeId, name, cancellationToken) is not { } preview)
         {
             return NotFound();
         }
@@ -275,19 +275,19 @@ public class ThemeDesignController(
         return Ok(preview);
     }
 
-    private static string GetTheme(string theme) => string.IsNullOrWhiteSpace(theme) ? null : theme.Trim();
+    private static string GetName(string name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 
     /// <summary>The design a request is of: the query's, which the body may repeat, else the body's.</summary>
     /// <exception cref="ThemeValidationException">The two differ.</exception>
-    private static string TakeTheme(string query, string body)
+    private static string TakeName(string query, string body)
     {
-        var theme = GetTheme(query);
-        if (theme != null && body != null && !string.Equals(theme, body, StringComparison.Ordinal))
+        var name = GetName(query);
+        if (name != null && body != null && !string.Equals(name, body, StringComparison.Ordinal))
         {
-            throw new ThemeValidationException([ThemeMismatchError]);
+            throw new ThemeValidationException([NameMismatchError]);
         }
 
-        return theme ?? body;
+        return name ?? body;
     }
 
     private Task<ActionResult<T>> WriteBodyAsync<T>(string storeId, object request, Func<Task<T>> write, int conflictStatus, CancellationToken cancellationToken) =>

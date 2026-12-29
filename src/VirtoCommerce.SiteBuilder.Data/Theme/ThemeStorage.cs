@@ -195,9 +195,22 @@ public class ThemeStorage(IBlobContentStorageProvider provider, IPublishingServi
         return WriteAsync(file, JsonConvert.SerializeObject(value, SerializerSettings));
     }
 
-    public virtual Task RemoveAsync(IEnumerable<string> files)
+    public virtual async Task RemoveAsync(IEnumerable<string> files)
     {
-        return provider.RemoveAsync(files.Select(GetPath).ToArray());
+        var paths = new List<string>();
+        foreach (var file in files)
+        {
+            // the file system provider throws for a file that is gone
+            if (await ExistsAsync(file))
+            {
+                paths.Add(GetPath(file));
+            }
+        }
+
+        if (paths.Count > 0)
+        {
+            await provider.RemoveAsync([.. paths]);
+        }
     }
 
     public virtual async Task<IList<string>> ListFilesAsync(string folder)
