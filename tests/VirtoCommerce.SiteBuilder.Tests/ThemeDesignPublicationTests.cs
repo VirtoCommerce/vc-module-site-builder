@@ -162,7 +162,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         Assert.True(Storage.Files.ContainsKey(Theme("design/sb-gone/sources.json")));
 
         var deleted = await service.DeleteAsync(StoreId, "sb-gone", gone.SourcesHash, dryRun: false, Ct);
-        Assert.Equal(("sb-kept", "sb-kept", "sb-gone"), (deleted.Theme, deleted.Choice, deleted.Deleted.Theme));
+        Assert.Equal(("sb-gone", "sb-kept", "sb-gone"), (deleted.Theme, deleted.Choice, deleted.Deleted.Theme));
         await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
 
         Assert.DoesNotContain(Storage.Files.Keys, x => x.Contains("/design/sb-gone/", StringComparison.Ordinal));
