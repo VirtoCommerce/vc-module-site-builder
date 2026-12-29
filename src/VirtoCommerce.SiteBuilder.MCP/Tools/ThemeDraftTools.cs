@@ -123,10 +123,7 @@ public class ThemeDraftTools(
             _ => throw new McpException($"part must be {PartNames}."),
         };
 
-        if (name is PalettePart or StylesPart)
-        {
-            await WarnOfOwnDesignAsync(change, store_id, name, cancellationToken);
-        }
+        await WarnOfOwnDesignAsync(change, store_id, name, cancellationToken);
 
         if (edits == null)
         {
@@ -146,6 +143,11 @@ public class ThemeDraftTools(
     // the storefront takes the colors and styles of an own design it shows from the design, not from the theme
     private async Task WarnOfOwnDesignAsync(ThemeFileChange change, string storeId, string part, CancellationToken cancellationToken)
     {
+        if (part is not (PalettePart or StylesPart))
+        {
+            return;
+        }
+
         var choice = (await themeDesignService.GetSourcesAsync(storeId, null, cancellationToken)).Choice;
         if (ThemeDesignFiles.IsName(choice))
         {
