@@ -139,6 +139,7 @@ const cards = computed<DesignCard[]>(() => {
       own: !!own,
       open: name === opened,
       broken,
+      canUndoDelete: !!own?.canUndoDelete,
       markers: [
         ...(store ? ["store" as const] : []),
         ...(name === list?.choice.live ? ["live" as const] : []),
@@ -190,7 +191,10 @@ async function remove(name: string) {
   removed.value = name;
   await nextTick();
   // the focus went with the card; not to Undo, where it would keep the line
-  if (!document.activeElement || document.activeElement === document.body) root.value?.querySelector<HTMLElement>("[data-design-deleted]")?.focus();
+  if (document.activeElement && document.activeElement !== document.body) return;
+  // a damaged design is not among the deleted ones
+  const next = root.value?.querySelector<HTMLElement>("[data-design-deleted]") ?? root.value?.querySelector<HTMLElement>("[data-design-open]");
+  next?.focus();
 }
 
 async function restore(name: string): Promise<boolean> {

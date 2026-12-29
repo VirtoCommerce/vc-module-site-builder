@@ -100,7 +100,7 @@ Build both palettes from one or two colors, with text that is readable on its ba
 
 **Contrast (WCAG AA)**, below the colors, checks the palette as you change it. It lists each text and background pair below WCAG AA, with its ratio and the ratio it needs.
 
-* **Publish theme** checks the palettes again and refuses a pair below WCAG 2.2 AA. It checks the colors of an announcement bar the same way, in both themes.
+* **Publish theme** checks the palettes again and refuses a pair below WCAG 2.2 AA. It checks the colors of an announcement bar the same way, in both themes. While the store shows a design of its own, the bar is checked in the colors of that design, and a pair of the design's own colors below WCAG 2.2 AA is a warning: the theme is still published.
 
 ## Fonts and styles
 

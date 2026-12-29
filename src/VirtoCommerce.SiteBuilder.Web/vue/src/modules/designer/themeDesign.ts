@@ -50,6 +50,8 @@ export interface ThemeDesignSummary {
   sourcesHash: string;
   /** broken: its files are cut short, so it can only be deleted. */
   status: "new" | "changed" | "published" | "deleted" | "broken";
+  /** Once deleted, it can be brought back until the next theme publication; false when the server does not say. */
+  canUndoDelete: boolean;
 }
 
 /** The theme's designs: what the store shows by the drafts and live, how many own designs it keeps, and the own ones. */
@@ -71,6 +73,8 @@ export interface DesignCard {
   open: boolean;
   /** Its files are cut short, so it can only be deleted. */
   broken: boolean;
+  /** Its deletion can be undone, as the server says. */
+  canUndoDelete: boolean;
   markers: DesignMarker[];
 }
 
@@ -135,6 +139,7 @@ function parseThemeDesignSummary(value: unknown): ThemeDesignSummary | undefined
     stale: value.stale === true,
     sourcesHash: typeof value.sourcesHash === "string" ? value.sourcesHash : "",
     status,
+    canUndoDelete: value.canUndoDelete === true,
   };
 }
 

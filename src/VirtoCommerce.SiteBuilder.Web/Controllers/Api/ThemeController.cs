@@ -44,6 +44,12 @@ public class ThemeController(
     public async Task<ActionResult<ThemePublicationPointer>> Publish([FromQuery] string storeId, [FromQuery] string catalogHash,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ThemePublishRequest body = null, CancellationToken cancellationToken = default)
     {
+        if (body is { ExpectedVersions: null })
+        {
+            ModelState.AddModelError(nameof(ThemePublishRequest.ExpectedVersions),
+                "The body names no expectedVersions: send the draftVersions of theme/status, or no body to publish the drafts as they are.");
+        }
+
         var request = new ThemePublishOperationRequest
         {
             StoreId = storeId,

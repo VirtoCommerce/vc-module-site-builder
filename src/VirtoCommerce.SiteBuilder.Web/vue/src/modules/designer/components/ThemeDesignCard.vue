@@ -119,7 +119,7 @@
         :maxlength="TITLE_MAX_LENGTH"
         size="small"
         data-design-title
-        @keydown.enter="rename()"
+        @keydown.enter="(e: KeyboardEvent) => !e.isComposing && rename()"
       />
       <div class="pd-design-card__actions">
         <VcButton
@@ -240,20 +240,23 @@ async function closeRename() {
 
 // the copy's title in the owner's language, the copied one's cut to leave room for the mark of a copy
 function copyTitle(original: string): string {
-  const room = TITLE_MAX_LENGTH - t(COPY_TITLE, { title: "" }).length;
-  return t(COPY_TITLE, { title: original.length > room ? original.slice(0, Math.max(room, 0)).trimEnd() : original });
+  const room = Math.max(TITLE_MAX_LENGTH - t(COPY_TITLE, { title: "" }).length, 0);
+  // an emoji the cut would halve is left out whole
+  const cut = () => original.slice(0, room).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+  return t(COPY_TITLE, { title: original.length > room ? cut() : original });
 }
 
 async function act(action: OwnAction["id"]) {
-  const { name, label } = props.card;
+  const { name, label, canUndoDelete } = props.card;
   // the menu goes with its focus
   focusMore();
   if (action === "copy") {
     await props.design.copy(name, copyTitle(label));
   } else if (action === "rename") {
     await openRename();
-  } else if (await showConfirmation(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_DELETE", { name: label }))) {
-    emit("remove");
+  } else {
+    const question = canUndoDelete ? "SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_DELETE" : "SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_DELETE_PERMANENT";
+    if (await showConfirmation(t(question, { name: label }))) emit("remove");
   }
 }
 </script>

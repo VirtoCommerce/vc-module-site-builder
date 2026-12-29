@@ -31,6 +31,16 @@ internal static class ThemeDesignPublication
         LeaveOutDamagedDesigns(source, designs);
         AddDeletions(source, designs);
         AddShownDesign(source, storeId, designs);
+        source.ShownPresetChanged = IsShownPresetChanged(source, designs);
+    }
+
+    private static bool IsShownPresetChanged(ThemeSource source, ThemeDesigns designs)
+    {
+        var shown = source.Design?.Name;
+        var live = ThemeDesignFiles.IsBuiltInName(designs.LiveShown) ? null : designs.LiveShown;
+
+        return !string.Equals(shown, live, StringComparison.Ordinal) ||
+               (shown != null && source.Drafts.ContainsKey(ThemeDesignFiles.GetSourcesFile(shown)));
     }
 
     /// <summary>
@@ -113,11 +123,7 @@ internal static class ThemeDesignPublication
     /// <param name="damaged">The design's files that do not read, by their path in the theme folder.</param>
     private static void LeaveOutDamagedDesign(ThemeSource source, ThemeDesigns designs, ThemeDesignState design, IList<string> damaged)
     {
-        // with none chosen the store shows the theme's only design
-        var shown = designs.IsNothingChosen
-            ? designs.Designs.Count(x => !x.IsDeleted) == 1
-            : string.Equals(designs.Choice, design.Name, StringComparison.Ordinal);
-        if (shown)
+        if (string.Equals(designs.Choice, design.Name, StringComparison.Ordinal))
         {
             foreach (var file in damaged)
             {
@@ -131,11 +137,16 @@ internal static class ThemeDesignPublication
         {
             source.Drafts.Remove(file);
         }
+
+        if (design.Drafts.Count > 0)
+        {
+            source.DesignsLeftOut.Add(design.Title ?? design.Name);
+        }
     }
 
     /// <summary>
     /// The files of the deleted designs go. One of them chosen leaves the choice to the design it shows meanwhile: its base, or the storefront's
-    /// default, which is written too, as with nothing chosen the theme's only design left would go live unasked.
+    /// default, which is a theme without a choice.
     /// </summary>
     private static void AddDeletions(ThemeSource source, ThemeDesigns designs)
     {
@@ -148,7 +159,7 @@ internal static class ThemeDesignPublication
         {
             source.Drafts[ThemeDesignFiles.ChoiceFile] = designs.ShownBuiltIn is { } shown
                 ? ThemeDesignState.SerializeChoice(shown)
-                : ThemeDesignState.SerializeDefaultChoice();
+                : ThemeTemplateDeletion.Tombstone;
         }
     }
 

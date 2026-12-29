@@ -18,7 +18,6 @@ namespace VirtoCommerce.SiteBuilder.Data.Theme;
 public sealed class ThemeDesignState
 {
     private const string NameKey = "name";
-    private const string DefaultKey = "default";
     private const string TitleKey = "title";
     private const string BaseKey = "base";
     private const string CreatedKey = "created";
@@ -79,8 +78,14 @@ public sealed class ThemeDesignState
     /// <summary>A design the store can show and the designer edit: one with sources, not deleted.</summary>
     public bool IsActive => HasDesign && !IsDeleted;
 
-    /// <summary>Its sources are cut short or missing, so there is nothing of it to show: it can only be deleted, or its sources saved again.</summary>
+    /// <summary>Its sources are cut short or missing, so there is nothing of it to show until its sources are saved again, or reset (<see cref="CanGoBackToLive"/>).</summary>
     public bool IsBroken => !HasDesign && !IsDeleted;
+
+    /// <summary>The design is broken by its draft alone: its live sources read, so a reset can go back to them.</summary>
+    public bool CanGoBackToLive { get; private set; }
+
+    /// <summary>A deletion keeps the sources, and a restore brings back the ones that read: with none there is nothing to bring back.</summary>
+    public bool CanUndoDelete => HasDesign;
 
     /// <summary>A publication put the design's sources live.</summary>
     public bool IsLive => LiveFiles.Contains(ThemeDesignFiles.GetSourcesFile(Name));
@@ -98,7 +103,7 @@ public sealed class ThemeDesignState
 
     /// <summary>The CSS is there and was built from the sources of <paramref name="sourcesHash"/>.</summary>
     public bool IsBuiltFrom(string sourcesHash) =>
-        HasDesign && _isCssWhole && string.Equals(Build.SourcesHash, sourcesHash, StringComparison.Ordinal);
+        sourcesHash != null && _isCssWhole && string.Equals(Build.SourcesHash, sourcesHash, StringComparison.Ordinal);
 
     /// <summary>The content of the design's <see cref="ThemeDesignFiles.MetaFileName"/> with another title, or deleted or not.</summary>
     public string SerializeMeta(string title = null, bool? deleted = null) =>
@@ -131,6 +136,7 @@ public sealed class ThemeDesignState
         result.SourcesHash = result.HasDesign ? ThemeDesignFiles.ComputeSourcesHash(result.Files) : null;
         result._isCssWhole = result.Css != null && string.Equals(result.Build.CssHash, ThemeDesignFiles.ComputeHash(result.Css), StringComparison.Ordinal);
         result.IsBuilt = result.IsBuiltFrom(result.SourcesHash);
+        result.CanGoBackToLive = result.IsBroken && result.IsLive && HasFiles(await read(ThemeDesignFiles.GetSourcesFile(name), false));
 
         return result;
     }
@@ -220,14 +226,9 @@ public sealed class ThemeDesignState
     /// <summary>The content of <see cref="ThemeDesignFiles.ChoiceFile"/>.</summary>
     public static string SerializeChoice(string name) => new JObject { [NameKey] = name }.ToString(Formatting.None);
 
-    /// <summary>The content of <see cref="ThemeDesignFiles.ChoiceFile"/> that chooses the storefront's default, which has no name.</summary>
-    public static string SerializeDefaultChoice() => new JObject { [DefaultKey] = true }.ToString(Formatting.None);
-
-    /// <summary>The name in the content of <see cref="ThemeDesignFiles.ChoiceFile"/>; null for none, the storefront's default or one that is not a design's name.</summary>
-    /// <param name="isDefault">True when the content chooses the storefront's default.</param>
-    public static string ReadChoice(string content, out bool isDefault, out bool damaged)
+    /// <summary>The name in the content of <see cref="ThemeDesignFiles.ChoiceFile"/>; null for none, which is the storefront's default, and for one that is not a design's name.</summary>
+    public static string ReadChoice(string content, out bool damaged)
     {
-        isDefault = false;
         damaged = false;
         if (content == null || ThemeTemplateDeletion.IsTombstone(content))
         {
@@ -235,9 +236,8 @@ public sealed class ThemeDesignState
         }
 
         var choice = ThemeJson.TryParse(content) as JObject;
-        if (choice is { Count: 1 } && choice[DefaultKey] is JValue { Value: true })
+        if (choice != null && !choice.ContainsKey(NameKey))
         {
-            isDefault = true;
             return null;
         }
 
@@ -301,6 +301,8 @@ public sealed class ThemeDesignState
 
         return result;
     }
+
+    private static bool HasFiles(string sources) => ThemeJson.TryParse(sources) is JObject content && ReadFiles(content) is { Count: > 0 };
 
     private void ReadMeta(JObject meta)
     {

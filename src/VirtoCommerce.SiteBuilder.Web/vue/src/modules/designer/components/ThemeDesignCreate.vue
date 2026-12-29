@@ -23,7 +23,7 @@
         :maxlength="TITLE_MAX_LENGTH"
         size="small"
         data-design-name
-        @keydown.enter="create"
+        @keydown.enter="(e: KeyboardEvent) => !e.isComposing && create()"
       />
       <div class="pd-design-create__actions">
         <VcButton
