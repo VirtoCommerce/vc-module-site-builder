@@ -242,7 +242,8 @@ public sealed class DiscardDraftToolTests : IAsyncDisposable
         var result = await _context.CallAsync(ThemeEditor(), Tool, new { kind = "theme_file", store_id = StoreA, theme_file = "default/config/brand.json", dryRun = true });
 
         Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
-        Assert.Contains("The files with drafts: config/palette.json.", result.Error, StringComparison.Ordinal);
+        Assert.Contains("The files with drafts: config/palette.json. The theme's designs have drafts too: reset_theme_design", result.Error,
+            StringComparison.Ordinal);
     }
 
     [Fact]
