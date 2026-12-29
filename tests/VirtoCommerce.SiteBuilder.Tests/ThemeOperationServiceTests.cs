@@ -107,6 +107,19 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_DryRunOfADesignsDraft_AsksTheHistoryForNoAuthorOfIt()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/design/choice.json-draft")] = ThemeDesignState.SerializeDefaultChoice();
+
+        var result = await Service(history: new AuthoredHistory()).PublishAsync(DryRun(), User, Ct);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains(result.Preview.Objects, x => x.ObjectId == "default/design/choice.json");
+        Assert.DoesNotContain(result.Preview.Warnings, x => x.Contains("choice.json", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task PublishAsync_DryRunOfADeletedTemplate_CreditsTheRemovalToNoSaver()
     {
         const string alternate = "default/templates/product.with-video.json";
@@ -486,7 +499,7 @@ public class ThemeOperationServiceTests
     private ThemePublisher Publisher() =>
         new(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_themes), _lock, _storage, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences(), () => TestServices.CustomSectionUrlPolicy(), TestServices.FileExtensions(), TestServices.ThemeCssValidator());
 
     private ThemeController Controller() =>
         new(Service(), new SchemaCatalogService(_themes), new ThemePaletteService(), new FakeAuthorizationService(true), RequestValidators.Stores(StoreId),

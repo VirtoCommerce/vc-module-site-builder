@@ -17,7 +17,7 @@ const PANEL_TOKEN = /^color_(?!vc_)/;
 const emptyLook = (): ThemeLook => ({ brand: {}, light: {}, dark: {}, styles: {} });
 
 export interface ThemeLookOptions {
-  /** The palette tokens the panel shows, by the storefront previewed; a preset's other keys are kept as they are. */
+  /** The palette tokens the panel shows, by the storefront previewed; an own design keeps its other colors when a palette is generated. */
   paletteTokens?: () => Partial<Record<ColorScheme, string[]>> | undefined;
 }
 
@@ -34,7 +34,7 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     const tokens = options.paletteTokens?.()?.[scheme];
     return tokens?.length ? tokens.includes(token) : PANEL_TOKEN.test(token);
   };
-  const own = useDesignLookEdits(shownToken);
+  const own = useDesignLookEdits();
   const loaded = ref(false);
   const loadError = ref<unknown>();
   let eTags: Record<string, string> = {};
@@ -122,9 +122,14 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     removeFont: (family: string, tokens: StyleTokens) => setStyles((x) => removeFont(x, family, tokens)),
   };
 
+  const notShown = (scheme: ColorScheme, colors: Record<string, string>) =>
+    Object.fromEntries(Object.entries(colors).filter(([token]) => !shownToken(scheme, token)));
+
   function applyGenerated(generated: GeneratedPalettes) {
+    const { light, dark } = look.value;
     const next = withGenerated(look.value, steps.value, generated);
-    put(next.look);
+    // the generator makes the storefront's tokens only: an own design's other colors are its to keep
+    put(own.look.value ? { ...next.look, light: { ...notShown("light", light), ...next.look.light }, dark: { ...notShown("dark", dark), ...next.look.dark } } : next.look);
     steps.value = next.steps;
     lastEdited = undefined;
   }
@@ -153,7 +158,8 @@ export function useThemeLook(options: ThemeLookOptions = {}) {
     if (!own.colors.value || own.colorsShown.value) return;
     steps.value = withStep(steps.value, look.value);
     lastEdited = undefined;
-    own.applyColors();
+    const rebased = own.applyColors();
+    if (rebased) steps.value = steps.value.map(rebased);
   }
 
   /** Whether the colors are the preset's, as far as it sets them. */

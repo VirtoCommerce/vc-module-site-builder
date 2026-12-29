@@ -116,6 +116,13 @@
       >
         {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_FAILED") }}
       </VcHint>
+      <VcHint
+        v-else-if="readOnly"
+        class="pd-theme__styles-scope"
+        data-look-read-only
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_ONLY") }}
+      </VcHint>
       <div
         v-if="!look.loadError.value"
         class="pd-theme__fields"
@@ -165,11 +172,21 @@
             v-if="resettable"
             size="sm"
             variant="secondary"
+            :disabled="design?.acting.value"
             data-reset-design-look
             @click="emit('resetDesignLook')"
           >
             {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.RESET_LOOK") }}
           </VcButton>
+          <!-- the list of designs says it itself, while there is one -->
+          <VcHint
+            v-if="resetError"
+            class="pd-theme__error"
+            role="alert"
+            data-reset-error
+          >
+            {{ resetError }}
+          </VcHint>
         </div>
         <VcHint v-if="!tokens.length">{{ $t("SITE_BUILDER.DESIGNER.THEME.TOKENS_PENDING") }}</VcHint>
         <VcHint v-else-if="scheme === 'dark' && !hasColors('dark')">{{ $t("SITE_BUILDER.DESIGNER.THEME.NO_DARK") }}</VcHint>
@@ -323,6 +340,13 @@
         {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_FAILED") }}
       </VcHint>
       <VcHint
+        v-else-if="readOnly"
+        class="pd-theme__styles-scope"
+        data-look-read-only
+      >
+        {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_ONLY") }}
+      </VcHint>
+      <VcHint
         v-if="ownDesign || sharedBy"
         class="pd-theme__styles-scope"
         data-look-scope
@@ -349,6 +373,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { debounce } from "lodash-es";
+import { useI18n } from "vue-i18n";
 import { VcButton, VcColorInput, VcHint, VcIcon } from "@vc-shell/framework/ui";
 import * as api from "../api";
 import { PALETTE_CHECK_DEBOUNCE_MS, failureCount, failureRows, type PaletteCheck } from "../paletteContrast";
@@ -382,6 +407,8 @@ const props = defineProps<{
   presets?: StorefrontPresets;
 }>();
 
+const { t } = useI18n({ useScope: "global" });
+
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
 
 const emit = defineEmits<{
@@ -401,8 +428,15 @@ const sharedBy = computed(() => (props.design?.designs.value ?? []).map(designLa
 const resettable = computed(() => !!props.look.design.value?.isLive && !!props.design?.maySave);
 
 // Without the open design's sources, an edit would be of the store's look.
-const locked = computed(() => !!props.design?.locked.value);
+// An own design's look is saved by who may change the design only.
+const readOnly = computed(() => !!ownDesign.value && !props.design?.maySave);
+const locked = computed(() => !!props.design?.locked.value || readOnly.value);
 const unread = computed(() => locked.value && props.design?.status.value === "unread");
+
+const resetError = computed(() => {
+  const errors = props.design?.designs.value.length ? undefined : props.design?.actionErrors.value;
+  return errors && (errors.join(" ") || t("SITE_BUILDER.DESIGNER.THEME.DESIGN.ACTION_FAILED"));
+});
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);

@@ -146,7 +146,11 @@ public class ThemeOperationService(
             return refused.As<ThemeStatus>();
         }
 
-        return SiteBuilderOperationResult.Success(await themePublisher.GetStatusAsync(request.StoreId, cancellationToken));
+        var status = request is ThemeStatusOperationRequest { IncludeDraftVersions: false }
+            ? await themePublisher.GetStatusAsync(request.StoreId, includeDraftVersions: false, cancellationToken)
+            : await themePublisher.GetStatusAsync(request.StoreId, cancellationToken);
+
+        return SiteBuilderOperationResult.Success(status);
     }
 
     /// <summary>Store access first, so a user bound to another store cannot tell from a refused request which stores exist.</summary>
@@ -166,7 +170,8 @@ public class ThemeOperationService(
         foreach (var draft in publication.Drafts)
         {
             var change = preview.AddObject(ThemeFile, draft.Path, draft.ETag);
-            if (draft.Deleted && ThemeDesignFiles.IsDesignFile(SiteBuilderContentPaths.GetPathInTheme(draft.Path)))
+            var isDesignFile = ThemeDesignFiles.IsDesignFile(SiteBuilderContentPaths.GetPathInTheme(draft.Path));
+            if (draft.Deleted && isDesignFile)
             {
                 // the design's sources go with it: its own files, which no page names
                 change.AddField(Status, Published, Removed);
@@ -181,7 +186,8 @@ public class ThemeOperationService(
             else
             {
                 change.AddField(Status, Draft, Published);
-                if (historyKept)
+                // the history keeps no design files, so it has no author of them
+                if (historyKept && !isDesignFile)
                 {
                     historyKept = await AddAuthorAsync(storeId, change, preview, cancellationToken);
                 }

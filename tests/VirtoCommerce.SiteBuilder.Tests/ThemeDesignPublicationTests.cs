@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -244,18 +245,60 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     }
 
     [Fact]
-    public async Task PublishAsync_NoServiceToCheckTheExtensions_IsRefusedBeforeAnyWrite()
+    public async Task PublishAsync_WriteOfADesignFails_IsFinishedByTheNextPublication()
     {
         var catalog = await SaveCatalogAsync();
         var service = CreateService();
         var sources = await service.SaveSourcesAsync(StoreId, SourcesRequest(), Ct);
         await service.SaveCssAsync(StoreId, CssRequest(sources.SourcesHash), Ct);
-        Storage.Written.Clear();
+        var build = Theme("design/sb-acme/build.json");
+        Storage.BeforeWrite = path =>
+        {
+            if (path == build)
+            {
+                throw new IOException("The disk is full.");
+            }
+        };
 
-        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher(null).PublishAsync(StoreId, catalog, null, Ct));
+        await Assert.ThrowsAsync<IOException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
+        Assert.True(Storage.Files.ContainsKey(build + "-draft"));
 
-        Assert.StartsWith("design: the server cannot check", Assert.Single(exception.Errors), StringComparison.Ordinal);
-        Assert.Empty(Storage.Written);
+        Storage.BeforeWrite = null;
+        await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
+
+        Assert.True(Storage.Files.ContainsKey(build));
+        Assert.DoesNotContain(Storage.Files.Keys, x => x.EndsWith("-draft", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task PublishAsync_DesignNotBuiltWithAWrongStyle_NamesBoth()
+    {
+        var catalog = await new SchemaCatalogService(StorageFactory).SaveAsync(StoreId,
+            """{ "hash": "abc12345", "sections": {}, "blocks": {}, "shared": {}, "styleTokens": { "vc_radius": { "type": "length" } }, "theme": { "frontendVersion": "2.40.0", "designs": ["soft"] } }""",
+            Ct);
+        var request = SourcesRequest();
+        request.Files["designs/sb-acme/styles.json"] = """{ "tokens": { "vc_made_up": "4px" } }""";
+        await CreateService().SaveSourcesAsync(StoreId, request, Ct);
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
+
+        Assert.Contains(exception.Errors, x => x.Contains("is not built", StringComparison.Ordinal));
+        Assert.Contains(exception.Errors, x => x.Contains("vc_made_up", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GetStatusAsync_WithoutDraftVersions_ListsTheDraftsAndReadsNoDesign()
+    {
+        await PutLiveDesignAsync();
+        await CreateService().RenameAsync(StoreId, new ThemeDesignRenameRequest { Theme = Name, Title = "Acme winter" }, Ct);
+        var publisher = CreatePublisher();
+        Storage.Read.Clear();
+
+        var status = await publisher.GetStatusAsync(StoreId, includeDraftVersions: false, Ct);
+
+        Assert.NotEmpty(status.Drafts);
+        Assert.Empty(status.DraftVersions ?? new Dictionary<string, string>());
+        Assert.DoesNotContain(Storage.Read, x => x.Contains("/design/", StringComparison.Ordinal));
     }
 
     private ThemePublisher CreatePublisher() => CreatePublisher(TestServices.FileExtensions());
@@ -264,7 +307,7 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
         new(StorageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), Stores, new SchemaCatalogService(StorageFactory), Lock, Storage,
             new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(),
             new ThemePaletteService(), TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences(), () => TestServices.CustomSectionUrlPolicy(),
-            fileExtensions);
+            fileExtensions, TestServices.ThemeCssValidator());
 
     private ThemeSnapshotService CreateSnapshotService() =>
         new(Stores, StorageFactory, CreatePublisher(), Cache, Options.Create(new ThemeSnapshotOptions()));

@@ -70,6 +70,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const readFailed = ref(false);
   /** The latest read of the list failed: opening a design does not make up for it. */
   const listFailed = ref(false);
+  /** The store's list is on its way for the first time: which design is open is not known yet. */
+  const listLoading = ref(false);
   let storeId: string | undefined;
   // The list and the sources are counted apart: opening a design must not drop the list on its way.
   let listReads = 0;
@@ -149,6 +151,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       storeId = id;
       list.value = undefined;
       listFailed.value = false;
+      listLoading.value = true;
       opened.value = undefined;
       close();
       savingBuild.value = undefined;
@@ -156,6 +159,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     }
     const next = await listThemeDesigns(id).catch(() => undefined);
     if (read !== listReads) return undefined;
+    listLoading.value = false;
     readFailed.value = !next;
     listFailed.value = !next;
     if (!next) return undefined;
@@ -343,7 +347,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const frontendVersion = computed(() => options.frontendVersion());
 
   /** The open own design's sources are not here, or which design is open is not known: its look has nothing to be edited over. */
-  const locked = computed(() => (isOwnDesign(opened.value) && !design.value?.theme) || listUnread.value);
+  const locked = computed(() => (isOwnDesign(opened.value) && !design.value?.theme) || listUnread.value || listLoading.value);
 
   return {
     list: shallowReadonly(list),

@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
+using Moq;
 using Newtonsoft.Json.Linq;
 using VirtoCommerce.Platform.Core.Exceptions;
 using VirtoCommerce.SiteBuilder.Core.Models;
@@ -18,6 +19,8 @@ using VirtoCommerce.SiteBuilder.Core.Theme;
 using VirtoCommerce.SiteBuilder.Data.Services;
 using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.Web.Controllers.Api;
+using VirtoCommerce.StoreModule.Core.Model;
+using VirtoCommerce.StoreModule.Core.Services;
 using Xunit;
 using Permissions = VirtoCommerce.SiteBuilder.Core.ModuleConstants.Security.Permissions;
 
@@ -257,6 +260,55 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         Assert.Equal("public, max-age=31536000, immutable", controller.Response.Headers.CacheControl.ToString());
         Assert.Equal("*", controller.Response.Headers.AccessControlAllowOrigin.ToString());
         Assert.IsType<NotFoundResult>(await controller.GetPublishedCss(StoreId, ThemeDesignFiles.ComputeHash("other"), Ct));
+    }
+
+    [Theory]
+    [InlineData("gone")]
+    [InlineData("../s1")]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task GetPublishedCss_StoreThereIsNot_IsNotFound(string storeId)
+    {
+        var hash = ThemeDesignFiles.ComputeHash(Css);
+        Storage.Files[Theme($"design/published/{hash}.json")] = ThemeDesignState.SerializePublishedCss(Css);
+
+        Assert.IsType<NotFoundResult>(await CreateController(CreateService()).GetPublishedCss(storeId, hash, Ct));
+    }
+
+    [Fact]
+    public async Task GetPublishedCssAsync_StoreIdInAnotherCase_ReadsTheStoresOwnFolder()
+    {
+        var hash = ThemeDesignFiles.ComputeHash(Css);
+        Storage.Files[Theme($"design/published/{hash}.json")] = ThemeDesignState.SerializePublishedCss(Css);
+        // the database finds a store whatever the case of its id
+        var stores = new Mock<IStoreService>();
+        stores.Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync([new Store { Id = StoreId }]);
+        var service = new ThemeDesignQueryService(StorageFactory, stores.Object, Cache, Options.Create(new ThemeSnapshotOptions()), TestServices.CustomSectionUrlPolicy());
+
+        Assert.Equal(Css, await service.GetPublishedCssAsync(StoreId.ToUpperInvariant(), hash, Ct));
+    }
+
+    [Fact]
+    public async Task SaveCss_BuiltFromOtherSources_IsAConflictAndWritesNothing()
+    {
+        await PutLiveDesignAsync();
+
+        var result = await CreateController(CreateService()).SaveCss(StoreId, CssRequest(ThemeDesignFiles.ComputeHash("other")), cancellationToken: Ct);
+
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsAssignableFrom<ObjectResult>(result.Result).StatusCode);
+        Assert.Empty(Storage.Written);
+    }
+
+    [Fact]
+    public async Task SaveCss_CssTheValidatorRefuses_AnswersBadRequestAndWritesNothing()
+    {
+        await PutLiveDesignAsync();
+        var request = CssRequest(ThemeDesignFiles.ComputeSourcesHash(Sources), css: "body { color: red; }");
+
+        var result = await CreateController(CreateService()).SaveCss(StoreId, request, cancellationToken: Ct);
+
+        Assert.NotEmpty(GetErrors(Assert.IsType<BadRequestObjectResult>(result.Result)));
+        Assert.Empty(Storage.Written);
     }
 
     [Fact]

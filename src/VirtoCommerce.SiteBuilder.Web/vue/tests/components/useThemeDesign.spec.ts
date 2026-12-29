@@ -290,3 +290,14 @@ describe("another design opened while the first one's answer is on its way", () 
     expect([design.choice.value, design.opened.value, design.design.value?.theme]).toEqual(["sb-new", "sb-spring", "sb-spring"]);
   });
 });
+
+it("the look is locked until the first list of designs is there, as the store may show an own one", async () => {
+  fakePlatform().on("GET", "/api/site-builder/theme/designs", { designs: [], choice: { draft: "soft" }, limit: 20 }).install();
+  const design = openDesigns();
+
+  const loading = design.load(STORE);
+  expect(design.locked.value).toBe(true);
+  await loading;
+
+  expect(design.locked.value).toBe(false);
+});

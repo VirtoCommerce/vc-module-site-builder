@@ -13,14 +13,13 @@ type SchemeColors = Record<ColorScheme, Record<string, string>>;
 
 const SCHEMES: ColorScheme[] = ["light", "dark"];
 
-/** The own design whose look the tab edits, as it was read; `hidden` holds the keys of its presets the panel does not show. */
+/** The own design whose look the tab edits, as it was read. */
 interface DesignScope {
   theme: string;
   title?: string;
   isLive: boolean;
   files: Record<string, string>;
   sourcesHash: string;
-  hidden: Record<ColorScheme, Record<string, unknown>>;
   saved: DesignLook;
 }
 
@@ -61,12 +60,19 @@ function fileColors(theme: string, files: Record<string, string>): SchemeColors 
   return { light: readColors(parseJson(files[paths.light])), dark: readColors(parseJson(files[paths.dark])) };
 }
 
-/** The own design's folder with its look as edited: only the files whose part changed are written again, keeping the keys not shown. */
+/** The keys of a preset that are no colors, which the look does not have. */
+function otherKeys(preset: unknown): Record<string, unknown> {
+  const colors = readColors(preset);
+  return isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([key]) => !(key in colors))) : {};
+}
+
+/** The own design's folder with its look as edited: only the files whose part changed are written again, keeping a preset's keys that are no colors. */
 function designFiles(current: DesignScope, edited: DesignLook): Record<string, string> {
   const paths = designLookPaths(current.theme);
   const files = { ...current.files };
   for (const scheme of SCHEMES) {
-    if (!same(edited[scheme], current.saved[scheme])) files[paths[scheme]] = JSON.stringify({ ...current.hidden[scheme], ...edited[scheme] }, null, 2);
+    if (same(edited[scheme], current.saved[scheme])) continue;
+    files[paths[scheme]] = JSON.stringify({ ...otherKeys(parseJson(current.files[paths[scheme]])), ...edited[scheme] }, null, 2);
   }
   if (!same(edited.styles, current.saved.styles)) files[paths.styles] = JSON.stringify(stylesFile(edited.styles), null, 2);
   return files;
@@ -74,9 +80,10 @@ function designFiles(current: DesignScope, edited: DesignLook): Record<string, s
 
 /**
  * The colors and styles of the own design open, as edited over the sources read: what is saved of them, what waits for its design to be open
- * again, and the colors to go back to. `shownToken` tells the tokens the panel shows; a preset's other keys are kept as they are.
+ * again, and the colors to go back to. A preset's colors are all in the look, whatever tokens the storefront names: it may name them later,
+ * and a color left out would then be missing from the steps to undo.
  */
-export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: string) => boolean) {
+export function useDesignLookEdits() {
   /** Unset, as `look`, while no own design is open. */
   const scope = shallowRef<DesignScope>();
   const look = ref<DesignLook>();
@@ -114,16 +121,8 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
 
   function read(next: ThemeDesign & { theme: string }) {
     const paths = designLookPaths(next.theme);
-    const hidden = { light: {}, dark: {} } as DesignScope["hidden"];
-    const editable = { light: {}, dark: {} } as SchemeColors;
-    for (const scheme of SCHEMES) {
-      const preset = parseJson(next.files[paths[scheme]]);
-      const shown = readColors(preset);
-      editable[scheme] = Object.fromEntries(Object.entries(shown).filter(([token]) => shownToken(scheme, token)));
-      hidden[scheme] = isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([token]) => !(token in editable[scheme]))) : {};
-    }
-    const saved: DesignLook = { ...editable, styles: readStyles(parseJson(next.files[paths.styles])) };
-    scope.value = { theme: next.theme, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, hidden, saved };
+    const saved: DesignLook = { ...fileColors(next.theme, next.files), styles: readStyles(parseJson(next.files[paths.styles])) };
+    scope.value = { theme: next.theme, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, saved };
     look.value = clone(saved);
     giveKept();
   }
@@ -135,7 +134,7 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
     if (!current || !kept) return;
     keptDesigns.value = keptDesigns.value.filter((x) => x !== kept);
     if (kept.sourcesHash === current.sourcesHash) {
-      // the preview may have named other tokens since: a color shown only now is not one the edits removed
+      // edits kept by an earlier build lack the colors the panel did not show then: those are not ones the edits removed
       const over = (scheme: ColorScheme) => mergeKeys(kept.saved[scheme], kept.look[scheme], current.saved[scheme]);
       look.value = clone({ light: over("light"), dark: over("dark"), styles: kept.look.styles });
       return;
@@ -151,7 +150,8 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
   }
 
   /**
-   * Takes the own design open, or none; true when another design's look is edited from now on. The edits stay while other sources of the same
+   * Takes the own design open, or none; true when the steps to undo are of colors no longer edited: another design's, or those of sources
+   * changed elsewhere since, which an undo would write over. The edits stay while other sources of the same
    * design are read, as after an agent's edit, so that their save is refused rather than written over those.
    */
   function set(next: ThemeDesign | undefined): boolean {
@@ -164,8 +164,7 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
       return !!current;
     }
     if (current?.theme === next.theme) {
-      takeSources(current, { ...next, theme: next.theme });
-      return false;
+      return takeSources(current, { ...next, theme: next.theme });
     }
     keepOpenEdits();
     noteColors(next);
@@ -173,40 +172,46 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
     return true;
   }
 
-  /** The open design as read again, perhaps with other sources. */
-  function takeSources(current: DesignScope, next: ThemeDesign & { theme: string }) {
+  /** The open design as read again, perhaps with other sources; true when it took sources changed elsewhere. */
+  function takeSources(current: DesignScope, next: ThemeDesign & { theme: string }): boolean {
     if (current.sourcesHash === next.sourcesHash) {
       if (current.title !== next.title || current.isLive !== !!next.isLive) scope.value = { ...current, title: next.title, isLive: !!next.isLive };
-      return;
+      return false;
     }
     const saving = [...sent].some((x) => x.theme === next.theme && same(byPath(x.files), byPath(next.files ?? {})));
     noteColors(next);
-    if (dirty.value) return;
+    if (dirty.value) return false;
     const edited = look.value;
     read(next);
     // the look was put back while its save was on its way: that is an edit over what was saved
     if (saving) look.value = edited;
+    return !saving;
   }
 
   /** The open design's own colors: those it had when it was first opened here, or that it was given elsewhere since. */
-  const colors = computed<SchemeColors | undefined>(() => {
-    const current = scope.value;
-    const own = current && knownColors.value[current.theme]?.own;
-    if (!own) return undefined;
-    const shown = (scheme: ColorScheme) => Object.fromEntries(Object.entries(own[scheme]).filter(([token]) => !(token in current.hidden[scheme])));
-    return { light: shown("light"), dark: shown("dark") };
-  });
+  const colors = computed<SchemeColors | undefined>(() => scope.value && knownColors.value[scope.value.theme]?.own);
   const colorsShown = computed(() => {
     const [own, edited] = [colors.value, look.value];
     return !!own && !!edited && SCHEMES.every((x) => sameColors(own[x], edited[x]));
   });
 
-  /** Puts the design's own colors back in place of all the present ones. */
-  function applyColors() {
-    if (!look.value) return;
+  /** Puts colors made over `before` over those the design has now: every color not edited is as it is now. */
+  const rebaser = (before: DesignLook) => {
+    const now = scope.value?.saved ?? before;
+    return (from: PaletteStep): PaletteStep => ({
+      light: mergeKeys(before.light, from.light, now.light),
+      dark: mergeKeys(before.dark, from.dark, now.dark),
+    });
+  };
+
+  /** Puts the design's own colors back in place of all the present ones; the answer is as that of `rebase`, when newer sources were read. */
+  function applyColors(): ((colors: PaletteStep) => PaletteStep) | undefined {
+    const before = scope.value?.saved;
+    if (!look.value || !before) return undefined;
     // with no other edits left, the sources that came meanwhile are the ones to go on from
-    if (same(look.value.styles, scope.value?.saved.styles)) readLatest();
+    const rebased = same(look.value.styles, before.styles) && readLatest() ? rebaser(before) : undefined;
     look.value = { ...look.value, ...clone(colors.value) };
+    return rebased;
   }
 
   /** Reads the sources that came while the edits kept their base; false when there are none. */
@@ -284,10 +289,7 @@ export function useDesignLookEdits(shownToken: (scheme: ColorScheme, token: stri
     sent.clear();
     read({ ...next, theme: current.theme });
     const now = scope.value?.saved ?? current.saved;
-    const rebased = (from: PaletteStep): PaletteStep => ({
-      light: mergeKeys(current.saved.light, from.light, now.light),
-      dark: mergeKeys(current.saved.dark, from.dark, now.dark),
-    });
+    const rebased = rebaser(current.saved);
     look.value = { ...rebased(edited), styles: clone(mergeStyles(current.saved.styles, edited.styles, now.styles)) };
     return rebased;
   }

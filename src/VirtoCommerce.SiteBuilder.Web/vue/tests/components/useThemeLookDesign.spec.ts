@@ -25,11 +25,11 @@ function lookOf(design: ThemeDesign | undefined) {
 }
 
 describe("the Theme tab over an own design", () => {
-  it("edits the design's presets and keeps the keys the panel does not show", () => {
+  it("edits the design's presets, whose colors are all in the look", () => {
     const look = lookOf(acme({ color_primary_500: "#000000", color_vc_focus: "#123456" }));
 
     expect(look.design.value).toEqual({ theme: "sb-acme", title: "Acme", isLive: true });
-    expect(look.look.value.light).toEqual({ color_primary_500: "#000000" });
+    expect(look.look.value.light).toEqual({ color_primary_500: "#000000", color_vc_focus: "#123456" });
 
     look.setColor("light", "color_primary_500", "#ff0000");
     const pending = look.pendingDesign()!;
@@ -40,6 +40,45 @@ describe("the Theme tab over an own design", () => {
     expect(JSON.parse(pending.files[LIGHT])).toEqual({ color_primary_500: "#ff0000", color_vc_focus: "#123456" });
     expect(pending.files[DARK]).toBe(acme({}).files[DARK]);
     expect(pending.files[TOKENS]).toBe("$a: 1;");
+  });
+
+  it("keeps the colors of tokens the storefront names after the design was read, also after a save and an undo", () => {
+    let tokens = ["color_primary_500"];
+    const look = effectScope().run(() => useThemeLook({ paletteTokens: () => ({ light: tokens, dark: tokens }) }))!;
+    look.setDesign(acme({ color_primary_500: "#000000", color_vc_focus: "#123456" }));
+    tokens = ["color_primary_500", "color_vc_focus"];
+    look.setColor("light", "color_primary_500", "#ff0000");
+    const save = look.pendingDesign()!;
+    save.saved({ ...acme({}, "h2"), files: save.files });
+
+    look.undoColors();
+
+    expect(JSON.parse(look.pendingDesign()!.files[LIGHT])).toEqual({ color_primary_500: "#000000", color_vc_focus: "#123456" });
+  });
+
+  it("keeps a preset's keys that are no colors, and the colors the generator does not make", () => {
+    const design = acme({});
+    design.files![LIGHT] = JSON.stringify({ color_primary_500: "#000000", color_vc_focus: "#123456", meta: { by: "Acme" } });
+    const look = lookOf(design);
+
+    look.applyGenerated({ light: { color_primary_500: "#00ff00" }, dark: {} } as never);
+
+    expect(JSON.parse(look.pendingDesign()!.files[LIGHT])).toEqual({ color_primary_500: "#00ff00", color_vc_focus: "#123456", meta: { by: "Acme" } });
+  });
+
+  it("undoes no step over colors changed elsewhere, and still does after the tab's own save", () => {
+    const look = lookOf(acme({ color_primary_500: "#ff0000" }));
+    look.setColor("light", "color_primary_500", "#0000ff");
+    const save = look.pendingDesign()!;
+    const saved = { ...acme({}, "h2"), files: save.files };
+    look.setDesign(saved);
+    save.saved(saved);
+    expect(look.canUndoColors.value).toBe(true);
+
+    look.setDesign(acme({ color_primary_500: "#00ff00" }, "h3"));
+
+    expect(look.canUndoColors.value).toBe(false);
+    expect(look.look.value.light).toEqual({ color_primary_500: "#00ff00" });
   });
 
   it("keeps the edits over the sources they were made at while others come, and reads those once the edits are dropped", () => {
@@ -231,11 +270,11 @@ describe("the way back to an own design's own colors", () => {
     if (order === "after") look.setDesign(next);
     look.setDesign(undefined);
     look.setDesign(next);
-    expect(colors(look).light).toEqual(COFFEE.light);
+    expect(colors(look).light).toEqual({ ...COFFEE.light, color_vc_focus: "#123456" });
 
     look.applyOwnColors();
 
-    expect(colors(look)).toEqual(OWN);
+    expect(colors(look)).toEqual({ ...OWN, light: { ...OWN.light, color_vc_focus: "#123456" } });
     const again = look.pendingDesign()!;
     expect(again.baseHash).toBe("h2");
     expect(JSON.parse(again.files[LIGHT])).toEqual({ ...OWN.light, color_vc_focus: "#123456" });

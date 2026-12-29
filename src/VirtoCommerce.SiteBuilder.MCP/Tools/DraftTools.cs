@@ -133,7 +133,7 @@ public class DraftTools(
         SiteBuilderChanges.EnsureSucceeded(check, $"'{path}'", forbidden);
 
         var pathInTheme = ThemeFileEdits.GetPathInTheme(path);
-        var status = await themeOperationService.GetStatusAsync(new SiteBuilderOperationRequest { StoreId = storeId }, context.User, cancellationToken);
+        var status = await themeOperationService.GetStatusAsync(new ThemeStatusOperationRequest { StoreId = storeId, IncludeDraftVersions = false }, context.User, cancellationToken);
         SiteBuilderChanges.EnsureSucceeded(status, $"The theme of store '{storeId}'", $"Your builder:read permission does not cover store '{storeId}'.");
 
         EnsureHasDraft(status.Value, path, pathInTheme);

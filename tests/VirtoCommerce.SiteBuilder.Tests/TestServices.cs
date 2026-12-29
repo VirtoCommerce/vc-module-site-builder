@@ -108,6 +108,8 @@ internal static class TestServices
     public static CustomSectionUrlPolicy CustomSectionUrlPolicy(string assetsUrl = AssetsUrl) =>
         new(new AssetUrls(assetsUrl), NullLogger<CustomSectionUrlPolicy>.Instance);
 
+    public static ThemeCssValidator ThemeCssValidator(string assetsUrl = AssetsUrl) => new(CustomSectionUrlPolicy(assetsUrl));
+
     /// <summary>The platform's file extension whitelist: no extensions allow every file, as an empty whitelist does.</summary>
     public static IFileExtensionService FileExtensions(params string[] allowed)
     {

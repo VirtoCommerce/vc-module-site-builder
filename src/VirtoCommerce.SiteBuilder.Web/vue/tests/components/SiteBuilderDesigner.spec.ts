@@ -1922,6 +1922,29 @@ describe("the theme's custom section types", () => {
       expect(look.pendingDesign()).toMatchObject({ baseHash: "h2", files: { "designs/sb-acme/index.scss": "b{}" } });
     });
 
+    it("whose sources changed meanwhile (412) are not written over by the merge of the page's own conflict", async () => {
+      const page = await openWithDesign();
+      const changes = [{ key: "setting:layout", kind: "setting", id: "layout", theirs: "changed", conflict: false }];
+      const refusals: unknown[] = [{ error: "Saved meanwhile", page: { id: "g1", eTag: '"v2"', content: JSON.stringify(PAGE), changes }, themeFiles: [] }];
+      platform
+        .on("PUT", "/api/site-builder/theme/sources", status(412))
+        .on("GET", "/api/site-builder/theme/sources", { ...DESIGN, files: { "designs/sb-acme/index.scss": "b{}" }, sourcesHash: "h2" })
+        .on("POST", "/api/site-builder/designer/save", () => {
+          const conflict = refusals.shift();
+          return conflict ? status(412, conflict) : { eTag: '"v3"', merged: true };
+        });
+      const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };
+      look.setColor("light", "color_primary_500", "#ff0000");
+      page.designer.doc.value = { ...page.designer.doc.value, content: page.designer.doc.value.content.map((x) => ({ ...x, title: "Mine" })) };
+      await flushPromises();
+
+      await toolbarItem(page.wrapper, "save").clickHandler!();
+      await flushPromises();
+
+      expect(platform.to("/api/site-builder/designer/save", "POST")).toHaveLength(2);
+      expect(platform.to("/api/site-builder/theme/sources", "PUT")).toHaveLength(1);
+    });
+
     it("deleted with unsaved edits asks before the designer closes, as they would come back with it", async () => {
       const page = await openWithDesign();
       const { look } = page.wrapper.vm as unknown as { look: ThemeLookState };
