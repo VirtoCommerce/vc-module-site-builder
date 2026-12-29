@@ -426,6 +426,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     public async Task CreateThemeDesign_CopyOfADesign_LeavesTheChoice()
     {
         await SaveDesignAsync();
+        await _context.SaveCatalogAsync(StoreA, CatalogWithDesigns);
 
         var created = (await _context.CallAsync(Designer(), "create_theme_design", new { store_id = StoreA, title = "Acme spring", copy_of = "sb-acme" }))
             .EnsureSucceeded().Read<ThemeDesignChange>();
