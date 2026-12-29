@@ -692,7 +692,8 @@ public class SiteBuilderControllerThemeFilesTests
         var options = Options.Create(new GitContentOptions { Enabled = true, Organization = "acme", Token = "t0ken", BaseBranch = "main" });
         var themePublisher = new ThemePublisher(_themeStorageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _live.StoreService, new SchemaCatalogService(_themeStorageFactory),
             _lock, _live, new NoContentHistory(), Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences(), () => TestServices.CustomSectionUrlPolicy(),
+            TestServices.FileExtensions(), TestServices.ThemeCssValidator());
         var filePageDrafts = TestServices.FilePageDrafts(_live, options, GitHubConnections.CreateService(options.Value), GitHubConnections.CreatePolicy(options, new FakeSettingsManager(true), _ownership), null, null, new FakeGitContentProvisioner());
         var controller = TestServices.CreateSiteBuilderController(
             storeService: _live.StoreService,

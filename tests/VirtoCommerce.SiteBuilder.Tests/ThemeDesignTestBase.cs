@@ -66,9 +66,9 @@ public abstract class ThemeDesignTestBase : IDisposable
         }
     }
 
-    protected ThemeDesignService CreateService(IFileExtensionService fileExtensions = null) =>
+    protected ThemeDesignService CreateService(IFileExtensionService fileExtensions = null, ThemeCssValidator cssValidator = null) =>
         new(StorageFactory, Lock, Stores, TestServices.CustomSectionUrlPolicy(), fileExtensions ?? TestServices.FileExtensions(),
-            NullLogger<ThemeDesignService>.Instance, new SchemaCatalogService(StorageFactory));
+            NullLogger<ThemeDesignService>.Instance, new SchemaCatalogService(StorageFactory), cssValidator ?? TestServices.ThemeCssValidator());
 
     // the first open of a theme writes the marker of its copy to Site Builder's folder, which is no write of the design
     protected async Task<IThemeStorage> OpenThemeAsync()
@@ -122,9 +122,6 @@ public abstract class ThemeDesignTestBase : IDisposable
 
         return new() { Theme = Name, Files = files, BaseHash = baseHash };
     }
-
-    protected static ThemeDesignSourcesSaveRequest DeleteRequest(string baseHash) =>
-        new() { Files = new Dictionary<string, string>(), BaseHash = baseHash };
 
     protected static ThemeDesignCssSaveRequest CssRequest(string sourcesHash, string builtWith = FrontendVersion, string css = Css) =>
         new() { Css = css, SourcesHash = sourcesHash, BuiltWith = builtWith };

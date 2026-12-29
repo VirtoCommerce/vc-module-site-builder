@@ -148,7 +148,7 @@ public class SchemaCatalogServiceTests
     [InlineData("[]")]
     [InlineData("""{ "frontendVersion": 2 }""")]
     [InlineData("""{ "designs": ["sb-acme"] }""")]
-    [InlineData("""{ "example": { "index.scss": 1 } }""")]
+    [InlineData("""{ "examples": { "soft": { "index.scss": 1 } } }""")]
     [InlineData("""{ "examples": { "soft": [] } }""")]
     public async Task SaveAsync_UnreadableTheme_ThrowsAndKeepsNothing(string theme)
     {
@@ -159,7 +159,7 @@ public class SchemaCatalogServiceTests
 
     [Theory]
     [InlineData("null")]
-    [InlineData("""{ "frontendVersion": null, "designs": null, "example": null, "examples": null }""")]
+    [InlineData("""{ "frontendVersion": null, "designs": null, "examples": null }""")]
     public async Task SaveAsync_NullsInTheme_AreAsNothingThere(string theme)
     {
         await Service().SaveAsync("s1", $$"""{ "hash": "abc12345", "theme": {{theme}} }""", Ct);

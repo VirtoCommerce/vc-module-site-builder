@@ -71,8 +71,8 @@ public class ThemeDesignController(
     }
 
     /// <summary>
-    /// Replaces the design's sources in the theme's draft with the folder; an empty folder deletes the design. Answers 412 when the sources changed
-    /// since <see cref="ThemeDesignSourcesSaveRequest.BaseHash"/>, 428 without it, and 400 for an empty folder of a design there is not.
+    /// Replaces the design's sources in the theme's draft with the folder. Answers 412 when the sources changed since
+    /// <see cref="ThemeDesignSourcesSaveRequest.BaseHash"/>, 428 without it, and 400 for a folder without files: DELETE theme/design deletes a design.
     /// </summary>
     [HttpPut("theme/sources")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]
@@ -191,7 +191,7 @@ public class ThemeDesignController(
     public Task<ActionResult<ThemeDesignSources>> DeleteDesign([FromQuery] string storeId, [FromQuery] string baseHash, [FromQuery] string theme = null,
         CancellationToken cancellationToken = default)
     {
-        return WriteAsync(storeId, () => themeDesignService.DeleteAsync(storeId, GetTheme(theme), baseHash, cancellationToken),
+        return WriteAsync(storeId, () => themeDesignService.DeleteAsync(storeId, GetTheme(theme), baseHash, dryRun: false, cancellationToken),
             StatusCodes.Status412PreconditionFailed, cancellationToken);
     }
 

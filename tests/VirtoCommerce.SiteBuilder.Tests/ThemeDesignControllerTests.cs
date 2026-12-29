@@ -129,10 +129,8 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         request.Files["designs/sb-acme/_tokens.scss"] = "$a: 1;";
 
         var saved = await controller.SaveSources(StoreId, request, cancellationToken: Ct);
-        var deleted = await controller.SaveSources(StoreId, DeleteRequest(baseHash), cancellationToken: Ct);
 
         Assert.Equal(status, Assert.IsType<ObjectResult>(saved.Result).StatusCode);
-        Assert.Equal(status, Assert.IsType<ObjectResult>(deleted.Result).StatusCode);
         Assert.Empty(Storage.Written);
     }
 
@@ -342,15 +340,26 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
     }
 
     [Fact]
-    public async Task SaveSources_NoFilesOfADesignThereIsNot_AnswersBadRequestAsTheDeletionDoes()
+    public async Task SaveSources_NoFiles_AnswersBadRequestAndDeletesNothing()
+    {
+        await PutLiveDesignAsync();
+        var controller = CreateController(CreateService());
+        var request = new ThemeDesignSourcesSaveRequest { Files = [], BaseHash = ThemeDesignFiles.ComputeSourcesHash(Sources) };
+
+        var saved = await controller.SaveSources(StoreId, request, Name, Ct);
+
+        Assert.NotEmpty(GetErrors(Assert.IsType<BadRequestObjectResult>(saved.Result)));
+        Assert.Empty(Storage.Written);
+    }
+
+    [Fact]
+    public async Task DeleteDesign_DesignThereIsNot_AnswersBadRequestAndWritesNothing()
     {
         await OpenThemeAsync();
-        var controller = CreateController(CreateService());
 
-        var saved = await controller.SaveSources(StoreId, DeleteRequest(string.Empty), "sb-none", Ct);
-        var deleted = await controller.DeleteDesign(StoreId, string.Empty, "sb-none", Ct);
+        var deleted = await CreateController(CreateService()).DeleteDesign(StoreId, string.Empty, "sb-none", Ct);
 
-        Assert.Equal(GetErrors(Assert.IsType<BadRequestObjectResult>(deleted.Result)), GetErrors(Assert.IsType<BadRequestObjectResult>(saved.Result)));
+        Assert.NotEmpty(GetErrors(Assert.IsType<BadRequestObjectResult>(deleted.Result)));
         Assert.Empty(Storage.Written);
     }
 
