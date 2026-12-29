@@ -145,8 +145,8 @@ public class ThemeDesignTools(
     [Authorize(Theme)]
     [Description("Save one own design of a store's theme as a draft: every file of its folder, which replaces the folder. delete_design deletes " +
         "the design instead: restore_theme_design brings it back until the theme is published (publish_theme), and nothing does after; one with the status broken is not brought back. A design the theme has not is made, with an " +
-        "empty base_hash, within the store's limit of designs; the store shows it only when it is the theme's only own design and none was ever " +
-        "chosen: call choose_theme_design to show it otherwise. title names it or renames one, and title without files only renames it. Read it " +
+        "empty base_hash, within the store's limit of designs; it does not change what the store shows: call " +
+        "choose_theme_design to show it. title names it or renames one, and title without files only renames it. Read it " +
         "first with get_theme_design and pass its sources_hash as base_hash; a save over sources changed since is refused. The files are checked " +
         "(paths, sizes, the theme name, the presets, the fonts of design.json and the shape of styles.json); the CSS is not built here: the storefront's preview in the " +
         "designer builds it, and the theme cannot be published before. Colors of the presets below WCAG 2.2 AA contrast are saved, with a warning that names each pair. " +
@@ -209,8 +209,8 @@ public class ThemeDesignTools(
     [Authorize(Update)]
     [Authorize(Theme)]
     [Description("Make a new own design of a store's theme as a draft, named after its title: from the storefront's example of a built-in design " +
-        "(base, as soft or classic) with the theme's colors and styles, as the store shows it, which becomes the design the store is to show, or as a copy of another own design (copy_of), which leaves " +
-        "the choice as it is. The theme keeps as many designs as the store's limit, deleted ones counted until the next publication. The new " +
+        "(base, as soft or classic) with the theme's colors and styles, as the store shows it, or as a copy of another own design (copy_of). It does not change what the " +
+        "store shows: call choose_theme_design to show the new design. The theme keeps as many designs as the store's limit, deleted ones counted until the next publication. The new " +
         "design has no CSS until the designer's preview builds it. Returns its theme name and sources_hash, which edit_theme_design takes to change it. Call it with " +
         "dryRun first to show the design it makes.")]
     public async Task<ThemeDesignChange> CreateThemeDesign(
@@ -240,8 +240,7 @@ public class ThemeDesignTools(
             StoreId = store_id,
             DryRun = dryRun,
         };
-        var request = new ThemeDesignCreateRequest { Base = @base?.Trim(), CopyOf = copy_of?.Trim(), Title = title?.Trim(), DryRun = dryRun };
-        var choice = await themeDesignService.GetChoiceAsync(store_id, cancellationToken);
+        var request = new ThemeDesignCreateRequest { Base = @base?.Trim(), CopyOf = copy_of?.Trim(), Title = title?.Trim(), KeepChoice = true, DryRun = dryRun };
         ThemeDesignSources created;
         try
         {
@@ -264,7 +263,6 @@ public class ThemeDesignTools(
             ? "Call create_theme_design again without dryRun to make the design."
             : GetBuildStep(created.Name, created.Choice);
         change.AddChange("design", null, created.Title ?? created.Name);
-        AddChoice(change, choice, created);
 
         return change;
     }

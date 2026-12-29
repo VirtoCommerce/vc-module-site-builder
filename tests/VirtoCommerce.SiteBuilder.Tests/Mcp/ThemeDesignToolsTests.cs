@@ -106,6 +106,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     public async Task EditThemeDesign_DeleteDesignDryRun_ReportsTheFilesAndDeletesNothing()
     {
         var hash = await SaveDesignAsync();
+        await ChooseDesignAsync("sb-acme");
 
         var change = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = hash, delete_design = true, dryRun = true }))
             .EnsureSucceeded().Read<ThemeDesignChange>();
@@ -181,14 +182,14 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task EditThemeDesign_FirstDesign_ReportsThatTheStoreShowsIt(bool dryRun)
+    public async Task EditThemeDesign_FirstDesign_ReportsNoChangeOfTheChoice(bool dryRun)
     {
         await _context.SeedThemeAsync(StoreA);
 
         var change = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = string.Empty, files = Sources, dryRun }))
             .EnsureSucceeded().Read<ThemeDesignChange>();
 
-        Assert.Equal("sb-acme", Assert.Single(change.Changes, x => x.Field == "choice").To.ToString());
+        Assert.DoesNotContain(change.Changes, x => x.Field == "choice");
     }
 
     // the first two keep the size of the file
@@ -394,16 +395,16 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ChooseThemeDesign_TheOnlyDesignShownUnasked_SaysTheChoiceIsKept(bool dryRun)
+    public async Task ChooseThemeDesign_DesignChosenAlready_SaysTheChoiceIsKept(bool dryRun)
     {
         await SaveDesignAsync();
+        await ChooseDesignAsync("sb-acme");
 
         var change = (await _context.CallAsync(Designer(), "choose_theme_design", new { store_id = StoreA, name = "sb-acme", dryRun }))
             .EnsureSucceeded().Read<ThemeDesignChange>();
 
         Assert.Empty(change.Changes ?? []);
         Assert.Contains(change.Warnings, x => x.Contains("already; the choice is kept", StringComparison.Ordinal));
-        Assert.Equal(dryRun, _context.ReadThemeFile(StoreA, ThemeDesignFiles.ChoiceFile, draft: true) == null);
     }
 
     [Theory]
@@ -479,34 +480,34 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     public async Task CreateAndChooseThemeDesign_DryRunFirst_ChangeTheDraftOnlyWithoutIt()
     {
         await _context.SaveCatalogAsync(StoreA, CatalogWithDesigns);
+        await ChooseDesignAsync("classic");
 
         var preview = await CreateAsync(dryRun: true);
-        Assert.Equal("sb-acme-spring", Assert.Single(preview.Changes, x => x.Field == "choice").To.ToString());
+        Assert.Equal("design", Assert.Single(preview.Changes).Field);
         Assert.Null((await ReadDesignAsync()).Theme);
 
         var created = await CreateAsync(dryRun: false);
-        Assert.Equal("sb-acme-spring", Assert.Single(created.Changes, x => x.Field == "choice").To.ToString());
+        Assert.Equal("design", Assert.Single(created.Changes).Field);
         Assert.Equal("sb-acme-spring", created.Theme);
-        Assert.Equal("sb-acme-spring", (await ReadDesignAsync()).Choice);
-
-        await ChooseAsync(dryRun: true);
-        Assert.Equal("sb-acme-spring", (await ReadDesignAsync()).Choice);
-
-        await ChooseAsync(dryRun: false);
+        Assert.Contains("choose_theme_design with the name sb-acme-spring", created.NextStep, StringComparison.Ordinal);
         Assert.Equal("classic", (await ReadDesignAsync("sb-acme-spring")).Choice);
+
+        await ChooseDesignAsync("sb-acme-spring", dryRun: true);
+        Assert.Equal("classic", (await ReadDesignAsync("sb-acme-spring")).Choice);
+
+        await ChooseDesignAsync("sb-acme-spring");
+        Assert.Equal("sb-acme-spring", (await ReadDesignAsync()).Choice);
 
         async Task<ThemeDesignChange> CreateAsync(bool dryRun) =>
             (await _context.CallAsync(Designer(), "create_theme_design", new { store_id = StoreA, title = "Acme spring", @base = "soft", dryRun }))
                 .EnsureSucceeded().Read<ThemeDesignChange>();
-
-        async Task ChooseAsync(bool dryRun) =>
-            (await _context.CallAsync(Designer(), "choose_theme_design", new { store_id = StoreA, name = "classic", dryRun })).EnsureSucceeded();
     }
 
     [Fact]
     public async Task CreateThemeDesign_CopyOfADesign_LeavesTheChoice()
     {
         await SaveDesignAsync();
+        await ChooseDesignAsync("sb-acme");
         await _context.SaveCatalogAsync(StoreA, CatalogWithDesigns);
 
         var created = (await _context.CallAsync(Designer(), "create_theme_design", new { store_id = StoreA, title = "Acme spring", copy_of = "sb-acme" }))
@@ -525,6 +526,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     public async Task EditThemeDesign_DesignTheStoreShows_NamesItToOpenAndAsksForNoChoice()
     {
         var hash = await SaveDesignAsync();
+        await ChooseDesignAsync("sb-acme");
         var files = new Dictionary<string, string>(Sources) { ["designs/sb-acme/_tokens.scss"] = "$a: 1;" };
 
         var saved = (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = hash, files })).EnsureSucceeded().Read<ThemeDesignChange>();
@@ -654,6 +656,9 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         return (await _context.CallAsync(Designer(), Tool, new { store_id = StoreA, base_hash = string.Empty, files = Sources }))
             .EnsureSucceeded().Read<ThemeDesignChange>().SourcesHash;
     }
+
+    private async Task ChooseDesignAsync(string name, bool dryRun = false) =>
+        (await _context.CallAsync(Designer(), "choose_theme_design", new { store_id = StoreA, name, dryRun })).EnsureSucceeded();
 
     private async Task SeedPublishedDesignAsync(string builtWith)
     {
