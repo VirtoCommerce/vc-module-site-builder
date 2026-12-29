@@ -618,14 +618,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     public async Task TheTools_StoreThatDoesNotExist_AreRefusedAndWriteNothing(string name)
     {
         const string store = "nowhere";
-        object arguments = name switch
-        {
-            Tool => new { store_id = store, base_hash = string.Empty, files = Sources },
-            "create_theme_design" => new { store_id = store, title = "Acme", @base = "soft" },
-            "choose_theme_design" => new { store_id = store, name = "soft" },
-            "reset_theme_design" => new { store_id = store, base_hash = "0123" },
-            _ => new { store_id = store },
-        };
+        var arguments = GetArguments(name, store);
         var other = McpTestUser.Create("store-a-designer").WithScopedPermission(Permissions.Read, StoreScope, StoreA)
             .WithPermissions(Permissions.Update, Permissions.Theme);
 
@@ -635,6 +628,44 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         Assert.Null(_context.ReadThemeFile(store, ThemeDesignFiles.GetSourcesFile("sb-acme"), draft: true));
         Assert.Equal(McpToolCallOutcome.Forbidden, (await _context.CallAsync(other, name, arguments)).Outcome);
     }
+
+    [Theory]
+    [InlineData("list_theme_designs", Permissions.Theme)]
+    [InlineData("get_theme_design", Permissions.Theme)]
+    [InlineData(Tool, Permissions.Update)]
+    [InlineData(Tool, Permissions.Theme)]
+    [InlineData("create_theme_design", Permissions.Update)]
+    [InlineData("create_theme_design", Permissions.Theme)]
+    [InlineData("choose_theme_design", Permissions.Update)]
+    [InlineData("choose_theme_design", Permissions.Theme)]
+    [InlineData("restore_theme_design", Permissions.Update)]
+    [InlineData("restore_theme_design", Permissions.Theme)]
+    [InlineData("reset_theme_design", Permissions.Update)]
+    [InlineData("reset_theme_design", Permissions.Theme)]
+    public async Task TheTools_PermissionRefusedInTheStore_AreForbiddenAndWriteNothing(string name, string permission)
+    {
+        await _context.SaveCatalogAsync(StoreA, CatalogWithDesigns);
+        await _context.SaveCatalogAsync(StoreB, CatalogWithDesigns);
+        _context.RefuseInStore(permission, StoreB);
+        _context.Blobs.Written.Clear();
+
+        var refused = await _context.CallAsync(Designer(), name, GetArguments(name, StoreB));
+
+        Assert.Equal(McpToolCallOutcome.Forbidden, refused.Outcome);
+        Assert.Contains(permission, refused.Error, StringComparison.Ordinal);
+        Assert.Empty(_context.Blobs.Written);
+        Assert.Empty(_context.Blobs.Removed);
+        Assert.NotEqual(McpToolCallOutcome.Forbidden, (await _context.CallAsync(Designer(), name, GetArguments(name, StoreA))).Outcome);
+    }
+
+    private static object GetArguments(string name, string storeId) => name switch
+    {
+        Tool => new { store_id = storeId, base_hash = string.Empty, files = Sources },
+        "create_theme_design" => new { store_id = storeId, title = "Acme", @base = "soft" },
+        "choose_theme_design" => new { store_id = storeId, name = "soft" },
+        "reset_theme_design" => new { store_id = storeId, base_hash = "0123" },
+        _ => new { store_id = storeId },
+    };
 
     private async Task<string> SaveDesignAsync()
     {

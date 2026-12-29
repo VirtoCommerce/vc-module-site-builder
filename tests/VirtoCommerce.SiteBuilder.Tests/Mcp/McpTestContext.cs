@@ -56,6 +56,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     public const string ContentUpdate = "content:update";
 
     private string _boundStoreId;
+    private (string Permission, string StoreId) _refusedInStore;
     private McpToolHarness _harness;
     private (DesignerContentService Designer, ThemeDraftService Themes) _designer;
     private ThemeStorageFactory _themeStorage;
@@ -155,6 +156,10 @@ internal sealed class McpTestContext : IAsyncDisposable
     }
 
     public void BindAccountsTo(string storeId) => _boundStoreId = storeId;
+
+    // Refuses the permission in this store to every user. No role is limited so for a permission without store scopes, and a tool
+    // asks for it with the store all the same.
+    public void RefuseInStore(string permission, string storeId) => _refusedInStore = (permission, storeId);
 
     public Fakes.FakeGroupedPageService UsePageStore()
     {
@@ -349,6 +354,7 @@ internal sealed class McpTestContext : IAsyncDisposable
         });
         services.AddSingleton<Func<UserManager<ApplicationUser>>>(CreateUserManager);
         services.AddSingleton<IAuthorizationHandler>(new SiteBuilderAuthorizationHandler(CreateUserManager, Options.Create(CreateJsonOptions())));
+        services.AddSingleton<IAuthorizationHandler>(new StoreRefusalHandler(this));
         services.AddSingleton<IContentPermissionService>(provider => new ContentPermissionService(provider.GetRequiredService<IAuthorizationService>()));
 
         services
@@ -616,6 +622,20 @@ internal sealed class McpTestContext : IAsyncDisposable
 
     public static string ThemeFileKey(string storeId, string pathInTheme, bool draft = false) =>
         $"sitebuilder/{storeId}/default/{pathInTheme}{(draft ? "-draft" : string.Empty)}";
+
+    private sealed class StoreRefusalHandler(McpTestContext context) : AuthorizationHandler<SiteBuilderAuthorizationRequirement, IHasStoreId>
+    {
+        protected override Task HandleRequirementAsync(AuthorizationHandlerContext authorization, SiteBuilderAuthorizationRequirement requirement,
+            IHasStoreId resource)
+        {
+            if ((requirement.Permission, resource.StoreId) == context._refusedInStore)
+            {
+                authorization.Fail();
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class HookedDesignerOperations(IDesignerOperationService inner, McpTestContext context) : IDesignerOperationService
     {
