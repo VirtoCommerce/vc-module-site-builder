@@ -1,7 +1,7 @@
 import { isRecord, isTextList, parseJson } from "./json";
-import { isOwnDesign, designLookPaths } from "./themeDesign";
-import { readColors, type Palette } from "./themeLook";
-import { readStyles, type ThemeStyles } from "./themeStyles";
+import { designLookPaths, isOwnDesign, readDesignLook } from "./themeDesign";
+import type { Palette } from "./themeLook";
+import type { ThemeStyles } from "./themeStyles";
 import type { SceneKit, SceneLook, SceneLookMessage, StorefrontPreset, StorefrontPresets } from "./previewMessages";
 
 /** The size the scene is laid out at, so it shows the storefront's layout for that width however small the card draws it. */
@@ -109,12 +109,6 @@ export function sceneLookRequest(
 
 /** An own design's look from its folder: its presets, its styles.json and the fonts of its design.json. */
 export function ownDesignLook(theme: string, files: Record<string, string>): { palette: Palette; styles: ThemeStyles; fonts: string[] } {
-  const paths = designLookPaths(theme);
-  const dark = parseJson(files[paths.dark]);
   const fonts = parseJson(files[designFile(theme)]);
-  return {
-    palette: { light: readColors(parseJson(files[paths.light])), ...(isRecord(dark) ? { dark: readColors(dark) } : {}) },
-    styles: readStyles(parseJson(files[paths.styles])),
-    fonts: isRecord(fonts) && isTextList(fonts.fonts) ? fonts.fonts : [],
-  };
+  return { ...readDesignLook(theme, files), fonts: isRecord(fonts) && isTextList(fonts.fonts) ? fonts.fonts : [] };
 }

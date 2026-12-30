@@ -102,7 +102,7 @@
       role="alert"
     >
       <li
-        v-for="(error, index) in design.actionErrors.value.length ? design.actionErrors.value : [$t('SITE_BUILDER.DESIGNER.THEME.DESIGN.ACTION_FAILED')]"
+        v-for="(error, index) in actionErrorLines(design.actionErrors.value, t)"
         :key="index"
       >
         {{ error }}
@@ -115,6 +115,7 @@
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { VcButton, VcHint } from "@vc-shell/framework/ui";
+import { actionErrorLines } from "../designActionErrors";
 import { replacedDesigns } from "../themeDesign";
 import ThemeDesignCard from "./ThemeDesignCard.vue";
 import ThemeDesignCreate from "./ThemeDesignCreate.vue";

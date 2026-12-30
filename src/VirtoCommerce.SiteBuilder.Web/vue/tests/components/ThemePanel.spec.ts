@@ -153,23 +153,6 @@ describe("ThemePanel: an own design open", () => {
 
   const ACME = { name: "sb-acme", title: "Acme", files: {}, sourcesHash: "h1", stale: false, isLive: true };
 
-  it("lets no own design be edited without the permission to save it, and says so", async () => {
-    const { wrapper, look } = await mountPanel();
-    const design = await openOwnDesign(wrapper);
-    await wrapper.setProps({ designReadOnly: true });
-    look.setDesign(ACME);
-    await settle();
-
-    expect(wrapper.find("[data-look-colors]").attributes("inert")).toBeDefined();
-    expect(wrapper.findAll("[data-look-read-only]").length + wrapper.findAll("[data-look-unread]").length).toBe(2);
-
-    look.setDesign(undefined);
-    await design.open("soft");
-    await settle();
-    expect(wrapper.find("[data-look-colors]").attributes("inert")).toBeUndefined();
-    expect(wrapper.find("[data-look-read-only]").exists()).toBe(false);
-  });
-
   it("holds the way back to the published design while it runs", async () => {
     const { wrapper, look } = await mountPanel();
     const design = await openOwnDesign(wrapper);

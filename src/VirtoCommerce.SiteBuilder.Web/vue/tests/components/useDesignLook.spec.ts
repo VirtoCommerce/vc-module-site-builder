@@ -46,7 +46,7 @@ async function openAcme(connected = false) {
       designs[query.name].deleted = false;
       return sources(query.name);
     })
-    .on("POST", `${DESIGN}/reset`, () => write("sb-acme"))
+    .on("POST", `${DESIGN}/reset`, ({ query }) => (query.baseHash === hash(query.name) ? write(query.name) : status(412)))
     .on("POST", DESIGN, () => {
       designs["sb-new"] = { version: 1, deleted: false, files: {} };
       return sources("sb-new");
@@ -73,7 +73,6 @@ async function openAcme(connected = false) {
         const designLook = useDesignLook({
           look,
           design,
-          storeId: () => "B2B-store",
           flushKept: () => {},
           notifyFailure: (heading) => notification.error(heading),
           notifyForbidden: () => {},
@@ -240,12 +239,32 @@ describe("edits made while a new design is being created", () => {
 
 describe("taking a design back to how it was published", () => {
   it("drops the edits once the server did it", async () => {
-    const { look, designLook } = await openAcme();
+    const { look, designLook, platform } = await openAcme();
     look.setColor("light", PRIMARY, "#ff0000");
     popup.showConfirmation.mockResolvedValue(true);
 
     await designLook.reset();
 
+    expect(platform.to(`${DESIGN}/reset`, "POST")[0].query).toMatchObject({ name: "sb-acme", baseHash: "sb-acme-h1" });
+    expect(look.look.value.light).toEqual(BLACK);
+    expect(look.dirty.value).toBe(false);
+  });
+
+  it("keeps the edits when the design was changed elsewhere first, and goes over that change when asked again", async () => {
+    const { look, designLook, platform, write } = await openAcme();
+    look.setColor("light", PRIMARY, "#ff0000");
+    write("sb-acme");
+    popup.showConfirmation.mockResolvedValue(true);
+
+    await designLook.reset();
+    await flushPromises();
+
+    expect(look.look.value.light).toEqual(RED);
+    expect(notification.error).toHaveBeenCalledWith("The design wasn't changed. Try again.");
+
+    await designLook.reset();
+
+    expect(platform.to(`${DESIGN}/reset`, "POST").map((x) => x.query.baseHash)).toEqual(["sb-acme-h1", "sb-acme-h2"]);
     expect(look.look.value.light).toEqual(BLACK);
     expect(look.dirty.value).toBe(false);
   });

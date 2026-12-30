@@ -1,6 +1,7 @@
 import type { DesignerSaveFile } from "./designerSave";
 import { THEME_FILES, type ThemePart } from "./history";
 import { isRecord, isText, same } from "./json";
+import type { ColorScheme, StorefrontPreset, StorefrontPresets } from "./previewMessages";
 import { humanize } from "./schema";
 import { stylesFile, type ThemeStyles } from "./themeStyles";
 
@@ -79,6 +80,38 @@ export function plainColors(colors: Record<string, string>, scope: Record<string
     return seen.includes(token) ? undefined : resolve(scope[token], [...seen, token]);
   };
   return readColors(Object.fromEntries(Object.entries(colors).map(([token, value]) => [token, resolve(value)])));
+}
+
+/** Whether the Theme tab shows a scheme's color token. */
+export type ShownToken = (scheme: ColorScheme, token: string) => boolean;
+
+/** A preset's colors of the tokens shown. The storefront sets the dark colors over the light ones, so a dark color may name a light one. */
+export function presetColors(scheme: ColorScheme, { light, dark = {} }: StorefrontPreset, shownToken: ShownToken): Record<string, string> {
+  const colors = scheme === "dark" ? plainColors(dark, { ...light, ...dark }) : plainColors(light);
+  return Object.fromEntries(Object.entries(colors).filter(([token]) => shownToken(scheme, token)));
+}
+
+/** Whether the look's colors are the preset's, as far as it sets them. */
+export function hasPreset(look: Pick<ThemeLook, ColorScheme>, preset: StorefrontPreset, shownToken: ShownToken): boolean {
+  const matches = (scheme: ColorScheme, colors: Record<string, string>) =>
+    Object.entries(colors).every(([token, color]) => look[scheme][token]?.toLowerCase() === color.toLowerCase());
+  const light = presetColors("light", preset, shownToken);
+  return Object.keys(light).length > 0 && matches("light", light) && matches("dark", presetColors("dark", preset, shownToken));
+}
+
+/**
+ * The one preset the look's colors are, by its name: the storefront's active one when several look the same. A built-in design without a
+ * palette shows the active one; `own`: the look is an own design's.
+ */
+export function presetShown(
+  look: Pick<ThemeLook, ColorScheme>,
+  { presets, active }: StorefrontPresets,
+  shownToken: ShownToken,
+  own: boolean,
+): string | undefined {
+  if (!own && !Object.keys(look.light).length && !Object.keys(look.dark).length) return active;
+  const names = presets.filter((x) => hasPreset(look, x, shownToken)).map((x) => x.name);
+  return names.find((x) => x === active) ?? names[0];
 }
 
 export const brandFile = (brand: Brand): Brand =>

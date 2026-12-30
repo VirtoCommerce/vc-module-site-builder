@@ -23,8 +23,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { notification } from "@vc-shell/framework";
 import { VcButton } from "@vc-shell/framework/ui";
+import { notifyActionErrors } from "../designActionErrors";
 import type { ThemeDesignState } from "../useThemeDesign";
 
 const props = defineProps<{
@@ -61,8 +61,7 @@ async function use() {
   if (!(await props.design.choose(opened))) {
     using.value = false;
     // the Theme tab, which lists the reasons, may be closed
-    const errors = props.design.actionErrors.value;
-    if (errors) notification.error(errors.join(" ") || t("SITE_BUILDER.DESIGNER.THEME.DESIGN.ACTION_FAILED"));
+    notifyActionErrors(props.design, t);
     return;
   }
   await nextTick();

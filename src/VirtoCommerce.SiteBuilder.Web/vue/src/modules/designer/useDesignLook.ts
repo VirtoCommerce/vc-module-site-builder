@@ -3,6 +3,7 @@ import { debounce } from "lodash-es";
 import { useI18n } from "vue-i18n";
 import { notification, usePopup } from "@vc-shell/framework";
 import { ApiError } from "./api";
+import { notifyActionErrors } from "./designActionErrors";
 import type { HistoryFile } from "./history";
 import type { ThemeDesignState } from "./useThemeDesign";
 import type { ThemeLookState } from "./useThemeLook";
@@ -10,7 +11,6 @@ import type { ThemeLookState } from "./useThemeLook";
 export interface DesignLookOptions {
   look: ThemeLookState;
   design: ThemeDesignState;
-  storeId: () => string | undefined;
   /** The unsaved edits kept for a session that ends are written again, as after a save. */
   flushKept: () => void;
   notifyFailure: (heading: string, e: unknown) => void;
@@ -24,7 +24,7 @@ const LEAVE_SAVES = 3;
 const CONFLICT_NOTIFICATION = "design-look-conflict";
 
 /** The open own design's colors and styles as the Theme tab edits them: shown in the preview, saved, reset, and saved before another design opens. */
-export function useDesignLook({ look, design, storeId, flushKept, notifyFailure, notifyForbidden }: DesignLookOptions) {
+export function useDesignLook({ look, design, flushKept, notifyFailure, notifyForbidden }: DesignLookOptions) {
   const { t } = useI18n({ useScope: "global" });
   const { showConfirmation } = usePopup();
 
@@ -81,8 +81,7 @@ export function useDesignLook({ look, design, storeId, flushKept, notifyFailure,
       return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 412) {
-        const id = storeId();
-        const next = id ? await design.load(id) : undefined;
+        const next = await design.retry();
         if (next) look.rebaseDesign(next);
         notification.error(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.LOOK_CONFLICT"), { timeout: false, notificationId: CONFLICT_NOTIFICATION });
       } else if (e instanceof ApiError && e.status === 403) notifyForbidden(["styles"]);
@@ -123,8 +122,7 @@ export function useDesignLook({ look, design, storeId, flushKept, notifyFailure,
     if (design.design.value?.name !== edited.theme) return;
     if (!(await design.resetLook())) {
       // the list of designs, which says it as well, is not by the button
-      const errors = design.actionErrors.value;
-      if (errors) notification.error(errors.join(" ") || t("SITE_BUILDER.DESIGNER.THEME.DESIGN.ACTION_FAILED"));
+      notifyActionErrors(design, t);
       return;
     }
     // the look takes the sources read again first, for the edits to be dropped to those

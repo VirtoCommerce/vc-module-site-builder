@@ -1,6 +1,8 @@
-import { byCodeUnit, isRecord, isText } from "./json";
+import { byCodeUnit, isRecord, isText, parseJson, same } from "./json";
+import { readColors, type Palette, type ThemeLook } from "./themeLook";
 import { themeErrors } from "./themePublication";
-import { sha256, type ThemeSourcesMessage } from "./previewMessages";
+import { readStyles, stylesFile, type ThemeStyles } from "./themeStyles";
+import { sha256, type ColorScheme, type ThemeSourcesMessage } from "./previewMessages";
 
 /** The server's limit of a design's name. */
 export const TITLE_MAX_LENGTH = 60;
@@ -103,6 +105,67 @@ export const designLookPaths = (theme: string) => ({
   dark: `assets/presets/${theme}.dark.json`,
   styles: `designs/${theme}/styles.json`,
 });
+
+/** What an own design's folder holds of the look the Theme tab edits: its presets and its styles; the brand stays the store's. */
+export type DesignLook = Pick<ThemeLook, "light" | "dark" | "styles">;
+
+export type SchemeColors = Pick<DesignLook, ColorScheme>;
+
+const SCHEMES: ColorScheme[] = ["light", "dark"];
+
+/** The look in an own design's folder; a design without a dark preset has no dark colors in its palette. */
+export function readDesignLook(theme: string, files: Record<string, string>): { palette: Palette; styles: ThemeStyles } {
+  const paths = designLookPaths(theme);
+  const dark = parseJson(files[paths.dark]);
+  return {
+    palette: { light: readColors(parseJson(files[paths.light])), ...(isRecord(dark) ? { dark: readColors(dark) } : {}) },
+    styles: readStyles(parseJson(files[paths.styles])),
+  };
+}
+
+/** The same as the Theme tab edits it: without a dark preset, its dark colors are none. */
+export function editableDesignLook(theme: string, files: Record<string, string>): DesignLook {
+  const { palette, styles } = readDesignLook(theme, files);
+  return { light: palette.light, dark: palette.dark ?? {}, styles };
+}
+
+const byPath = (files: Record<string, string>) => Object.entries(files).sort(([a], [b]) => byCodeUnit(a, b));
+
+export const sameFiles = (a: Record<string, string>, b: Record<string, string>) => same(byPath(a), byPath(b));
+
+export const sameColors = (a: Record<string, string>, b: Record<string, string>) => {
+  const tokens = Object.keys(a);
+  return tokens.length === Object.keys(b).length && tokens.every((token) => a[token].toLowerCase() === b[token]?.toLowerCase());
+};
+
+export const sameSchemes = (a: SchemeColors, b: SchemeColors) => SCHEMES.every((x) => sameColors(a[x], b[x]));
+
+// Undone edits may leave the tokens in another order, or an empty list of them.
+const stylesKey = (styles: ThemeStyles) => {
+  const { tokens = {}, ...rest } = stylesFile(styles);
+  return [rest, byPath(tokens)];
+};
+export const sameStyles = (a: ThemeStyles, b: ThemeStyles) => same(stylesKey(a), stylesKey(b));
+
+export const sameLook = (a: DesignLook, b: DesignLook) => sameSchemes(a, b) && sameStyles(a.styles, b.styles);
+
+/** The keys of a preset that are no colors, which the look does not have. */
+function otherKeys(preset: unknown): Record<string, unknown> {
+  const colors = readColors(preset);
+  return isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([key]) => !(key in colors))) : {};
+}
+
+/** The own design's folder with its look as edited: only the files whose part changed are written again, keeping a preset's keys that are no colors. */
+export function designFiles(current: { theme: string; files: Record<string, string>; saved: DesignLook }, edited: DesignLook): Record<string, string> {
+  const paths = designLookPaths(current.theme);
+  const files = { ...current.files };
+  for (const scheme of SCHEMES) {
+    if (same(edited[scheme], current.saved[scheme])) continue;
+    files[paths[scheme]] = JSON.stringify({ ...otherKeys(parseJson(current.files[paths[scheme]])), ...edited[scheme] }, null, 2);
+  }
+  if (!same(edited.styles, current.saved.styles)) files[paths.styles] = JSON.stringify(stylesFile(edited.styles), null, 2);
+  return files;
+}
 
 /** The hash of a folder as the server and the preview take it: SHA-256 of each path and content, ordered by path, so a build answers it. */
 export const designSourcesHash = (files: Record<string, string>): Promise<string> =>

@@ -1055,7 +1055,6 @@ watch(
 const designLook = useDesignLook({
   look,
   design: themeDesign,
-  storeId: () => designer.storeId.value,
   flushKept: () => keptEdits.flush(),
   notifyFailure,
   notifyForbidden,

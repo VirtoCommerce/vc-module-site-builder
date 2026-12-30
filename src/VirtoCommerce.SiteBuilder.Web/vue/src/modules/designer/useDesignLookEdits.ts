@@ -1,17 +1,20 @@
 import { computed, ref, shallowRef } from "vue";
-import { clone, isRecord, mergeKeys, parseJson, same } from "./json";
-import { mergeStyles, readStyles, stylesFile, type ThemeStyles } from "./themeStyles";
+import { clone, mergeKeys, same } from "./json";
+import { mergeStyles } from "./themeStyles";
 import type { ColorScheme } from "./previewMessages";
-import { readColors, type ThemeLook } from "./themeLook";
-import { designLookPaths, type ThemeDesign } from "./themeDesign";
+import {
+  designFiles,
+  editableDesignLook,
+  sameColors,
+  sameFiles,
+  sameLook,
+  sameSchemes,
+  sameStyles,
+  type DesignLook,
+  type SchemeColors,
+  type ThemeDesign,
+} from "./themeDesign";
 import type { PaletteStep } from "./paletteContrast";
-
-/** What an own design's folder holds of the look the Theme tab edits: its presets and its styles; the brand stays the store's. */
-type DesignLook = Pick<ThemeLook, "light" | "dark" | "styles">;
-
-type SchemeColors = Record<ColorScheme, Record<string, string>>;
-
-const SCHEMES: ColorScheme[] = ["light", "dark"];
 
 /** The own design whose look the tab edits, as it was read. */
 interface DesignScope {
@@ -48,45 +51,6 @@ export interface PendingDesignLook {
   saved: (next: ThemeDesign) => void;
 }
 
-const byPath = (files: Record<string, string>) => Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1));
-
-const sameColors = (a: Record<string, string>, b: Record<string, string>) => {
-  const tokens = Object.keys(a);
-  return tokens.length === Object.keys(b).length && tokens.every((token) => a[token].toLowerCase() === b[token]?.toLowerCase());
-};
-
-// Undone edits may leave the tokens in another order, or an empty list of them.
-const stylesKey = (styles: ThemeStyles) => {
-  const { tokens = {}, ...rest } = stylesFile(styles);
-  return [rest, byPath(tokens)];
-};
-const sameStyles = (a: ThemeStyles, b: ThemeStyles) => same(stylesKey(a), stylesKey(b));
-
-const sameLook = (a: DesignLook, b: DesignLook) => SCHEMES.every((x) => sameColors(a[x], b[x])) && sameStyles(a.styles, b.styles);
-
-function fileColors(theme: string, files: Record<string, string>): SchemeColors {
-  const paths = designLookPaths(theme);
-  return { light: readColors(parseJson(files[paths.light])), dark: readColors(parseJson(files[paths.dark])) };
-}
-
-/** The keys of a preset that are no colors, which the look does not have. */
-function otherKeys(preset: unknown): Record<string, unknown> {
-  const colors = readColors(preset);
-  return isRecord(preset) ? Object.fromEntries(Object.entries(preset).filter(([key]) => !(key in colors))) : {};
-}
-
-/** The own design's folder with its look as edited: only the files whose part changed are written again, keeping a preset's keys that are no colors. */
-function designFiles(current: DesignScope, edited: DesignLook): Record<string, string> {
-  const paths = designLookPaths(current.theme);
-  const files = { ...current.files };
-  for (const scheme of SCHEMES) {
-    if (same(edited[scheme], current.saved[scheme])) continue;
-    files[paths[scheme]] = JSON.stringify({ ...otherKeys(parseJson(current.files[paths[scheme]])), ...edited[scheme] }, null, 2);
-  }
-  if (!same(edited.styles, current.saved.styles)) files[paths.styles] = JSON.stringify(stylesFile(edited.styles), null, 2);
-  return files;
-}
-
 /**
  * The colors and styles of the own design open, as edited over the sources read: what is saved of them, what waits for its design to be open
  * again, and the colors to go back to. A preset's colors are all in the look, whatever tokens the storefront names: it may name them later,
@@ -120,17 +84,16 @@ export function useDesignLookEdits() {
   /** Colors changed elsewhere, as by an agent, become the design's own ones; those a save of the tab wrote do not. */
   function noteColors({ name: theme, files }: ThemeDesign) {
     if (!theme || !files) return;
-    const now = fileColors(theme, files);
+    const now = editableDesignLook(theme, files);
     const before = knownColors.value[theme];
-    const written = [...sent].filter((x) => x.theme === theme).map((x) => fileColors(theme, x.files));
+    const written = [...sent].filter((x) => x.theme === theme).map((x) => editableDesignLook(theme, x.files));
     const ownIn = (scheme: ColorScheme) =>
       before && [before.known, ...written].some((x) => sameColors(x[scheme], now[scheme])) ? before.own[scheme] : now[scheme];
     knownColors.value = { ...knownColors.value, [theme]: { own: { light: ownIn("light"), dark: ownIn("dark") }, known: now } };
   }
 
   function read(next: ThemeDesign & { name: string }) {
-    const paths = designLookPaths(next.name);
-    const saved: DesignLook = { ...fileColors(next.name, next.files), styles: readStyles(parseJson(next.files[paths.styles])) };
+    const saved = editableDesignLook(next.name, next.files);
     scope.value = { theme: next.name, title: next.title, isLive: !!next.isLive, files: next.files, sourcesHash: next.sourcesHash, saved };
     look.value = clone(saved);
     giveKept();
@@ -181,7 +144,7 @@ export function useDesignLookEdits() {
       if (current.title !== next.title || current.isLive !== !!next.isLive) scope.value = { ...current, title: next.title, isLive: !!next.isLive };
       return false;
     }
-    const saving = [...sent].some((x) => x.theme === next.name && same(byPath(x.files), byPath(next.files ?? {})));
+    const saving = [...sent].some((x) => x.theme === next.name && sameFiles(x.files, next.files ?? {}));
     noteColors(next);
     if (dirty.value) return false;
     const edited = look.value;
@@ -201,7 +164,7 @@ export function useDesignLookEdits() {
   const colors = computed<SchemeColors | undefined>(() => scope.value && knownColors.value[scope.value.theme]?.own);
   const colorsShown = computed(() => {
     const [own, edited] = [colors.value, look.value];
-    return !!own && !!edited && SCHEMES.every((x) => sameColors(own[x], edited[x]));
+    return !!own && !!edited && sameSchemes(own, edited);
   });
 
   /** Puts colors made over `before` over those the design has now: every color not edited is as it is now. */
