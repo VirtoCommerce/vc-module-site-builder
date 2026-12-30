@@ -168,12 +168,7 @@ public class ThemeDesignTools(
     {
         RequireStore(store_id);
         title = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
-        CheckEditArguments(files, title, delete_design);
-
-        if (base_hash == null)
-        {
-            throw new McpException("Pass base_hash: sources_hash of get_theme_design, or an empty text for a new design.");
-        }
+        CheckEditArguments(files, title, delete_design, base_hash);
 
         base_hash = base_hash.Trim();
         await EnsureCanEditAsync(context.User, store_id);
@@ -192,16 +187,10 @@ public class ThemeDesignTools(
         var edit = new DesignEdit(name, delete_design ? null : files, title, base_hash, toDelete);
 
         AddEdit(change, current, edit);
-        if (dryRun)
-        {
-            return await DescribeDryRunAsync(change, current, edit, cancellationToken);
-        }
 
-        var saved = await SaveEditAsync(store_id, edit, cancellationToken);
-        AddChoice(change, current.Choice, saved);
-        await AddColorWarningAsync(change, saved.Name, edit.Files, cancellationToken);
-
-        return delete_design ? DescribeDeletion(change, toDelete) : DescribeSave(change, saved, onlyRenamed: files == null);
+        return dryRun
+            ? await DescribeDryRunAsync(change, current, edit, cancellationToken)
+            : await ApplyEditAsync(change, current, edit, cancellationToken);
     }
 
     [McpServerTool(Name = "create_theme_design", ReadOnly = false, Destructive = false, Idempotent = false)]
@@ -569,6 +558,16 @@ public class ThemeDesignTools(
         return change;
     }
 
+    private async Task<ThemeDesignChange> ApplyEditAsync(ThemeDesignChange change, ThemeDesignSources current, DesignEdit edit,
+        CancellationToken cancellationToken)
+    {
+        var saved = await SaveEditAsync(change.StoreId, edit, cancellationToken);
+        AddChoice(change, current.Choice, saved);
+        await AddColorWarningAsync(change, saved.Name, edit.Files, cancellationToken);
+
+        return edit.IsDeletion ? DescribeDeletion(change, edit.ToDelete) : DescribeSave(change, saved, onlyRenamed: edit.Files == null);
+    }
+
     private async Task<ThemeDesignSources> SaveEditAsync(string storeId, DesignEdit edit, CancellationToken cancellationToken)
     {
         try
@@ -723,7 +722,7 @@ public class ThemeDesignTools(
             (toDelete.CanUndoDelete ? ": restore_theme_design brings it back until the theme is published." : ".");
     }
 
-    private static void CheckEditArguments(Dictionary<string, string> files, string title, bool deleteDesign)
+    private static void CheckEditArguments(Dictionary<string, string> files, string title, bool deleteDesign, string baseHash)
     {
         if (deleteDesign && (files is { Count: > 0 } || title != null))
         {
@@ -734,6 +733,11 @@ public class ThemeDesignTools(
         {
             throw new McpException("Pass files: every file of the design by its path, or title alone to rename it. Nothing was changed; " +
                 "to delete the design, pass delete_design true without files.");
+        }
+
+        if (baseHash == null)
+        {
+            throw new McpException("Pass base_hash: sources_hash of get_theme_design, or an empty text for a new design.");
         }
     }
 
