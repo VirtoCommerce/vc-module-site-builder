@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using VirtoCommerce.AssetsModule.Core.Services;
 using VirtoCommerce.ContentModule.Core;
 using VirtoCommerce.SiteBuilder.Core;
 using VirtoCommerce.SiteBuilder.Core.Events;
@@ -39,10 +40,11 @@ public class ThemePublisher(
     ISiteBuilderContentGuard contentGuard,
     IThemePaletteService themePaletteService,
     ICustomSectionValidator customSectionValidator,
-    IThemeTemplatePageReferenceService templatePageReferenceService) : IThemePublisher
+    IThemeTemplatePageReferenceService templatePageReferenceService,
+    Func<CustomSectionUrlPolicy> urlPolicyFactory,
+    IFileExtensionService fileExtensionService,
+    ThemeCssValidator themeCssValidator) : IThemePublisher
 {
-    private const string PaletteTokensKey = "paletteTokens";
-
     // a section colors itself with two color tokens, its text 'color' on its 'background', as the storefront's announcement bar does
     private const string SectionTextColor = "color";
     private const string SectionBackground = "background";
@@ -79,23 +81,29 @@ public class ThemePublisher(
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         // read without the theme lock: nothing is written, and the publication checks the versions again under it
-        var source = await GetThemeSourceAsync(storage, includeDrafts: true);
+        var source = await GetThemeSourceWithDesignAsync(storeId, storage);
         var result = AbstractTypeFactory<ThemePublicationPreview>.TryCreateInstance();
         result.Drafts = GetDraftVersions(storeId, storage, source);
         var errors = ValidateThemeSource(source, catalog, includeDrafts: true)
             .Concat(ValidateCustomSections(source, catalog))
             .Concat(await ValidateDeletedTemplatesAsync(storeId, source, cancellationToken))
+            .Concat(ValidateDesign(storeId, source, catalog))
             .ToList();
         if (errors.Count > 0)
         {
             throw new ThemeValidationException([.. errors]);
         }
 
-        if (!HasPaletteDraft(source))
+        await CheckFileExtensionsAsync(source);
+
+        if (!PublishesShownPalette(source))
         {
+            var outcome = HasPaletteDraft(source)
+                ? $"The palette, which the design \"{source.Design.Name}\" hides, fails WCAG 2.2 AA and is published as it is"
+                : "The live palette fails WCAG 2.2 AA and stays as it is";
             foreach (var error in ValidatePalette(source, catalog))
             {
-                result.Warnings.Add($"The live palette fails WCAG 2.2 AA and stays as it is: {error}");
+                result.Warnings.Add($"{outcome}: {error}");
             }
         }
 
@@ -105,6 +113,16 @@ public class ThemePublisher(
             {
                 result.Warnings.Add($"The live styles fail their checks and stay as they are: {error}");
             }
+        }
+
+        if (CheckDesignColors(source, catalog) is { Count: > 0 } failures)
+        {
+            result.Warnings.Add($"The colors of the design \"{source.Design.Name}\", which the store is to show, fail WCAG 2.2 AA and are published as they are: {string.Join("; ", failures)}");
+        }
+
+        foreach (var design in source.DesignsLeftOut)
+        {
+            result.Warnings.Add($"The design \"{design}\" cannot be read, so its drafts are not published and stay drafts.");
         }
 
         return result;
@@ -126,13 +144,25 @@ public class ThemePublisher(
             DateTime.UtcNow);
     }
 
-    public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default)
+    public virtual Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default) =>
+        GetStatusAsync(storeId, includeDraftVersions: true, cancellationToken);
+
+    public virtual async Task<ThemeStatus> GetStatusAsync(string storeId, bool includeDraftVersions, CancellationToken cancellationToken = default)
     {
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
         var result = AbstractTypeFactory<ThemeStatus>.TryCreateInstance();
         result.Publication = await storage.GetCurrentPublicationAsync();
         result.Drafts = await GetDraftsAsync(storage);
+        // the versions take a read of the whole theme with its designs
+        if (includeDraftVersions && result.Drafts.Count > 0)
+        {
+            var source = await GetDraftSourceAsync(storeId, storage, result.Drafts);
+            result.DraftVersions = GetDraftVersions(storeId, storage, source).ToDictionary(x => x.Path, x => x.ETag, StringComparer.Ordinal);
+            // listed after the versions: a draft saved between the two makes the versions old, never the list
+            result.Drafts = await GetDraftsAsync(storage);
+        }
+
         result.NewDrafts = await GetNewDraftsAsync(storage, result.Drafts);
         result.DeletedDrafts = await GetDeletedDraftsAsync(storage, result.Drafts);
 
@@ -184,7 +214,8 @@ public class ThemePublisher(
         var store = await storeService.GetNoCloneAsync(storeId) ?? throw new KeyNotFoundException($"Store '{storeId}' not found.");
         var storage = await themeStorageFactory.OpenAsync(storeId, cancellationToken);
 
-        var source = await GetThemeSourceAsync(storage, includeDrafts);
+        // the design is put in a snapshot only by a publication, which checks it against the storefront's catalog
+        var source = includeDrafts ? await GetThemeSourceWithDesignAsync(storeId, storage) : await GetThemeSourceAsync(storage, includeDrafts: false);
         // before the drafts are sanitized: a version is of the draft as it is stored
         CheckDraftVersions(expectedVersions, GetDraftVersions(storeId, storage, source));
         CheckThemeSource(storeId, source, catalog, catalogHash, includeDrafts, await ValidateDeletedTemplatesAsync(storeId, source, cancellationToken));
@@ -193,6 +224,12 @@ public class ThemePublisher(
         var defaultLanguage = store.GetThemeDefaultLanguage();
         var publication = await storage.GetNextPublicationAsync();
         var snapshots = themeSnapshotBuilder.Build(source, catalog, catalogHash, languages, defaultLanguage, publication, DateTime.UtcNow);
+
+        // a file the platform refuses would fail the publication halfway
+        await CheckFileExtensionsAsync(source);
+
+        // named by its content, an intact file of a CSS published before is this CSS: no publication ever changes it
+        await ThemeDesignPublication.WriteCssAsync(storage, source.Design, logger, cancellationToken);
 
         var record = AbstractTypeFactory<ThemePublicationRecord>.TryCreateInstance();
         record.DefaultLanguage = defaultLanguage;
@@ -224,11 +261,11 @@ public class ThemePublisher(
             }
 
             // a store with no publication yet is answered from its live files, which a read may have caught half written
-            ThemeSnapshotCacheRegion.ExpireTokenForKey(storeId, propagate: true);
+            ThemeSnapshotCacheRegion.ExpireTokenForKey(store.Id, propagate: true);
             throw;
         }
 
-        ThemeSnapshotCacheRegion.ExpireTokenForKey(storeId, propagate: true);
+        ThemeSnapshotCacheRegion.ExpireTokenForKey(store.Id, propagate: true);
         await RemoveDraftsAsync(storeId, storage, source.Drafts.Keys);
 
         var result = AbstractTypeFactory<ThemePublishResult>.TryCreateInstance();
@@ -256,6 +293,7 @@ public class ThemePublisher(
         var errors = ValidateThemeSource(source, validationCatalog, includeDrafts)
             .Concat(customSectionErrors)
             .Concat(deletedTemplateErrors ?? [])
+            .Concat(ValidateDesign(storeId, source, catalog))
             .ToList();
         if (errors.Count > 0)
         {
@@ -272,8 +310,8 @@ public class ThemePublisher(
             .Concat(themeValidator.Validate(source, catalog));
 
         // A palette and styles are refused when they are published: live ones that fail stay live whatever else is published, as they are
-        // in the snapshot of the live files.
-        return (includeDrafts && HasPaletteDraft(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
+        // in the snapshot of the live files. A palette an own design hides is only warned of.
+        return (includeDrafts && PublishesShownPalette(source) ? errors.Concat(ValidatePalette(source, catalog)) : errors)
             .Concat(includeDrafts && source.Drafts.ContainsKey(ThemeStorage.StylesFile) ? ValidateStyles(source, catalog) : [])
             .Concat(includeDrafts ? ValidateSectionColors(source) : [])
             .ToList();
@@ -375,23 +413,18 @@ public class ThemePublisher(
 
     /// <summary>
     /// The colors a section sets for itself must meet WCAG 2.2 AA in both palettes, as a token may be light in one and dark in the other.
-    /// A file is checked when it is published, and every file when a palette is: colors that fail and stay live are not refused.
+    /// A file is checked when it is published, and every file when a palette is: colors that fail and stay live are not refused. An own design
+    /// shown puts its preset in the place of both palettes.
     /// </summary>
     protected virtual IList<string> ValidateSectionColors(ThemeSource source)
     {
-        // without light colors the storefront keeps its preset, whose colors are not known here
-        if (ThemePaletteValues.ReadColors(source.Palette) is not { } light)
+        var palettes = ThemeShownColors.GetPalettes(source);
+        if (palettes.Count == 0)
         {
             return [];
         }
 
-        var palettes = new List<(string Scheme, Dictionary<string, string> Colors)> { (ModuleConstants.Palette.Light, light) };
-        if (ThemePaletteValues.ReadColors(source.PaletteDark) is { } dark)
-        {
-            palettes.Add((ModuleConstants.Palette.Dark, dark));
-        }
-
-        var paletteChanged = HasPaletteDraft(source);
+        var paletteChanged = source.ShownPresetChanged || PublishesShownPalette(source);
         var documents = new List<(string File, JToken Document)> { (ThemeStorage.HeaderGroupFile, source.Header), (ThemeStorage.FooterGroupFile, source.Footer) };
         documents.AddRange(source.Templates.Select(x => (ThemeStorage.GetTemplateFile(x.Key), x.Value)));
 
@@ -402,6 +435,7 @@ public class ThemePublisher(
             .ToList();
     }
 
+    /// <param name="scheme">The palette for the message: "light" or "dark", or an own design's, as "design's dark".</param>
     protected virtual string GetSectionColorError(string file, JObject item, string scheme, IDictionary<string, string> colors)
     {
         var text = GetString(item, SectionTextColor);
@@ -451,48 +485,31 @@ public class ThemePublisher(
     protected virtual bool HasPaletteDraft(ThemeSource source) =>
         source.Drafts.ContainsKey(ThemeStorage.PaletteFile) || source.Drafts.ContainsKey(ThemeStorage.DarkPaletteFile);
 
+    /// <summary>The publication puts a palette live that the store shows: an own design shown has its preset in the palette's place.</summary>
+    protected virtual bool PublishesShownPalette(ThemeSource source) => source.Design == null && HasPaletteDraft(source);
+
     /// <summary>
     /// The palette as the storefront gets it must meet WCAG 2.2 AA in both color schemes. The pairs are the designer's palette check,
     /// with a token the storefront announced and the palette leaves out not checked, as its color comes from the storefront's preset.
     /// </summary>
     protected virtual IList<string> ValidatePalette(ThemeSource source, JObject catalog)
     {
-        // without light colors the snapshot has no palette at all, and the storefront keeps its preset
-        if (ThemePaletteValues.ReadColors(source.Palette) is not { } light)
-        {
-            return [];
-        }
+        var (light, dark) = (ThemePaletteValues.ReadColors(source.Palette), ThemePaletteValues.ReadColors(source.PaletteDark));
 
-        var palette = AbstractTypeFactory<ThemePalette>.TryCreateInstance();
-        palette.Light = light;
-        palette.Dark = ThemePaletteValues.ReadColors(source.PaletteDark);
-
-        var request = AbstractTypeFactory<ThemePaletteCheckRequest>.TryCreateInstance();
-        request.Palette = palette;
-        request.Tokens = GetPaletteTokens(catalog);
-
-        return themePaletteService.CheckPalette(request).Failures.Select(GetContrastError).ToList();
+        return ThemeShownColors.Check(themePaletteService, light, dark, GetPaletteTokens(catalog)).Select(GetContrastError).ToList();
     }
 
-    protected virtual ThemePaletteTokens GetPaletteTokens(JObject catalog)
-    {
-        var tokens = AbstractTypeFactory<ThemePaletteTokens>.TryCreateInstance();
-        if (catalog?[PaletteTokensKey] is JObject announced)
-        {
-            tokens.Light = GetStrings(announced[ModuleConstants.Palette.Light]);
-            tokens.Dark = GetStrings(announced[ModuleConstants.Palette.Dark]);
-        }
+    protected virtual ThemePaletteTokens GetPaletteTokens(JObject catalog) => ThemeShownColors.GetTokens(catalog);
 
-        return tokens;
-    }
+    protected virtual string GetContrastError(PaletteContrastFailure failure) =>
+        ThemeShownColors.GetError(failure, failure.Scheme == ModuleConstants.Palette.Dark ? ThemeStorage.DarkPaletteFile : ThemeStorage.PaletteFile);
 
-    protected virtual string GetContrastError(PaletteContrastFailure failure)
-    {
-        var file = failure.Scheme == ModuleConstants.Palette.Dark ? ThemeStorage.DarkPaletteFile : ThemeStorage.PaletteFile;
-
-        return string.Create(CultureInfo.InvariantCulture,
-            $"{file}: '{failure.Pair}' has a contrast of {failure.Ratio:0.##}:1 ({failure.Text} {failure.TextColor} on {failure.Background} {failure.BackgroundColor}), less than the {failure.MinimumRatio:0.##}:1 WCAG 2.2 AA asks for");
-    }
+    /// <summary>
+    /// The pairs below WCAG 2.2 AA in the presets of the own design shown, whose colors the storefront shows instead of the palette's. They are
+    /// warned of and not refused: the storefront's own presets, which a design starts from, have such pairs.
+    /// </summary>
+    protected virtual IList<string> CheckDesignColors(ThemeSource source, JObject catalog) =>
+        source.Design is { } design ? ThemeShownColors.CheckDesign(themePaletteService, design.Name, design.Files, GetPaletteTokens(catalog)) : [];
 
     /// <summary>Each draft by its path with the theme folder, at the version of the draft as it is stored.</summary>
     protected virtual IList<ThemeFileVersion> GetDraftVersions(string storeId, IThemeStorage storage, ThemeSource source)
@@ -503,7 +520,7 @@ public class ThemePublisher(
                 var version = AbstractTypeFactory<ThemeFileVersion>.TryCreateInstance();
                 version.Path = storage.GetPath(x.Key);
                 version.ETag = SiteBuilderContentVersion.CreateForThemeFile(storeId, version.Path, x.Value);
-                version.Deleted = ThemeTemplateDeletion.IsDeletion(x.Key, x.Value);
+                version.Deleted = IsDeletion(x.Key, x.Value);
 
                 return version;
             })
@@ -531,9 +548,6 @@ public class ThemePublisher(
             throw new SiteBuilderContentConflictException(SiteBuilderContentConflictException.ThemeDraftsMessage);
         }
     }
-
-    private static List<string> GetStrings(JToken token) =>
-        (token as JArray)?.OfType<JValue>().Where(x => x.Type == JTokenType.String).Select(x => (string)x).ToList() ?? [];
 
     /// <summary>
     /// Sanitizes the HTML of every file again, as a draft saved before the checks existed may hold some that can run script:
@@ -646,6 +660,76 @@ public class ThemePublisher(
         return source;
     }
 
+    /// <summary>What a publication of the drafts reads: the theme's files and its designs, their drafts over what is live.</summary>
+    protected virtual async Task<ThemeSource> GetThemeSourceWithDesignAsync(string storeId, IThemeStorage storage)
+    {
+        var source = await GetThemeSourceAsync(storage, includeDrafts: true);
+        ThemeDesignPublication.AddTo(source, storeId, await ThemeDesigns.ReadAsync(storage, includeDrafts: true));
+
+        return source;
+    }
+
+    /// <summary>
+    /// The drafts a publication checks the versions of, as <see cref="GetThemeSourceWithDesignAsync"/> gets them, without a read of the live theme.
+    /// </summary>
+    /// <param name="drafts">The files that have a draft, by their path in the theme folder.</param>
+    protected virtual async Task<ThemeSource> GetDraftSourceAsync(string storeId, IThemeStorage storage, IList<string> drafts)
+    {
+        var source = AbstractTypeFactory<ThemeSource>.TryCreateInstance();
+        source.ThemeName = storage.ThemeName;
+
+        var designDrafts = drafts.Where(ThemeDesignFiles.IsDesignFile).ToList();
+        foreach (var file in drafts.Except(designDrafts))
+        {
+            if (await storage.ReadAsync(storage.GetDraftPath(file)) is { } draft)
+            {
+                source.Drafts[file] = draft;
+            }
+        }
+
+        // a draft of one design may depend on which others there are
+        var designs = designDrafts.Count > 0 ? await ThemeDesigns.ReadAsync(storage, includeDrafts: true) : await ThemeDesigns.ReadForShownNameAsync(storage);
+        ThemeDesignPublication.AddTo(source, storeId, designs);
+
+        return source;
+    }
+
+    /// <summary>The checks of the design the snapshot gets, an own one or one of the storefront's; none when the store shows neither.</summary>
+    protected virtual IList<string> ValidateDesign(string storeId, ThemeSource source, JObject catalog)
+    {
+        if (source.BuiltInDesign != null)
+        {
+            return ThemeDesignPublication.ValidateBuiltIn(source.BuiltInDesign, catalog);
+        }
+
+        if (source.Design == null)
+        {
+            return [];
+        }
+
+        var palette = GetPaletteTokens(catalog);
+        var paletteTokens = (palette.Light ?? []).Concat(palette.Dark ?? []).ToHashSet(StringComparer.Ordinal);
+
+        return ThemeDesignPublication.Validate(source.Design, storeId, catalog, paletteTokens, urlPolicyFactory(), themeCssValidator);
+    }
+
+    /// <summary>Every file the publication puts live, and the design's published CSS, must be of a type the platform stores.</summary>
+    /// <exception cref="ThemeValidationException">The platform refuses a file.</exception>
+    protected virtual async Task CheckFileExtensionsAsync(ThemeSource source)
+    {
+        var files = source.Drafts.Where(x => !IsDeletion(x.Key, x.Value)).Select(x => x.Key).ToList();
+        if (source.Design?.CssUrl != null)
+        {
+            files.Add(ThemeDesignFiles.GetPublishedCssFile(source.Design.Build.CssHash));
+        }
+
+        await ThemeFileExtensions.CheckAsync(fileExtensionService, files);
+    }
+
+    /// <summary>A draft that deletes its live file: a template's, or a file of the design's.</summary>
+    protected virtual bool IsDeletion(string file, string content) =>
+        ThemeTemplateDeletion.IsDeletion(file, content) || ThemeDesignState.IsDeletion(file, content);
+
     /// <summary>A template, the header or the footer: a file whose sections the validator checks against the catalog.</summary>
     protected virtual bool PlacesSections(string file) => GetTemplateKey(file) != null || ThemeCustomSections.IsSectionGroupFile(file);
 
@@ -707,6 +791,9 @@ public class ThemePublisher(
                 drafts.Add(file);
             }
         }
+
+        // the designs' drafts are published with the rest
+        drafts.AddRange(await ThemeDesigns.ListDraftsAsync(storage));
 
         return drafts;
     }
@@ -791,13 +878,13 @@ public class ThemePublisher(
         {
             cancellationToken.ThrowIfCancellationRequested();
             replaced.Add(new LiveFile(file, await storage.ReadAsync(file)));
-            if (ThemeTemplateDeletion.IsDeletion(file, content))
+            if (IsDeletion(file, content))
             {
                 await storage.RemoveAsync([file]);
             }
             else
             {
-                await storage.WriteAsync(file, content);
+                await ThemeFileExtensions.WriteAsync(storage, file, content, logger);
             }
         }
     }
@@ -858,9 +945,11 @@ public class ThemePublisher(
         }
     }
 
+    /// <summary>The history and the change events leave the design's files out: they are the builder's own, which no one restores by hand.</summary>
     protected virtual IList<PublishedThemeFile> GetPublishedFiles(IThemeStorage storage, IDictionary<string, string> drafts)
     {
         return drafts
+            .Where(x => !ThemeDesignFiles.IsDesignFile(x.Key))
             .Select(x =>
             {
                 var file = AbstractTypeFactory<PublishedThemeFile>.TryCreateInstance();

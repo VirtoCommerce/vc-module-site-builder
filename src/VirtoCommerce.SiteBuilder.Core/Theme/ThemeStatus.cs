@@ -15,4 +15,10 @@ public class ThemeStatus
     /// it back.
     /// </summary>
     public IList<string> DeletedDrafts { get; set; } = [];
+
+    /// <summary>
+    /// The version of every draft a publication would put live, by its path with the theme folder: a publication sent them is refused once the
+    /// drafts are not these any more.
+    /// </summary>
+    public IDictionary<string, string> DraftVersions { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }

@@ -653,6 +653,20 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task PublishAsync_StoreIdInAnotherCase_WritesToTheStoresFolderAndResetsItsSnapshot()
+    {
+        _storage.Files[Theme(Product + "-draft")] = Template("product-info");
+        var catalog = await SaveCatalogAsync("product-info");
+        await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct);
+        _storage.Written.Clear();
+
+        await _publisher.PublishAsync(StoreId.ToUpperInvariant(), catalog, null, Ct);
+
+        Assert.All(_storage.Written, x => Assert.StartsWith(Theme(string.Empty), x, StringComparison.Ordinal));
+        Assert.Equal(1, (await _snapshots.GetPublishedAsync(StoreId, "en-US", Ct)).Publication);
+    }
+
+    [Fact]
     public async Task GetPublishedAsync_CachingOff_ReadsSnapshotAgain()
     {
         using var uncached = new TestPlatformMemoryCache(() => new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromTicks(1) });
@@ -953,7 +967,8 @@ public sealed class ThemeSnapshotServiceTests : IDisposable
     private ThemePublisher Publisher(IContentHistory history) =>
         new(_storageFactory, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, _catalogs, _lock, _storage, history,
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences(), () => TestServices.CustomSectionUrlPolicy(),
+            TestServices.FileExtensions(), TestServices.ThemeCssValidator());
 
     private TestThemeSnapshotService Snapshots(TestPlatformMemoryCache cache) =>
         new(_stores, _storageFactory, _publisher, cache, Options.Create(new ThemeSnapshotOptions()));

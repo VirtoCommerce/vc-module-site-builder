@@ -122,7 +122,7 @@ public class SectionTypeResources(
             });
         }
 
-        var status = await themeOperationService.GetStatusAsync(new SiteBuilderOperationRequest { StoreId = store_id }, context.User, cancellationToken);
+        var status = await themeOperationService.GetStatusAsync(new ThemeStatusOperationRequest { StoreId = store_id, IncludeDraftVersions = false }, context.User, cancellationToken);
         SiteBuilderChanges.EnsureSucceeded(status, $"The theme of store '{store_id}'", $"Your builder:read permission does not cover store '{store_id}'.");
         var pathInTheme = ThemeStorage.GetCustomSectionFile(type);
         var content = Parse(file.Content) as JsonObject;

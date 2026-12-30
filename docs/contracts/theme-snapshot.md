@@ -33,9 +33,19 @@ publication.
 | `snapshots/{publication}/publication.json` | the publication's record, `{ "defaultLanguage": "en-US" }`: the store default language it was written with |
 | `snapshots/current.json` | the pointer to the current publication: `{ "publication": 12 }` |
 | `catalogs/{hash}.json`, `catalogs/current.json` | the storefront schema catalogs, by hash, and the latest one's hash |
+| `design/{name}/meta.json` | an own [design](#design) of the theme by its name: `{ title, base, created, deleted }`, the name the owner gave it, the built-in design it started from, when it was made (ISO 8601, UTC), and `deleted: true` once it is deleted |
+| `design/{name}/sources.json` | the design's sources, all in one file: `{ "files": { "{path}": "{content}" } }`, each by its path in the design's folder |
+| `design/{name}/build.json` | the CSS the designer's preview built from the sources, and what it was built from and with: `{ css, sourcesHash, cssHash, builtWith }` |
+| `design/published/{hash}.json` | a published design's CSS, `{ css }`, named by the SHA-256 of the CSS, never changed after it is written |
+| `design/choice.json` | the design the store shows, `{ "name": "soft" }`: a built-in design of the storefront, or one of the theme's own by its name; see [Choosing a design](#choosing-a-design) |
 
-Every file except the snapshots and the catalogs has a draft next to it, `{file}-draft`. Only a publication writes
-`snapshots/` and only a catalog upload writes `catalogs/`: a save or a restore naming either is refused with 400.
+Every file except the snapshots, the catalogs and the published CSS has a draft next to it, `{file}-draft`. Only a
+publication writes `snapshots/` and `design/published/`, and only a catalog upload writes `catalogs/`: a save or a
+restore naming one of them is refused with 400. The rest of `design/` is written through the
+[design endpoints](#design) only, so a save, a discard or a restore naming a file of it is refused with 400 too.
+The design is kept in JSON files, as the rest of the theme is, so the platform's file extensions whitelist needs no
+extension of its own for it ([Install](../admin/setup.md#install)). A save of the sources writes one file and a save of
+the CSS one; a design file that does not read as JSON reads as missing, so the designer saves or builds it again.
 The status and a publication read no file the table does not list, so a save, a discard or a restore naming one is
 refused with 400 as well.
 The designer and the agents write drafts only:
@@ -276,6 +286,8 @@ interface ThemeSnapshot {
   palette?: Palette;
   /** left out when the theme sets none */
   styles?: ThemeStyles;
+  /** the theme's published design, which outranks `palette` and `styles`; left out when the theme has none. See [Design](#design) */
+  design?: ThemeDesign;
   /** the theme's custom section types, by type, their name and defaults in the snapshot's language; see [Custom sections](custom-sections.md) */
   customSections?: Record<string, CustomSectionType>;
   /**
@@ -562,7 +574,8 @@ the `basic` tokens and the shadow; agents set every token, and the designer keep
 ### Contrast pairs
 
 The server checks a palette against the pairs of colors the storefront puts on one another, by WCAG 2.2 relative
-luminance: text needs 4.5:1, icons and controls 3:1 (`ModuleConstants.Palette`). The list is
+luminance: text needs 4.5:1, icons and controls 3:1 (`ModuleConstants.Palette`). A publication refuses a drafted palette
+that fails, unless the store shows an own design, whose preset hides the palette: its dry run then only warns. The list is
 `ThemePaletteService.GetContrastPairs` (Data), which a module can override with the token rules. Each side of a pair is a token and the token the storefront's stylesheets
 (`_colors.scss`, `_ui-kit-tokens.scss`) fall back to when the preset does not define it.
 
@@ -593,6 +606,11 @@ token the storefront announced and the palette leaves out keeps the preset's col
 and the pair is not checked. A value that is not `#rrggbb` or `#rgb` is not checked either. The light and the dark
 part are checked each with its own tokens; a part without colors is not checked.
 
+The publication also checks the two colors an announcement bar sets for itself (4.5:1), in the light and the dark
+palette. While an own design is shown, its presets take the place of both, as they do in the storefront. A file whose
+draft is published is checked, and every file when those colors change: with a palette's draft, or, with an own design,
+with the draft of its sources or a change of the design shown.
+
 ### Palette generation
 
 The generator builds both parts over every announced token from one or two colors: the primary, and an optional
@@ -604,6 +622,181 @@ on a solid fill is white or near black, whichever contrasts more. Then shades mo
 until every pair passes; a move is kept only when the pairs fall short by less in total, and a color's own shade 500
 moves only when no other shade can. The white and black (`color_additional_50`, `color_additional_950`) never move.
 A token the generator has no rule for is left out and keeps the preset's color.
+
+## Design
+
+A theme may carry a design: a folder of sources in the storefront's own design format, which the storefront's preview
+compiles into one CSS file. The server never compiles. It keeps the sources, checks the CSS the designer's preview
+built from them, and a publication serves that CSS to the storefront. A theme without a design publishes as before.
+
+### Design folder
+
+Paths are relative to the design's folder, as the storefront keeps its own designs; `{name}` is the design's name.
+
+| Path | What it holds |
+|---|---|
+| `assets/presets/{name}.json`, `assets/presets/{name}.dark.json` | the light and the dark colors, `{ token: color }` as the storefront's presets; both required |
+| `assets/presets/{name}.scss` | the preset's styles, compiled into the layer `vc.preset`; optional |
+| `designs/{name}/index.scss` | the design's entry; required |
+| `designs/{name}/design.json` | `{ "fonts": string[] }`, the style sheets of its fonts: `https://fonts.googleapis.com/` URLs only, as no check sees a style sheet; a font file of the store's asset library goes in an `@font-face` of the design; optional |
+| `designs/{name}/_tokens.scss` | the shape tokens |
+| `designs/{name}/styles.json` | the design's fonts and basic styles, `{ "fonts": [...], "tokens": {...}, "shadow": ... }` as the theme's `config/styles.json`, which the designer's Theme tab edits for this design; optional |
+| `designs/{name}/blocks/*.scss`, `designs/{name}/dark/*.scss` | the looks of the blocks and their dark values |
+
+- The name is `sb-`, then lowercase letters, digits and single hyphens (`^sb-[a-z0-9]+(-[a-z0-9]+)*$`), at most 40
+  characters, without `-draft`; `sb-` keeps it apart from the designs the storefront ships. The name is the slug of the
+  title the owner gives the design, made unique with `-2`, `-3`… and never changed after: a rename changes the title.
+  The sources of a design hold that one design, named by the folder of its one `designs/{name}/index.scss`.
+- A theme keeps as many own designs as the store's `SiteBuilder.Store.DesignLimit` setting allows, 50 by default;
+  deleted ones count until the next publication removes them. A new design past it is refused with 400.
+- Only the paths above, with `/`; a file of `blocks/` or `dark/` is named `_?[a-z0-9]+([-_][a-z0-9]+)*.scss`.
+- Each file is UTF-8 text without a byte order mark or a NUL, at most 256 KiB; the folder at most 2 MiB.
+- The `.json` files are standard JSON, as `JSON.parse` reads it: no comments, trailing commas or single quotes.
+- The sources hash is the SHA-256, in lowercase hex, of the UTF-8 bytes of `path + "\0" + content + "\0"` over the
+  files in the ordinal order of their paths, each content as stored.
+
+What the storefront's designs are built with is in its catalog: see [Section schema catalog](#section-schema-catalog).
+
+### Building the CSS
+
+1. The sources are saved as drafts, all of them in one request (`PUT theme/design/sources`), and checked as above.
+2. The designer sends them to its preview when the preview's catalog has `theme`
+   ([`themeSources`](preview-protocol.md#theme-design)); the preview compiles them and answers `themeBuilt` with the
+   CSS, the sources hash and its version.
+3. The designer saves a build that has no error and no violations (`PUT theme/design/css`). The server computes the hash of
+   the sources it holds: a CSS built from other sources is refused with 409. It then checks the CSS (below) and keeps
+   it, without a leading byte order mark, with `{ sourcesHash, builtWith, cssHash }`.
+
+The CSS is stale when it is missing or was built from other sources. Only the designer's preview builds it, so sources
+saved elsewhere, as by an agent, are built the next time the designer opens the theme.
+
+### CSS rules
+
+The server checks the CSS when it is saved and again when it is published. Each error reads `line N: rule: message`,
+at most 50, then `and N more`; the rule is one of these:
+
+- `size`: the CSS is at most 1 MiB of UTF-8.
+- `layer`: every style rule stands in an `@layer` block that names one of `theme`, `vc.design.app`, `vc.design.kit`
+  and `vc.preset`; an `@layer a, b;` statement names only those. Outside a layer the CSS holds only `@charset` (first)
+  and `@keyframes`; in a layer, style rules, `@media`, `@supports`, `@container`, `@keyframes` and `@font-face`. Every
+  other at-rule is refused.
+- `selector`: the first compound of each selector of a rule is `html` with `[data-design="{name}"]`; in `vc.preset`,
+  with `[data-preset="{name}"]`. The compound may hold more conditions on `html` (`.dark`, `:not()`, other attributes),
+  which only narrow it; the rest of the selector is not checked. Keyframe steps are exempt.
+- `syntax`: the rules are flat, as Sass writes them, and every block is closed.
+- `url`: `url()`, `src()` and the strings of image functions name a file of the store's asset library or a
+  `data:image/` URL of `svg+xml`, `png`, `webp`, `gif` or `jpeg` without `#`.
+- `forbidden`: `expression(`, `behavior:`, `-moz-binding` and `javascript:` appear nowhere, comments included, as a
+  name of their own; inside a longer name they are fine (`scroll-behavior:`).
+
+### Choosing a design
+
+`design/choice.json` names the design the store shows, as a draft like the rest:
+
+- a built-in design of the storefront (`classic`, `soft`), which the catalog's `designs` names: the snapshot's
+  `design` is then `{ name, fonts: [] }`, and an own design the theme still has is neither checked nor shown,
+  though its drafts go live with the rest;
+- the theme's own design, by its `sb-` name: the snapshot's `design` is the own design.
+
+Without the file, or with one that names none, the store shows the storefront's default (no `design`), whatever own
+designs the theme has; the services answer it as a `null` choice. Naming an own design that is deleted, the store shows
+the design's base, or the default when the base is not a built-in design; a publication then writes that base as the
+choice, or removes the file.
+
+Only a choice writes the file, `PUT theme/design/choice` or a creation without `keepChoice`: no save, copy, deletion or
+restore of a design does.
+
+- `PUT theme/design/choice` writes the choice; a built-in name the catalog does not offer, or an own name that is not
+  one of the theme's designs or is deleted, is refused with 400.
+- An empty `name` (`null` or white space the same) takes the choice back to the storefront's default: its draft makes
+  the next publication remove the file. It needs no catalog, so it is also the way back when the storefront no longer
+  offers the built-in design chosen and the publication is refused for it.
+- `POST theme/design` creates an own design from `examples[base]` of the catalog: its name is `sb-` and the slug of
+  the title the owner gave it, which `meta.json` keeps with the base; the example's `sb-example` is renamed in every
+  path and every file where it stands as a whole name. It is chosen at once, unless `keepChoice: true` (the designer
+  opens it without choosing it), and has no CSS until the designer's preview builds it. With `copyOf` instead of `base`
+  it copies that own design under a new name, renamed the same way; the title defaults to the copied one's with
+  " (copy)", the choice stays, and the copy has no CSS until it is built.
+- `PUT theme/design/sources` of a design the theme has not leaves what was chosen as it is, so the new design is not shown
+  until `PUT theme/design/choice` chooses it.
+  Each creation counts against the store's `SiteBuilder.Store.DesignLimit` (50 by default), deleted designs included
+  until a publication removes them.
+- `PATCH theme/design` changes a design's title in the draft of its `meta.json`; its name stays, as its CSS is scoped
+  to it. A title in `PUT theme/design/sources` does the same with the save, and names a design the save creates.
+- `DELETE theme/design` deletes a design as the draft of its `meta.json` (`deleted: true`), which keeps its files; a
+  store that showed it then shows its base. `POST theme/design/restore` brings it back as it was. A publication removes
+  the folders of the deleted designs, so a design is restorable until the theme is published.
+- A design whose sources are missing or do not read as JSON is listed with the status `broken` and no `sourcesHash`:
+  it can only be deleted (with an empty `baseHash`, and it does not come back), or its sources saved again. When only
+  its draft does not read and the live sources do, `POST theme/design/reset` takes those back (with an empty `baseHash`).
+- `canUndoDelete` of a design listed says whether a restore would bring it back after a deletion made now: false for a
+  `broken` one, whose deletion is for good. For a deleted one it says whether a restore can bring it back now.
+- `POST theme/design/reset` discards the changes of a published design: its sources go back to the live ones, and its
+  CSS to the live one built from them; its title stays.
+- A request about one design names it by `?name=`, or `name` in the body; one that names none is about the design
+  the store shows by the drafts, else the only own design. Restoring without a name brings back the chosen design when
+  it is deleted, else the only deleted one. `GET theme/designs` lists them all.
+
+### Publishing a design
+
+Besides the rest, a publication of a theme that shows an own design checks that the design:
+
+- the sources pass the checks of a save;
+- the CSS is there and was built from these sources;
+- the CSS passes the rules above;
+- the catalog the publication names has `theme.frontendVersion`, and it is the build's `builtWith`: a storefront of
+  another version has other breakpoints and utilities, so the CSS needs a rebuild;
+- the store's id is one the CSS's address holds as it is: `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`, without `..`.
+
+With a built-in design chosen, the publication checks only that the catalog it names offers that design.
+A failure refuses the publication like any other, each error starting with `design:`. The
+publication then writes the CSS to `design/published/{cssHash}.json`, unless it is there already with that content,
+and puts the drafts of every design live with the rest: those of the designs the store does not show are not checked
+beyond reading as JSON (one whose sources or title do not read keeps its drafts, and does not hold back the rest; the
+dry run names it in a warning), and
+the folders of the deleted designs are removed. A published CSS file stays when a later step of the publication
+fails: it is named by its content and nothing names it. The history's version and the change events leave the design's
+files out, so a restore does not bring back a design. The snapshot of the live files (publication 0) has no design.
+
+### In the snapshot
+
+```ts
+interface ThemeDesign {
+  /** the value the storefront sets `html[data-design]` and `html[data-preset]` to */
+  name: string;
+  /** `/api/site-builder/theme/css/{storeId}/{cssHash}.css`: a path, which the storefront resolves against its own origin */
+  cssUrl: string;
+  sourcesHash: string;
+  /** the version of the storefront that built the CSS */
+  builtWith: string;
+  /** the style sheets of the design's fonts, from `design.json` */
+  fonts: string[];
+  /** the colors of `{name}.json` and `{name}.dark.json` */
+  preset: { light: Record<string, string>; dark: Record<string, string> };
+  /** the fonts, style tokens and text shadow of `styles.json`, in the format of `styles`; left out when it sets none */
+  styles?: ThemeStyles;
+}
+```
+
+- A built-in design chosen is `{ name, fonts: [] }` without `cssUrl`, `sourcesHash`, `builtWith` and `preset`: the
+  storefront shows its own design of that name. The designer's preview gets the same shape in its draft theme ([preview protocol](preview-protocol.md#draft)).
+- `cssUrl` is a path on the storefront's own origin, as `/graphql` and the platform's other endpoints are, never on
+  the host of `assetsBaseUrl`, which may be a CDN's or a blob store's. The storefront loads it only when it is such a
+  path (it starts with one `/`); otherwise it ignores `design`.
+- With a `design` the storefront ignores `palette` and `styles`, which stay in the snapshot for older storefronts. An
+  own design's `preset` and `styles` stand for them while it is shown; a built-in design shows the theme's `palette`
+  and `styles`, which Classic and Soft share.
+- A published design outranks the design of `config/settings_data.json`; white-labeling still wins over its preset,
+  as it wins over the palette.
+- `design` is optional in format 1, as the other fields added to it: a storefront that does not know it reads the
+  rest of the snapshot and applies `palette` and `styles` as before. The publication refuses a design when the catalog
+  it names has no `theme.frontendVersion`, so a design is published only from the preview of a storefront that knows
+  designs.
+
+`GET api/site-builder/theme/css/{storeId}/{cssHash}.css` is anonymous, as the snapshot is. It serves only a file a
+publication wrote, and only when the CSS it holds has that hash, as `text/css; charset=utf-8` with
+`Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff` and
+`Access-Control-Allow-Origin: *`; 404 otherwise.
 
 ## Section schema catalog
 
@@ -650,6 +843,14 @@ take it.
   every other section that is not hidden is shown.
 - A schema is data: see [Schemas](preview-protocol.md#schemas).
 
+The storefront's catalog says what its designs are built with in the optional `theme`:
+`{ frontendVersion, layers, blocks, tokens, designs, examples }`. `designs` names the storefront's built-in
+designs a store may show, in the order the designer offers them (`["classic", "soft"]`).
+`examples` holds, by built-in design, a design's files by path, named `sb-example`, that a new design based on
+it starts from. The catalog upload refuses a `theme` that is not an object, a `frontendVersion` that is not text of
+at most 100 characters, `designs` that are not names (`^[a-z0-9]+(-[a-z0-9]+)*$`, not starting with `sb-`), and
+`examples` that are not texts by path; each of them may be left out or null, and the rest is not checked.
+
 The saves of pages, shared components and theme files, a restore and a publication also refuse content that can run
 script in the storefront, with 400 and an error naming the content and the JSON path: a `javascript:` or `vbscript:`
 URL in a link or image field of the catalog or under a key that names a URL (`url`, `link`, `href`, `src`, `image`,
@@ -668,10 +869,10 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 
 | Method and route | Permission | Returns |
 |---|---|---|
-| `POST api/site-builder/theme/publish?storeId&catalogHash` | `builder:publish` | `{ publication }`; 400 `{ error, errors }` when it names no catalog or the theme does not fit it |
+| `POST api/site-builder/theme/publish?storeId&catalogHash` | `builder:publish` | `{ publication }`; 400 `{ error, errors }` when it names no catalog or the theme does not fit it. An optional body `{ expectedVersions }`, the `draftVersions` of `theme/status`, publishes only the drafts reviewed: 412, and nothing goes live, when one changed, appeared or went; 400 for a body without `expectedVersions`. Without a body the drafts go live as they are |
 | `GET api/site-builder/theme/templates?storeId&theme` | `builder:read` | `[{ key, type, isDefault, published, hasDraft, deleted }]`: the theme's templates by key, the store's theme without `theme`; a template with a draft only has `published` false, one its draft deletes `deleted` true |
 | `GET api/site-builder/theme/custom-sections?storeId&theme` | `builder:read` | the theme's custom section types, those with a draft only included |
-| `GET api/site-builder/theme/status?storeId` | `builder:read` | `{ publication, drafts, newDrafts, deletedDrafts }`: the current publication, left out before the first, the theme files with a draft by their path in the theme (`templates/product.json`, `config/template_rules.json`), those of them with no live file, whose Discard deletes the file, a custom section type's the type ([Discard](history-api.md#discard)), and those that delete a template ([Theme files](#theme-files)) |
+| `GET api/site-builder/theme/status?storeId` | `builder:read` | `{ publication, drafts, newDrafts, deletedDrafts, draftVersions }`: the current publication, left out before the first, the theme files with a draft by their path in the theme (`templates/product.json`, `config/template_rules.json`), those of them with no live file, whose Discard deletes the file, a custom section type's the type ([Discard](history-api.md#discard)), and those that delete a template ([Theme files](#theme-files)). `draftVersions` has the version of each draft a publication would put live, by its path with the theme folder, for the publication's `expectedVersions` |
 | `DELETE api/site-builder/theme/template?storeId&key&eTag` | `builder:read` for the store, `builder:update`, `builder:templates` | `{ key, path, published, references }`: deletes an alternate template in the theme's draft ([Theme files](#theme-files)); `eTag` is the version `designer/theme-file` answered, and only that version is deleted. 400 for `product`, `category` or `page`, a key that is not a template key, or an `eTag` that is not a version at all; 404 when the theme has no such template or its draft deletes it already; 409 `{ error, errors, references[] }` while a template rule (`{ kind: "rule", id, pageType, position, published: false }`) or a database page (`{ kind: "page", id, name, permalink, cultureName, published }`) names it, and nothing is deleted, unless the storefront has the template built in (`product.b2c`); 412 when the template is not at `eTag`, as it changed since it was read; 428 without `eTag` |
 | `POST api/site-builder/save?storeId&theme&draft&catalogHash`, the files as the body | `builder:update`; `builder:templates` or `builder:theme` by theme file | 200; 400 `{ error, errors }` when a theme file does not fit the catalog it names; 400 `{ error }` for a live theme write, for a theme file outside the store's theme folder, for a file under `snapshots/` or `catalogs/`, or for any other file the [table](#theme-files) does not list; a live write of a page needs `builder:publish` |
 | `GET api/site-builder/designer/theme-file?storeId&path` | `builder:read` | `{ path, content?, eTag }`: a theme file as the designer edits it and its version, see [Save](history-api.md#save) |
@@ -681,6 +882,19 @@ All take `storeId` and check the store as the other Site Builder endpoints do.
 | `GET api/site-builder/catalog?storeId&hash` | `builder:read` | the catalog with that hash, the current one without it; 404 when there is none |
 | `POST api/site-builder/theme/palette?storeId`, `{ primary, secondary?, tokens: { light, dark } }` as the body | `builder:theme` | `{ light, dark, failures }`: the generated palettes and the pairs they still fail (none so far); 400 when a color is not `#rrggbb`/`#rgb` or no light tokens are named |
 | `POST api/site-builder/theme/palette/check?storeId`, `{ palette: { light, dark? }, tokens: { light, dark } }` as the body | `builder:theme` | `{ failures, unchecked }`: the pairs the palette fails and how many pairs could not be checked; 400 without a palette or tokens |
+| `GET api/site-builder/theme/designs?storeId` | `builder:theme` | `{ choice: { draft, live, deleted }, limit, builtIns: [{ name }], designs: [{ name, title, base, created, deleted, canUndoDelete, hasDraft, isLive, stale, sourcesHash, status }] }`: the design the store shows by the drafts and live (a built-in name, an own name, or null for the storefront's default), the own design chosen and deleted since, in whose place `draft` is its base, how many own designs the store keeps, the catalog's built-in designs (none without a catalog) and every own design, deleted ones included; `status` is `new` (never published), `changed` (drafts over a published design), `published`, `deleted` or `broken` (its sources do not read) |
+| `GET api/site-builder/theme/design/sources?storeId&name` | `builder:theme` | `{ name, files, sourcesHash, build, stale, isLive, title, base, choice, deleted }`: the [design](#design)'s name and sources by path, drafts over live files, their hash, `{ sourcesHash, builtWith, cssHash }` of the CSS kept, whether the CSS is missing or of other sources, and whether a publication put the design live; `name`, `sourcesHash` and `build` are null without a design; the name the owner gave it and its base, the [choice](#choosing-a-design), and `{ name, title }` of a deleted design that can be brought back, each null when there is none |
+| `PUT api/site-builder/theme/design/sources?storeId&name`, `{ name, title, files, baseHash }` as the body | `builder:update`, `builder:theme` | the same as the GET, after the save: the folder replaces the design's sources in the draft, a design the theme has not is created (within the limit), and `title` names or renames it; 400 `{ error, errors }` when the query and the body name different designs, `files` is missing or empty (`DELETE theme/design` deletes a design), a file breaks a rule of the [folder](#design-folder), or the platform's file extensions whitelist refuses the draft's extension; 412 `{ error }` when `baseHash` is not the hash of the sources held (`""` for none), unless the folder is what is held already; 428 `{ error }` without `baseHash`; 400 `{ error }` for a body over 6 MB |
+| `PUT api/site-builder/theme/design/css?storeId&name`, `{ name, css, sourcesHash, builtWith }` as the body | `builder:update`, `builder:theme` | `{ sourcesHash, builtWith, cssHash }`: the CSS is the design's draft; 400 `{ error, errors }` without such a design or for a deleted one, when the CSS breaks a [rule](#css-rules), or when the whitelist refuses the draft's extension; 409 `{ error }` when `sourcesHash` is not the hash of the sources held; 400 `{ error }` for a body over 3 MB |
+| `GET api/site-builder/theme/design/css?storeId&name` | `builder:theme` | `text/css`: the CSS last built of the own design, its draft over the live one, for the designer's small scene of it; it may be older than the sources; 404 without such a design or a build |
+| `GET api/site-builder/theme/css/{storeId}/{cssHash}.css` | anonymous | a published design's CSS ([In the snapshot](#in-the-snapshot)); 404 for any other |
+| `GET api/site-builder/theme/preview?storeId&link` | anonymous, with a [signed link](preview-protocol.md#preview-in-a-new-tab) | `{ design, palette, styles, assetsBaseUrl? }` by the saved drafts, each in the format of the snapshot; `design` is `{ name, css, fonts, preset, styles }` of an own design, its CSS inline, `{ name }` of a built-in one, or null for the storefront's default; `no-store`; 404 for a link that is missing, expired or of another store, no such own design, or one whose CSS is not built from its sources |
+| `PUT api/site-builder/theme/design/choice?storeId`, `{ name, catalogHash }` as the body | `builder:update`, `builder:theme` | the same as `GET theme/design/sources`, after the save: the [choice](#choosing-a-design) is the draft; 400 `{ error, errors }` for a name the catalog (the current one without `catalogHash`) does not offer, or an own name that is not the theme's. An empty `name` is the storefront's default and needs no catalog. It takes no version: the last choice saved wins |
+| `POST api/site-builder/theme/design?storeId`, `{ base, title, catalogHash, keepChoice? }` or `{ copyOf, title }` as the body | `builder:update`, `builder:theme` | the same, after the own design is created from the catalog's example of `base` and chosen (unless `keepChoice`), or copied from `copyOf` and not chosen; 400 when the base is not offered or has no example, `copyOf` is not an own design or is deleted, the title is empty or longer than 60 characters, or the store keeps as many designs as its limit |
+| `PATCH api/site-builder/theme/design?storeId&name`, `{ name, title, baseHash }` as the body | `builder:update`, `builder:theme` | the same, after the design's title is the draft; 412 when `baseHash` is not the hash of its sources; 428 without `baseHash`; 400 for an empty or long title, no such design, a deleted one, or a query and a body that name different designs |
+| `DELETE api/site-builder/theme/design?storeId&name&baseHash` | `builder:update`, `builder:theme` | the same, after the design is deleted as drafts and kept to bring back; 400 without such a design; 412 when `baseHash` is not the hash of its sources; 428 without `baseHash`, unless the design is broken |
+| `POST api/site-builder/theme/design/restore?storeId&name` | `builder:update`, `builder:theme` | the same, after the deleted design is back as drafts; 400 when no design was deleted, or several and none is named |
+| `POST api/site-builder/theme/design/reset?storeId&name&baseHash` | `builder:update`, `builder:theme` | the same, after every file of the design's sources is back to the live one, its title as it was; 400 without such a design, for a deleted one, or one never published; 412 when `baseHash` is not the hash of its sources, unless they are the live ones already; 428 without `baseHash`, unless the design is broken, as its draft does not read over a live design that does |
 
 A failure is `{ scheme, pair, text, background, textColor, backgroundColor, ratio, minimumRatio }`: `text` and
 `background` are the tokens whose colors were compared (the pair's own or its fallback), `ratio` is rounded down to two

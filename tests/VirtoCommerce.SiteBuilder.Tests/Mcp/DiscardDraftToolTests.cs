@@ -233,6 +233,20 @@ public sealed class DiscardDraftToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AFileWithoutADraft_IsRefused_NamingTheDraftsTheToolDiscards()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "config/palette.json", """{ "color_primary_500": "#ff0000" }""", draft: true);
+        _context.SeedThemeFile(StoreA, "design/sb-acme/sources.json", "{}", draft: true);
+
+        var result = await _context.CallAsync(ThemeEditor(), Tool, new { kind = "theme_file", store_id = StoreA, theme_file = "default/config/brand.json", dryRun = true });
+
+        Assert.Equal(McpToolCallOutcome.Failed, result.Outcome);
+        Assert.Contains("The files with drafts: config/palette.json. The theme's designs have drafts too: reset_theme_design", result.Error,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AFileTheBuilderDoesNotSave_IsRefusedAsSuch()
     {
         await _context.SeedThemeAsync(StoreA);

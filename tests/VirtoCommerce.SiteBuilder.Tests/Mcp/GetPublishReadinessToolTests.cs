@@ -12,6 +12,7 @@ using VirtoCommerce.SiteBuilder.Core.GitContent;
 using VirtoCommerce.SiteBuilder.Core.History;
 using VirtoCommerce.SiteBuilder.Core.Models;
 using VirtoCommerce.SiteBuilder.Data.Extensions;
+using VirtoCommerce.SiteBuilder.Data.Theme;
 using VirtoCommerce.SiteBuilder.MCP.Services;
 using VirtoCommerce.SiteBuilder.MCP.Tools;
 using Xunit;
@@ -224,7 +225,26 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         var readiness = await CheckAsync(Reader(), new { theme = true, store_id = StoreA });
 
         var finding = Assert.Single(readiness.Findings, x => x.Id == "nothing-to-publish");
-        Assert.Contains("create_section_type and change_section_type", finding.Fix, StringComparison.Ordinal);
+        Assert.Contains("edit_theme_draft, edit_theme_design, edit_template, edit_template_rules, create_section_type and change_section_type",
+            finding.Fix, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheTheme_WhoseDesignIsNotBuilt_IsBlockedUntilTheDesignerBuildsIt()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "design/sb-acme/sources.json", ThemeDesignState.SerializeSources(new Dictionary<string, string>
+        {
+            ["assets/presets/sb-acme.json"] = "{ \"primary\": \"#112233\" }",
+            ["assets/presets/sb-acme.dark.json"] = "{ \"primary\": \"#445566\" }",
+            ["designs/sb-acme/index.scss"] = "html[data-design=\"sb-acme\"] { color: red; }",
+        }), draft: true);
+        _context.SeedThemeFile(StoreA, ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice("sb-acme"), draft: true);
+
+        var readiness = await CheckAsync(Reader(), new { theme = true, store_id = StoreA });
+
+        var finding = Assert.Single(readiness.Findings, x => x.Id == "theme-design-build");
+        Assert.Contains("in the designer", finding.Fix, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -263,7 +283,7 @@ public sealed class GetPublishReadinessToolTests : IAsyncDisposable
         Assert.Contains("a custom section type the theme does not hold, holds only as a draft or holds with unpublished changes", tool.Description,
             StringComparison.Ordinal);
         Assert.Contains("a section type that starts with custom- but is not a valid name", tool.Description, StringComparison.Ordinal);
-        Assert.Contains("palette, styles and custom section types",
+        Assert.Contains("palette, styles, custom section types and design",
             tool.InputSchema.GetProperty("properties").GetProperty("theme").GetProperty("description").GetString(), StringComparison.Ordinal);
     }
 

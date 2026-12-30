@@ -21,6 +21,8 @@ public class ReadOnlyThemeStorage(IThemeStorage storage) : IThemeStorage
 
     public virtual Task<IList<string>> ListFilesAsync(string folder) => storage.ListFilesAsync(folder);
 
+    public virtual Task<IList<string>> ListFoldersAsync(string folder) => storage.ListFoldersAsync(folder);
+
     public virtual Task<int?> GetCurrentPublicationAsync() => storage.GetCurrentPublicationAsync();
 
     public virtual Task<int> GetNextPublicationAsync() => storage.GetNextPublicationAsync();

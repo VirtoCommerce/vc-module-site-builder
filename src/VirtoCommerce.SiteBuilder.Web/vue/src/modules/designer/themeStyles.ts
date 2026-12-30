@@ -1,4 +1,4 @@
-import { isRecord, isText } from "./json";
+import { isRecord, isText, mergeKeys, same } from "./json";
 import { humanize } from "./schema";
 
 export interface StyleToken {
@@ -125,6 +125,25 @@ export function removeFont(styles: ThemeStyles, family: string, tokens: StyleTok
     ...styles,
     fonts: styles.fonts?.filter((x) => x.family !== family),
     tokens: Object.fromEntries(Object.entries(styles.tokens ?? {}).filter(([token, value]) => tokens[token]?.type !== "font" || value !== family)),
+  };
+}
+
+const fontsByFamily = ({ fonts }: ThemeStyles) => Object.fromEntries((fonts ?? []).map((x) => [x.family, x]));
+
+/** Both sides' changes over `base`, by the token and the font; a font one side removed stays while a token of the other names it. */
+export function mergeStyles(base: ThemeStyles, mine: ThemeStyles, theirs: ThemeStyles): ThemeStyles {
+  if (same(base, mine)) return theirs;
+  const tokens = mergeKeys(base.tokens, mine.tokens, theirs.tokens);
+  const named = new Set(Object.values(tokens));
+  const fonts = mergeKeys(fontsByFamily(base), fontsByFamily(mine), fontsByFamily(theirs));
+  for (const font of [...(mine.fonts ?? []), ...(theirs.fonts ?? [])]) {
+    if (named.has(font.family)) fonts[font.family] ??= font;
+  }
+  const shadow = mine.shadow === base.shadow ? theirs.shadow : mine.shadow;
+  return {
+    ...(theirs.fonts || Object.keys(fonts).length ? { fonts: Object.values(fonts) } : {}),
+    ...(theirs.tokens || Object.keys(tokens).length ? { tokens } : {}),
+    ...(shadow ? { shadow } : {}),
   };
 }
 

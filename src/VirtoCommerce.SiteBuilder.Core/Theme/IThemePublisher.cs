@@ -31,6 +31,13 @@ public interface IThemePublisher
     Task<ThemeStatus> GetStatusAsync(string storeId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The status with or without the drafts' versions. A class derived from the module's publisher overrides this one, which the other calls.
+    /// </summary>
+    /// <param name="includeDraftVersions">False leaves <see cref="ThemeStatus.DraftVersions"/> empty, which saves a read of the whole theme.</param>
+    Task<ThemeStatus> GetStatusAsync(string storeId, bool includeDraftVersions, CancellationToken cancellationToken = default) =>
+        GetStatusAsync(storeId, cancellationToken);
+
+    /// <summary>
     /// The files are keyed by their path in the theme, as the content guard leaves them. A custom section type a file places, and the files
     /// do not hold, is the store's theme's, as its draft holds it, else as it is live.
     /// </summary>

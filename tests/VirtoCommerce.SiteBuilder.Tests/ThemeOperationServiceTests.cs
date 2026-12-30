@@ -107,6 +107,21 @@ public class ThemeOperationServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_DryRunOfADesignsDraft_AsksTheHistoryForNoAuthorOfIt()
+    {
+        await SeedThemeAsync();
+        _catalog = await new SchemaCatalogService(_themes).SaveAsync(StoreId,
+            """{ "hash": "catalog-with-designs", "sections": { "product-info": {} }, "theme": { "frontendVersion": "2.40.0", "designs": ["classic"] } }""", Ct);
+        _storage.Files[Theme("default/design/choice.json-draft")] = ThemeDesignState.SerializeChoice("classic");
+
+        var result = await Service(history: new AuthoredHistory()).PublishAsync(DryRun(), User, Ct);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains(result.Preview.Objects, x => x.ObjectId == "default/design/choice.json");
+        Assert.DoesNotContain(result.Preview.Warnings, x => x.Contains("choice.json", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task PublishAsync_DryRunOfADeletedTemplate_CreditsTheRemovalToNoSaver()
     {
         const string alternate = "default/templates/product.with-video.json";
@@ -120,6 +135,21 @@ public class ThemeOperationServiceTests
 
         Assert.Null(result.Preview.Objects.Single(x => x.ObjectId == alternate).ChangedBy);
         Assert.DoesNotContain($"The history records no author of the draft of {alternate}.", result.Preview.Warnings);
+    }
+
+    [Fact]
+    public async Task PublishAsync_DryRunOfADesignsDraft_WarnsOfNoAuthorTheHistoryNeverKeeps()
+    {
+        const string sources = "default/design/sb-acme/sources.json";
+        await SeedThemeAsync();
+        _storage.Files[Theme(sources + "-draft")] =
+            ThemeDesignState.SerializeSources(new Dictionary<string, string> { ["designs/sb-acme/index.scss"] = "" });
+
+        var result = await Service(history: new AuthoredHistory()).PublishAsync(DryRun(), User, Ct);
+
+        Assert.Contains(result.Preview.Objects, x => x.ObjectId == sources);
+        Assert.DoesNotContain(result.Preview.Warnings, x => x.Contains(sources, StringComparison.Ordinal));
+        Assert.Contains($"The history records no author of the draft of {Product}.", result.Preview.Warnings);
     }
 
     [Fact]
@@ -392,7 +422,7 @@ public class ThemeOperationServiceTests
         await SeedThemeAsync();
         _storage.Files[Theme(Palette + "-draft")] = FailingPalette;
 
-        var result = await Controller().Publish(StoreId, _catalog, Ct);
+        var result = await Controller().Publish(StoreId, _catalog, cancellationToken: Ct);
 
         var error = $"config/palette.json: {FailingPair}";
         Assert.Equal($$"""{"error":"The theme is not valid: {{error}}","errors":["{{error}}"]}""",
@@ -404,7 +434,7 @@ public class ThemeOperationServiceTests
     {
         await SeedThemeAsync();
 
-        var result = await Controller().Publish(StoreId, _catalog, Ct);
+        var result = await Controller().Publish(StoreId, _catalog, cancellationToken: Ct);
 
         Assert.Equal("""{"publication":1}""", PlatformJson.SerializeBody(result));
     }
@@ -451,6 +481,31 @@ public class ThemeOperationServiceTests
         Assert.Equal(["templates/product.json"], result.Value.NewDrafts);
     }
 
+    [Fact]
+    public async Task GetStatusAsync_RequestWithoutDraftVersions_ListsTheDraftsAndReadsNoDesign()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/design/choice.json-draft")] = ThemeDesignState.SerializeChoice("classic");
+        _storage.Read.Clear();
+
+        var result = await Service().GetStatusAsync(new ThemeStatusOperationRequest { StoreId = StoreId, IncludeDraftVersions = false }, User, Ct);
+
+        Assert.Contains("design/choice.json", result.Value.Drafts);
+        Assert.Empty(result.Value.DraftVersions);
+        Assert.DoesNotContain(_storage.Read, x => x.Contains("/design/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GetStatusAsync_PlainRequest_AnswersTheVersionsOfTheDrafts()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/design/choice.json-draft")] = ThemeDesignState.SerializeChoice("classic");
+
+        var result = await Service().GetStatusAsync(new SiteBuilderOperationRequest { StoreId = StoreId }, User, Ct);
+
+        Assert.Equal(["default/design/choice.json", Product], result.Value.DraftVersions.Keys.Order(StringComparer.Ordinal));
+    }
+
     private async Task SeedThemeAsync(string paletteTokens = null)
     {
         var catalog = new JObject { ["hash"] = Catalog, ["sections"] = new JObject { ["product-info"] = new JObject(), ["text"] = new JObject(), ["announcement-bar"] = new JObject() } };
@@ -486,7 +541,8 @@ public class ThemeOperationServiceTests
     private ThemePublisher Publisher() =>
         new(_themes, TestServices.ThemeSnapshotBuilder(), new ThemeValidator(), _stores, new SchemaCatalogService(_themes), _lock, _storage, new NoContentHistory(),
             Options.Create(new ThemeSnapshotOptions()), NullLogger<ThemePublisher>.Instance, new SiteBuilderContentGuard(), new ThemePaletteService(),
-            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences());
+            TestServices.CustomSectionValidator(), new TestServices.NoTemplatePageReferences(), () => TestServices.CustomSectionUrlPolicy(),
+            TestServices.FileExtensions(), TestServices.ThemeCssValidator());
 
     private ThemeController Controller() =>
         new(Service(), new SchemaCatalogService(_themes), new ThemePaletteService(), new FakeAuthorizationService(true), RequestValidators.Stores(StoreId),

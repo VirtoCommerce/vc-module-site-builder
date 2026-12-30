@@ -180,11 +180,14 @@ namespace VirtoCommerce.SiteBuilder.Web
             serviceCollection.AddSingleton<Func<CustomSectionUrlPolicy>>(provider => () => provider.GetRequiredService<CustomSectionUrlPolicy>());
             serviceCollection.AddTransient<CustomSectionTemplateValidator>();
             serviceCollection.AddTransient<CustomSectionCssValidator>();
+            serviceCollection.AddTransient<ThemeCssValidator>();
             serviceCollection.AddTransient<ICustomSectionValidator, CustomSectionValidator>();
             serviceCollection.AddTransient<ICustomSectionService, CustomSectionService>();
             serviceCollection.AddTransient<ISchemaCatalogService, SchemaCatalogService>();
             serviceCollection.AddTransient<IThemePublisher, ThemePublisher>();
             serviceCollection.AddTransient<IThemeDraftService, ThemeDraftService>();
+            serviceCollection.AddTransient<IThemeDesignService, ThemeDesignService>();
+            serviceCollection.AddTransient<IThemeDesignQueryService, ThemeDesignQueryService>();
             serviceCollection.AddTransient<IThemeTemplateService, ThemeTemplateService>();
             serviceCollection.AddTransient<IThemeTemplatePageReferenceService, ThemeTemplatePageReferenceService>();
             serviceCollection.AddTransient<IFilePageDraftService, FilePageDraftService>();

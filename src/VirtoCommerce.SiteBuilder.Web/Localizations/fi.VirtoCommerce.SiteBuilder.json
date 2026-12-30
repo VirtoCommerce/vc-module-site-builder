@@ -123,6 +123,10 @@
           "title": "Git-tietovarasto",
           "description": "Olemassa oleva GitHub-tietovarasto (owner/name) tämän kaupan sivuille. Jätä tyhjäksi, jos haluat käyttää kaupan omaa tietovarastoa, jonka Site Builder luo määritettyyn organisaatioon."
         },
+        "DesignLimit": {
+          "title": "Omia malleja kauppaa kohden",
+          "description": "Kuinka monta omaa mallia sivustonrakentaja säilyttää tälle kaupalle; poistetut lasketaan mukaan seuraavaan julkaisuun asti. Mallin luominen, monistaminen tai lisääminen yli tämän määrän hylätään."
+        },
         "PreviewUserIds": {
           "title": "Esikatselun käyttäjätunnukset",
           "description": "Luettelo käyttäjätunnuksista esikatselun toisena käyttäjänä toimimista varten (yksi per rivi)"

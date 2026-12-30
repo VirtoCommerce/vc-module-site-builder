@@ -101,6 +101,54 @@ public static class SiteBuilderPrompts
             """;
     }
 
+    [McpServerPrompt(Name = "design_theme")]
+    [Description("Design the storefront's theme as one folder of sources in the storefront's format, starting from the storefront's example.")]
+    public static string DesignTheme(
+        [Description("How the store should look, for example 'calm, rounded, a deep green brand color and a serif for the headings'.")] string brief = null,
+        [Description("Store id.")] string store_id = null)
+    {
+        return $"""
+            Help me design the theme{StoreClause(store_id)}{(string.IsNullOrEmpty(brief) ? "" : $": \"{brief}\"")}. If you do not know the store yet, ask me first.
+
+            A design is one folder of sources in the storefront's format. Its name is "sb-" and lowercase letters, digits and hyphens, at most 40 characters:
+            - assets/presets/<theme>.json and <theme>.dark.json: the light and dark colors; assets/presets/<theme>.scss: more preset styles, if any.
+            - designs/<theme>/index.scss: the entry, which imports the rest; design.json: "fonts", links to Google Fonts style sheets, if any;
+              a font file of the asset library goes in an @font-face of the design instead.
+            - designs/<theme>/_tokens.scss: the shape tokens; blocks/*.scss: how the blocks look; dark/*.scss: their dark values.
+            - designs/<theme>/styles.json: the fonts, style tokens and text shadow the designer's Theme tab edits for this design, in the format of
+              the theme's config/styles.json; keep what the owner set there, and the presets' tokens the panel shows, unless asked to change them.
+              Its tokens are only those get_theme_design lists in style_token_types: the save takes another name, but the publication refuses it.
+            A file is at most 256 KiB, the folder at most 2 MiB; one call of edit_theme_design holds about 1 MB.
+
+            The CSS the storefront builds from it must keep these rules, or the theme cannot be published:
+            - Styles go in the layers theme, vc.design.app, vc.design.kit and vc.preset only; outside a layer only @charset and @keyframes.
+              Inside a layer: @media, @supports, @container, @keyframes and @font-face.
+            - Every selector starts with html[data-design="<theme>"] (in vc.preset html[data-preset="<theme>"]). That first compound may hold more
+              conditions on html, such as .dark for dark values; only it is checked.
+            - url(), image-set() and src name files of the store's asset library or data: images (svg+xml, png, webp, gif, jpeg) only.
+            - No expression(, behavior:, -moz-binding or javascript:, comments included (inside a longer name, as scroll-behavior:, is fine),
+              and at most 1 MiB of CSS.
+
+            1. Call list_theme_designs{ArgumentClause(store_id)}: the theme keeps several own designs. Read the one to change with get_theme_design
+               and its name; for a new one, create_theme_design makes it from a built-in design or as a copy, or the example (sb-example) of
+               get_theme_design is the starting point: rename sb-example in its paths and its content to the new name. Use only the layers, blocks
+               and tokens get_theme_design lists, and in styles.json only the names of its style_token_types: they are what the storefront takes.
+            2. Propose the design: its name, the light and dark colors, the fonts, the shape and how the blocks look. Blocks take colors from the
+               preset's tokens (var(--...)), never as values of their own.
+            3. When I agree, call edit_theme_design with every file, base_hash (sources_hash of step 1) and dryRun, fix every error and call it again
+               until it answers none; then save it.
+            4. Ask me to open the design, by its name, in the Theme tab of the designer: its preview builds the CSS from the sources and saves it,
+               or lists the rules a file breaks, with the line. Fix those with edit_theme_design. If the answer's next_step says the store is not
+               to show this design, ask me whether it should, and then call choose_theme_design: a publication checks and shows only the chosen one.
+            5. Call get_publish_readiness{ArgumentClause(store_id)} and theme true: it says while the CSS is still to be built.
+
+            Do not publish: when I ask, call publish_theme with dryRun, show me the preview, then call it with its expected_versions; it waits for
+            a second person's approval.
+
+            {ChangeRules}
+            """;
+    }
+
     [McpServerPrompt(Name = "translate_site")]
     [Description("Bring the site to a language: find the missing and outdated translations and translate them.")]
     public static string TranslateSite(
@@ -160,7 +208,10 @@ public static class SiteBuilderPrompts
             Help me rebrand the site{StoreClause(store_id)}{(string.IsNullOrEmpty(primary_color) ? "" : $" from the color {primary_color}")}{(string.IsNullOrEmpty(secondary_color) ? "" : $" and {secondary_color}")}.
             If you do not know the store or the brand color, ask me first.
 
-            1. Call get_site_overview{ArgumentClause(store_id)} for the theme's parts and drafts.
+            1. Call get_site_overview{ArgumentClause(store_id)} for the theme's parts and drafts. When its theme.design is an own design (sb-...), the
+               theme's palette and styles do not show, so change that design instead. For step 2 let edit_theme_draft generate the colors, with
+               dryRun only, and copy its light and dark values into the design's two preset files; for step 4 change its styles.json. Read the
+               design with get_theme_design and save it with edit_theme_design, dryRun first: its warnings name the colors below contrast.
             2. Call edit_theme_draft with part palette, the brand colors and dryRun; show me the generated colors and every
                contrast failure. Save it when I agree.
             3. Ask me for the logos. A logo that is not in the asset library yet goes there with upload_asset (folder brand),

@@ -29,7 +29,8 @@ public class ThemeDraftTools(
     IThemeStorageFactory themeStorageFactory,
     ISchemaCatalogService schemaCatalogService,
     IThemePaletteService themePaletteService,
-    PageEditSourcesFactory editSourcesFactory)
+    PageEditSourcesFactory editSourcesFactory,
+    IThemeDesignService themeDesignService)
 {
     public const string HeaderPart = "header";
     public const string FooterPart = "footer";
@@ -64,7 +65,8 @@ public class ThemeDraftTools(
         "their token (light_colors, dark_colors); the answer lists the color pairs below the WCAG 2.2 AA contrast, which the " +
         "theme cannot be published with. styles: the fonts (fonts), the fonts of the text and of the headings, the corner radii, the " +
         "page's content width and spaces, the letter case of buttons, and the headings' weight, case and letter spacing by their token (style_tokens), and the shadow of blocks; page and block backgrounds " +
-        "are palette colors. Call it with the part, dryRun and nothing else to read the part as it is: its sections " +
+        "are palette colors. palette and styles do not show while the store shows an own design (list_theme_designs), which has its own: " +
+        "change those with edit_theme_design. Call it with the part, dryRun and nothing else to read the part as it is: its sections " +
         "and version_tokens, or its values. Customers see the change only when the theme is published (publish_theme). Returns " +
         "the changes; call it with dryRun first to show them. For templates use edit_template, for template rules edit_template_rules.")]
     public async Task<ThemeFileChange> EditThemeDraft(
@@ -121,6 +123,8 @@ public class ThemeDraftTools(
             _ => throw new McpException($"part must be {PartNames}."),
         };
 
+        await WarnOfOwnDesignAsync(change, store_id, name, cancellationToken);
+
         if (edits == null)
         {
             change.DryRun = true;
@@ -134,6 +138,21 @@ public class ThemeDraftTools(
             edits, cancellationToken);
 
         return change;
+    }
+
+    // the storefront takes the colors and styles of an own design it shows from the design, not from the theme
+    private async Task WarnOfOwnDesignAsync(ThemeFileChange change, string storeId, string part, CancellationToken cancellationToken)
+    {
+        if (part is not (PalettePart or StylesPart))
+        {
+            return;
+        }
+
+        var choice = await themeDesignService.GetChoiceAsync(storeId, cancellationToken);
+        if (ThemeDesignFiles.IsName(choice))
+        {
+            change.AddWarning($"{ThemeDesignNotes.OwnDesignReplacesLook(choice)} The theme's {part} does not show while the store shows that design.");
+        }
     }
 
     private async Task<IList<ThemeFileEdit>> EditGroupAsync(PartRequest request, string group, string versionToken, ThemeFileChange change)

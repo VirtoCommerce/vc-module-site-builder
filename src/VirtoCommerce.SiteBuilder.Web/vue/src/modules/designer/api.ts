@@ -20,6 +20,15 @@ import { parseSaveConflict, SaveConflictError } from "./saveConflict";
 import { storeMenusUrl } from "./storeMenus";
 import { previewCodeBody, previewCodeUrl, previewUserIds, previewUsers, readPreviewCode, type PreviewUser } from "./previewUsers";
 import { parseThemeStatus, publishThemeUrl, type ThemeStatus } from "./themePublication";
+import {
+  parseThemeDesign,
+  parseThemeDesignBuild,
+  parseThemeDesignList,
+  themeDesignUrl,
+  type ThemeDesign,
+  type ThemeDesignBuild,
+  type ThemeDesignList,
+} from "./themeDesign";
 import { checkBody, checkPaletteUrl, generateBody, generatePaletteUrl, parseCheck, parseGenerated, type GeneratedPalettes, type PaletteCheck } from "./paletteContrast";
 import type { PaletteTokens } from "./previewMessages";
 import type { ThemeLook } from "./themeLook";
@@ -287,8 +296,77 @@ export async function themeStatus(storeId: string): Promise<ThemeStatus> {
   return parseThemeStatus(await (await call(`/api/site-builder/theme/status?${new URLSearchParams({ storeId })}`)).json());
 }
 
-export async function publishTheme(storeId: string, catalogHash?: string): Promise<number> {
-  const res = await call(publishThemeUrl(storeId, catalogHash), { method: "POST" });
+/** The theme's designs: the built-in and the own ones, what the store shows and how many own designs it keeps. */
+export async function listThemeDesigns(storeId: string): Promise<ThemeDesignList> {
+  return parseThemeDesignList(await jsonOf(await call(themeDesignUrl("designs", storeId))));
+}
+
+/** An own design's sources by its slug. */
+export async function loadThemeDesign(storeId: string, name: string): Promise<ThemeDesign> {
+  return parseThemeDesign(await jsonOf(await call(themeDesignUrl("design/sources", storeId, { name }))));
+}
+
+/** The CSS last built of an own design, its draft over the live one; undefined when it has none. */
+export async function loadThemeDesignCss(storeId: string, name: string): Promise<string | undefined> {
+  return (await find(themeDesignUrl("design/css", storeId, { name })))?.text();
+}
+
+/** The server checks the CSS and that it was built from the sources it stores before it keeps it as the design's draft. */
+export async function saveThemeDesignCss(
+  storeId: string,
+  { name, css, sourcesHash, builtWith }: { name: string; css: string; sourcesHash: string; builtWith: string },
+): Promise<ThemeDesignBuild | undefined> {
+  const res = await call(themeDesignUrl("design/css", storeId), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, css, sourcesHash, builtWith }),
+  });
+  return parseThemeDesignBuild(await jsonOf(res));
+}
+
+async function writeThemeDesign(url: string, method: string, body?: unknown): Promise<ThemeDesign> {
+  const res = await call(url, {
+    method,
+    ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  return parseThemeDesign(await jsonOf(res));
+}
+
+/** Chooses the design the store shows, as a draft: a built-in one of the catalog's storefront or an own one by its name; empty: the storefront's default. */
+export const saveThemeDesignChoice = (storeId: string, name: string, catalogHash?: string) =>
+  writeThemeDesign(themeDesignUrl("design/choice", storeId), "PUT", { name, catalogHash });
+
+/** Creates an own design from the storefront's example of a built-in one, named after the title; the design the store shows stays. */
+export const createThemeDesign = (storeId: string, base: string, title: string, catalogHash?: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "POST", { base, title, catalogHash, keepChoice: true });
+
+/** Copies an own design under a new slug made from the title; the choice stays, and the copy's CSS is to be built. */
+export const copyThemeDesign = (storeId: string, copyOf: string, title?: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "POST", { copyOf, ...(title ? { title } : {}) });
+
+/** Renames an own design: its title only, as its slug scopes its CSS; 412 when it changed since `baseHash`. */
+export const renameThemeDesign = (storeId: string, name: string, title: string, baseHash?: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId), "PATCH", { name, title, ...(baseHash ? { baseHash } : {}) });
+
+/** Deletes an own design as a draft; the next theme publication makes it final. */
+export const deleteThemeDesign = (storeId: string, baseHash: string, name: string) =>
+  writeThemeDesign(themeDesignUrl("design", storeId, { baseHash, name }), "DELETE");
+
+/** Brings back an own design deleted since the last theme publication. */
+export const restoreThemeDesign = (storeId: string, name: string) => writeThemeDesign(themeDesignUrl("design/restore", storeId, { name }), "POST");
+
+/** Replaces an own design's sources with the folder, as a draft; 412 when they changed since `baseHash`. */
+export const saveThemeDesignSources = (storeId: string, name: string, files: Record<string, string>, baseHash: string) =>
+  writeThemeDesign(themeDesignUrl("design/sources", storeId, { name }), "PUT", { name, files, baseHash });
+
+/** Takes an own design back to how it was published, but its name, as a draft; 412 when its sources changed since `baseHash`. */
+export const resetThemeDesignLook = (storeId: string, name: string, baseHash: string) =>
+  writeThemeDesign(themeDesignUrl("design/reset", storeId, { baseHash, name }), "POST");
+
+/** 412 when the theme's drafts are not `expectedVersions` any more. */
+export async function publishTheme(storeId: string, catalogHash?: string, expectedVersions?: Record<string, string>): Promise<number> {
+  const body = expectedVersions && { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expectedVersions }) };
+  const res = await call(publishThemeUrl(storeId, catalogHash), { method: "POST", ...body });
   return ((await res.json()) as { publication: number }).publication;
 }
 
@@ -481,6 +559,19 @@ export async function signPreviewUrl(storeId: string, href: string): Promise<str
   const body = (await jsonOf(res)) as { pageId?: string };
   if (!body?.pageId) throw new ApiError(res.status, "The server gave no preview link.");
   url.searchParams.set("pageId", body.pageId);
+  return url.toString();
+}
+
+const previewThemeLinkUrl = "/api/site-builder/preview-auth/theme-link";
+
+/** Outside the designer the storefront shows the published look, so the link carries the saved one: of the design `name`, else of the store's draft choice. */
+export async function signThemePreviewUrl(storeId: string, href: string, name: string | undefined, colorScheme: "light" | "dark"): Promise<string> {
+  const res = await call(previewThemeLinkUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, name }) });
+  const body = (await jsonOf(res)) as { link?: string };
+  if (!body?.link) throw new ApiError(res.status, "The server gave no preview link.");
+  const url = new URL(href);
+  url.searchParams.set("themePreview", body.link);
+  url.searchParams.set("colorScheme", colorScheme);
   return url.toString();
 }
 

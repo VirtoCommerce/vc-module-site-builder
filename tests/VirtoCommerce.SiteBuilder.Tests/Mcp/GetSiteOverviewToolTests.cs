@@ -68,6 +68,20 @@ public sealed class GetSiteOverviewToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AStoreThatShowsAnOwnDesign_NamesIt_AndWhereItsColorsAre()
+    {
+        await _context.SeedThemeAsync(StoreA);
+        _context.SeedThemeFile(StoreA, "design/sb-acme/sources.json",
+            ThemeDesignState.SerializeSources(new Dictionary<string, string> { ["designs/sb-acme/index.scss"] = "html { color: red; }" }));
+        _context.SeedThemeFile(StoreA, ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice("sb-acme"));
+
+        var overview = Assert.Single((await OverviewAsync(Reader(), new { store_id = StoreA })).Items);
+
+        Assert.Equal("sb-acme", overview.Theme.Design);
+        Assert.Contains(overview.Theme.Notes, x => x.Contains("edit_theme_design", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task AStore_GetsItsPagesThemeAndStates_WithWhatEachCounts()
     {
         await _context.SeedThemeAsync(StoreA);
@@ -149,7 +163,7 @@ public sealed class GetSiteOverviewToolTests : IAsyncDisposable
         Assert.Equal(StoreA, overview.StoreId);
         Assert.Null(overview.RecentChanges);
         Assert.Null(overview.LanguageCoverage);
-        Assert.Contains(overview.Notes, x => x.StartsWith("Short form", StringComparison.Ordinal));
+        Assert.Contains(overview.Notes, x => x.StartsWith("Short form", StringComparison.Ordinal) && x.Contains("the design the store shows", StringComparison.Ordinal));
     }
 
     [Fact]

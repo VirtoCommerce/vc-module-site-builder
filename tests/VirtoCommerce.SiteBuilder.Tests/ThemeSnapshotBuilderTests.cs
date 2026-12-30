@@ -26,6 +26,30 @@ public class ThemeSnapshotBuilderTests
     }
 
     [Fact]
+    public void Build_DesignWithStylesFile_CarriesItsStylesAndLeavesThemOutWithoutIt()
+    {
+        var source = Source();
+        source.Design = new ThemeDesignSource
+        {
+            Name = "sb-acme",
+            CssUrl = "/api/site-builder/theme/css/store/abc.css",
+            SourcesHash = "hash",
+            Build = new ThemeDesignBuild { BuiltWith = "2.40.0" },
+            Files = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["assets/presets/sb-acme.json"] = """{ "color_primary_500": "#112233" }""",
+                ["designs/sb-acme/styles.json"] = """{ "tokens": { "vc_radius": "4px", "Bad name": "1px" }, "shadow": "strong", "other": 1 }""",
+            },
+        };
+
+        var design = Snapshot(source)["design"]!;
+
+        Assert.True(JToken.DeepEquals(JObject.Parse("""{ "tokens": { "vc_radius": "4px" }, "shadow": "strong" }"""), design["styles"]));
+        source.Design.Files.Remove("designs/sb-acme/styles.json");
+        Assert.Null(Snapshot(source)["design"]!["styles"]);
+    }
+
+    [Fact]
     public void Build_RulesWithoutIds_AssignsIdsConditionsAndTheDefaultRulesOfAPageTypeWithoutRules()
     {
         var rules = Snapshot(Source(rules: JObject.Parse("""

@@ -9,7 +9,7 @@ import { readStyleTokens, type StyleTokens, type ThemeStyles } from "./themeStyl
 
 export const PREVIEW_PROTOCOL = 2;
 
-export type Capability = "templates" | "layouts" | "groups" | "inline-edit" | "color-scheme" | "inspector";
+export type Capability = "templates" | "layouts" | "groups" | "inline-edit" | "color-scheme" | "inspector" | "design-scene";
 
 export interface ConditionDescriptor {
   name: string;
@@ -24,6 +24,90 @@ export interface PaletteTokens {
 }
 
 export type Catalog = Schemas & { hash: string; paletteTokens: PaletteTokens; [key: string]: unknown };
+
+/** A storefront whose catalog describes its theme builds a design's CSS from its sources; an older one does not. */
+export const buildsThemes = (catalog: Catalog | undefined) => isRecord(catalog?.theme);
+
+/** The version of the storefront that builds a design, which a publication requires its CSS to be built with. */
+export function catalogFrontendVersion(catalog: Catalog | undefined): string | undefined {
+  const theme = catalog?.theme;
+  return isRecord(theme) && isText(theme.frontendVersion) ? theme.frontendVersion : undefined;
+}
+
+export interface ThemeSourcesMessage {
+  type: "themeSources";
+  theme: string;
+  /** The design's folder by path, as "designs/sb-acme/index.scss". */
+  files: Record<string, string>;
+}
+
+export interface ThemeViolation {
+  file: string;
+  line: number;
+  rule: string;
+  message: string;
+}
+
+/** The CSS the preview built from a design's sources, and applied to itself. */
+export interface ThemeBuilt {
+  theme: string;
+  /** Empty when the sources did not compile. */
+  css: string;
+  sourcesHash: string;
+  builtWith: string;
+  violations: ThemeViolation[];
+  /** Style rules of the storefront's own designs that the CSS breaks: shown, never a reason not to save it. */
+  hints: ThemeViolation[];
+  error?: string;
+}
+
+/** What every design's small scene is made of, as the storefront renders and styles itself. */
+export interface SceneKit {
+  /** The storefront's version, as a build's `builtWith`. */
+  builtWith: string;
+  /** The scene's markup, rendered by the storefront's own components. */
+  html: string;
+  /** The storefront's style sheets but its theme's and its designs'. */
+  css: string;
+  /** The addresses of its style sheets the CSS does not hold, as those of other origins, which the preview cannot read: the scene links them. */
+  cssHrefs: string[];
+  /** Each built-in design's CSS by its name. */
+  designs: Record<string, string>;
+  /** The style sheets of a built-in design's fonts, by its name, which its CSS does not hold: the scene links them. */
+  designFonts: Record<string, string[]>;
+}
+
+/** A color preset the storefront bundles, which the Theme tab starts the colors from. */
+export interface StorefrontPreset {
+  name: string;
+  light: Record<string, string>;
+  /** Without it, the preset has no dark theme. */
+  dark?: Record<string, string>;
+}
+
+export interface StorefrontPresets {
+  presets: StorefrontPreset[];
+  /** The preset the store's palette goes over. */
+  active?: string;
+}
+
+/** A design's colors, fonts and basic styles as CSS, as the storefront writes them. */
+export interface SceneLook {
+  id: string;
+  css: string;
+}
+
+/** Asks for a design's look as CSS: its palette over its base preset, the dark one, and its styles. */
+export interface SceneLookMessage {
+  type: "sceneLook";
+  id: string;
+  preset: Record<string, string>;
+  /** Without it, the design has no dark scheme. */
+  darkPreset?: Record<string, string>;
+  styles?: ThemeStyles;
+  /** An own design's fonts, from its design.json, for the CSS to hold; a storefront that does not know the field leaves them out of it. */
+  fonts?: string[];
+}
 
 export interface Handshake {
   /** The name the server stores the previewed catalog under, which saves and publications send; unset until `ensureCatalog` has it. */
@@ -62,6 +146,13 @@ export interface ThemeDraft {
   customSections?: Record<string, CustomSectionType>;
   /** The asset library's base, which the storefront takes while its published snapshot has none. */
   assetsBaseUrl?: string;
+  /**
+   * The built-in design open in the designer, as the published snapshot's `design`; null: the storefront's default. Either outranks the own design
+   * built and the published one; left out, those show.
+   */
+  design?: { name: string; fonts: string[] } | null;
+  /** The theme as of a version of the history: the storefront shows its published design, not the one built from the sources. */
+  isVersion?: boolean;
 }
 
 export interface DraftMessage {
@@ -95,7 +186,11 @@ export type DesignerMessage =
   | { type: "colorScheme"; scheme: ColorScheme }
   | DraftMessage
   | RenderMessage
-  | { type: "hover"; sectionId: string | null };
+  | { type: "hover"; sectionId: string | null }
+  | ThemeSourcesMessage
+  | { type: "sceneKit" }
+  | SceneLookMessage
+  | { type: "presets" };
 
 export interface TemplateChoice {
   template: string;
@@ -129,7 +224,11 @@ export type PreviewEvent =
   | { type: "hover"; sectionId: string | null }
   | ({ type: "edit" } & TextEdit)
   | { type: "resolved"; resolved: Resolved }
-  | { type: "authRenew"; userId: string };
+  | { type: "authRenew"; userId: string }
+  | { type: "themeBuilt"; built: ThemeBuilt }
+  | { type: "sceneKit"; kit: SceneKit }
+  | { type: "sceneLook"; look: SceneLook }
+  | { type: "presets"; presets: StorefrontPresets };
 
 const isSchemas = (data: unknown): data is Schemas & Record<string, unknown> =>
   isRecord(data) && SCHEMA_KINDS.every((kind) => isRecord(data[kind])) && (data.templates === undefined || isRecord(data.templates));
@@ -191,6 +290,70 @@ function parseResolved(data: unknown): PreviewEvent | undefined {
     : undefined;
 }
 
+const isViolation = (value: unknown): value is ThemeViolation =>
+  isRecord(value) && typeof value.file === "string" && Number.isInteger(value.line) && typeof value.rule === "string" && typeof value.message === "string";
+
+function parseThemeBuilt(data: unknown): PreviewEvent | undefined {
+  if (!isRecord(data) || !isText(data.theme) || typeof data.css !== "string" || typeof data.sourcesHash !== "string" || typeof data.builtWith !== "string")
+    return undefined;
+  if (!Array.isArray(data.violations) || !data.violations.every(isViolation) || (data.error !== undefined && typeof data.error !== "string")) return undefined;
+  const built: ThemeBuilt = {
+    theme: data.theme,
+    css: data.css,
+    sourcesHash: data.sourcesHash,
+    builtWith: data.builtWith,
+    violations: data.violations.map(({ file, line, rule, message }) => ({ file, line, rule, message })),
+    // a storefront before hints sends none; a hint it cannot read is left out, as it blocks nothing
+    hints: (Array.isArray(data.hints) ? data.hints : []).filter(isViolation).map(({ file, line, rule, message }) => ({ file, line, rule, message })),
+    ...(data.error ? { error: data.error } : {}),
+  };
+  return { type: "themeBuilt", built };
+}
+
+const isTextRecord = (value: unknown): value is Record<string, string> => isRecord(value) && Object.values(value).every((x) => typeof x === "string");
+
+const isTextListRecord = (value: unknown): value is Record<string, string[]> => isRecord(value) && Object.values(value).every(isTextList);
+
+function parseSceneKit(data: unknown): PreviewEvent | undefined {
+  if (
+    !isRecord(data) ||
+    typeof data.builtWith !== "string" ||
+    typeof data.html !== "string" ||
+    typeof data.css !== "string" ||
+    !isTextRecord(data.designs) ||
+    (data.cssHrefs !== undefined && !isTextList(data.cssHrefs)) ||
+    (data.designFonts !== undefined && !isTextListRecord(data.designFonts))
+  )
+    return undefined;
+  const designFonts = Object.fromEntries(Object.entries(data.designFonts ?? {}).map(([name, hrefs]) => [name, [...hrefs]]));
+  return {
+    type: "sceneKit",
+    kit: {
+      builtWith: data.builtWith,
+      html: data.html,
+      css: data.css,
+      cssHrefs: [...(data.cssHrefs ?? [])],
+      designs: { ...data.designs },
+      designFonts,
+    },
+  };
+}
+
+function parseSceneLook(data: unknown): PreviewEvent | undefined {
+  if (!isRecord(data) || !isText(data.id) || typeof data.css !== "string") return undefined;
+  return { type: "sceneLook", look: { id: data.id, css: data.css } };
+}
+
+const isPreset = (value: unknown): value is StorefrontPreset =>
+  isRecord(value) && isText(value.name) && isTextRecord(value.light) && (value.dark === undefined || isTextRecord(value.dark));
+
+function parsePresets(data: unknown): PreviewEvent | undefined {
+  if (!isRecord(data) || !Array.isArray(data.presets) || (data.active !== undefined && typeof data.active !== "string")) return undefined;
+  // a preset the designer cannot read is left out
+  const presets = data.presets.filter(isPreset).map(({ name, light, dark }) => ({ name, light: { ...light }, ...(dark ? { dark: { ...dark } } : {}) }));
+  return { type: "presets", presets: { presets, ...(data.active ? { active: data.active } : {}) } };
+}
+
 function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
   switch (type) {
     case "loaded": {
@@ -209,6 +372,14 @@ function parseEvent(type: unknown, data: unknown): PreviewEvent | undefined {
       return parseResolved(data);
     case "authRenew":
       return isRecord(data) && isText(data.userId) ? { type, userId: data.userId } : undefined;
+    case "themeBuilt":
+      return parseThemeBuilt(data);
+    case "sceneKit":
+      return parseSceneKit(data);
+    case "sceneLook":
+      return parseSceneLook(data);
+    case "presets":
+      return parsePresets(data);
     default:
       return undefined;
   }
@@ -285,6 +456,8 @@ export interface DraftInput {
   look?: { brand?: Brand; palette?: Palette | null; styles?: ThemeStyles | null };
   customSections?: Record<string, CustomSectionType>;
   assetsBaseUrl?: string;
+  /** The built-in design open in the designer, by its name; null: the storefront's default. */
+  design?: string | null;
   capabilities: string[];
 }
 
@@ -303,6 +476,7 @@ export function draftMessage(input: DraftInput): DraftMessage {
       ...(input.look?.styles !== undefined ? { styles: input.look.styles } : {}),
       ...(input.customSections ? { customSections: input.customSections } : {}),
       ...(input.assetsBaseUrl ? { assetsBaseUrl: input.assetsBaseUrl } : {}),
+      ...(input.design !== undefined ? { design: input.design === null ? null : { name: input.design, fonts: [] } } : {}),
     },
   };
 }
@@ -353,7 +527,7 @@ export interface CatalogApi {
 /** Of each store, the storefront's hash of a catalog and the server's name for it. */
 const knownCatalogs = new Map<string, Map<string, string>>();
 
-async function sha256(text: string): Promise<string> {
+export async function sha256(text: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return Array.from(digest, (x) => x.toString(16).padStart(2, "0")).join("");
 }

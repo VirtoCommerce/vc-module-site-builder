@@ -123,6 +123,10 @@
           "title": "Repositório Git",
           "description": "Um repositório GitHub existente (owner/name) para as páginas desta loja. Deixe vazio para usar o repositório próprio da loja, que o Site Builder cria na organização configurada."
         },
+        "DesignLimit": {
+          "title": "Designs próprios por loja",
+          "description": "Quantos designs próprios o construtor de sites mantém para esta loja; os excluídos contam até a próxima publicação. Criar, duplicar ou adicionar um design além desse número é recusado."
+        },
         "PreviewUserIds": {
           "title": "IDs de utilizador para pré-visualização",
           "description": "Lista de IDs de utilizador para personificação na pré-visualização (um por linha)"

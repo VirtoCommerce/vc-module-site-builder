@@ -123,6 +123,10 @@
           "title": "Dépôt Git",
           "description": "Un dépôt GitHub existant (owner/name) pour les pages de cette boutique. Laissez vide pour utiliser le dépôt propre à la boutique, que Site Builder crée dans l'organisation configurée."
         },
+        "DesignLimit": {
+          "title": "Designs propres par boutique",
+          "description": "Nombre de designs propres que le constructeur de site conserve pour cette boutique, les designs supprimés comptant jusqu'à la prochaine publication. Créer, dupliquer ou ajouter un design au-delà est refusé."
+        },
         "PreviewUserIds": {
           "title": "IDs utilisateur pour l'aperçu",
           "description": "Liste des IDs utilisateur pour l'usurpation d'identité lors de l'aperçu (un par ligne)"

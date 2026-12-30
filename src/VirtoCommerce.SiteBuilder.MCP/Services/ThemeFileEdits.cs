@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -89,6 +90,9 @@ public sealed record ThemeFileSaveTarget(string StoreId, string CatalogHash, boo
 public static class ThemeFileEdits
 {
     private const int MaxTextChange = 400;
+
+    // A repeated key would make reading the parsed object fail.
+    private static readonly JsonDocumentOptions UniqueKeys = new() { AllowDuplicateProperties = false };
 
     // A custom section type's texts, compared by the lines that changed.
     private static readonly string[] SectionTypeTexts = [ThemeCustomSections.TemplateKey, ThemeCustomSections.CssKey];
@@ -372,6 +376,47 @@ public static class ThemeFileEdits
         return result;
     }
 
+    /// <summary>What changed in a file of a theme design: a JSON file's values, another file's lines; an added or removed file by its size.</summary>
+    public static IList<PageDocumentChange> CompareFile(string path, string before, string after)
+    {
+        if (string.Equals(before, after, StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        if (before == null || after == null)
+        {
+            return [new(path, DescribeSize(before), DescribeSize(after))];
+        }
+
+        var changes = path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && ParseUniqueObject(before) is { } from && ParseUniqueObject(after) is { } to
+            ? CompareValues(Flatten(from), Flatten(to)).Select(x => new PageDocumentChange($"{path}: {x.Field}", Shorten(x.From), Shorten(x.To))).ToList()
+            : [CompareText($"{path}:", before, after)];
+
+        // the layout of a JSON file alone, or an end of line
+        return changes.Count > 0 ? [.. changes.Select(ShowChange)] : [ShowChange(new(path, null, null))];
+    }
+
+    // Texts that look the same, as two cut short before they differ, still are a change to show.
+    private static PageDocumentChange ShowChange(PageDocumentChange change) =>
+        string.Equals(change.From, change.To, StringComparison.Ordinal) ? new(change.Field, "stored content", "new content") : change;
+
+    [SuppressMessage("Major Code Smell", "S1168:Empty arrays and collections should be returned instead of null",
+        Justification = "null means the content is not an object with unique keys, so it is compared as text; an empty one would hide the change.")]
+    private static JsonObject ParseUniqueObject(string content)
+    {
+        try
+        {
+            return JsonNode.Parse(content, nodeOptions: null, UniqueKeys) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string DescribeSize(string content) => content == null ? null : $"{ThemeDesignFiles.GetSize(content)} bytes";
+
     // The lines from the first to the last that differ; a new text is all of its lines.
     private static PageDocumentChange CompareText(string field, string before, string after)
     {
@@ -394,7 +439,7 @@ public static class ThemeFileEdits
     private static int CountSameLines(IEnumerable<string> from, IEnumerable<string> to) => from.Zip(to).TakeWhile(x => x.First == x.Second).Count();
 
     private static string Shorten(string text) =>
-        text.Length > MaxTextChange ? $"{text[..MaxTextChange]}… ({text.Length - MaxTextChange} more characters)" : text;
+        text?.Length > MaxTextChange ? $"{text[..MaxTextChange]}… ({text.Length - MaxTextChange} more characters)" : text;
 
     private static List<PageDocumentChange> CompareValues(string before, string after) => CompareValues(Flatten(Parse(before)), Flatten(Parse(after)));
 

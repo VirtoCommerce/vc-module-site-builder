@@ -17,7 +17,7 @@ Install Site Builder on a Virto Commerce platform, connect it to the storefront,
 1. In the back office, open **Modules** and install **Site Builder**.
 1. Restart the platform.
 1. Open **Settings › Platform › Security › File extensions whitelist**. If it is empty, skip this step. If it lists any extension, add:
-    * `.json-draft`. Site Builder saves theme drafts in such files, so every theme draft save fails without it.
+    * `.json-draft`. Site Builder saves theme drafts in such files, the theme design's included, so every theme draft save fails without it.
     * The image and font extensions the store uploads to the asset library, out of `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.ico`, `.woff2`, `.woff`, `.ttf` and `.otf`. Uploads of the extensions you leave out are refused, theme font files included.
 
 ## Set up the preview
@@ -31,6 +31,11 @@ The designer shows the storefront in a frame. The frame's address is the storefr
     * `X-Frame-Options: DENY` or `SAMEORIGIN`: remove it and send `frame-ancestors` as above. `X-Frame-Options` can't name another site.
 
     Change these headers where the storefront is served: the web server (nginx, IIS), the hosting (Azure App Service, Kubernetes ingress) or the CDN in front of it.
+1. Let the storefront's address reach the platform for theme designs. The browser asks for both paths at the storefront's address, so the storefront's host must pass them to the platform, as it passes `/graphql`:
+    * `/api/site-builder/theme/css/`: the CSS of a published design. Without it, customers see the storefront's own built-in design instead.
+    * `/api/site-builder/theme/preview`: the drafts for a preview in a new tab. Without it, the tab shows the published design.
+
+    A host that passes all of `/api/` needs no change. To check, open `https://<storefront>/api/site-builder/theme/preview`: the platform answers 404 with `Cache-Control: no-store`, and a storefront's page means the path is not passed on.
 1. Open a page in the designer. The preview shows the storefront, and the designer uploads the sections the storefront offers.
 
 If the designer says the storefront doesn't support it, the storefront is older than vc-frontend 2.64.0, or Site Builder is off in its settings ([Site Builder switch](../schemas.md#site-builder-switch)).

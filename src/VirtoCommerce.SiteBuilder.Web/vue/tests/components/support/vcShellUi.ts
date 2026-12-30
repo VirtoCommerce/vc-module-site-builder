@@ -159,7 +159,8 @@ const textInput = (name: string, tag: "input" | "textarea", maxlength?: string) 
         return props.hint ? h("small", props.hint) : null;
       };
       return () =>
-        h("label", { class: attrs.class }, [
+        // as VcInput, the leftover attributes and native listeners go to the root
+        h("label", { ...attrs, "aria-label": undefined }, [
           h("span", props.label),
           h(tag, {
             type: tag === "input" ? inputType() : undefined,

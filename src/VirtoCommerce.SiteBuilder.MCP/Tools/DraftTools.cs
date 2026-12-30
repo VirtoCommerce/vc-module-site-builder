@@ -133,7 +133,7 @@ public class DraftTools(
         SiteBuilderChanges.EnsureSucceeded(check, $"'{path}'", forbidden);
 
         var pathInTheme = ThemeFileEdits.GetPathInTheme(path);
-        var status = await themeOperationService.GetStatusAsync(new SiteBuilderOperationRequest { StoreId = storeId }, context.User, cancellationToken);
+        var status = await themeOperationService.GetStatusAsync(new ThemeStatusOperationRequest { StoreId = storeId, IncludeDraftVersions = false }, context.User, cancellationToken);
         SiteBuilderChanges.EnsureSucceeded(status, $"The theme of store '{storeId}'", $"Your builder:read permission does not cover store '{storeId}'.");
 
         EnsureHasDraft(status.Value, path, pathInTheme);
@@ -205,8 +205,11 @@ public class DraftTools(
     {
         if (!status.Drafts.Contains(pathInTheme, StringComparer.OrdinalIgnoreCase))
         {
+            // a design's drafts are its own tools' to change
+            var drafts = status.Drafts.Where(x => !ThemeDesignFiles.IsDesignFile(x)).ToList();
+            var designs = drafts.Count < status.Drafts.Count ? " The theme's designs have drafts too: reset_theme_design discards those of a design." : null;
             throw new McpException($"'{path}' has no unpublished changes, so there is nothing to discard. The files with drafts: " +
-                $"{(status.Drafts.Count == 0 ? "none" : string.Join(", ", status.Drafts))}.");
+                $"{(drafts.Count == 0 ? "none" : string.Join(", ", drafts))}.{designs}");
         }
     }
 

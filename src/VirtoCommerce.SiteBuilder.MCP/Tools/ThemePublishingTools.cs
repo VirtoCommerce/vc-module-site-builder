@@ -38,8 +38,8 @@ public class ThemePublishingTools(
     [McpPermission(Read)]
     [Authorize(Publish)]
     [McpRequiresApproval(Condition = nameof(NeedsApproval))]
-    [Description("Publish the theme of a store: every draft of its templates, template rules, header, footer, brand, palette, styles and " +
-        "custom section types goes live at once, whoever saved it, and every page then shows the new look, with the custom section " +
+    [Description("Publish the theme of a store: every draft of its templates, template rules, header, footer, brand, palette, styles, own designs and " +
+        "custom section types, and the choice of the design the store shows (choose_theme_design; list_theme_designs says which is chosen and live), goes live at once, whoever saved it, and every page then shows the new look, with the custom section " +
         "types it places as their drafts hold them. First call it with dryRun: it lists the drafts with who last changed each, for a " +
         "custom section type what changes against its live version and the pages that place it, expected_versions and catalog_hash " +
         "(the storefront catalog the theme is checked against), or, when the theme cannot be published (such as with a palette below " +

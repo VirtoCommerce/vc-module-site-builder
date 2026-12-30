@@ -123,6 +123,10 @@
           "title": "Git-Repository",
           "description": "Ein vorhandenes GitHub-Repository (owner/name) für die Seiten dieses Shops. Leer lassen, um das eigene Repository des Shops zu verwenden, das Site Builder in der konfigurierten Organisation anlegt."
         },
+        "DesignLimit": {
+          "title": "Eigene Designs pro Shop",
+          "description": "Wie viele eigene Designs der Site Builder für diesen Shop hält; gelöschte zählen bis zur nächsten Veröffentlichung mit. Ein Design darüber hinaus anzulegen, zu duplizieren oder hinzuzufügen wird abgelehnt."
+        },
         "PreviewUserIds": {
           "title": "Benutzer-IDs für Vorschau",
           "description": "Liste der Benutzer-IDs für die Vorschau-Imitation (eine pro Zeile)"

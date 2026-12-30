@@ -32,6 +32,8 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
 
     public List<IEvent> Events { get; } = [];
 
+    public Func<Task> BeforePublish { get; set; }
+
     public FakeStoreService StoreService { get; } = new(new Store { Id = "s1", DynamicProperties = [] });
 
     public Action<string> BeforeWrite { get; set; }
@@ -51,7 +53,7 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
     public Task Publish<T>(T @event, CancellationToken cancellationToken = default) where T : IEvent
     {
         Events.Add(@event);
-        return Task.CompletedTask;
+        return BeforePublish?.Invoke() ?? Task.CompletedTask;
     }
 
     public Task PublishingAsync(string contentType, string storeId, string relativeUrl, bool publish) => throw new NotSupportedException();
@@ -79,6 +81,12 @@ internal sealed class FakeBlobStorage : IBlobContentStorageProviderFactory, ICon
             foreach (var path in urls.Select(Key))
             {
                 storage.BeforeRemove?.Invoke(path);
+                if (!storage.Files.ContainsKey(path))
+                {
+                    // as the file system provider does
+                    throw new FileNotFoundException($"Could not find file '{path}'.");
+                }
+
                 storage.Removed.Add(path);
                 storage.Files.Remove(path);
             }

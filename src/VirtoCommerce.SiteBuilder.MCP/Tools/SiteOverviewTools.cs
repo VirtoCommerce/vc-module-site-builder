@@ -141,7 +141,7 @@ public class SiteOverviewTools(
         else
         {
             overview.Notes.Add("Short form: call get_site_overview with this store_id for the pages waiting for publication, the latest changes, " +
-                "the pages per language, the language coverage and the theme's parts.");
+                "the pages per language, the language coverage, the design the store shows and the theme's parts.");
         }
 
         return overview;
@@ -386,6 +386,10 @@ public sealed class PageChangeRow
 public sealed class ThemeOverview
 {
     public bool Available { get; init; }
+
+    // the design the store is to show, a built-in one as "soft" or an own one by its name; null for the storefront's default,
+    // and in the short form, whose note says so
+    public string Design { get; set; }
 
     public int? Publication { get; init; }
 

@@ -145,6 +145,29 @@ public class SchemaCatalogServiceTests
     }
 
     [Theory]
+    [InlineData("[]")]
+    [InlineData("""{ "frontendVersion": 2 }""")]
+    [InlineData("""{ "designs": ["sb-acme"] }""")]
+    [InlineData("""{ "examples": { "soft": { "index.scss": 1 } } }""")]
+    [InlineData("""{ "examples": { "soft": [] } }""")]
+    public async Task SaveAsync_UnreadableTheme_ThrowsAndKeepsNothing(string theme)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => Service().SaveAsync("s1", $$"""{ "hash": "abc12345", "theme": {{theme}} }""", Ct));
+
+        Assert.Null(await Service().GetAsync("s1", null, Ct));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{ "frontendVersion": null, "designs": null, "examples": null }""")]
+    public async Task SaveAsync_NullsInTheme_AreAsNothingThere(string theme)
+    {
+        await Service().SaveAsync("s1", $$"""{ "hash": "abc12345", "theme": {{theme}} }""", Ct);
+
+        Assert.NotNull(await Service().GetAsync("s1", null, Ct));
+    }
+
+    [Theory]
     [InlineData("""[]""", "is not an object")]
     [InlineData("""{ "tags": [] }""", "has tags that are not an object")]
     [InlineData("""{ "tags": { "button": {} } }""", "has the tag 'button', which does not start with vc- and lowercase words joined by '-'")]

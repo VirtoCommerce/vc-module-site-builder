@@ -78,8 +78,39 @@ public class ThemeSnapshotBuilder(CustomSectionUrlPolicy customSectionUrlPolicy)
         snapshot.CustomSections = GetCustomSections(source.CustomSections);
         snapshot.AssetsBaseUrl = customSectionUrlPolicy.GetAssetsBaseUrl();
         snapshot.Menus = GetMenus(catalog, snapshot.Header, snapshot.Footer);
+        // an optional field, as the others added to format 1: a storefront that does not know it applies the palette and styles as before
+        snapshot.Design = GetDesign(source.Design) ?? GetBuiltInDesign(source.BuiltInDesign);
 
         return snapshot;
+    }
+
+    /// <summary>The storefront's built-in design the owner chose: its name only, as the storefront has its CSS and fonts.</summary>
+    protected virtual ThemeSnapshotDesign GetBuiltInDesign(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return null;
+        }
+
+        var result = AbstractTypeFactory<ThemeSnapshotDesign>.TryCreateInstance();
+        result.Name = name;
+
+        return result;
+    }
+
+    /// <summary>The design the publication checked, which has an address for its CSS; <c>null</c> for any other.</summary>
+    protected virtual ThemeSnapshotDesign GetDesign(ThemeDesignSource design)
+    {
+        if (design?.CssUrl == null || design.Build == null)
+        {
+            return null;
+        }
+
+        var result = AbstractTypeFactory<ThemeSnapshotDesign>.TryCreateInstance();
+        ThemeDesignFiles.Describe(result, design.Name, design.Files, design.SourcesHash, design.Build);
+        result.CssUrl = design.CssUrl;
+
+        return result;
     }
 
     protected virtual IList<string> GetSnapshotLanguages(IList<string> languages, string defaultLanguage)
