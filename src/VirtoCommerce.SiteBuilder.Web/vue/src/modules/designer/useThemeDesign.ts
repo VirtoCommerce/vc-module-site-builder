@@ -280,6 +280,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const restore = (name: string) => act((id) => restoreThemeDesign(id, name));
   /** Takes the open own design back to how it was published, dropping all that was saved of it since but its name. */
   const resetLook = () => act((id) => resetThemeDesignLook(id, design.value?.name ?? "", design.value?.sourcesHash ?? ""));
+  /** The same for a damaged design, open or not: its files have no hash to check the write against. */
+  const resetBroken = (name: string) => act((id) => resetThemeDesignLook(id, name, ""));
 
   /** The design the store shows by the drafts; unset: the storefront's default. */
   const choice = computed(() => list.value?.choice.draft);
@@ -412,6 +414,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     remove,
     restore,
     resetLook,
+    resetBroken,
     saveSources,
     preview,
     storedSends: shallowReadonly(storedSends),

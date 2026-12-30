@@ -1952,6 +1952,26 @@ describe("the theme's custom section types", () => {
       expect(page.lastDraft()?.theme).not.toHaveProperty("isVersion");
     });
 
+    it("stay locked while a history version is shown when their sources could not be loaded", async () => {
+      const page = await openWithDesign();
+      platform.on("GET", "/api/site-builder/theme/design/sources", status(500));
+      const { themeDesign, previewVersion } = page.wrapper.vm as unknown as {
+        themeDesign: ThemeDesignState;
+        previewVersion: (version: unknown) => Promise<void>;
+      };
+      await themeDesign.open(undefined);
+      await themeDesign.open("sb-acme");
+      (page.wrapper.vm as unknown as { mode: string }).mode = "theme";
+      await flushPromises();
+      const panel = () => page.wrapper.findComponent(ThemePanel).props();
+      expect(panel()).toMatchObject({ design: expect.anything(), designLocked: true });
+
+      await previewVersion({ id: "v7", label: "7", items: ["page:g1"] });
+      await flushPromises();
+
+      expect(panel()).toMatchObject({ design: undefined, designLocked: true });
+    });
+
     it("send the sources an agent saved while a history version was shown once its view ends", async () => {
       const page = await openWithDesign();
       const { previewVersion } = page.wrapper.vm as unknown as { previewVersion: (version: unknown) => Promise<void> };

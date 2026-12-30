@@ -79,8 +79,7 @@ export function useThemePublication({ designer, design, mayReadDesigns, versionS
     return true;
   }
 
-  /** False when the owner did not confirm it, so that nothing was sent. */
-  async function publishTheme(): Promise<boolean> {
+  async function confirmAndSend(): Promise<boolean> {
     let changedMeanwhile = false;
     for (;;) {
       const confirmed = await draftVersions();
@@ -102,6 +101,18 @@ export function useThemePublication({ designer, design, mayReadDesigns, versionS
         notification.error(t("SITE_BUILDER.DESIGNER.PUBLISH_CONFIRM.CHANGED_MEANWHILE"));
         return true;
       }
+    }
+  }
+
+  let running = false;
+  /** False when nothing was sent: the owner did not confirm it, or a publication asked for before is not over. */
+  async function publishTheme(): Promise<boolean> {
+    if (running) return false;
+    running = true;
+    try {
+      return await confirmAndSend();
+    } finally {
+      running = false;
     }
   }
 

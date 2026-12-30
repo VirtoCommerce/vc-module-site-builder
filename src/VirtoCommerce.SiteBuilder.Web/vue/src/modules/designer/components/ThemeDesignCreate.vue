@@ -2,6 +2,7 @@
   <div
     class="pd-design-create"
     data-design-create
+    @keydown.esc.stop
   >
     <span class="pd-design-create__subtitle">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CREATE_TITLE") }}</span>
     <VcHint v-if="design.full.value">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.LIMIT_REACHED", { limit: design.list.value?.limit }) }}</VcHint>
@@ -41,26 +42,24 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { VcButton, VcHint, VcInput, VcSelect } from "@vc-shell/framework/ui";
-import { TITLE_MAX_LENGTH, designLabel, isOwnDesign } from "../themeDesign";
+import { TITLE_MAX_LENGTH, designLabel } from "../themeDesign";
 import type { ThemeDesignState } from "../useThemeDesign";
 
 const props = defineProps<{ design: ThemeDesignState }>();
 
 const baseOptions = computed(() => props.design.designs.value.map((name) => ({ value: name, label: designLabel(name) })));
-const base = ref<string>();
-const title = ref<string>();
+const picked = ref<string>();
 // a new design starts from the built-in one open or the store shows, unless the owner picked another
-watch(
-  [() => props.design.opened.value, () => props.design.designs.value],
-  ([opened]) => {
-    if (base.value && props.design.designs.value.includes(base.value)) return;
-    const shown = [opened, props.design.choice.value].find((x) => !!x && !isOwnDesign(x) && props.design.designs.value.includes(x));
-    base.value = shown ?? props.design.designs.value[0];
+const base = computed({
+  get: () => {
+    const { opened, choice, designs } = props.design;
+    return [picked.value, opened.value, choice.value].find((x) => !!x && designs.value.includes(x)) ?? designs.value[0];
   },
-  { immediate: true },
-);
+  set: (name) => (picked.value = name),
+});
+const title = ref<string>();
 const trimmed = computed(() => title.value?.trim() ?? "");
 const canCreate = computed(() => !!base.value && !!trimmed.value && trimmed.value.length <= TITLE_MAX_LENGTH && !props.design.acting.value);
 

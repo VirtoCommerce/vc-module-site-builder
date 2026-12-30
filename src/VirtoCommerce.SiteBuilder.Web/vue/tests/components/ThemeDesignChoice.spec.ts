@@ -1,11 +1,12 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope } from "vue";
 import ThemeDesignChoice from "../../src/modules/designer/components/ThemeDesignChoice.vue";
 import { useThemeDesign } from "../../src/modules/designer/useThemeDesign";
 import { VcDropdown } from "./support/dropdown";
 import { fakePlatform, status } from "./support/fakePlatform";
 import { popup } from "./support/vcShell";
+import { VcSelect } from "./support/vcShellUi";
 
 const more = (wrapper: VueWrapper) => wrapper.find<HTMLElement>('[data-design-card="sb-acme"] [data-design-more]');
 
@@ -15,11 +16,11 @@ async function pick(wrapper: VueWrapper, action: string) {
   await wrapper.find(`[data-design-card="sb-acme"] [data-design-action="${action}"]`).trigger("click");
 }
 
-async function mountChoice(status = "new", { canUndoDelete, renames = status !== "broken" }: { canUndoDelete?: boolean; renames?: boolean } = {}) {
+async function mountChoice(status = "new", { canUndoDelete, isLive, renames = status !== "broken" }: { canUndoDelete?: boolean; isLive?: boolean; renames?: boolean } = {}) {
   let title = "Acme";
   const platform = fakePlatform()
     .on("GET", "/api/site-builder/theme/designs", () => ({
-      designs: [{ name: "sb-acme", title, base: "soft", sourcesHash: "h1", status, deleted: false, canUndoDelete }],
+      designs: [{ name: "sb-acme", title, base: "soft", sourcesHash: "h1", status, deleted: false, isLive, canUndoDelete }],
       choice: { draft: "soft" },
       limit: 20,
     }))
@@ -139,6 +140,59 @@ describe("Enter in a name's field", () => {
   });
 });
 
+describe("Escape in the gallery's fields", () => {
+  // the shell closes its panels on an Escape that reaches it
+  const reached = vi.fn();
+  beforeEach(() => {
+    reached.mockClear();
+    document.addEventListener("keydown", reached);
+  });
+  afterEach(() => document.removeEventListener("keydown", reached));
+
+  it("cancels the rename only, and not while a character is composed", async () => {
+    const { wrapper, platform, input } = await mountChoice();
+    await input.setValue("Acme two");
+    await input.trigger("keydown", { key: "Escape", isComposing: true });
+    expect(wrapper.find(".pd-design-card__rename").exists()).toBe(true);
+
+    await input.trigger("keydown", { key: "Escape" });
+    await flushPromises();
+
+    expect(wrapper.find(".pd-design-card__rename").exists()).toBe(false);
+    expect(wrapper.find("[data-design-open=sb-acme]").text()).toContain("Acme");
+    expect(platform.to("/api/site-builder/theme/design", "PATCH")).toEqual([]);
+    expect(document.activeElement).toBe(more(wrapper).element);
+    expect(reached).not.toHaveBeenCalled();
+  });
+
+  it("stays in the form of a new design", async () => {
+    const { wrapper } = await mountChoice();
+    await wrapper.find("[data-design-name] input").trigger("keydown", { key: "Escape" });
+    await wrapper.find("[data-design-create] select").trigger("keydown", { key: "Escape" });
+
+    expect(reached).not.toHaveBeenCalled();
+  });
+});
+
+describe("the built-in design a new one starts from", () => {
+  it("follows the one open, else the store's, until the owner picks one", async () => {
+    const { wrapper, design } = await mountGallery({ choice: { draft: "soft" }, opened: "classic" });
+    const select = wrapper.findComponent(VcSelect);
+    const base = () => select.props("modelValue");
+    expect(base()).toBe("classic");
+
+    await design.open("soft");
+    expect(base()).toBe("soft");
+    await design.open("classic");
+    await design.open("sb-acme");
+    expect(base()).toBe("soft");
+
+    select.vm.$emit("update:modelValue", "classic");
+    await design.open("soft");
+    expect(base()).toBe("classic");
+  });
+});
+
 describe("a design whose files are cut short", () => {
   it("is shown as damaged and can only be deleted", async () => {
     const { wrapper } = await mountChoice("broken");
@@ -149,6 +203,44 @@ describe("a design whose files are cut short", () => {
     expect(card.find("[data-design-broken]").text()).toBe("Damaged");
     expect(card.findAll("[data-design-action]").map((x) => x.attributes("data-design-action"))).toEqual(["delete"]);
     expect(card.find("[data-design-open]").attributes("disabled")).toBeDefined();
+  });
+
+  describe("and that customers have a published version of", () => {
+    const RESET = "/api/site-builder/theme/design/reset";
+    const actions = (wrapper: VueWrapper) => wrapper.findAll('[data-design-card="sb-acme"] [data-design-action]').map((x) => x.text());
+
+    it("goes back to it once confirmed", async () => {
+      const { wrapper, platform } = await mountChoice("broken", { isLive: true });
+      platform.on("POST", RESET, () => {
+        platform.on("GET", "/api/site-builder/theme/designs", {
+          designs: [{ name: "sb-acme", title: "Acme", sourcesHash: "h1", status: "published", deleted: false, isLive: true }],
+          choice: { draft: "soft" },
+          limit: 20,
+        });
+        return { name: "sb-acme", files: {}, sourcesHash: "h1", stale: false };
+      });
+      await more(wrapper).trigger("click");
+      expect(actions(wrapper)).toEqual(["Back to the published design", "Delete design"]);
+      await more(wrapper).trigger("click");
+
+      await pick(wrapper, "reset");
+      await flushPromises();
+
+      expect(popup.showConfirmation.mock.calls).toEqual([[expect.stringContaining('Take the design "Acme" back to how it was published?')]]);
+      expect(platform.to(RESET, "POST").map((x) => [x.query.name, x.query.baseHash])).toEqual([["sb-acme", ""]]);
+      expect(wrapper.find("[data-design-broken]").exists()).toBe(false);
+    });
+
+    it("says why when that version is damaged as well", async () => {
+      const { wrapper, platform } = await mountChoice("broken", { isLive: true });
+      platform.on("POST", RESET, status(400, { errors: ["The published design is damaged."] }));
+
+      await pick(wrapper, "reset");
+      await flushPromises();
+
+      expect(wrapper.find("[role=alert]").text()).toBe("The published design is damaged.");
+      expect(wrapper.find("[data-design-broken]").exists()).toBe(true);
+    });
   });
 
   it("leaves the gallery once deleted, and leaves the focus in the gallery", async () => {
@@ -175,8 +267,6 @@ describe("the question before a design is deleted", () => {
     ["new", false, PERMANENT],
     ["broken", true, RESTORABLE],
     ["broken", false, PERMANENT],
-    // an older server
-    ["new", undefined, PERMANENT],
   ])("goes by what the server says of undoing it (%s, %s)", async (status, canUndoDelete, question) => {
     const { wrapper } = await mountChoice(status, { canUndoDelete, renames: false });
 

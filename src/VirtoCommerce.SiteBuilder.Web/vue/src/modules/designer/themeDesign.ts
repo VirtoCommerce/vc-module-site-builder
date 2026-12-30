@@ -50,9 +50,11 @@ export interface ThemeDesignSummary {
   stale: boolean;
   /** What its CSS is built from, which a write of it is checked against. */
   sourcesHash: string;
-  /** broken: its files are cut short, so it can only be deleted. */
+  /** Customers have a published version of it, which its draft can go back to. */
+  isLive: boolean;
+  /** broken: its files are cut short, so it can only be deleted or go back to its published version. */
   status: "new" | "changed" | "published" | "deleted" | "broken";
-  /** Once deleted, it can be brought back until the next theme publication; false when the server does not say. */
+  /** Once deleted, it can be brought back until the next theme publication. */
   canUndoDelete: boolean;
 }
 
@@ -73,8 +75,10 @@ export interface DesignCard {
   label: string;
   own: boolean;
   open: boolean;
-  /** Its files are cut short, so it can only be deleted. */
+  /** Its files are cut short, so it can only be deleted or go back to its published version. */
   broken: boolean;
+  /** It has a published version. */
+  isLive: boolean;
   /** Its deletion can be undone, as the server says. */
   canUndoDelete: boolean;
   markers: DesignMarker[];
@@ -158,6 +162,7 @@ function parseThemeDesignSummary(value: unknown): ThemeDesignSummary | undefined
     stale: value.stale === true,
     sourcesHash: typeof value.sourcesHash === "string" ? value.sourcesHash : "",
     status,
+    isLive: value.isLive === true,
     canUndoDelete: value.canUndoDelete === true,
   };
 }

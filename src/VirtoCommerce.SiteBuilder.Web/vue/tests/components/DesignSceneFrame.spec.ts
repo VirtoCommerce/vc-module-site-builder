@@ -58,6 +58,13 @@ describe("a design's scene on its card", () => {
     expect(scene).toHaveBeenCalledTimes(1);
   });
 
+  it("is shown in a frame with every sandbox restriction on", async () => {
+    const { wrapper } = await mountScene({ srcdoc: "one" });
+    await show(true);
+
+    expect(wrapper.find("iframe").attributes("sandbox")).toBe("");
+  });
+
   it("stays while the preview reloads, and is drawn again once the preview is back", async () => {
     const { revise, shown } = await mountScene({ srcdoc: "one" }, { unavailable: "connecting" }, { srcdoc: "two" });
     await show(true);

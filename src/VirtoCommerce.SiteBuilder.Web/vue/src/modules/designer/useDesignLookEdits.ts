@@ -142,12 +142,6 @@ export function useDesignLookEdits() {
     const kept = keptDesigns.value.find((x) => x.theme === current?.theme);
     if (!current || !kept) return;
     keptDesigns.value = keptDesigns.value.filter((x) => x !== kept);
-    if (kept.sourcesHash === current.sourcesHash) {
-      // edits kept by an earlier build lack the colors the panel did not show then: those are not ones the edits removed
-      const over = (scheme: ColorScheme) => mergeKeys(kept.saved[scheme], kept.look[scheme], current.saved[scheme]);
-      look.value = clone({ light: over("light"), dark: over("dark"), styles: kept.look.styles });
-      return;
-    }
     look.value = clone(kept.look);
     if (dirty.value) scope.value = { ...current, sourcesHash: kept.sourcesHash, saved: kept.saved };
   }

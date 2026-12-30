@@ -154,6 +154,7 @@ const cards = computed<DesignCard[]>(() => {
       own: !!own,
       open: name === opened,
       broken,
+      isLive: !!own?.isLive,
       canUndoDelete: !!own?.canUndoDelete,
       markers: [
         ...(store ? ["store" as const] : []),

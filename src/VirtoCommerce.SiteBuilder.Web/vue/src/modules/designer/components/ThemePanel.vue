@@ -364,7 +364,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { debounce } from "lodash-es";
-import { useI18n } from "vue-i18n";
 import { VcButton, VcColorInput, VcHint, VcIcon } from "@vc-shell/framework/ui";
 import * as api from "../api";
 import { PALETTE_CHECK_DEBOUNCE_MS, failureCount, failureRows, type PaletteCheck } from "../paletteContrast";
@@ -391,6 +390,8 @@ const props = defineProps<{
   overridden?: string[];
   /** The theme's design, whose CSS the preview builds; its block shows while the theme has one. */
   design?: ThemeDesignState;
+  /** The open design's sources are not loaded, also while `design` is not given: an edit would be of the store's look. */
+  designLocked?: boolean;
   /** The user may not save an own design: the open one's look is shown, not edited. */
   designReadOnly?: boolean;
   previewConnected?: boolean;
@@ -399,8 +400,6 @@ const props = defineProps<{
   /** The storefront's color presets, which the colors can start from; none until the preview gives them. */
   presets?: StorefrontPresets;
 }>();
-
-const { t } = useI18n({ useScope: "global" });
 
 const BRAND_ASSET_TYPES = assetTypes({ type: "images" });
 
@@ -421,9 +420,8 @@ const sharedBy = computed(() => (props.design?.designs.value ?? []).map(designLa
 const resettable = computed(() => !!props.look.design.value?.isLive && !!props.design?.maySave);
 
 const readOnly = computed(() => !!ownDesign.value && !!props.designReadOnly);
-// Without the open design's sources, an edit would be of the store's look.
-const locked = computed(() => !!props.design?.locked.value || readOnly.value);
-const unread = computed(() => !!props.design?.locked.value && props.design.status.value === "unread");
+const locked = computed(() => !!props.designLocked || readOnly.value);
+const unread = computed(() => !!props.designLocked && props.design?.status.value === "unread");
 
 const scheme = ref<ColorScheme>("light");
 const tokens = computed(() => props.paletteTokens?.[scheme.value] ?? []);

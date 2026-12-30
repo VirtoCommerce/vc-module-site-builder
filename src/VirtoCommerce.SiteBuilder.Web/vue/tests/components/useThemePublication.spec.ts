@@ -73,6 +73,17 @@ it("sends nothing when it is not confirmed", async () => {
   expect(page.send).not.toHaveBeenCalled();
 });
 
+it("asks once when it is called again while it runs, and again once it is over", async () => {
+  const page = open();
+
+  expect(await Promise.all([page.publishTheme(), page.publishTheme()])).toEqual([true, false]);
+  expect(page.asked()).toHaveLength(1);
+  expect(page.send).toHaveBeenCalledTimes(1);
+
+  expect(await page.publishTheme()).toBe(true);
+  expect(page.send).toHaveBeenCalledTimes(2);
+});
+
 it("asks again about the drafts as they are now when they changed meanwhile", async () => {
   const publishTheme = refusedOnce(() => (page.status.value = themeStatus("v2")));
   const page = open({ publishTheme });

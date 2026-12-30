@@ -76,7 +76,7 @@
         v-else-if="design.maySave && !renaming"
         v-model="menuShown"
         class="pd-design-card__menu"
-        :items="card.broken ? brokenActions : ownActions"
+        :items="actions"
         :is-item-disabled="(x: OwnAction) => x.id === 'copy' && design.full.value"
         :aria-label="moreLabel"
         floating
@@ -121,6 +121,7 @@
     <div
       v-if="renaming"
       class="pd-design-card__rename"
+      @keydown.esc.stop="(e: KeyboardEvent) => !e.isComposing && closeRename()"
     >
       <VcInput
         v-model="newTitle"
@@ -188,7 +189,7 @@ const MARKERS: Record<DesignMarker, { icon: string; label: string }> = {
 };
 
 interface OwnAction {
-  id: "copy" | "rename" | "delete";
+  id: "copy" | "rename" | "reset" | "delete";
   icon: string;
   label: string;
 }
@@ -197,8 +198,13 @@ const ownActions: OwnAction[] = [
   { id: "rename", icon: "lucide-pencil", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.RENAME" },
   { id: "delete", icon: "lucide-trash-2", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.DELETE" },
 ];
-// its files cannot be read, so there is nothing to copy or save
+// a damaged design's files cannot be read, so there is nothing to copy or save
 const brokenActions = ownActions.filter((x) => x.id === "delete");
+const RESET: OwnAction = { id: "reset", icon: "lucide-undo-2", label: "SITE_BUILDER.DESIGNER.THEME.DESIGN.RESET_LOOK" };
+const actions = computed(() => {
+  if (!props.card.broken) return ownActions;
+  return props.card.isLive ? [RESET, ...brokenActions] : brokenActions;
+});
 
 const { t } = useI18n({ useScope: "global" });
 const { showConfirmation } = usePopup();
@@ -267,6 +273,8 @@ async function act(action: OwnAction["id"]) {
     await props.design.copy(name, copyTitle(label));
   } else if (action === "rename") {
     await openRename();
+  } else if (action === "reset") {
+    if (await showConfirmation(t("SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_RESET_LOOK", { name: label }))) await props.design.resetBroken(name);
   } else {
     const question = canUndoDelete ? "SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_DELETE" : "SITE_BUILDER.DESIGNER.THEME.DESIGN.CONFIRM_DELETE_PERMANENT";
     if (await showConfirmation(t(question, { name: label }))) emit("remove");

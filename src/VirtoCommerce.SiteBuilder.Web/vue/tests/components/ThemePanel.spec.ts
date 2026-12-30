@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { effectScope, markRaw, ref } from "vue";
+import { effectScope, markRaw, ref, watch } from "vue";
 import StylesPanel from "../../src/modules/designer/components/StylesPanel.vue";
 import ThemePanel from "../../src/modules/designer/components/ThemePanel.vue";
 import { PaletteTokensKey, PickAssetKey } from "../../src/modules/designer/types";
@@ -84,6 +84,8 @@ describe("ThemePanel: an own design open", () => {
     await design.load(STORE);
     // setProps would unwrap the refs in it, which the page passes as they are
     await wrapper.setProps({ design: markRaw(design) });
+    scope.run(() => watch(design.locked, (designLocked) => void wrapper.setProps({ designLocked }), { immediate: true, flush: "sync" }));
+    await wrapper.vm.$nextTick();
     return design;
   }
 
@@ -93,6 +95,10 @@ describe("ThemePanel: an own design open", () => {
     expect(fields()).toBeUndefined();
 
     const design = await openOwnDesign(wrapper);
+    expect(fields()).toBeDefined();
+
+    // as while a history version is shown
+    await wrapper.setProps({ design: undefined });
     expect(fields()).toBeDefined();
 
     await design.open("soft");
