@@ -81,12 +81,25 @@ Set the logos and the icon in the browser tab.
 
 Set the store's colors for the light and the dark theme.
 
+If a design of the store's own is open, you change the colors of that design, and only it shows them. A note above the colors names the design. Otherwise you change the store's palette, which the storefront's built-in designs share. The **Theme** tab then starts with the note "These settings are the whole store's: every page shows them, not only this one."
+
 1. Open the **Theme** tab, then **Colors**. The palette shows once the preview has loaded.
 1. Pick the **Light theme** or the **Dark theme** tab.
 1. Open a color family and change its colors. Leave a color empty to keep the storefront's own.
 
 * The storefront has a dark theme only if you set dark colors. Dark colors apply only together with light ones.
 * **Light or dark theme**, above the preview, shows the page in either theme.
+
+### Start from a preset
+
+If the storefront offers color presets, **Start from a preset** lists them. Click one to take its light and dark colors, then change any color you like. To go back, click **Undo** next to **Generate**.
+
+* For the store's palette, the preset replaces the light and dark colors.
+* For an open design of your own, colors that the preset doesn't set stay as they are. The first option is the design itself. It brings back the colors the design had when you opened it.
+
+### Go back to the published design
+
+**Back to the published design** is there when the open design of your own is published and you may change it. Click it and confirm. All unpublished changes of the design are dropped, saved and unsaved: its colors, its fonts and styles, and changes made elsewhere, such as by an AI agent. The design keeps its name.
 
 ### Generate the palettes from your brand colors
 
@@ -106,6 +119,8 @@ Build both palettes from one or two colors, with text that is readable on its ba
 
 Set the fonts, spaces and shapes that the whole store uses.
 
+If a design of the store's own is open, you change the fonts and styles of that design, and only it shows them. A note above the fields names the design. [Back to the published design](#go-back-to-the-published-design), under **Colors**, drops the unpublished changes to them too.
+
 1. Open **Theme**, then **Fonts and styles**.
 1. Click **Add font** for each font the theme uses:
     * **Google Fonts**: type the family as Google Fonts names it, and pick its weights. Pick only weights the family has. One missing weight stops the whole font from loading, and the fallback font shows.
@@ -120,7 +135,7 @@ Set the fonts, spaces and shapes that the whole store uses.
 
 ## White-labeling
 
-White-labeling can replace the theme's logo, colors, main menu or footer links for a store or an organization. The designer marks each field that white-labeling overrides for the visitor the preview shows. A change to such a field doesn't show. Fonts and styles always come from the theme.
+White-labeling can replace the theme's logo, colors, main menu or footer links for a store or an organization. The designer marks each field that white-labeling overrides for the visitor the preview shows. A change to such a field doesn't show. White-labeling never changes the fonts and styles, which come from the theme or from the store's own design.
 
 ## Publish the theme
 

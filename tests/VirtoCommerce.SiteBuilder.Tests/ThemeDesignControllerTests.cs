@@ -312,7 +312,7 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         // the database finds a store whatever the case of its id
         var stores = new Mock<IStoreService>();
         stores.Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync([new Store { Id = StoreId }]);
-        var service = new ThemeDesignQueryService(StorageFactory, stores.Object, Cache, Options.Create(new ThemeSnapshotOptions()), TestServices.CustomSectionUrlPolicy());
+        var service = CreateQueryService(stores: stores.Object);
 
         Assert.Equal(Css, await service.GetPublishedCssAsync(StoreId.ToUpperInvariant(), hash, Ct));
     }
@@ -513,8 +513,8 @@ public sealed class ThemeDesignControllerTests() : ThemeDesignTestBase("design-e
         ];
     }
 
-    private ThemeDesignQueryService CreateQueryService(string assetsUrl = TestServices.AssetsUrl) =>
-        new(StorageFactory, Stores, Cache, Options.Create(new ThemeSnapshotOptions()), TestServices.CustomSectionUrlPolicy(assetsUrl));
+    private ThemeDesignQueryService CreateQueryService(string assetsUrl = TestServices.AssetsUrl, IStoreService stores = null) =>
+        new(StorageFactory, stores ?? Stores, Cache, Options.Create(new ThemeSnapshotOptions()), TestServices.CustomSectionUrlPolicy(assetsUrl));
 
     private ThemeDesignController CreateController(
         ThemeDesignService service, FakeAuthorizationService authorization = null, string assetsUrl = TestServices.AssetsUrl) =>

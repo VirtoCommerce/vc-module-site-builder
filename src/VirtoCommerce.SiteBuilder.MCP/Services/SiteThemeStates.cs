@@ -69,8 +69,7 @@ public class SiteThemeStates(
             overview.Design = await themeDesignService.GetChoiceAsync(storeId, cancellationToken);
             if (ThemeDesignFiles.IsName(overview.Design))
             {
-                overview.Notes.Add($"The store is to show its own design {overview.Design}, whose colors and styles replace the theme's palette and styles: " +
-                    "change them with edit_theme_design, not edit_theme_draft.");
+                overview.Notes.Add(ThemeDesignNotes.OwnDesignReplacesLook(overview.Design));
             }
 
             overview.Rules = await ReadRulesAsync(user, storeId, status.Value, cancellationToken);

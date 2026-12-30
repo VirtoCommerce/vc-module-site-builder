@@ -481,6 +481,31 @@ public class ThemeOperationServiceTests
         Assert.Equal(["templates/product.json"], result.Value.NewDrafts);
     }
 
+    [Fact]
+    public async Task GetStatusAsync_RequestWithoutDraftVersions_ListsTheDraftsAndReadsNoDesign()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/design/choice.json-draft")] = ThemeDesignState.SerializeChoice("classic");
+        _storage.Read.Clear();
+
+        var result = await Service().GetStatusAsync(new ThemeStatusOperationRequest { StoreId = StoreId, IncludeDraftVersions = false }, User, Ct);
+
+        Assert.Contains("design/choice.json", result.Value.Drafts);
+        Assert.Empty(result.Value.DraftVersions);
+        Assert.DoesNotContain(_storage.Read, x => x.Contains("/design/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GetStatusAsync_PlainRequest_AnswersTheVersionsOfTheDrafts()
+    {
+        await SeedThemeAsync();
+        _storage.Files[Theme("default/design/choice.json-draft")] = ThemeDesignState.SerializeChoice("classic");
+
+        var result = await Service().GetStatusAsync(new SiteBuilderOperationRequest { StoreId = StoreId }, User, Ct);
+
+        Assert.Equal(["default/design/choice.json", Product], result.Value.DraftVersions.Keys.Order(StringComparer.Ordinal));
+    }
+
     private async Task SeedThemeAsync(string paletteTokens = null)
     {
         var catalog = new JObject { ["hash"] = Catalog, ["sections"] = new JObject { ["product-info"] = new JObject(), ["text"] = new JObject(), ["announcement-bar"] = new JObject() } };
