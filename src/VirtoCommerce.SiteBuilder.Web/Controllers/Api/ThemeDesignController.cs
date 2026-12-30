@@ -16,7 +16,7 @@ namespace VirtoCommerce.SiteBuilder.Web.Controllers.Api;
 /// <summary>
 /// The theme's designs: the sources of each own design, which the designer edits, the CSS the storefront's preview builds from them, which the
 /// server checks before it keeps it, and the design the store shows. Each write is a draft that the next theme publication puts live. The
-/// optional <c>theme</c> of a request names the own design, as "sb-acme"; without it the request is of the one the store shows, or the only one.
+/// optional <c>name</c> of a request names the own design, as "sb-acme"; without it the request is of the one the store shows, or the only one.
 /// </summary>
 [Route("api/site-builder")]
 [Authorize]

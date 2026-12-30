@@ -118,7 +118,7 @@ public class ThemeDesignTools(
         var view = new ThemeDesignView
         {
             StoreId = store_id,
-            Theme = sources.Name,
+            Name = sources.Name,
             Title = sources.Title,
             Base = sources.Base,
             Deleted = IsDeleted(sources),
@@ -152,7 +152,7 @@ public class ThemeDesignTools(
         "empty base_hash, within the store's limit of designs; it does not change what the store shows: call " +
         "choose_theme_design to show it. title names it or renames one, and title without files only renames it. Read it " +
         "first with get_theme_design and pass its sources_hash as base_hash; a save over sources changed since is refused. The files are checked " +
-        "(paths, sizes, the theme name, the presets, the fonts of design.json and the shape of styles.json); the CSS is not built here: the storefront's preview in the " +
+        "(paths, sizes, the name, the presets, the fonts of design.json and the shape of styles.json); the CSS is not built here: the storefront's preview in the " +
         "designer builds it, and the theme cannot be published before. Colors of the presets below WCAG 2.2 AA contrast are saved, with a warning that names each pair. " +
         "Returns what changes in each file; call it with dryRun first to show it.")]
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
@@ -166,7 +166,7 @@ public class ThemeDesignTools(
             "blocks/*.scss and dark/*.scss. A file left out is deleted; an empty object is refused. A call holds about 1 MB, so a larger design is edited in the designer or over REST. Omit it with delete_design, or with title to rename only.")] Dictionary<string, string> files = null,
         [Description("The design's name, \"sb-\" and lowercase letters, digits and hyphens. Left out, it is taken from " +
             "designs/<theme>/index.scss of files; a call with title or delete_design alone is then of the design the store shows, or the only one.")] string name = null,
-        [Description("The name people see, as \"Acme spring\", at most 60 characters: a new design gets it, another one is renamed; its theme name stays.")] string title = null,
+        [Description("The name people see, as \"Acme spring\", at most 60 characters: a new design gets it, another one is renamed; its name, as sb-acme-spring, stays.")] string title = null,
         [Description("true to delete the design with all its files; pass it without files and title.")] bool delete_design = false,
         [Description("true to check the files and return what the save would change, without saving it.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
@@ -205,12 +205,12 @@ public class ThemeDesignTools(
     [Description("Make a new own design of a store's theme as a draft, named after its title: from the storefront's example of a built-in design " +
         "(base, as soft or classic) with the theme's colors and styles, as the store shows it, or as a copy of another own design (copy_of). It does not change what the " +
         "store shows: call choose_theme_design to show the new design. The theme keeps as many designs as the store's limit, deleted ones counted until the next publication. The new " +
-        "design has no CSS until the designer's preview builds it. Returns its theme name and sources_hash, which edit_theme_design takes to change it. Call it with " +
+        "design has no CSS until the designer's preview builds it. Returns its name and sources_hash, which edit_theme_design takes to change it. Call it with " +
         "dryRun first to show the design it makes.")]
     public async Task<ThemeDesignChange> CreateThemeDesign(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
-        [Description("The name people see, as \"Acme spring\", at most 60 characters; its theme name, as sb-acme-spring, is made from it. A copy " +
+        [Description("The name people see, as \"Acme spring\", at most 60 characters; its name, as sb-acme-spring, is made from it. A copy " +
             "without one is called after the design it copies.")] string title = null,
         [Description("The built-in design it starts from, as \"soft\"; list_theme_designs lists them. Not with copy_of.")] string @base = null,
         [Description("The own design it copies, as \"sb-acme\". Not with base.")] string copy_of = null,
@@ -250,7 +250,7 @@ public class ThemeDesignTools(
         }
 
         change.ObjectName = $"The design {created.Name} of the theme of store '{store_id}'";
-        change.Theme = created.Name;
+        change.Name = created.Name;
         change.SourcesHash = created.SourcesHash ?? string.Empty;
         change.Stale = created.Stale;
         change.NextStep = dryRun ? "Call create_theme_design again without dryRun to make the design." : GetSavedStep(created, needsBuild: true);
@@ -311,7 +311,7 @@ public class ThemeDesignTools(
         // an own design chosen is to be built before a publication; a built-in one is the storefront's
         var own = chosen.Name != null && string.Equals(chosen.Name, chosen.Choice, StringComparison.Ordinal);
         var isUnbuilt = own && chosen.Stale;
-        change.Theme = chosen.Choice;
+        change.Name = chosen.Choice;
         change.SourcesHash = own ? chosen.SourcesHash ?? string.Empty : null;
         change.Stale = isUnbuilt;
         change.NextStep = isUnbuilt ? GetSavedStep(chosen, needsBuild: true) : PublishStep;
@@ -394,7 +394,7 @@ public class ThemeDesignTools(
         }
 
         change.ObjectName = $"The design {restored.Name} of the theme of store '{store_id}'";
-        change.Theme = restored.Name;
+        change.Name = restored.Name;
         change.SourcesHash = restored.SourcesHash ?? string.Empty;
         change.Stale = restored.Stale;
         change.NextStep = GetSavedStep(restored, restored.Stale);
@@ -441,7 +441,7 @@ public class ThemeDesignTools(
             ObjectId = store_id,
             ObjectName = $"The design {name ?? before.Name} of the theme of store '{store_id}'",
             StoreId = store_id,
-            Theme = name ?? before.Name,
+            Name = name ?? before.Name,
             SourcesHash = before.SourcesHash ?? string.Empty,
             Stale = before.Stale,
             DryRun = dryRun,
@@ -469,7 +469,7 @@ public class ThemeDesignTools(
         }
 
         change.ObjectName = $"The design {reset.Name} of the theme of store '{store_id}'";
-        change.Theme = reset.Name;
+        change.Name = reset.Name;
         if (dryRun)
         {
             change.NextStep = "Call reset_theme_design again without dryRun to discard the changes.";
@@ -503,7 +503,7 @@ public class ThemeDesignTools(
             ObjectId = storeId,
             ObjectName = $"The design {theme} of the theme of store '{storeId}'",
             StoreId = storeId,
-            Theme = isDeletion ? null : theme,
+            Name = isDeletion ? null : theme,
             DryRun = dryRun,
         };
 
@@ -544,7 +544,7 @@ public class ThemeDesignTools(
 
     private static ThemeDesignChange DescribeDeletion(ThemeDesignChange change, ThemeDesignSummary deleted)
     {
-        change.Theme = null;
+        change.Name = null;
         change.SourcesHash = string.Empty;
         change.NextStep = deleted.CanUndoDelete
             ? "The design is deleted in the draft: restore_theme_design brings it back until the theme is published (publish_theme), which removes it."
@@ -555,7 +555,7 @@ public class ThemeDesignTools(
 
     private static ThemeDesignChange DescribeSave(ThemeDesignChange change, ThemeDesignSources saved, bool onlyRenamed)
     {
-        change.Theme = saved.Name;
+        change.Name = saved.Name;
         change.SourcesHash = saved.SourcesHash ?? string.Empty;
         change.Stale = saved.Stale;
         change.NextStep = GetSavedStep(saved, needsBuild: !onlyRenamed || saved.Stale);
@@ -852,13 +852,13 @@ public class ThemeDesignTools(
             return "The storefront does not take theme designs: its catalog has no theme. Open the store in the designer once with a newer storefront.";
         }
 
-        if (view.Theme == null && hasOthers)
+        if (view.Name == null && hasOthers)
         {
             return "The theme has designs of its own, but not the one asked for, or none the store shows: list_theme_designs lists them with their " +
                 "status. Pass the one to read as name.";
         }
 
-        if (view.Theme == null)
+        if (view.Name == null)
         {
             return "Make a design with create_theme_design, or start from example: rename sb-example in its paths and files to the new design's " +
                 "name, change it, and save it with edit_theme_design and an empty base_hash.";
@@ -879,8 +879,8 @@ public sealed class ThemeDesignView
     public string StoreId { get; set; }
 
     // null when no design was read: the theme has none, has several and shows none, or the one named is not there or is broken
-    [JsonPropertyName("theme")]
-    public string Theme { get; set; }
+    [JsonPropertyName("name")]
+    public string Name { get; set; }
 
     // the name the owner gave the design in the designer, when it made the design
     [JsonPropertyName("title")]
@@ -1012,8 +1012,8 @@ public sealed class ThemeDesignChange : McpChangePreview
     [JsonPropertyName("store_id")]
     public string StoreId { get; set; }
 
-    [JsonPropertyName("theme")]
-    public string Theme { get; set; }
+    [JsonPropertyName("name")]
+    public string Name { get; set; }
 
     // after a save, the base_hash of the next one; on a dry run, that of the sources as they are, or of the design a creation would make
     [JsonPropertyName("sources_hash")]

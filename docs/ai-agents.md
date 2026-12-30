@@ -45,7 +45,7 @@ These stay with people in the back office, on purpose:
 - Delete link lists. A header or footer may still name them.
 - Promote content to the production branch of a store's repository (`builder:promote`).
 - Overwrite or delete assets and asset folders, or upload anything but an image or a font file. SVG, documents and scripts stay with the designer.
-- Write free CSS into the theme, or load a font from anywhere but Google Fonts and the asset library.
+- Put CSS of their own live unchecked, or load a font from anywhere but Google Fonts and the asset library. A design's SCSS (`edit_theme_design`) and a custom section's CSS (`create_section_type`, `change_section_type`) are theirs to edit. The server checks the section's CSS, and the CSS the designer's preview builds from the SCSS, which is all that customers get of it.
 - Connect a store to GitHub, install the GitHub App, or clean up old drafts.
 - Preview the storefront as a customer. That stays in the designer ([Preview as](editor/pages.md#the-designer)).
 - Check links to deleted products and categories, or section settings against the schemas. `find_content_gaps` says these are not checked, and why.

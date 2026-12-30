@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Moq;
 using Newtonsoft.Json.Linq;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SiteBuilder.Core;
@@ -674,6 +675,31 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
     }
 
     [Fact]
+    public async Task ListDraftsAsync_SeveralDesigns_ListsTheirFoldersAtOnce()
+    {
+        var listed = new List<string>();
+        var folder = new TaskCompletionSource<IList<string>>();
+        var storage = new Mock<IThemeStorage>();
+        storage.Setup(x => x.GetDraftPath(It.IsAny<string>())).Returns((string file) => $"{file}-draft");
+        storage.Setup(x => x.ListFoldersAsync(ThemeStorage.DesignFolder)).ReturnsAsync(["sb-b", "sb-a"]);
+        storage.Setup(x => x.ListFilesAsync(ThemeStorage.DesignFolder)).ReturnsAsync([]);
+        storage.Setup(x => x.ListFilesAsync(It.Is<string>(path => path != ThemeStorage.DesignFolder)))
+            .Returns((string path) =>
+            {
+                listed.Add(path);
+                return folder.Task;
+            });
+
+        var drafts = ThemeDesigns.ListDraftsAsync(storage.Object);
+
+        Assert.Equal([ThemeDesignFiles.GetFolder("sb-a"), ThemeDesignFiles.GetFolder("sb-b")], listed);
+
+        folder.SetResult(["meta.json-draft"]);
+
+        Assert.Equal([ThemeDesignFiles.GetMetaFile("sb-a"), ThemeDesignFiles.GetMetaFile("sb-b")], await drafts);
+    }
+
+    [Fact]
     public async Task DryRuns_AnswerWhatTheCallWouldDo_AndWriteNothing()
     {
         await SaveCatalogAsync();
@@ -886,6 +912,24 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         Assert.StartsWith("files: missing;", Assert.Single(exception.Errors), StringComparison.Ordinal);
         Assert.Empty(Storage.Written);
         Assert.Equal(Name, (await service.GetSourcesAsync(StoreId, null, Ct)).Name);
+    }
+
+    [Theory]
+    [InlineData("acme", false)]
+    [InlineData("sb-Acme", false)]
+    [InlineData("sb-acme/../other", false)]
+    [InlineData("sb-Acme", true)]
+    public async Task SaveSourcesAsync_BadName_IsRefusedAndWritesNothing(string name, bool dryRun)
+    {
+        await PutLiveDesignAsync();
+        var request = SourcesRequest();
+        request.Name = name;
+        request.DryRun = dryRun;
+
+        var exception = await Assert.ThrowsAsync<ThemeValidationException>(() => CreateService().SaveSourcesAsync(StoreId, request, Ct));
+
+        Assert.StartsWith($"\"{name}\" is not a theme name", Assert.Single(exception.Errors), StringComparison.Ordinal);
+        Assert.Empty(Storage.Written);
     }
 
     [Theory]

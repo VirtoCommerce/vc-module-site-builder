@@ -425,7 +425,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         Assert.Empty(hash);
         Assert.Null(change.Errors);
         var design = await ReadDesignAsync("sb-acme");
-        Assert.Equal(dryRun ? null : "sb-acme", design.Theme);
+        Assert.Equal(dryRun ? null : "sb-acme", design.Name);
         Assert.Equal(design.SourcesHash, change.SourcesHash);
     }
 
@@ -505,7 +505,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
 
         var view = await ReadDesignAsync(theme);
 
-        Assert.Null(view.Theme);
+        Assert.Null(view.Name);
         Assert.Contains("list_theme_designs", view.NextStep, StringComparison.Ordinal);
     }
 
@@ -625,11 +625,11 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
 
         var preview = await CreateAsync(dryRun: true);
         Assert.Equal("design", Assert.Single(preview.Changes).Field);
-        Assert.Null((await ReadDesignAsync()).Theme);
+        Assert.Null((await ReadDesignAsync()).Name);
 
         var created = await CreateAsync(dryRun: false);
         Assert.Equal("design", Assert.Single(created.Changes).Field);
-        Assert.Equal("sb-acme-spring", created.Theme);
+        Assert.Equal("sb-acme-spring", created.Name);
         Assert.Contains("choose_theme_design makes the store show it", created.NextStep, StringComparison.Ordinal);
         Assert.Equal("classic", (await ReadDesignAsync("sb-acme-spring")).Choice);
 
@@ -657,7 +657,7 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
         Assert.Equal("design", Assert.Single(created.Changes).Field);
         Assert.Contains("Open the design sb-acme-spring in the Theme tab", created.NextStep, StringComparison.Ordinal);
         Assert.Contains("choose_theme_design makes the store show it", created.NextStep, StringComparison.Ordinal);
-        var copy = await ReadDesignAsync(created.Theme);
+        var copy = await ReadDesignAsync(created.Name);
         Assert.Equal(created.NextStep, copy.NextStep);
         Assert.Equal("sb-acme", copy.Choice);
         Assert.Contains("designs/sb-acme-spring/index.scss", copy.Files.Keys);

@@ -256,13 +256,19 @@ public sealed class ThemeDesigns
             result.Add(ThemeDesignFiles.ChoiceFile);
         }
 
-        foreach (var name in (await ListNamesAsync(storage)).Order(StringComparer.Ordinal))
-        {
-            var folderFiles = (await storage.ListFilesAsync(ThemeDesignFiles.GetFolder(name))).ToHashSet(StringComparer.Ordinal);
-            result.AddRange(ThemeDesignFiles.GetFolderFiles(name).Where(x => folderFiles.Contains(GetFileName(storage.GetDraftPath(x)))));
-        }
+        // the folders are listed at once
+        var names = (await ListNamesAsync(storage)).Order(StringComparer.Ordinal);
+        var drafts = await Task.WhenAll(names.Select(x => ListDraftsOfAsync(storage, x)));
+        result.AddRange(drafts.SelectMany(x => x));
 
         return result;
+    }
+
+    private static async Task<IEnumerable<string>> ListDraftsOfAsync(IThemeStorage storage, string name)
+    {
+        var files = (await storage.ListFilesAsync(ThemeDesignFiles.GetFolder(name))).ToHashSet(StringComparer.Ordinal);
+
+        return ThemeDesignFiles.GetFolderFiles(name).Where(x => files.Contains(GetFileName(storage.GetDraftPath(x))));
     }
 
     private static string GetFileName(string path) => path[(path.LastIndexOf('/') + 1)..];

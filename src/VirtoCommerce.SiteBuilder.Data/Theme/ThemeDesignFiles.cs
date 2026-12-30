@@ -35,8 +35,8 @@ public static class ThemeDesignFiles
     public const string PublishedFolder = ThemeStorage.DesignFolder + "/published";
 
     /// <summary>
-    /// The design the store shows: <c>{ "name": "soft" }</c>, a built-in design of the storefront's catalog, or the name of an own design. None
-    /// shows the own design when the theme has exactly one, else the storefront's default.
+    /// The design the store shows: <c>{ "name": "soft" }</c>, a built-in design of the storefront's catalog, or the name of an own design. Without
+    /// it the store shows the storefront's default, whatever own designs the theme has.
     /// </summary>
     public const string ChoiceFile = ThemeStorage.DesignFolder + "/choice.json";
 

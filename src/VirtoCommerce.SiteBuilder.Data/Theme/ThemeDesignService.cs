@@ -1032,8 +1032,7 @@ public class ThemeDesignService(
                 {
                     await storage.WriteAsync(file, content);
                 }
-                // the write may have failed before it made the draft, and a file system throws on a file that is not there
-                else if (await storage.ExistsAsync(file))
+                else
                 {
                     await storage.RemoveAsync([file]);
                 }
