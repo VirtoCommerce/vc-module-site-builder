@@ -201,8 +201,9 @@ interface Draft {
 is open in it, whichever the store shows: the first one open is the one the drafts choose. It sends `null` while none
 is open, as when the drafts choose none, so a preview that showed another design switches back to the storefront's
 default, as the published snapshot without `design` shows it. It leaves `design` out while an own design is open (the
-preview shows what it built from `themeSources`), for a catalog without `designs`, and until it has read the theme's
-designs.
+preview shows what it built from `themeSources`) and until it has read the theme's designs. For a catalog without
+`designs` it sends only `null`, while no design is open and the storefront builds theme sources; otherwise it leaves
+`design` out.
 
 The designer reads the base from `GET /api/site-builder/designer/storefront`, whose answer it already reads for the
 storefront's address, and sends it in every draft once it is known.

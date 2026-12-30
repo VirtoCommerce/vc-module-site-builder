@@ -577,6 +577,7 @@
           "BROKEN_MARK": "Danneggiato",
           "RESTORE": "Ripristina",
           "USE_FOR_STORE": "Usa per il negozio",
+          "USE_DEFAULT": "Usa il design predefinito dello storefront",
           "DUPLICATE": "Duplica",
           "COPY_TITLE": "{title} (copia)",
           "RENAME": "Rinomina",

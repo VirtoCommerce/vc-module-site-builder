@@ -120,7 +120,8 @@ public class ThemeDesignController(
 
     /// <summary>
     /// Chooses the design the store shows, as a draft the next theme publication puts live: a built-in design of the storefront the catalog names,
-    /// as "soft", or the theme's own design by its name. Answers 400 for a design there is not. The last choice saved wins.
+    /// as "soft", or the theme's own design by its name; an empty name is the storefront's default and needs no catalog. Answers 400 for a design
+    /// there is not. The last choice saved wins.
     /// </summary>
     [HttpPut("theme/design/choice")]
     [Authorize(ModuleConstants.Security.Permissions.Update)]

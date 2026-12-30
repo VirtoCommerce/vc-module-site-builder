@@ -577,6 +577,7 @@
           "BROKEN_MARK": "已损坏",
           "RESTORE": "恢复",
           "USE_FOR_STORE": "用于商店",
+          "USE_DEFAULT": "使用店面的默认设计",
           "DUPLICATE": "复制",
           "COPY_TITLE": "{title}（副本）",
           "RENAME": "重命名",

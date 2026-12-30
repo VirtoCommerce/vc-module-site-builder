@@ -270,7 +270,7 @@ public class ThemeDesignService(
 
     private async Task<ThemeDesignSources> SaveChoiceCoreAsync(string storeId, ThemeDesignChoiceSaveRequest request, CancellationToken cancellationToken)
     {
-        var name = request.Name?.Trim();
+        var name = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name.Trim();
         await CheckChoiceAsync(storeId, name, request.CatalogHash, cancellationToken);
 
         return await ExecuteAsync(storeId, request.DryRun, x => ReadNamedAsync(x, ThemeDesignFiles.IsName(name) ? name : null), async (storage, designs, lockToken) =>
@@ -281,16 +281,14 @@ public class ThemeDesignService(
                 CheckOwnChoice(design, name);
             }
 
-            IList<(string File, string Content)> drafts = [(ThemeDesignFiles.ChoiceFile, ThemeDesignState.SerializeChoice(name))];
+            // no name is no choice: the draft deletes the live file
+            IList<(string File, string Content)> drafts = [(ThemeDesignFiles.ChoiceFile, name == null ? null : ThemeDesignState.SerializeChoice(name))];
             if (request.DryRun)
             {
                 await CheckFileExtensionsAsync(storage, drafts);
+                var preview = designs.WithChoice(name);
 
-                // a built-in design chosen leaves the theme's only own design as the one read, as the call's answer has it
-                var preview = ToSources(designs, design ?? designs.Only);
-                preview.Choice = name;
-
-                return preview;
+                return ToSources(preview, FindDesign(preview, design?.Name));
             }
 
             var saved = await SaveDraftsAsync(storeId, storage, designs, drafts, lockToken, cancellationToken);
@@ -299,11 +297,15 @@ public class ThemeDesignService(
         }, cancellationToken);
     }
 
-    /// <summary>A design is chosen by its name: an own one, or a built-in one the storefront's catalog offers.</summary>
+    /// <summary>
+    /// A design is chosen by its name: an own one, or a built-in one the storefront's catalog offers. The storefront's default is chosen
+    /// without a catalog: it is the way back from a built-in design the storefront no longer has.
+    /// </summary>
+    /// <param name="name">Null for the storefront's default.</param>
     /// <exception cref="ThemeValidationException">The name is of neither.</exception>
     protected virtual async Task CheckChoiceAsync(string storeId, string name, string catalogHash, CancellationToken cancellationToken)
     {
-        if (ThemeDesignFiles.IsName(name))
+        if (name == null || ThemeDesignFiles.IsName(name))
         {
             return;
         }

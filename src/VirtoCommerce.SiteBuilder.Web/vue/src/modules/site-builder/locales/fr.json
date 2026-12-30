@@ -577,6 +577,7 @@
           "BROKEN_MARK": "Endommagé",
           "RESTORE": "Restaurer",
           "USE_FOR_STORE": "Utiliser pour la boutique",
+          "USE_DEFAULT": "Utiliser le design par défaut de la vitrine",
           "DUPLICATE": "Dupliquer",
           "COPY_TITLE": "{title} (copie)",
           "RENAME": "Renommer",

@@ -577,6 +577,7 @@
           "BROKEN_MARK": "פגום",
           "RESTORE": "שחזור",
           "USE_FOR_STORE": "שימוש בחנות",
+          "USE_DEFAULT": "שימוש בעיצוב ברירת המחדל של חזית החנות",
           "DUPLICATE": "שכפול",
           "COPY_TITLE": "{title} (עותק)",
           "RENAME": "שינוי שם",

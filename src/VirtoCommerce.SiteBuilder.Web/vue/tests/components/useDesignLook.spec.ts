@@ -416,3 +416,30 @@ describe("a style field with a value out of range", () => {
     expect(notification.error).toHaveBeenCalledWith("Nothing was saved: Button radius is out of range. Correct or clear it, then save.");
   });
 });
+
+describe("the store's way back to the storefront's default", () => {
+  const CHOICE = `${DESIGN}/choice`;
+
+  it("saves the open design's edits first", async () => {
+    const page = await openAcme();
+    page.platform.on("PUT", CHOICE, { name: "sb-beta", files: {}, stale: false });
+    page.look.setColor("light", PRIMARY, "#ff0000");
+
+    expect(await page.design.chooseDefault()).toBe(true);
+
+    expect(JSON.parse(page.designs["sb-acme"].files["assets/presets/sb-acme.json"])).toEqual(RED);
+    expect(page.platform.to(CHOICE, "PUT")).toHaveLength(1);
+  });
+
+  it("is not taken when those edits are refused, which stay", async () => {
+    const page = await openAcme();
+    page.platform.on("PUT", SOURCES, status(500)).on("PUT", CHOICE, { files: {}, stale: false });
+    page.look.setColor("light", PRIMARY, "#ff0000");
+
+    expect(await page.design.chooseDefault()).toBe(false);
+
+    expect(page.platform.to(CHOICE, "PUT")).toEqual([]);
+    expect(page.design.opened.value).toBe("sb-acme");
+    expect(page.look.look.value.light).toEqual(RED);
+  });
+});

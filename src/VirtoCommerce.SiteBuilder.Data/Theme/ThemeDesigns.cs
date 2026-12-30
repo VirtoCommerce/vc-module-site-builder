@@ -195,6 +195,16 @@ public sealed class ThemeDesigns
         return result;
     }
 
+    /// <summary>The designs as they are once the design of <paramref name="name"/> is chosen, for a dry run.</summary>
+    /// <param name="name">Null for the storefront's default.</param>
+    internal ThemeDesigns WithChoice(string name)
+    {
+        var result = new ThemeDesigns { Choice = name, LiveChoice = LiveChoice };
+        result.AddDesigns(Designs);
+
+        return result;
+    }
+
     private static async Task<ThemeDesigns> ReadChoiceAsync(IThemeStorage storage, bool includeDrafts)
     {
         var result = new ThemeDesigns();

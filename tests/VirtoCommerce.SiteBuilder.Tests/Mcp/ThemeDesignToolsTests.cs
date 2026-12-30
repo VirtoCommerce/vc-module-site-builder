@@ -594,6 +594,30 @@ public sealed class ThemeDesignToolsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ChooseThemeDesign_EmptyName_GoesBackToTheStorefrontsDefault()
+    {
+        await SaveDesignAsync();
+        await ChooseDesignAsync("sb-acme");
+
+        var preview = await ChooseDefaultAsync(dryRun: true);
+        Assert.Contains("same empty name", preview.NextStep, StringComparison.Ordinal);
+        Assert.Equal("sb-acme", (await ReadDesignAsync()).Choice);
+
+        var chosen = await ChooseDefaultAsync(dryRun: false);
+        var change = Assert.Single(chosen.Changes);
+        Assert.Equal(("choice", "sb-acme", (string)null), (change.Field, change.From?.ToString(), change.To?.ToString()));
+        Assert.Contains("publish_theme", chosen.NextStep, StringComparison.Ordinal);
+        Assert.Null((await ReadDesignAsync()).Choice);
+
+        var again = await ChooseDefaultAsync(dryRun: false);
+        Assert.Contains(again.Warnings, x => x.Contains("the storefront's default already", StringComparison.Ordinal));
+
+        async Task<ThemeDesignChange> ChooseDefaultAsync(bool dryRun) =>
+            (await _context.CallAsync(Designer(), "choose_theme_design", new { store_id = StoreA, name = string.Empty, dryRun }))
+                .EnsureSucceeded().Read<ThemeDesignChange>();
+    }
+
+    [Fact]
     public async Task CreateAndChooseThemeDesign_DryRunFirst_ChangeTheDraftOnlyWithoutIt()
     {
         await _context.SaveCatalogAsync(StoreA, CatalogWithDesigns);

@@ -40,7 +40,10 @@ public interface IThemeDesignService
     /// <param name="name">The own design, as "sb-acme"; null for the one the store shows, or the only one.</param>
     Task<string> GetDesignCssAsync(string storeId, string name, CancellationToken cancellationToken = default);
 
-    /// <summary>Under the store's theme lock, saves the design the store shows as a draft. It names no version: the last choice saved wins.</summary>
+    /// <summary>
+    /// Under the store's theme lock, saves the design the store shows as a draft; an empty name takes the choice back to the storefront's
+    /// default, whatever designs its catalog lists. It names no version: the last choice saved wins.
+    /// </summary>
     /// <exception cref="ThemeValidationException">The storefront has no such built-in design, or the theme no such own design.</exception>
     Task<ThemeDesignSources> SaveChoiceAsync(string storeId, ThemeDesignChoiceSaveRequest request, CancellationToken cancellationToken = default);
 

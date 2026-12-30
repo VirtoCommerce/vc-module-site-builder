@@ -577,6 +577,7 @@
           "BROKEN_MARK": "Skadet",
           "RESTORE": "Gjenopprett",
           "USE_FOR_STORE": "Bruk for butikken",
+          "USE_DEFAULT": "Bruk butikkfrontens standarddesign",
           "DUPLICATE": "Dupliser",
           "COPY_TITLE": "{title} (kopi)",
           "RENAME": "Gi nytt navn",

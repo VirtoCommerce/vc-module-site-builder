@@ -72,6 +72,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   const listFailed = ref(false);
   /** The store's list is on its way for the first time: which design is open is not known yet. */
   const listLoading = ref(false);
+  /** The store was taken back to the storefront's default here, which its line in the gallery is to say. */
+  const tookDefault = ref(false);
   let storeId: string | undefined;
   // The list and the sources are counted apart: opening a design must not drop the list on its way.
   let listReads = 0;
@@ -156,6 +158,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       close();
       savingBuild.value = undefined;
       actionErrors.value = undefined;
+      tookDefault.value = false;
     }
     const next = await listThemeDesigns(id).catch(() => undefined);
     if (read !== listReads) return undefined;
@@ -222,8 +225,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   const leave = async () => !options.leave || (await options.leave());
 
-  /** A write of the designs' drafts, after which they are read again; `opens` opens the design written, as a new one. */
-  async function act(write: (id: string) => Promise<ThemeDesign>, opens = false): Promise<boolean> {
+  /** A write of the designs' drafts, after which they are read again; `opens` names the design it opens, as a new one, by the server's answer. */
+  async function act(write: (id: string) => Promise<ThemeDesign>, opens?: (written: ThemeDesign) => string | undefined): Promise<boolean> {
     const id = storeId;
     if (!id || acting.value || !options.maySave) return false;
     acting.value = true;
@@ -234,8 +237,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
       // edits made to the open design meanwhile are saved too; refused, it stays open and the design written is in the list
       const left = opens && (await leave());
       if (id !== storeId) return false;
-      if (left && next.name && next.name !== opened.value) {
-        opened.value = next.name;
+      const name = left ? opens(next) : opened.value;
+      if (name !== opened.value) {
+        opened.value = name;
         close();
       }
       await load(id);
@@ -256,10 +260,21 @@ export function useThemeDesign(options: ThemeDesignOptions) {
 
   /** Chooses the design the store shows: a built-in one, as "soft", or an own one by its name. */
   const choose = (name: string) => act((id) => saveThemeDesignChoice(id, name, options.catalogHash()));
+  /** Takes the store back to the storefront's default and shows it, which a storefront without designs has as well. */
+  async function chooseDefault(): Promise<boolean> {
+    const done = await act(
+      (id) => saveThemeDesignChoice(id, ""),
+      () => undefined,
+    );
+    if (done) tookDefault.value = true;
+    return done;
+  }
+  // the answer names no design when it made none
+  const written = (next: ThemeDesign) => next.name || opened.value;
   /** Creates an own design from the storefront's example of a built-in one and opens it; the store keeps the design it shows. */
-  const create = (base: string, title: string) => act((id) => createThemeDesign(id, base, title, options.catalogHash()), true);
+  const create = (base: string, title: string) => act((id) => createThemeDesign(id, base, title, options.catalogHash()), written);
   /** Copies an own design and opens the copy; without a title the server calls it after the design it copies. */
-  const copy = (name: string, title?: string) => act((id) => copyThemeDesign(id, name, title), true);
+  const copy = (name: string, title?: string) => act((id) => copyThemeDesign(id, name, title), written);
   const rename = (name: string, title: string) => act((id) => renameThemeDesign(id, name, title, summary(name)?.sourcesHash));
   const remove = (name: string) => act((id) => deleteThemeDesign(id, summary(name)?.sourcesHash ?? "", name));
   const restore = (name: string) => act((id) => restoreThemeDesign(id, name));
@@ -291,6 +306,9 @@ export function useThemeDesign(options: ThemeDesignOptions) {
   }
 
   const designs = computed(() => options.designs());
+  const mayChooseDefault = computed(() => options.maySave && !!choice.value);
+  /** There is a choice to make or to take back; without built-in designs, only the latter. */
+  const hasGallery = computed(() => !!designs.value.length || mayChooseDefault.value || tookDefault.value);
   // deleted designs count until a publication removes them, as the server counts them
   const full = computed(() => !!list.value?.limit && list.value.designs.length >= list.value.limit);
   const retry = () => (storeId ? load(storeId) : undefined);
@@ -373,6 +391,8 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     refused: shallowReadonly(refused),
     frontendVersion,
     designs,
+    mayChooseDefault,
+    hasGallery,
     full,
     acting: shallowReadonly(acting),
     actionErrors: shallowReadonly(actionErrors),
@@ -385,6 +405,7 @@ export function useThemeDesign(options: ThemeDesignOptions) {
     rebuild,
     onBuilt,
     choose,
+    chooseDefault,
     create,
     copy,
     rename,

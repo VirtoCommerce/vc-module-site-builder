@@ -1910,6 +1910,17 @@ describe("the theme's custom section types", () => {
       expect(page.lastDraft()?.theme?.design).toEqual(named);
     });
 
+    it("give way to the storefront's default in the draft, also of one that offers no designs", async () => {
+      const page = await openWithDesign();
+      expect(page.lastDraft()?.theme).not.toHaveProperty("design");
+      platform
+        .on("PUT", "/api/site-builder/theme/design/choice", { files: {}, stale: false })
+        .on("GET", "/api/site-builder/theme/designs", { designs: [{ name: "sb-acme", sourcesHash: "h1", deleted: false }], choice: {}, limit: 20 });
+
+      await (page.wrapper.vm as unknown as { themeDesign: ThemeDesignState }).themeDesign.chooseDefault();
+      await vi.waitFor(() => expect(page.lastDraft()?.theme?.design).toBeNull());
+    });
+
     it("keep their gallery while the preview reloads, and lose it when the storefront offers none", async () => {
       const page = await openWithDesign();
       (page.wrapper.vm as unknown as { mode: string }).mode = "theme";

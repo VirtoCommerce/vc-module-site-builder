@@ -636,6 +636,43 @@ public sealed class ThemeDesignServiceTests() : ThemeDesignTestBase("design-serv
         await Assert.ThrowsAsync<ThemeValidationException>(() => service.ResetLookAsync(StoreId, Name, saved.SourcesHash, dryRun: false, Ct));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(null)]
+    public async Task SaveChoiceAsync_EmptyName_IsTheStorefrontsDefaultAndNeedsNoCatalog(string name)
+    {
+        await PutLiveDesignAsync();
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice("soft");
+        var service = CreateService();
+        Storage.Written.Clear();
+
+        var preview = await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = name, DryRun = true }, Ct);
+
+        Assert.Empty(Storage.Written);
+        Assert.Equal("soft", (await service.GetSourcesAsync(StoreId, null, Ct)).Choice);
+
+        var chosen = await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = name }, Ct);
+
+        Assert.Null(chosen.Choice);
+        Assert.Equal(Name, chosen.Name);
+        Assert.Equal(JObject.FromObject(chosen).ToString(), JObject.FromObject(preview).ToString());
+        Assert.Null((await service.GetSourcesAsync(StoreId, null, Ct)).Choice);
+        Assert.True(ThemeTemplateDeletion.IsTombstone(Storage.Files[Theme("design/choice.json-draft")]));
+        Assert.True(Storage.Files.ContainsKey(Theme("design/choice.json")));
+    }
+
+    [Fact]
+    public async Task SaveChoiceAsync_EmptyNameOverAChoiceNeverPublished_LeavesNoDraft()
+    {
+        Storage.Files[Theme("design/choice.json-draft")] = ThemeDesignState.SerializeChoice("soft");
+
+        var chosen = await CreateService().SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = string.Empty }, Ct);
+
+        Assert.Null(chosen.Choice);
+        Assert.False(Storage.Files.ContainsKey(Theme("design/choice.json-draft")));
+    }
+
     [Fact]
     public async Task DryRuns_AnswerWhatTheCallWouldDo_AndWriteNothing()
     {

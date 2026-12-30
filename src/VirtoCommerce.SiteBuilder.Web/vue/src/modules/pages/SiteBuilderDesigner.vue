@@ -1001,10 +1001,12 @@ function draft(groups = designer.groupsPreview.value): DraftMessage {
  * neither, null: the storefront's default, so a preview that showed another switches back.
  */
 function draftDesign(): string | null | undefined {
-  if (!themeDesign.list.value || !themeDesign.designs.value.length) return undefined;
+  if (!themeDesign.list.value) return undefined;
   const opened = themeDesign.opened.value;
-  if (!opened) return null;
-  return isOwnDesign(opened) ? undefined : opened;
+  const offered = themeDesign.designs.value.length > 0;
+  // one that offers none may still show an own design it built
+  if (!opened) return offered || buildsThemes(bridge.loaded.value?.catalog) ? null : undefined;
+  return offered && !isOwnDesign(opened) ? opened : undefined;
 }
 
 // Every template as read: the preview takes them while one has a draft.

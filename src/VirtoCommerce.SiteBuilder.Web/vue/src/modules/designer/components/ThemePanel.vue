@@ -14,7 +14,7 @@
     </p>
 
     <details
-      v-if="design && (design.status.value || design.designs.value.length)"
+      v-if="design && (design.status.value || design.hasGallery.value)"
       class="pd-theme__group"
       open
     >
@@ -33,7 +33,7 @@
       </summary>
       <div class="pd-theme__fields">
         <ThemeDesignChoice
-          v-if="design.designs.value.length"
+          v-if="design.hasGallery.value"
           :design="design"
           :scenes="scenes"
           @open="emit('openDesign', $event)"

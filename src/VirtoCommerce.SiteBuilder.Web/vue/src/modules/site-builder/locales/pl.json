@@ -577,6 +577,7 @@
           "BROKEN_MARK": "Uszkodzony",
           "RESTORE": "Przywróć",
           "USE_FOR_STORE": "Użyj w sklepie",
+          "USE_DEFAULT": "Użyj domyślnego projektu sklepu",
           "DUPLICATE": "Duplikuj",
           "COPY_TITLE": "{title} (kopia)",
           "RENAME": "Zmień nazwę",

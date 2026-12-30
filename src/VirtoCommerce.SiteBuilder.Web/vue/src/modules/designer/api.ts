@@ -332,7 +332,7 @@ async function writeThemeDesign(url: string, method: string, body?: unknown): Pr
   return parseThemeDesign(await jsonOf(res));
 }
 
-/** Chooses the design the store shows, as a draft: a built-in design of the catalog's storefront, or the own design by its name. */
+/** Chooses the design the store shows, as a draft: a built-in one of the catalog's storefront or an own one by its name; empty: the storefront's default. */
 export const saveThemeDesignChoice = (storeId: string, name: string, catalogHash?: string) =>
   writeThemeDesign(themeDesignUrl("design/choice", storeId), "PUT", { name, catalogHash });
 

@@ -195,9 +195,10 @@ interface Gallery {
   limit?: number;
   /** The name of sb-acme. */
   title?: string;
+  maySave?: boolean;
 }
 
-async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, limit = 20, title = "Acme" }: Gallery = {}) {
+async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, limit = 20, title = "Acme", maySave = true }: Gallery = {}) {
   const gone = new Set(deleted);
   let refuses = false;
   const platform = fakePlatform()
@@ -215,7 +216,7 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, 
     }))
     .on("GET", "/api/site-builder/theme/design/sources", ({ query }) => ({ name: query.name, files: {}, sourcesHash: "h1", stale: false }))
     .on("PUT", "/api/site-builder/theme/design/choice", ({ body }) => {
-      choice = { draft: (body as { name: string }).name };
+      choice = { draft: (body as { name: string }).name || undefined };
       return { name: "sb-acme", files: {}, stale: false };
     })
     .on("DELETE", "/api/site-builder/theme/design", () => {
@@ -236,7 +237,7 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, 
       frontendVersion: () => undefined,
       designs: () => ["classic", "soft"],
       catalogHash: () => undefined,
-      maySave: true,
+      maySave,
     }),
   )!;
   await design.load("B2B-store");
@@ -248,7 +249,7 @@ async function mountGallery({ deleted = [], choice = { draft: "soft" }, opened, 
     await pick(wrapper, "delete");
     await flushPromises();
   };
-  return { wrapper, platform, toggle, notice, remove, refuse: () => (refuses = true) };
+  return { wrapper, platform, design, toggle, notice, remove, refuse: () => (refuses = true) };
 }
 
 describe("the design cards", () => {
@@ -342,6 +343,33 @@ describe("the bar on the store's design", () => {
     expect(bar.find("[data-design-use]").exists()).toBe(false);
     expect(document.activeElement).toBe(bar.element);
     expect(bar.find("[role=status]").text()).toBe("Store's design: Beta");
+  });
+});
+
+describe("the way back to the storefront's default design", () => {
+  const button = (wrapper: VueWrapper) => wrapper.find("[data-design-bar] [data-design-use-default]");
+
+  it.each(["soft", "sb-acme"])("takes the store back from %s and shows the default", async (draft) => {
+    const { wrapper, platform, design } = await mountGallery({ choice: { draft } });
+    expect([design.opened.value, button(wrapper).text()]).toEqual([draft, "Use the storefront's default design"]);
+
+    await button(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(platform.to("/api/site-builder/theme/design/choice", "PUT").map((x) => x.body)).toEqual([{ name: "" }]);
+    expect(design.opened.value).toBeUndefined();
+    expect(button(wrapper).exists()).toBe(false);
+    expect(wrapper.find("[data-design-bar] [role=status]").text()).toBe("The storefront's default design shows until you choose one.");
+    expect(document.activeElement).toBe(wrapper.find("[data-design-bar]").element);
+  });
+
+  it.each([
+    ["the store shows it already", { choice: {} }],
+    ["the user may not change the store's design", { maySave: false }],
+  ])("is not there when %s", async (_, gallery) => {
+    const { wrapper } = await mountGallery(gallery);
+
+    expect(button(wrapper).exists()).toBe(false);
   });
 });
 

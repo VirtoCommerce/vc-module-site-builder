@@ -5,7 +5,10 @@ namespace VirtoCommerce.SiteBuilder.Core.Theme;
 /// </summary>
 public class ThemeDesignChoiceSaveRequest
 {
-    /// <summary>A built-in design of the storefront's catalog, as "classic", or the name of the theme's own design.</summary>
+    /// <summary>
+    /// A built-in design of the storefront's catalog, as "classic", or the name of the theme's own design. Empty or null for the storefront's
+    /// default, which needs no catalog.
+    /// </summary>
     public string Name { get; set; }
 
     /// <summary>The catalog of the storefront previewed, which names its built-in designs; null for the store's current one.</summary>

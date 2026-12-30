@@ -99,6 +99,37 @@ describe("ThemePanel: an own design open", () => {
     expect(fields()).toBeUndefined();
   });
 
+  it("lets the store go back to the default of a storefront that offers no designs, and says that it did", async () => {
+    let draft: string | undefined = "soft";
+    platform
+      .on("GET", "/api/site-builder/theme/designs", () => ({ designs: [], choice: { draft }, limit: 20 }))
+      .on("PUT", "/api/site-builder/theme/design/choice", () => {
+        draft = undefined;
+        return { files: {}, stale: false };
+      });
+    const { wrapper } = await mountPanel();
+    const design = scope.run(() =>
+      useThemeDesign({
+        builds: () => false,
+        connected: () => false,
+        send: () => {},
+        frontendVersion: () => undefined,
+        designs: () => [],
+        catalogHash: () => undefined,
+        maySave: true,
+      }),
+    )!;
+    await design.load(STORE);
+    await wrapper.setProps({ design: markRaw(design) });
+    expect(wrapper.find("[data-design-create]").exists()).toBe(false);
+
+    await wrapper.find("[data-design-use-default]").trigger("click");
+    await settle();
+
+    expect(wrapper.find("[data-design-use-default]").exists()).toBe(false);
+    expect(wrapper.find("[data-design-default]").text()).toBe("The storefront's default design shows until you choose one.");
+  });
+
   it("lets one who may not save a design only look at the open one, and says so at its colors and styles", async () => {
     const { wrapper, look } = await mountPanel();
     const inert = () => [wrapper.find("[data-look-colors]"), wrapper.findComponent(StylesPanel)].map((x) => x.attributes("inert") !== undefined);

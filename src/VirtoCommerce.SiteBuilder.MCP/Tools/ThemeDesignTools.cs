@@ -264,22 +264,18 @@ public class ThemeDesignTools(
     [Authorize(Update)]
     [Authorize(Theme)]
     [Description("Choose the design a store shows, as a draft the next publication puts live: a built-in design of the storefront, as soft, or " +
-        "one of the theme's own designs by its name. list_theme_designs lists them. A deleted design cannot be chosen: restore_theme_design " +
+        "one of the theme's own designs by its name; an empty name takes the store back to the storefront's default. list_theme_designs lists them. A deleted design cannot be chosen: restore_theme_design " +
         "brings it back first. An own design goes live only built from its sources: publish_theme refuses it until the designer's preview builds it. " +
         "Call it with dryRun first to show the change.")]
     public async Task<ThemeDesignChange> ChooseThemeDesign(
         RequestContext<CallToolRequestParams> context,
         [Description("Store id.")] string store_id,
-        [Description("The design to show, as \"soft\" or \"sb-acme\".")] string name,
+        [Description("The design to show, as \"soft\" or \"sb-acme\"; \"\" for the storefront's default, also when the storefront no longer has " +
+            "the design chosen.")] string name,
         [Description("true to check the choice and return what it would change, without choosing the design.")] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
         RequireStore(store_id);
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new McpException("Pass name: the design to show, as \"soft\" or \"sb-acme\".");
-        }
-
         await EnsureCanEditAsync(context.User, store_id);
 
         var choice = await themeDesignService.GetChoiceAsync(store_id, cancellationToken);
@@ -295,7 +291,7 @@ public class ThemeDesignTools(
         ThemeDesignSources chosen;
         try
         {
-            chosen = await themeDesignService.SaveChoiceAsync(store_id, new ThemeDesignChoiceSaveRequest { Name = name.Trim(), DryRun = dryRun },
+            chosen = await themeDesignService.SaveChoiceAsync(store_id, new ThemeDesignChoiceSaveRequest { Name = name, DryRun = dryRun },
                 cancellationToken);
         }
         catch (ThemeValidationException ex) when (dryRun)
@@ -321,13 +317,13 @@ public class ThemeDesignTools(
         change.NextStep = isUnbuilt ? GetSavedStep(chosen, needsBuild: true) : PublishStep;
         if (change.DryRun)
         {
-            change.NextStep = "Call choose_theme_design again without dryRun to choose the design.";
+            change.NextStep = GetChooseStep(chosen.Choice);
         }
 
         AddChoice(change, before, chosen);
         if (change.Changes is not { Count: > 0 })
         {
-            change.AddWarning($"The store is to show {chosen.Choice} already; the choice is kept whatever designs the theme gets.");
+            change.AddWarning($"The store is to show {chosen.Choice ?? "the storefront's default"} already; the choice is kept whatever designs the theme gets.");
         }
 
         // the server cannot build the CSS: a publication refuses the design until the designer's preview builds it
@@ -338,6 +334,10 @@ public class ThemeDesignTools(
 
         return change;
     }
+
+    private static string GetChooseStep(string choice) => choice == null
+        ? "Call choose_theme_design again with the same empty name and without dryRun to go back to the storefront's default."
+        : "Call choose_theme_design again without dryRun to choose the design.";
 
     [McpServerTool(Name = "restore_theme_design", ReadOnly = false, Destructive = false, Idempotent = true)]
     [McpPermission(Read)]

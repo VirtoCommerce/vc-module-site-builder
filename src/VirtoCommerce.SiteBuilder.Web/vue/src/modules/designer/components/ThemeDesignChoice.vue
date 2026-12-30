@@ -26,6 +26,17 @@
             {{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.DEFAULT") }}
           </VcHint>
         </div>
+        <VcButton
+          v-if="design.mayChooseDefault.value"
+          size="sm"
+          variant="secondary"
+          class="pd-design-choice__use"
+          :disabled="design.acting.value"
+          data-design-use-default
+          @click="use()"
+        >
+          <span class="pd-design-choice__use-label">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.USE_DEFAULT") }}</span>
+        </VcButton>
         <div
           v-if="candidate"
           class="pd-design-choice__candidate"
@@ -81,7 +92,7 @@
     <VcHint v-if="!design.maySave">{{ $t("SITE_BUILDER.DESIGNER.THEME.DESIGN.READ_ONLY") }}</VcHint>
 
     <ThemeDesignCreate
-      v-if="design.maySave"
+      v-if="design.maySave && builtIns.length"
       :design="design"
     />
 
@@ -114,7 +125,7 @@ import type { ThemeDesignState } from "../useThemeDesign";
 import type { DesignScenes } from "../useDesignScenes";
 
 const props = defineProps<{
-  /** The theme's designs and the one open, whose storefront offers built-in designs. */
+  /** The theme's designs and the one open, with the storefront's built-in designs, if it offers any. */
   design: ThemeDesignState;
   /** Draws each design's small scene; without it the designs show by name only. */
   scenes?: DesignScenes;
@@ -174,11 +185,15 @@ function open(name: string) {
 
 const root = ref<HTMLElement>();
 
-async function use(name: string) {
-  if (!(await props.design.choose(name))) return;
+// without a name, the storefront's default
+async function use(name?: string) {
+  if (!(await (name ? props.design.choose(name) : props.design.chooseDefault()))) return;
   await nextTick();
   // the button went with its focus
-  if (!document.activeElement || document.activeElement === document.body) root.value?.querySelector<HTMLElement>("[data-design-bar]")?.focus();
+  if (document.activeElement && document.activeElement !== document.body) return;
+  // the bar has nothing to say while a deleted design is live
+  const next = root.value?.querySelector<HTMLElement>("[data-design-bar]") ?? root.value?.querySelector<HTMLElement>("[data-design-open]");
+  next?.focus();
 }
 
 const hasDeleted = computed(() => owns.value.some((x) => x.deleted));

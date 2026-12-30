@@ -577,6 +577,7 @@
           "BROKEN_MARK": "Skadad",
           "RESTORE": "Återställ",
           "USE_FOR_STORE": "Använd för butiken",
+          "USE_DEFAULT": "Använd butikens standarddesign",
           "DUPLICATE": "Duplicera",
           "COPY_TITLE": "{title} (kopia)",
           "RENAME": "Byt namn",

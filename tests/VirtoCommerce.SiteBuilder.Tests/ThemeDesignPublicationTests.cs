@@ -280,6 +280,26 @@ public sealed class ThemeDesignPublicationTests() : ThemeDesignTestBase(StoreNam
     }
 
     [Fact]
+    public async Task PublishAsync_StorefrontWithoutTheBuiltInDesignChosen_PassesOnceTheDefaultIsChosen()
+    {
+        Storage.Files[Theme("design/choice.json")] = ThemeDesignState.SerializeChoice("soft");
+        var catalog = await new SchemaCatalogService(StorageFactory).SaveAsync(StoreId,
+            """{ "hash": "abc12345", "sections": {}, "blocks": {}, "shared": {} }""", Ct);
+        var service = CreateService();
+
+        var refused = await Assert.ThrowsAsync<ThemeValidationException>(() => CreatePublisher().PublishAsync(StoreId, catalog, null, Ct));
+        Assert.StartsWith("design: the storefront has no built-in design \"soft\"", Assert.Single(refused.Errors), StringComparison.Ordinal);
+
+        await service.SaveChoiceAsync(StoreId, new ThemeDesignChoiceSaveRequest { Name = string.Empty }, Ct);
+        await CreatePublisher().PublishAsync(StoreId, catalog, null, Ct);
+
+        Assert.False(Storage.Files.ContainsKey(Theme("design/choice.json")));
+        Assert.False(Storage.Files.ContainsKey(Theme("design/choice.json-draft")));
+        Assert.Null((await service.GetSourcesAsync(StoreId, null, Ct)).Choice);
+        Assert.Null(JObject.Parse((await CreateSnapshotService().GetPublishedAsync(StoreId, "en-US", Ct)).Content)["design"]);
+    }
+
+    [Fact]
     public async Task PublishAsync_ExtensionTheWhitelistRefuses_IsRefusedBeforeAnyWrite()
     {
         var catalog = await SaveCatalogAsync();
