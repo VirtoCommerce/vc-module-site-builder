@@ -135,11 +135,7 @@ public class ThemeDesignTools(
             StyleTokenTypes = ReadPart(catalog?[ThemeStyles.CatalogTokensKey] as JObject, "style_token_types", leftOut),
             Example = hasDesign ? null : GetExample(catalog, designs),
         };
-        if (leftOut.Count > 0)
-        {
-            view.LeftOutNote = $"Too long for this answer, so null here although the storefront lists them: {string.Join(", ", leftOut)}.";
-        }
-
+        view.LeftOutNote = GetLeftOutNote(leftOut);
         view.RebuildNeeded = hasDesign && !sources.Stale && IsBuiltWithOther(view.BuiltWith, frontendVersion);
         var hasOthers = !hasDesign && (await themeDesignService.ListAsync(store_id, cancellationToken)).Designs.Count > 0;
         view.NextStep = GetNextStep(view, sources, catalog?[ThemeDesignCatalog.ThemeKey] is JObject, hasOthers);
@@ -818,6 +814,9 @@ public class ThemeDesignTools(
 
         return JsonNode.Parse(json);
     }
+
+    private static string GetLeftOutNote(List<string> leftOut) =>
+        leftOut.Count > 0 ? $"Too long for this answer, so null here although the storefront lists them: {string.Join(", ", leftOut)}." : null;
 
     // the example of soft, else of the first built-in design the storefront has one for
     private static Dictionary<string, string> GetExample(JObject catalog, IList<string> designs) =>
